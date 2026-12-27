@@ -39,7 +39,7 @@ test('two devices: the same fight, a line that breaks, somebody who comes late, 
     await expect.poll(() => ada.evaluate(() => window.morituri.game.world!.phase)).toBe('fight');
     const before = (await sure(ada)).x[ids[1]!]!;
     await lobby.page('Ben').keyboard.down('KeyD');
-    await expect.poll(async () => Math.abs((await sure(ada)).x[ids[1]!]! - before)).toBeGreaterThan(0.5);
+    await expect.poll(async () => Math.abs((await sure(ada)).x[ids[1]!]! - before)).toBeGreaterThan(0.2); // see below: a wall may be 0.3 m away
     await lobby.page('Ben').keyboard.up('KeyD');
 
     // A menu stops nobody

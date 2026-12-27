@@ -322,3 +322,47 @@ test('the sound lab and back, and what was chosen there stays', async ({ page })
   await started(page);
   expect(await page.evaluate(() => [localStorage.getItem('morituri-sounds'), localStorage.getItem('morituri')].join())).toMatch(/"clash":"b".*"musicKind":"library"/);
 });
+
+test('a phone that is a controller is closed: still at once, a pause after two seconds, and it goes on when the phone is back', async ({ browser, baseURL }) => {
+  const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'controller' }] });
+  try {
+    const frame = await lobby.frame(), ben = lobby.idOf('Ben'), paused = (): Promise<boolean> => frame.evaluate(() => window.morituri.game.paused);
+    // The real lobby says the same again and again
+    const talk = async (seconds: number): Promise<void> => { for (let i = 0; i < seconds * 5; i++) { lobby.hold('Ben', { left: [1, 0] }); await lobby.game().locator('body').evaluate(() => new Promise((done) => { setTimeout(done, 200); })); } };
+    await expect(lobby.game().getByText('Ada')).toBeVisible();
+    await frame.evaluate(() => { window.morituri.flow.fight(true); window.morituri.game.step(200); window.morituri.game.auto = true; });
+    await talk(2);
+    expect(await paused()).toBe(false);
+    const before = await frame.evaluate((id) => {
+      const { game, flow } = window.morituri, me = game.world!.fighters.find((f) => f.person === id)!, read = (flow as unknown as { read(): Map<string, { moveX: number }> }).read.bind(flow), out: Record<string, number> = {};
+      const from = performance.now();
+      return new Promise<Record<string, number>>((done) => {
+        const look = (): void => {
+          const now = (performance.now() - from) / 1000;
+          if (!read().get(id)?.moveX) out['still'] ??= now;
+          if (me.safe) out['safe'] ??= now;
+          if (game.paused) out['paused'] ??= now;
+          if (game.paused || now > 5) done(out); else requestAnimationFrame(look);
+        };
+        look();
+      });
+    }, ben);
+    expect(before['still']).toBeLessThan(1.3);
+    expect(before['safe']).toBeLessThan(1.3);
+    expect(before['paused']).toBeGreaterThan(1.2);
+    expect(before['paused']).toBeLessThan(2.8);
+    await expect(lobby.game().getByText('Ben: Controller weg')).toBeVisible();
+    await talk(1.5);
+    await expect(lobby.game().getByText('Ben: Controller weg')).toBeHidden();
+    await Promise.all([talk(4), expect.poll(paused).toBe(false)]);
+    // Without them, and they come back for the next round
+    await expect.poll(paused).toBe(true);
+    await deaf(frame, 0);
+    await lobby.game().locator('[data-go=without]').click();
+    await lobby.game().locator('[data-go=yes]').click();
+    expect(await frame.evaluate((id) => window.morituri.flow.roster.people().some((p) => p.id === id), ben)).toBe(false);
+    await talk(1.5);
+    expect(await frame.evaluate((id) => window.morituri.flow.roster.people().some((p) => p.id === id), ben)).toBe(true);
+    lobby.check();
+  } finally { await lobby.close(); }
+});

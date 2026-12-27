@@ -54,6 +54,7 @@ export interface Fighter {
   held: [number, number];                           // seconds since each hand button was pressed, also after it was let go
   fresh: [boolean, boolean];                        // that press came after a rest: only then it can catch or block perfectly
   spared: number;                                   // seconds until a stone from the stands can hit again
+  safe: number;                                     // seconds in which nothing hits: their device has just gone
   mark: Mark | null;                                // only the dead: where their next stone comes down
 }
 

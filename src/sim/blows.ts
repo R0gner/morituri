@@ -31,7 +31,7 @@ export function faces(f: Fighter, dx: number, dy: number, arc: number, wide = 0)
 export function strikeAll(world: World, after: After): void {
   for (const a of world.fighters) {
     if (!strikes(a)) continue;
-    for (const b of world.fighters) if (b !== a && CAN[b.state].hit && !a.struck.includes(b.id)) strikeOne(world, a, b, after);
+    for (const b of world.fighters) if (b !== a && !b.safe && CAN[b.state].hit && !a.struck.includes(b.id)) strikeOne(world, a, b, after);
   }
 }
 
@@ -96,7 +96,7 @@ export function stagger(f: Fighter, seconds: number, angle: number, speed: numbe
 export interface Blow { by: number; kind: WeaponKind | 'fist'; effect: Effect; angle: number; thrown: boolean }
 
 export function hurt(world: World, f: Fighter, blow: Blow): void {
-  if (!CAN[f.state].hit || (blow.effect !== 'kill' && lies(f))) return;
+  if (f.safe || !CAN[f.state].hit || (blow.effect !== 'kill' && lies(f))) return;
   const { by, kind, effect, angle, thrown } = blow;
   world.events.push({ type: 'hit', who: f.id, by, kind, angle, thrown, kills: effect === 'kill', x: f.x, y: f.y });
   EFFECTS[effect](world, f, blow);

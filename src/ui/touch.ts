@@ -43,3 +43,12 @@ export function touchButtons(): HTMLElement {
     button('throw-left', 'throw', (on) => { fingers.throw[0] = on; }), button('throw-right', 'throw', (on) => { fingers.throw[1] = on; }),
     button('roll', 'roll', (on) => { fingers.roll = on; }), button('jump', 'jump', (on) => { fingers.jump = on; }));
 }
+
+/** Where the buttons are, in pixels: only looked at again when the window has changed */
+let known = { size: '', at: [] as { e: Element; x: number; y: number; half: number }[] };
+/** A button below which somebody stands is pale. all: where they are on the screen, null if nothing is drawn. wide: how many pixels from their middle. */
+export function showBelow(buttons: HTMLElement, all: readonly ({ x: number; y: number } | null)[], wide: number): void {
+  const size = `${innerWidth} ${innerHeight}`;
+  if (known.size !== size) known = { size, at: [...buttons.querySelectorAll('.finger')].map((e) => { const r = e.getBoundingClientRect(); return { e, x: r.x + r.width / 2, y: r.y + r.height / 2, half: r.width / 2 }; }) };
+  for (const { e, x, y, half } of known.at) e.classList.toggle('pale', all.some((p) => p && Math.hypot(p.x - x, p.y - y) < half + wide));
+}

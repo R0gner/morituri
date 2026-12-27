@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { numbers, WEAPONS } from '../../../src/sim';
+import { numbers, shelter, WEAPONS } from '../../../src/sim';
 import { all, before, fight, go, lay, LEFT, RIGHT, ROLL, states, tap, whole } from './help';
 
 const facing = Math.PI;
@@ -12,6 +12,16 @@ test('a sword kills with one strike, after its windup and not before', () => {
   expect(all(events, 'swing')).toMatchObject([{ who: 0, kind: 'sword' }]);
   expect(all(events, 'hit')).toMatchObject([{ who: 1, by: 0, kind: 'sword', thrown: false, kills: true }]);
   expect(all(events, 'death')).toMatchObject([{ who: 1, by: 0, kind: 'sword', angle: 0 }]);
+});
+
+test('whoever has just lost their device is not hit, for a moment', () => {
+  const world = fight([{ x: 5, right: 'sword' }, { x: 6.6, angle: facing }, { x: 15 }]);
+  shelter(world, 'p1');
+  expect(all(tap(world, 0.5, RIGHT), 'hit')).toEqual([]);
+  expect(states(world)[1]).toBe('free');
+  go(world, numbers.SAFE - 0.4);
+  tap(world, 0.5, RIGHT);
+  expect(states(world)[1]).toBe('dead');
 });
 
 test('nobody is hit out of reach, behind the back or behind a wall', () => {

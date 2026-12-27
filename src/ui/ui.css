@@ -163,6 +163,8 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .ring { position: absolute; left: -50px; top: -50px; width: 100px; height: 100px; box-sizing: border-box; border: 2px solid rgba(255, 226, 168, .55); border-radius: 50%; background: rgba(20, 10, 4, .25); }
 .knob { position: absolute; left: 26px; top: 26px; width: 44px; height: 44px; border-radius: 50%; background: rgba(217, 169, 87, .75); }
 .finger { position: absolute; display: grid; place-items: center; width: 58px; height: 58px; box-sizing: border-box; border-radius: 50%; color: var(--light); background: rgba(30, 16, 7, .55); border: 2px solid rgba(217, 169, 87, .65); touch-action: none; }
+.finger { transition: opacity .15s; }
+.finger.pale { opacity: .3; }
 .finger.down { background: rgba(217, 169, 87, .75); color: #1c0f05; }
 .finger .icon { width: 32px; height: 32px; }
 .hand-left, .hand-right { width: 72px; height: 72px; }
@@ -172,7 +174,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .hand-left { right: 100px; bottom: 50px; }
 .throw-right { right: 20px; bottom: 160px; }
 .throw-left { right: 96px; bottom: 134px; }
-.roll { right: 184px; bottom: 26px; }
+.roll { right: 176px; bottom: 10px; }
 .jump { right: 24px; bottom: 10px; }
 /* The thumbs are at the bottom, so the signs go to the top */
 .touch .chips { transform-origin: top; bottom: auto; top: calc(.5 * var(--u)); }

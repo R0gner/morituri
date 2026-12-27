@@ -84,6 +84,8 @@ export const RISE = 2.5;
 export const BOXES = { first: [3, 9, 14], every: 8, heavy: 0.35, ahead: 2 };
 /** From the stands: how long the shadow is there, and how long until the next one */
 export const STONE = { shadow: 0.8, first: 2, radius: { stone: 0.35, spear: 0.2 } };
+/** Seconds in which nothing hits somebody whose device has just gone. The pause comes after about one. */
+export const SAFE = 1.5;
 /** The dead throw one so often: four people or fewer, and with every one more sooner. Whoever was hit by one is spared for a while, so that the dead decide little. */
 export const AGAIN = { four: 5, sooner: 0.5, spared: 4 };
 /** Only two are left and nobody has met the other for so many seconds (after), and not before the first boxes are open: the edge closes. every: seconds between two spears, most: this share of both sides is closed after so many seconds (time). */

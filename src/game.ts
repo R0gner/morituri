@@ -64,6 +64,9 @@ export class Game {
   /** Somebody has come or left. Newcomers play from the next round on, whoever has left dies at once. Bots who make room fight on to the end of the round. */
   change(people: readonly Person[]): void { this.local.act({ t: 'people', people: people.slice() }); }
 
+  /** The device of somebody is gone at this moment. Only at one screen, a server knows that itself. */
+  shelter(person: string): void { if (!this.online) this.local.act({ t: 'shelter', person }); }
+
   /** Real time goes on, for every picture */
   picture(seconds: number): void {
     const real = this.paused ? 0 : Math.min(LONGEST_PICTURE, seconds);

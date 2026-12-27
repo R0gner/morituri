@@ -7,7 +7,7 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, Signs, startScreen, touchButtons, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -16,6 +16,8 @@ const DEAF = { end: 3, lost: 0.6, join: 0.45 };
 const NEW = 1.5, HOLD = 0.6;
 /** After somebody was lost it goes on in so many seconds */
 const COUNT = 3;
+/** Metres from the middle of a gladiator to the end of the arms */
+const BODY = 0.7;
 /** The fight behind the menu */
 const BEHIND = 6;
 
@@ -68,6 +70,8 @@ export class Flow {
   private readonly fresh = new Map<string, number>();
   /** Who holds the button that begins the fight, and for how long */
   private holds: { device: string; time: number } | null = null;
+  /** Whose phone says nothing */
+  private readonly silent = new Set<string>();
   /** The device that wanted the pause: it chooses at once, all others only after they have rested */
   private paused: string | undefined;
   /** The pause has opened by itself, and closes by itself once everybody is back */
@@ -88,7 +92,7 @@ export class Flow {
   constructor(private readonly options: FlowOptions) {
     const { lobby, line, devices, place } = options;
     this.page = lobby ? null : new PageRoster((d) => devices.has(d));
-    this.roster = this.page ?? (line ? new OnlineRoster(lobby!) : new LobbyRoster(lobby!));
+    this.roster = this.page ?? (line ? new OnlineRoster(lobby!) : new LobbyRoster(lobby!, (d) => devices.gone(d)));
     this.signs = new Signs({
       winsOf: (p) => this.game.match?.wins[p] ?? 0,
       kindOf: (p) => { const d = this.roster.deviceOf(p); return d && this.state === 'fight' ? devices.kind(d) : null; },
@@ -143,6 +147,14 @@ export class Flow {
     line?.pass(seconds, () => this.game.sample());
     this.game.picture(seconds);
     this.tellWaiting();
+    this.seeThrough();
+  }
+  /** Nobody is hidden by a button for the fingers */
+  private seeThrough(): void {
+    const { fingers, game: { world }, options: { spot } } = this;
+    if (!fingers || fingers.hidden || !world || !spot) return;
+    const all = world.fighters.filter((f) => f.state !== 'dead').map((f) => spot(f.x, f.y, 1)), [a, b] = [spot(0, 0, 1), spot(BODY, 0, 1)];
+    showBelow(fingers, all, Math.abs((b?.x ?? 0) - (a?.x ?? 0)));
   }
 
   fight(now = false): void {
@@ -338,8 +350,19 @@ export class Flow {
     }
     this.refresh();
   }
+  /** Every picture: a phone is silent, and the pause comes in a second. Once, until it has talked again. */
+  private protect(): void {
+    for (const { id } of this.state === 'fight' ? this.roster.people() : []) {
+      const device = this.roster.deviceOf(id), still = !!device && this.options.devices.still(device);
+      if (still && !this.silent.has(id)) this.game.shelter(id);
+      if (still) { this.silent.add(id); continue; }
+      if (device && !this.options.devices.gone(device)) this.silent.delete(id);
+    }
+  }
   /** Every picture: is the controller of somebody gone? */
   private look(): void {
+    if (this.roster instanceof LobbyRoster && this.roster.returns()) this.changed();
+    this.protect();
     const missing = this.roster.missing(), now = missing.map((p) => p.id).join();
     if (now === this.away) return;
     const more = missing.some((p) => !this.away.split(',').includes(p.id));

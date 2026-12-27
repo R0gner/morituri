@@ -60,8 +60,9 @@ const deviceOf = ({ input, person }: Lobby['seats'][number]): string => {
 export class LobbyRoster implements Roster {
   readonly fixed = true;
   private readonly out = new Set<string>();
-  constructor(private readonly lobby: Lobby) {
-    lobby.on('group', () => { for (const p of lobby.group.people) if (p.here) this.out.delete(p.id); });
+  /** gone: a device that says nothing, sooner than the lobby knows it */
+  constructor(private readonly lobby: Lobby, private readonly gone: (device: string) => boolean = () => false) {
+    lobby.on('group', () => { for (const p of lobby.group.people) if (p.here && !this.gone(this.deviceOf(p.id) ?? '')) this.out.delete(p.id); });
   }
   people(): Person[] { return peopleOf(this.lobby).filter((p) => !this.out.has(p.id)).slice(0, MOST); }
   deviceOf(person: string): string | null {
@@ -74,9 +75,15 @@ export class LobbyRoster implements Roster {
   }
   missing(): Person[] {
     const asleep = new Set(this.lobby.group.people.filter((p) => !p.here).map((p) => p.id));
-    return this.people().filter((p) => asleep.has(p.id));
+    return this.people().filter((p) => asleep.has(p.id) || this.gone(this.deviceOf(p.id) ?? ''));
   }
   without(person: string): void { this.out.add(person); }
+  /** Whoever the others went on without, and whose phone says something again. The lobby may never have noticed. false: nobody. */
+  returns(): boolean {
+    const back = this.lobby.group.people.filter((p) => p.here && this.out.has(p.id) && !this.gone(this.deviceOf(p.id) ?? ''));
+    for (const p of back) this.out.delete(p.id);
+    return back.length > 0;
+  }
   keep(): unknown { return [...this.out]; }
   back(kept: unknown): void { for (const p of kept as string[]) this.out.add(p); }
 }

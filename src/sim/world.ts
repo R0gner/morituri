@@ -3,7 +3,7 @@ import { die, strikeAll, type After } from './blows';
 import { closing } from './edge';
 import { act, CAN, enter, keep, press } from './fighter';
 import { atan2, hypot } from './math';
-import { APART, RADIUS, RISE, STEP } from './numbers';
+import { APART, RADIUS, RISE, SAFE, STEP } from './numbers';
 import { createRng, shuffled, whole } from './rng';
 import { outOfWalls, place, wrapDelta } from './space';
 import { boxes, firstBoxes, landStones, spears } from './stands';
@@ -23,7 +23,7 @@ export function createWorld({ arena, people, seed }: { arena: Arena; people: str
     return {
       id, person, x, y, vx: 0, vy: 0, angle: atan2(arena.height / 2 - y, arena.width / 2 - x), state: 'rising', time: 0, lasts: 0, phase: null,
       hand: 1, combo: 0, row: 0, struck: [], holds: [null, null], low: false, other: -1, punches: 0, fists: 0, fistsFor: 0, rollAgain: 0, walked: 0,
-      before: emptyInput(), early: { roll: 0, jump: 0, throw0: 0, throw1: 0, hand0: 0, hand1: 0 }, held: [9, 9], fresh: [false, false], spared: 0, mark: null,
+      before: emptyInput(), early: { roll: 0, jump: 0, throw0: 0, throw1: 0, hand0: 0, hand1: 0 }, held: [9, 9], fresh: [false, false], spared: 0, safe: 0, mark: null,
     };
   });
   return {
@@ -62,6 +62,11 @@ export function stepWorld(world: World, inputs: readonly Input[]): void {
 
 /** Somebody has gone in the middle of a round. Whoever comes plays from the next one on. */
 export function leave(world: World, person: string): void { world.leaving.push(person); }
+/** The device of somebody is gone, and nobody knows yet for how long: nothing hits them meanwhile */
+export function shelter(world: World, person: string): void {
+  const f = world.fighters.find((o) => o.person === person);
+  if (f) f.safe = SAFE;
+}
 function goes(world: World, person: string): void {
   const f = world.fighters.find((o) => o.person === person);
   if (f && f.state !== 'dead' && world.phase !== 'over') die(world, f, -1, 'fist', f.angle);

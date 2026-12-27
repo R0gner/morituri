@@ -5,6 +5,7 @@
 import { pads, type Lobby, type Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
 import { kindOfPad, readController, type PadKind } from './controller';
+import { Phone } from './phones';
 import { hushKeys, isLayout, keyHeld, keysHeld, listenToKeys, readKeyboard, type KeyLayout } from './keyboard';
 import { KeyWatch, PadWatch, type Command, type What } from './menu';
 import { letGo, readFingers } from './touch';
@@ -38,11 +39,19 @@ export class Devices {
   /** Not at rest yet, and for how long nothing was pressed */
   private readonly busy = new Map<string, number>();
   private readonly found: () => Found[];
+  /** Phones that are controllers, by device */
+  private readonly phones = new Map<string, Phone>();
 
   constructor(private readonly lobby: Lobby | null) {
     listenToKeys();
     if (!lobby) { this.found = ofPage; return; }
     const controllers = pads(lobby);
+    lobby.on('pad', ({ person, buttons, axes }) => {
+      const device = `seat-${person}`, phone = this.phones.get(device) ?? new Phone();
+      this.phones.set(device, phone);
+      phone.heard(JSON.stringify([buttons, axes]));
+    });
+    lobby.on('group', ({ seats }) => { for (const device of this.phones.keys()) if (!seats.some((s) => s.pad === null && `seat-${s.person}` === device)) this.phones.delete(device); });
     this.found = () => lobby.seats.flatMap((seat) => {
       const pad = controllers.of(seat.person);
       if (!pad?.connected) return [];
@@ -51,6 +60,9 @@ export class Devices {
   }
 
   has(device: string): boolean { return isLayout(device) || device === TOUCH || this.found().some((f) => f.device === device); }
+  /** A phone that has said nothing for a moment. gone: for so long that the others should wait. */
+  still(device: string): boolean { return !!this.phones.get(device)?.still; }
+  gone(device: string): boolean { return !!this.phones.get(device)?.gone; }
   kind(device: string): DeviceKind {
     if (isLayout(device) || device === TOUCH) return device as DeviceKind;
     // A phone says nothing before it is touched for the first time
@@ -69,6 +81,8 @@ export class Devices {
 
   /** For menus, once for every picture. The whole keyboard is one device here, however many play with it. */
   commands(seconds: number): Command[] {
+    // While the lobby asks something the phones talk to the lobby
+    if (!this.lobby?.paused) for (const phone of this.phones.values()) phone.pass(seconds);
     const out: Command[] = [], tell = (device: string, held: boolean, pressed: readonly What[]): void => {
       const quiet = this.busy.get(device), busy = quiet !== undefined;
       out.push(...pressed.map((what) => ({ device, what, busy })));
@@ -91,7 +105,7 @@ export class Devices {
     if (isLayout(device)) return readKeyboard(device);
     if (device === TOUCH) return readFingers();
     const pad = this.found().find((f) => f.device === device)?.pad;
-    if (!pad) return emptyInput();
+    if (!pad || this.still(device)) return emptyInput();
     const input = readController(pad);
     if (!this.hushed.has(device)) return input;
     if (!pad.buttons.some((b) => b.pressed || b.value > 0.3)) this.hushed.delete(device);

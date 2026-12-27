@@ -9,4 +9,4 @@ export { Menu, type Screen } from './menu';
 export { choose, onOptions, options, type Options } from './options';
 export { endScreen, isTouch, pauseScreen, startScreen, type Row, type StartState, type Ways, withoutScreen } from './screens';
 export { Signs } from './signs';
-export { touchButtons } from './touch';
+export { showBelow, touchButtons } from './touch';

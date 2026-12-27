@@ -75,3 +75,33 @@ for (const [width, height] of [[1280, 720], [1920, 1080]] as const) test(`eight 
     expect(seen.faint, seen.arena).toBe(seen.hides > 0);
   }
 });
+
+test('playing with fingers: whoever stands below a button is seen through it, wherever the round begins', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ baseURL: baseURL!, viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await page.addInitScript(() => { localStorage.setItem('morituri', JSON.stringify({ quality: 'low', fill: 4 })); });
+  await page.goto('/?seed=4&renderer=old&arena=sands');
+  await started(page);
+  const seen = await page.evaluate(() => {
+    const { flow, game, view } = window.morituri as unknown as { flow: import('../../src/flow').Flow; game: import('../../src/game').Game; view: { spot(x: number, y: number, h: number): { x: number; y: number } } };
+    flow.join('touch');
+    flow.fight(true);
+    game.step(10);
+    const world = game.world!, { places, width, height } = world.arena, me = world.fighters[0]!, out: { start: boolean; below: boolean; pale: boolean }[] = [];
+    for (const f of world.fighters.slice(1)) f.state = 'dead';
+    const all = places.map((p) => ({ ...p, start: true }));
+    for (let x = 0.4; x < width; x += 0.5) for (let y = 0.4; y < height; y += 0.5) all.push({ x, y, start: false });
+    for (const { start, ...at } of all) {
+      Object.assign(me, at);
+      flow.picture(0);
+      const { x, y } = view.spot(me.x, me.y, 1), body = view.spot(me.x + 0.35, me.y, 1).x - x;
+      for (const e of document.querySelectorAll('.finger')) { const r = e.getBoundingClientRect(); out.push({ start, below: Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y) < r.width / 2 + body, pale: e.classList.contains('pale') }); }
+    }
+    return out;
+  });
+  expect(seen.some((s) => s.below)).toBe(true);
+  expect(seen.filter((s) => s.below && !s.pale)).toEqual([]);
+  expect(seen.filter((s) => s.start && s.below)).toEqual([]);
+  expect(seen.filter((s) => s.pale).length).toBeLessThan(seen.length / 10);
+  await context.close();
+});

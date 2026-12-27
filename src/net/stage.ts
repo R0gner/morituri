@@ -4,7 +4,7 @@
  *
  * Plain data without functions. The same stage and the same orders give the same stage, on the server, on every device, and at one screen.
  */
-import { botInput, createBrain, createMatch, endRound, leave, numbers, startRound, stepWorld, type Before, type Brain, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Person, type World } from '../sim';
+import { botInput, createBrain, createMatch, endRound, leave, numbers, shelter, startRound, stepWorld, type Before, type Brain, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Person, type World } from '../sim';
 
 /** Real seconds between two rounds, to see who has how many */
 export const SCORE_TIME = 2;
@@ -18,6 +18,8 @@ export type Act =
   | { t: 'people'; people: Person[] }
   /** Somebody has been away for long: a bot plays for them, until they are back */
   | { t: 'away'; person: string; on: boolean }
+  /** The device of somebody is gone at this moment: nothing hits them, until the pause comes */
+  | { t: 'shelter'; person: string }
   /** The match ends without a winner */
   | { t: 'stop' };
 /** What is new in a tick. Whoever is not in `inputs` goes on doing what they did. */
@@ -126,6 +128,7 @@ export function follow(stage: Stage, act: Act): void {
       for (const p of stage.inRound) if (!p.bot && !match.people.includes(p.id) && !world.leaving.includes(p.id)) leave(world, p.id);
       return;
     }
+    case 'shelter': if (stage.world) shelter(stage.world, act.person); return;
     case 'stop': Object.assign(stage, { match: null, world: null }); return;
     default:
       stage.away = stage.away.filter((p) => p !== act.person);
