@@ -10,14 +10,15 @@ import { musicSettings, type MusicKind } from './settings';
 export { credits, type Credit } from './credits';
 export { musicSettings, type MusicKind } from './settings';
 
-const PLAYERS: Record<MusicKind, new (ctx: BaseAudioContext, out: AudioNode) => Player> = { own: OwnPlayer, library: LibraryPlayer };
+const PLAYERS: Record<MusicKind, new (ctx: BaseAudioContext, out: AudioNode, seed: number) => Player> = { own: OwnPlayer, library: LibraryPlayer };
 const INPUTS = ['pointerdown', 'pointerup', 'keydown', 'touchend'] as const;
 /** While somebody has pressed pause */
 const PAUSED = 0.4;
 
-export function createDeck(ctx: BaseAudioContext, kind: MusicKind, out: AudioNode): Deck {
+/** The same seed plays the same */
+export function createDeck(ctx: BaseAudioContext, kind: MusicKind, out: AudioNode, seed = Math.floor(Math.random() * 2 ** 32)): Deck {
   const bus = ctx.createGain();
-  return new Deck(ctx, new PLAYERS[kind](ctx, bus), out, bus);
+  return new Deck(ctx, new PLAYERS[kind](ctx, bus, seed), out, bus);
 }
 
 /** scene: whether a menu is in front of the fight, or the match has been won */

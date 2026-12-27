@@ -30,14 +30,14 @@ export class LibraryPlayer implements Player {
   private readonly asked = new Map<Name, Promise<void>>();
   private playing: Playing | null = null;
   private wanted: Going | null = null;
-  private fight = Math.floor(Math.random() * FIGHTS.length);
+  private fight: number;
   /** Where the piece of the fight goes on, and how long it has been heard */
   private place = 0;
   private heard = 0;
   private free = 0;
   private stopped = false;
 
-  constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode) {}
+  constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode, seed: number) { this.fight = seed % FIGHTS.length; }
 
   async load(): Promise<void> {
     await this.get('menu');

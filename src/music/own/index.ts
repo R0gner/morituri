@@ -1,7 +1,7 @@
 /** Plays what the composer writes, bar after bar. */
 import type { Going, Player } from '../deck';
 import { buildAll, type Take, type Takes } from './instruments';
-import { BAR, Composer, STEP, VICTORY, type Note, type Voice } from './score';
+import { BAR, chance, Composer, STEP, VICTORY, type Note, type Voice } from './score';
 
 /** So many seconds before it sounds a bar is written: longer than any picture takes */
 const AHEAD = 0.35;
@@ -19,6 +19,7 @@ let building: Promise<void> | null = null;
 
 export class OwnPlayer implements Player {
   private readonly composer: Composer;
+  private readonly random: () => number;
   private readonly out: GainNode;
   /** What is playing hangs on this, so that the victory can take it away */
   private now_: GainNode;
@@ -27,8 +28,9 @@ export class OwnPlayer implements Player {
   private readonly used = new Map<Voice, Take>();
   private stopped = false;
 
-  constructor(private readonly ctx: BaseAudioContext, out: AudioNode, seed = Math.floor(Math.random() * 2 ** 32)) {
+  constructor(private readonly ctx: BaseAudioContext, out: AudioNode, seed: number) {
     this.composer = new Composer(seed);
+    this.random = chance(seed + 1);
     this.out = ctx.createGain();
     this.out.gain.value = LOUD;
     // When everybody strikes at once: rounded off, never above -1 dBFS
@@ -90,7 +92,7 @@ export class OwnPlayer implements Player {
     const all = takes.get(voice);
     if (!all) return undefined;
     const near = Math.min(...all.map((t) => Math.abs(t.pitch - pitch))), fit = all.filter((t) => Math.abs(t.pitch - pitch) === near), before = this.used.get(voice);
-    const free = fit.length > 1 ? fit.filter((t) => t !== before) : fit, take = free[Math.floor(Math.random() * free.length)]!;
+    const free = fit.length > 1 ? fit.filter((t) => t !== before) : fit, take = free[Math.floor(this.random() * free.length)]!;
     this.used.set(voice, take);
     return take;
   }

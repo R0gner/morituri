@@ -1,4 +1,4 @@
-/** Nobody here can hear the music, so it is measured: a whole round of both kinds, and that it starts in the game. */
+/** Nobody here can hear the music, so it is measured: a whole round of both kinds, and that it starts in the game. Rendered without a clock and with a fixed seed, so it is the same every time. */
 import { expect, test } from '@playwright/test';
 import type { render, ROUND } from '../../src/music/lab';
 import { started } from './helpers';
@@ -14,7 +14,7 @@ for (const kind of ['own', 'library'] as const) {
     await page.goto('/?draw=off#lab=music');
     await page.waitForFunction(() => window.morituriMusicLab);
     const { peak, loud } = await page.evaluate(async (which) => {
-      const { buffer } = await window.morituriMusicLab.render(which, window.morituriMusicLab.ROUND, 52, 22050), data = buffer.getChannelData(0);
+      const { buffer } = await window.morituriMusicLab.render(which, window.morituriMusicLab.ROUND, 52, 22050, 1), data = buffer.getChannelData(0);
       const between = (from: number, to: number): number => {
         let sum = 0;
         for (let i = from * 22050; i < to * 22050; i++) sum += data[Math.floor(i)]! ** 2;

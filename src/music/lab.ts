@@ -70,8 +70,8 @@ function open(place: HTMLElement): LabView {
 const moodAt = (script: Script, second: number): Mood => script.reduce((mood, [from, next]) => (second >= from ? next : mood), script[0]![1]);
 
 /** The same without a loudspeaker and as fast as it goes, for measuring. work: seconds of one core for each second of music. */
-export async function render(kind: MusicKind, script: Script, seconds: number, rate = 44100): Promise<{ buffer: AudioBuffer; work: number }> {
-  const ctx = new OfflineAudioContext(2, Math.floor(seconds * rate), rate), deck = createDeck(ctx, kind, ctx.destination);
+export async function render(kind: MusicKind, script: Script, seconds: number, rate: number, seed: number): Promise<{ buffer: AudioBuffer; work: number }> {
+  const ctx = new OfflineAudioContext(2, Math.floor(seconds * rate), rate), deck = createDeck(ctx, kind, ctx.destination, seed);
   await deck.player.load();
   const tell = (): void => { deck.set(moodAt(script, ctx.currentTime), ctx.currentTime); deck.player.advance(ctx.currentTime); };
   tell();

@@ -140,8 +140,11 @@ export class Composer {
     const any = <T>(list: readonly T[]): T => this.pick(list), r = this.random;
     const scale = r() < 0.65 ? PHRYGIAN : DORIAN, beats = r() < 0.5 ? [0, 3, 6, 8, 11, 14] : [0, 4, 6, 10, 12];
     const low = scale.slice(0, 5);
+    let front = any(FRONTS);
+    // A fight does not begin with a pause, and none lasts for half of a round
+    while (!this.since && front === 'thin') front = any(FRONTS);
     this.section = {
-      bars: [4, 4, 6, 8][Math.floor(r() * 4)]!, front: any(FRONTS), scale, skin: [any(SKIN), any(SKIN)], frame: [any(FRAME), any(FRAME)], phrase: any(PHRASES),
+      bars: front === 'thin' ? 4 : [4, 4, 6, 8][Math.floor(r() * 4)]!, front, scale, skin: [any(SKIN), any(SKIN)], frame: [any(FRAME), any(FRAME)], phrase: any(PHRASES),
       riff: beats.filter(() => r() < 0.8).map((step) => [step, low[Math.floor(r() * low.length)]!] as const), shake: r() < 0.4, iron: Math.floor(r() * 4),
     };
     this.at = 0;

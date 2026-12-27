@@ -1,12 +1,12 @@
 /** What the fight asks of the music. Knows no sound, so it can be tested without a browser. */
-import type { Frame, World } from '../sim';
+import { numbers, type Frame, type World } from '../sim';
 
 /** silent: the last kill. victory: a short one, after that the music goes on by itself as in the menu. */
 export type Mood = 'menu' | 'calm' | 'fight' | 'last' | 'silent' | 'victory';
 export type Scene = 'menu' | 'fight' | 'end';
 
-/** Real seconds of silence after the last kill, a little more than the slow motion lasts */
-export const SILENCE = 2.8;
+/** Real seconds of silence after the last kill: until the round is counted, and by then it is known whether the match is won */
+export const SILENCE = numbers.LAST_KILL.time + 0.2;
 /** Of a round that begins with two there is no "only two are left": it gets there after so many seconds */
 export const DUEL = 15;
 

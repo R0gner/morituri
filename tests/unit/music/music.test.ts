@@ -1,6 +1,6 @@
 /** What the music does with a fight, and what the composer writes. How it sounds is measured in tests/e2e/music.spec.ts. */
 import { describe, expect, test } from 'vitest';
-import type { Frame, GameEvent } from '../../../src/sim';
+import { numbers, type Frame, type GameEvent } from '../../../src/sim';
 import { credits } from '../../../src/music/credits';
 import { Deck, type Going, type Player } from '../../../src/music/deck';
 import { DUEL, Follow, SILENCE, type Mood } from '../../../src/music/mood';
@@ -30,6 +30,12 @@ describe('following the fight', () => {
     const f = new Follow();
     f.begin();
     f.next(frame('over'), 'fight');
+    expect(f.next(frame('over'), 'end')).toBe('victory');
+  });
+  test('nothing comes back before it is known whether the match is won, also when time gets faster again before that', () => {
+    const f = new Follow();
+    f.begin();
+    for (let at = 0; at < numbers.LAST_KILL.time; at += 0.1) expect(f.next({ ...frame('over'), slow: at < 1 ? 0.12 : 0.55 }, 'fight')).toBe('silent');
     expect(f.next(frame('over'), 'end')).toBe('victory');
   });
   test('what happens behind the menu does not concern it', () => {
