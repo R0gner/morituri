@@ -1,9 +1,9 @@
 /** What a gladiator does with their buttons: walk, turn, begin and end a state. Whom they hit stands in blows.ts. */
 import { atan2, cos, hypot, sin } from './math';
-import { EARLY, GETUP, GRIP, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STRIDE, TAP, THROW, TURN, WALK } from './numbers';
-import { pickUp } from './hands';
+import { EARLY, GETUP, GRIP, PICKUP, RADIUS, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STRIDE, TAP, THROW, TURN, WALK } from './numbers';
+import { awaits, pickUp } from './hands';
 import { jumpOn, onTop, whileJumping } from './ground';
-import { place, turnTo } from './space';
+import { place, turnTo, wrapDelta } from './space';
 import { aim } from './stands';
 import { throwIt } from './things';
 import type { Button, Fighter, FighterState, HandSide, Input, StrikePhase, WeaponKind, World } from './types';
@@ -49,15 +49,15 @@ const THROW_BUTTON = ['throw0', 'throw1'] as const;
 /** What is new in this step counts for a moment longer */
 export function press(f: Fighter, input: Input): void {
   const { early, before } = f;
-  const wait = (button: Button, down: boolean, was: boolean): void => {
-    if (down && !was) { early[button] = EARLY; return; }
+  const wait = (button: Button, down: boolean, was: boolean, lasts = EARLY): void => {
+    if (down && !was) { early[button] = lasts; return; }
     if (early[button]) early[button] = Math.max(0, early[button] - STEP);
   };
   wait('roll', input.roll, before.roll);
   wait('jump', input.jump, before.jump);
   for (const hand of HANDS) {
     wait(THROW_BUTTON[hand], input.throw[hand], before.throw[hand]);
-    wait(HAND_BUTTON[hand], input.hand[hand], before.hand[hand]);
+    wait(HAND_BUTTON[hand], input.hand[hand], before.hand[hand], f.holds[hand] || f.state === 'pin' || f.state === 'dead' ? EARLY : PICKUP.early);
     if (!input.hand[hand] || before.hand[hand]) { f.held[hand] += STEP; continue; }
     f.fresh[hand] = f.held[hand] >= REST;
     f.held[hand] = 0;
@@ -143,24 +143,32 @@ function choose(world: World, f: Fighter, input: Input): void {
   if (f.early.jump && jumpOn(world, f)) return;
   for (const hand of HANDS) if (f.early[THROW_BUTTON[hand]] && f.holds[hand]) { beginThrow(f, hand); return; }
   for (const hand of HANDS) {
-    if (!f.early[HAND_BUTTON[hand]]) continue;
+    const left = f.early[HAND_BUTTON[hand]];
+    if (!left) continue;
     f.early[HAND_BUTTON[hand]] = 0;
-    if (useHand(world, f, hand, input)) return;
+    if (useHand(world, f, hand, input, left)) return;
   }
   if (f.state === 'raise') return;
   for (const hand of HANDS) if (input.hand[hand] && shieldIn(f, hand)) { raise(f, hand); return; }
 }
 
-/** Whether something has begun by it */
-function useHand(world: World, f: Fighter, hand: HandSide, input: Input): boolean {
+/** Whether something has begun by it. left: seconds in which the press still counts. */
+function useHand(world: World, f: Fighter, hand: HandSide, input: Input, left: number): boolean {
   if (!f.holds[hand] && pickUp(world, f, hand)) {
     if (f.state === 'raise' && !shieldIn(f, f.hand)) enter(f, 'free');      // it needs both hands, the shield is gone
     return false;
   }
+  if (!f.holds[hand] && !punches(world, f, left)) { f.early[HAND_BUTTON[hand]] = left; return false; }
   const raises = shieldIn(f, hand) && f.state !== 'raise';
   if (raises && input.hand[hand]) { raise(f, hand); return true; }
   beginStrike(f, hand);
   return true;
+}
+/** An empty hand, and nothing to take. Next to a weapon the button is not for punching, unless somebody is there. What was pressed a while ago only picks up. */
+function punches(world: World, f: Fighter, left: number): boolean {
+  if (left <= PICKUP.early - EARLY) return false;
+  const near = RADIUS + FIST.reach + PICKUP.foe;
+  return world.fighters.some((o) => o !== f && CAN[o.state].hit && o.state !== 'down' && hypot(...wrapDelta(world, o.x - f.x, o.y - f.y)) < near) || !awaits(world, f);
 }
 function raise(f: Fighter, hand: HandSide): void {
   enter(f, 'raise');

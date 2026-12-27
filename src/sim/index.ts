@@ -6,6 +6,7 @@ export * from './rng';
 export { ARENAS, arenaOf } from './arenas';
 export { createWorld, emptyInput, leave, midway, remember, shelter, stepWorld } from './world';
 export { strikeOf } from './fighter';
+export { wouldTake } from './hands';
 export { isOpen, openGround } from './edge';
 export { createMatch, endRound, startRound, wonBy } from './match';
 export { botInput, createBrain } from './bot';

@@ -1,7 +1,7 @@
 /** Signs above the fight, nearly nothing: who is there and how many rounds they have, names while the platforms rise, "two are left", who has how many after a round. */
 import { t } from '../i18n';
 import type { DeviceKind } from '../input';
-import { numbers, WEAPONS, wrapDeltaIn, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
+import { numbers, WEAPONS, wouldTake, wrapDeltaIn, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { fill, icon, inColor, make } from './dom';
 import { glyph, type Action } from './glyph';
 
@@ -176,9 +176,9 @@ export class Signs implements Part {
       if (chip.said !== 'jump:jump') Object.assign(chip, { next: ['jump:jump', ...chip.next.filter((l) => l !== 'jump:jump')], left: 0 });
       return;
     }
-    const does = f.holds.map((held) => {
+    const does = f.holds.map((held, i) => {
       if (held) return WEAPONS[held].shield ? 'shield' : 'strike';
-      return world.things.some((o) => o.mode !== 'air' && near(world, f, o, numbers.PICKUP_REACH)) ? 'pick' : 'strike';
+      return wouldTake(world, f, i ? 1 : 0) ? 'pick' : 'strike';
     });
     if (chip.does !== does.join()) {
       const before = chip.does.split(','), [left, right] = [0, 1].map((i) => before[i] !== does[i]);
