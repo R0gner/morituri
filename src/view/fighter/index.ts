@@ -1,0 +1,19 @@
+/**
+ * The gladiators. For each one in the round:
+ *
+ *   const figure = createFighter('#d8402f');
+ *   scene.add(figure.object);                                   stays at 0,0,0
+ *   figure.show(fighter, { x, z, turn, rise }, seconds, blend); for every picture. seconds: 0 while time stands still
+ *   figure.hands[side]                                          where the thing in that hand is, in the arena (a heavy one: hands[1])
+ *   figure.head                                                 where a helmet sits
+ *
+ * It takes the state of the rules and changes nothing. `ready` is false until the model has been loaded.
+ */
+import { Color } from 'three/webgpu';
+import { Figure } from './figure';
+import { loadShape } from './model';
+
+export type { Figure, Scene, Spot } from './figure';
+export const createFighter = (color: string | Color): Figure => new Figure(new Color(color));
+/** Early, so that the model is there when the first round begins */
+export const loadFighters = (): Promise<unknown> => loadShape();

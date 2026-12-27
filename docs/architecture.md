@@ -224,3 +224,21 @@ export interface Part {
 - `#lab`: every figure, weapon, movement and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests. `#lab=<id>&t=<seconds>` opens one and stops it there. Each folder has a `lab.ts` with a list of `LabItem` (`src/labitem.ts`).
 - `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster.
 - `window.morituri` in test builds: `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
+
+## The gladiators (`src/view/fighter/`)
+
+```ts
+const figure = createFighter(color);                // loads public/models/fighter.glb once, `ready` says when it is there
+scene.add(figure.object);                           // stays at 0,0,0: the bones know where in the arena they are
+figure.show(fighter, { x, z, turn, rise }, seconds, blend);   // for every picture. seconds: 0 while time stands still
+figure.hands[side]                                  // where the thing in that hand is, in the arena. Two-handed: hands[1], only once.
+figure.head                                         // where a helmet sits
+```
+
+It reads `Fighter` and changes nothing, and nothing in it knows about effects. Eight figures take less than 1.5 ms, a test measures it.
+
+- **Movements are key poses with times** (`moves/`, one file for each weapon), always written for the right hand and mirrored for the left. `solve.ts` works out arms and spine from them, once, when a movement is needed for the first time.
+- **The rules decide the times.** `marks` say where in a movement the blow begins and ends, `clips.ts` stretches everything around that to `strikeOf(kind)`.
+- **Legs are worked out for every picture** (`legs.ts`): a foot on the sand stays where it is in the arena until it is lifted, in the rhythm of `walked`.
+- Whatever changes blends for 0.05 to 0.14 s from the pose that was there last.
+- `#lab=walk-sword`, `#lab=strike-axe` and so on play the real rules. A new movement belongs in `lab.ts`.
