@@ -41,6 +41,10 @@ Whoever is there is lifted (`heightAt()`), beside the box over 0.4 m as if over 
 
 `closing.ts` draws what `world.edge` means: outside of `openGround()` the sand lies in a dark red night, deeper the farther out, along the line it burns, and inside the sand is lit. All of it comes within 1.2 s and is gone 0.5 s after the last kill. The crowd stands up (`stands.rise()`). Each spear has a dark spot and a red ring that closes from 0.8 s before it lands. It costs up to 260 flat pictures on the sand and 300 in the air, and nothing while the edge is open.
 
+## Colours of people
+
+The lobby also gives out dark colours. `colors.ts` says what they need: `rimOf()` is a thin light rim around the ring at the feet and around the mark of the dead, for everything darker than the sand outside of the edge can bear. `clothOf()` is what cloth, crest and shield are drawn with: the light of the arena is warm and makes bordeaux as red as red, so a dark red gets less red there. Rings, marks and names keep the colour of the person. Measured on pictures of all six arenas, inside and outside of the edge: rings and marks are at least 0.17 (OKLab) away from the ground, red and bordeaux cloth 0.14 to 0.23 from each other.
+
 ## The mark of the dead
 
 `marks.ts`: a ring in four quarters, as large as the ground on which the stone hits, and in the middle the stone. The quarters fill until the next one may be thrown, then the middle is filled too and all of it beats. The dark rim makes it stand out on every sand. Whoever aims at this device has a strong one, bots and those at other devices a weak one (`settings.own`). At one screen everybody sees the same picture, so all people who are dead have a strong one there. On a wall or a column it is drawn on top.

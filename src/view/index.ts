@@ -17,6 +17,7 @@ import { Hatches } from './hatches';
 import { lasting, type LastingView, type Trouble } from './lasting';
 import { skyOf, Sun } from './light';
 import { arrived, modelOf, shape } from './models';
+import { clothOf } from './colors';
 import { marks } from './marks';
 import { Pen } from './pen';
 import { createRenderer, readable } from './renderer';
@@ -76,7 +77,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   nothing.position.y = -0.3;
   scene.add(sun, sun.target, nothing);
 
-  let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [];
+  let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [], cloths: Color[] = [];
   let size = '', last: { who: number; by: number; angle: number } | null = null, overFor = 0, pictures = 0;
   let everybody: readonly Person[] = [], realTime = 0;
   const drawn = { calls: 0, triangles: 0 };
@@ -141,7 +142,8 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       everybody = people;
       colors = world.fighters.map((f) => new Color(people.find((p) => p.id === f.person)?.color ?? '#888888'));
       for (const { figure, twins } of figures) leave(figure, twins);
-      figures = colors.map((c) => { const figure = createFighter(c); scene.add(figure.object); return { figure, twins: new Twins(figure.object, scene) }; });
+      cloths = colors.map(clothOf);
+      figures = cloths.map((c) => { const figure = createFighter(c); scene.add(figure.object); return { figure, twins: new Twins(figure.object, scene) }; });
       last = null;
       overFor = 0;
       eye.back();
@@ -224,11 +226,11 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     const { figure, twins } = figures[i]!;
     figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: won?.wins, other: figures[f.other]?.figure, enemy: enemyOf(world, f), meets: won ? null : meets && meetingOf(arena!, meets, world, i, at) });
     twins.show(arena!, at.x, at.y);
-    if (figure.ready) pen.draw(helmet(i), figure.head, colors[i], figure.crest);
-    const paint = PAINT.copy(colors[i]!).multiplyScalar(1.4);
+    if (figure.ready) pen.draw(helmet(i), figure.head, cloths[i], figure.crest);
+    const paint = PAINT.copy(cloths[i]!).multiplyScalar(1.4);
     const [left, right] = f.holds, heavy = !!left && WEAPONS[left].hands === 2;
-    if (left && !heavy) pen.draw(slotOf(left), figure.hands[0], left.endsWith('Shield') ? paint : colors[i]);
-    if (right) pen.draw(slotOf(right), figure.hands[1], right.endsWith('Shield') ? paint : colors[i]);
+    if (left && !heavy) pen.draw(slotOf(left), figure.hands[0], left.endsWith('Shield') ? paint : cloths[i]);
+    if (right) pen.draw(slotOf(right), figure.hands[1], right.endsWith('Shield') ? paint : cloths[i]);
     effects.fighter(f, x, z, at.angle, rise, pen.copies);
   }
   /** Where the nearest one who still fights is, radians as the figures turn */

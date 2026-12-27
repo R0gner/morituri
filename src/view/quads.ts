@@ -5,7 +5,7 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, type Object3D, type Vector3 } from 'three/webgpu';
 import { dice } from './noise';
 
-export const FIELDS = { disc: 0, ring: 1, splat0: 2, splat1: 3, splat2: 4, streak: 5, glint: 6, puff: 7, aim: 8, foot: 9, solid: 10, scuff: 11, thin: 12, glow: 13, pool: 14 } as const;
+export const FIELDS = { disc: 0, ring: 1, splat0: 2, splat1: 3, splat2: 4, streak: 5, glint: 6, puff: 7, aim: 8, foot: 9, solid: 10, scuff: 11, thin: 12, glow: 13, pool: 14, rim: 15 } as const;
 export type Field = keyof typeof FIELDS;
 const SIDE = 4, SIZE = 128;
 
@@ -36,6 +36,17 @@ function fields(): DataTexture {
       c.lineWidth = 7;
       c.beginPath(); c.arc(0, 0, 44, 0.42, Math.PI * 2 - 0.42); c.stroke();
       c.beginPath(); c.moveTo(61, 0); c.lineTo(44, -13); c.lineTo(49, 0); c.lineTo(44, 13); c.fill();
+    },
+    // A thin line around all of the ring, hollow where the ring is: under it a dark colour would become lighter
+    rim() {
+      c.lineWidth = 12.5;
+      c.beginPath(); c.arc(0, 0, 44, 0.36, Math.PI * 2 - 0.36); c.stroke();
+      c.lineWidth = 6; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(60, 0); c.lineTo(44, -13); c.lineTo(49, 0); c.lineTo(44, 13); c.closePath(); c.fill(); c.stroke();
+      c.globalCompositeOperation = 'destination-out';
+      c.lineWidth = 6;
+      c.beginPath(); c.arc(0, 0, 44, 0.42, Math.PI * 2 - 0.42); c.stroke();
+      c.beginPath(); c.moveTo(60, 0); c.lineTo(44.5, -12); c.lineTo(49.5, 0); c.lineTo(44.5, 12); c.fill();
     },
     splat0: splat(3), splat1: splat(8), splat2: splat(21),
     streak() { c.scale(1, 0.16); soft(0, 58); },

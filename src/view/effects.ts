@@ -3,6 +3,7 @@ import { Color, Vector3, type Object3D } from 'three/webgpu';
 import { numbers, strikeOf, wrapDeltaIn, WEAPONS, type Arena, type Fighter, type Frame, type GameEvent, type WeaponKind, type World } from '../sim';
 import { openParts, type Side } from './arenas/edges';
 import type { Eye } from './camera';
+import { rimOf } from './colors';
 import type { Ground } from './ground';
 import { Quads, type Field } from './quads';
 import { settings } from './settings';
@@ -47,6 +48,8 @@ export class Effects {
   private arena!: Arena;
   private sand!: Ground;
   private colors: Color[] = [];
+  /** Only for the dark ones, see colors.ts */
+  private rims: (Color | null)[] = [];
   private share = 1;
 
   constructor(scene: Object3D, private readonly eye: Eye) { scene.add(this.ground.mesh, this.air.mesh, this.above.mesh); }
@@ -55,6 +58,7 @@ export class Effects {
     this.arena = world.arena;
     this.sand = ground;
     this.colors = colors;
+    this.rims = colors.map(rimOf);
     this.bits = [];
     this.open = openParts(this.arena);
     this.flashes = [];
@@ -99,9 +103,10 @@ export class Effects {
   fighter(f: Fighter, x: number, z: number, angle: number, height: number, copies: readonly (readonly [number, number])[]): void {
     const still = 1 - Math.min(1, this.eye.close * 3);
     if (f.state === 'dead' || height < -0.5 || !still) return;
-    const color = this.colors[f.id]!, lies = f.state === 'down' || f.state === 'pinned', on = Math.max(0, height);
+    const color = this.colors[f.id]!, rim = this.rims[f.id], lies = f.state === 'down' || f.state === 'pinned', on = Math.max(0, height);
     for (const [dx, dz] of copies) {
       this.ground.flat('disc', x + dx, on + 0.02, z + dz, 1.9, 1.9, 0, color, (lies ? 0.2 : 0.5) * still);
+      if (rim) this.ground.flat('rim', x + dx, on + 0.022, z + dz, 1.62, 1.62, angle, rim, (lies ? 0.35 : 0.9) * still);
       this.ground.flat('ring', x + dx, on + 0.025, z + dz, 1.62, 1.62, angle, color, (lies ? 0.35 : 0.95) * still);
       if (f.state === 'strike' && f.phase !== 'recover') this.reach(f, x + dx, on + 0.035, z + dz, angle);
     }
