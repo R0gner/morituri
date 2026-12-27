@@ -22,6 +22,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   // Tests switch the drawing off: the machines at GitHub have no graphics chip
   const view = wanted.get('draw') === 'off' ? null : await (await import('./view')).createView(stage, wanted.get('renderer'));
   if (view) parts.push(view);
+  parts.push((await import('./sound')).createSound());
   const flow = new Flow({
     place: signs, lobby, devices: new Devices(lobby), parts, held, spot: (view as Partial<Pick<FlowOptions, 'spot'>> | null)?.spot ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
