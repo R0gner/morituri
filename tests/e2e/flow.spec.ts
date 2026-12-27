@@ -96,7 +96,7 @@ test('signs: what the hands do, one after the other, names on a button, and a ne
   // A sword at the feet: the same button picks it up. Then a shield in the other hand.
   await page.evaluate(() => {
     const { game } = window.morituri, world = game.world!, me = world.fighters.find((f) => f.person === 'p1')!;
-    world.things.push({ id: 900, kind: 'sword', mode: 'ground', x: me.x, y: me.y, vx: 0, vy: 0, height: 0, angle: 0, spin: 0, owner: -1, crossed: 0, falls: 0, passed: [] });
+    world.things.push({ id: 900, kind: 'sword', mode: 'ground', x: me.x, y: me.y, vx: 0, vy: 0, height: 0, angle: 0, spin: 0, owner: -1, crossed: 0, falls: 0, into: -1, passed: [] });
     game.step(1);
   });
   await expect(signs.first()).toHaveText('aufheben');

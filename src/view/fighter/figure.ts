@@ -29,6 +29,7 @@ export interface Scene {
   enemy?: number | null;
   /** Whom their strike has met: the weapon goes there */
   meets?: Meets | null;
+  thrown?: boolean;                                 // something thrown is in them
   other?: Figure;                                   // of the one below or above, `f.other`: they fit together then
 }
 
@@ -119,10 +120,12 @@ function palmsOf({ holds }: Fighter, { way }: Wins): [number, number] {
   return side ? [other, 0] : [0, other];
 }
 /** How long the last pose goes over into what comes now */
-function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean, wins: boolean): number {
+function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean, wins: boolean, thrown: boolean): number {
   if (over || (f.state === 'free' && wins)) return 0.25;
   if (killed || (last === 'pin' && f.state !== 'pin')) return 0.3;
   if (f.state === 'roll') return 0.16;
+  // Slowly enough to see how it turns the body
+  if (f.state === 'dead' && thrown) return 0.24;
   // Out of the middle of a blow it is a long way back
   if (f.state === 'stagger' && last === 'strike') return 0.12;
   if (HURT.has(f.state)) return 0.07;
@@ -201,7 +204,7 @@ export class Figure {
   /** seconds: since the last picture, 0 while time stands still. blend: how far this picture is between the last two steps. */
   show(f: Fighter, spot: Spot, seconds: number, blend = 1, scene: Scene = {}): void {
     const { at } = this, before = at.turn;
-    this.whole.notice(f, spot.turn, seconds, scene.other?.whole);
+    this.whole.notice(f, spot.turn, seconds, scene.other?.whole, scene.thrown);
     at.x = spot.x;
     at.z = spot.z;
     at.rise = spot.rise;
@@ -218,7 +221,7 @@ export class Figure {
     const held = `${f.holds[0]} ${f.holds[1]}`, state = `${f.state} ${f.hand} ${f.state === 'strike' ? f.combo : ''} ${this.whole.last} ${scene.wins?.way ?? ''}`, last = this.state.split(' ')[0] ?? '';
     this.wins = scene.wins ?? null;
     if (!this.shown) { this.stance = this.wantedStance(f); this.legs.reset(spot, this.stance); }
-    if (this.shown && (state !== this.state || f.time < this.time - 0.001)) this.changes(f, last, before);
+    if (this.shown && (state !== this.state || f.time < this.time - 0.001)) this.changes(f, last, before, !!scene.thrown);
     if (this.shown && state === this.state && held !== this.held && f.state !== 'throw') this.begin(0.14);
     this.state = state;
     this.held = held;
@@ -276,13 +279,15 @@ export class Figure {
       pose[i + 1]! += Math.max(0, this.lift[side] - Math.max(0, va.y - 0.015));
     }
   }
+  /** A bone in the arena, for whatever sticks in it */
+  joint(i: number): Readonly<Matrix4> { return this.bones.bones[i]!.matrixWorld; }
   /** Where the chest is, in the arena */
   get chest(): Readonly<Vector3> { return this.places[CHEST]!; }
   /** A block that holds is felt as well. x, z: the way of the blow in the arena. */
   jar(f: Fighter, x: number, z: number): void { this.reel.jar(x, z, this.at.turn, f.hand); }
   /** Another state, or the same one again */
-  private changes(f: Fighter, last: string, turn: number): void {
-    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins));
+  private changes(f: Fighter, last: string, turn: number, thrown: boolean): void {
+    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
     if (f.state !== 'strike' || last !== 'strike' || f.time < 0.03) { this.met = this.aim = null; this.aims = this.ahead = 0; }
     if (f.state === 'stagger') this.reel.begin(f, turn);
   }

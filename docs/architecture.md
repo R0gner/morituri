@@ -47,7 +47,7 @@ A test checks the column on the right.
 
 ## Time
 
-The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps: places, but also speed, stride and time (`midway`). Whatever is taken from a step as it is comes in jumps at 75, 144 or 165 pictures per second, and a head then goes back and forth; `tests/unit/view/steady.test.ts` looks for it. The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor.
+The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps: places, but also speed, stride and time (`midway`). Whatever is taken from a step as it is comes in jumps at 75, 144 or 165 pictures per second, and a head then goes back and forth; `tests/unit/view/steady.test.ts` looks for it. The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor. Once every person of a round is dead and only bots are left, a tick does two steps (`HURRY`), at one screen and online, and the bots get `reckless`.
 
 Everything random comes from `world.rng` (seeded). The same seed and the same inputs give the same round, bit by bit. A test plays the same round twice and compares.
 
@@ -133,6 +133,7 @@ export interface Thing {
   owner: number;                                    // who threw it, -1 nobody
   crossed: number;                                  // edges since the throw
   falls: number;                                    // seconds until it lies on the ground, harmless by then. 0: it flies
+  into: number;                                     // who has died of this throw: it is in them until somebody picks it up. -1: nobody
   passed: number[];                                 // who rolled below it: it does not steer to them until the next edge
 }
 
@@ -206,7 +207,7 @@ leave(world: World, person: string): void                    // dies in the next
 remember(world: World): Before                               // where everything is, before a step, for blending
 midway(arena, before, now: Fighter, blend): Fighter          // somebody between two steps, as the picture needs them
 createBrain(grade: Grade, seed: number): Brain
-botInput(world: World, who: number, brain: Brain): Input     // may change the brain, never the world
+botInput(world, who: number, brain: Brain, reckless?): Input // may change the brain, never the world. reckless: only bots are left
 createMatch(options: MatchOptions): Match                    // rounds, who has how many, which arena next
 startRound(match: Match): World
 endRound(match: Match, world: World): void                   // then match.winner is there, or startRound() again
@@ -234,6 +235,8 @@ export interface Frame {
 ```
 
 **A hit is seen when the weapon is there.** The rules find out whom a strike meets in the first step of its active time, for the whole angle. The drawn weapon still has its way before it. So `landing.ts` holds back everything that belongs to the hit (blood, sound, shake, what falls out of the hands, the fall itself) for two steps, in the last kill for 0.06 s, which is half a second in slow motion: then the camera is down there. Until then `world` in the frame shows whoever is hit as they were. Meanwhile `src/view/fighter/aim.ts` brings the weapon to them, with a lunge, a turn and a lean. That would be a jump within two steps, so it begins in the windup: whom the blow will meet if both go on as they do is known up to 0.3 s before, and whoever strikes steps towards them. The rules know nothing of it, and nobody else may delay anything on their own, or picture and sound drift apart.
+
+**What is thrown and kills stays in the body.** The rules say in whom (`Thing.into`) and where the thing can be picked up, everything else is a matter of the picture (`src/view/things/stuck.ts`): it goes in where the real body is nearest to its way, hangs on that bone while the body falls, and tips to a slant above whoever lies there, with its handle towards the place of the rules. What does not kill reaches the skin and jumps off it (`bounced()` in `pose.ts`). `npm run moves -- --thrown` throws every weapon from eight sides, as the last kill and in the middle of a round, and lists how deep it is, how far it comes out behind, how long it is seen from above and how far it is from the place of the rules. `stuck.test.ts` holds that.
 
 Picture, sound, music and signs have the same form. Each folder exports it from its `index.ts`, `game.ts` puts them into one list:
 

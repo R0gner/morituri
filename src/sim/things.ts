@@ -10,7 +10,7 @@ import { WEAPONS, type Effect } from './weapons';
 
 /** In the air, at the height of the chest, still without speed */
 export function newThing(world: World, kind: WeaponKind, { x, y }: { x: number; y: number }, angle: number): Thing {
-  const t: Thing = { id: world.nextThing++, kind, mode: 'air', x, y, vx: 0, vy: 0, height: FLIGHT.height, angle, spin: 0, owner: -1, crossed: 0, falls: 0, passed: [] };
+  const t: Thing = { id: world.nextThing++, kind, mode: 'air', x, y, vx: 0, vy: 0, height: FLIGHT.height, angle, spin: 0, owner: -1, crossed: 0, falls: 0, into: -1, passed: [] };
   world.things.push(t);
   return t;
 }
@@ -119,7 +119,14 @@ function arrive(world: World, t: Thing, f: Fighter, after: After): void {
   }
   const effect = effectNow(world, t, f);
   comeDown(t, t.vx * FALL.body, t.vy * FALL.body);
-  after.push(() => hurt(world, f, { by, kind, effect, angle, thrown: true }));
+  after.push(() => {
+    const lived = f.state !== 'dead';
+    hurt(world, f, { by, kind, effect, angle, thrown: true });
+    if (!lived || f.state !== 'dead') return;
+    // It stays in them, so it does not turn any more
+    t.into = f.id;
+    t.spin = 0;
+  });
 }
 /** What turns kills with the half in which the blade is */
 function effectNow(world: World, t: Thing, f: Fighter): Effect {

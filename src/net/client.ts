@@ -140,7 +140,7 @@ export class Client implements Source {
     if (!sure.world || !guess.world) return null;
     // The next round begins when the server says so
     const stage = guess.round === sure.round && guess.world ? guess : sure, world = stage.world!, early = stage !== sure && world.phase === 'over' && sure.world.phase !== 'over';
-    const slow = early ? 1 : slowOf(stage), blend = early ? 1 : Math.min(1, stage.rest + (this.now - Math.floor(this.now)) * slow);
+    const slow = early ? 1 : slowOf(stage), blend = early ? 1 : Math.min(1, stage.rest + (this.now - Math.floor(this.now)) * Math.min(1, slow));
     if (stage === sure) return { stage, world, before: remember(world), blend: 1, slow };
     const out: World = { ...world, ...(early ? { phase: sure.world.phase, winner: -1 } : {}), fighters: world.fighters.map((f, i) => {
       // Nobody is seen dying who then lives: they stand as they are until the server has said it
@@ -196,7 +196,7 @@ export class Client implements Source {
   }
   private one(): void {
     const at = this.guess.tick + 1, inputs = this.own.get(at);
-    tick(this.guess, inputs ? { inputs } : {}, (e) => { if (!isFinal(e)) this.tell(e, at); }, (world) => { this.before = remember(world); });
+    tick(this.guess, inputs ? { inputs } : {}, (e) => { if (!isFinal(e)) this.tell(e, at); }, (world, first) => { if (first) this.before = remember(world); });
     this.guessed.set(at, { inputs: { ...this.guess.inputs } });
     this.counts.ticks++;
   }

@@ -2,14 +2,15 @@
 import { ARENAS, arenaOf, botInput, createBrain, createRng, createWorld, stepWorld, WEAPONS, WEAPON_KINDS, type Brain, type Fighter, type Grade, type WeaponKind, type World } from '../src/sim';
 
 import { beginnerInput, createBeginner } from './beginner';
+import { feelJobs, feelRows, playFeel, type FeelJob, type FeelResult } from './feel';
 
-export interface Options { beginner: boolean; rounds: number; people: number[]; grades: Grade[]; threads: number; seed: number; arenas: string[]; duels: boolean; only: boolean }
+export interface Options { feel: boolean; beginner: boolean; rounds: number; people: number[]; grades: Grade[]; threads: number; seed: number; arenas: string[]; duels: boolean; only: boolean }
 const GRADES: readonly Grade[] = ['easy', 'middle', 'hard'];
 
 export function optionsOf(args: readonly string[]): Options {
   const read = (name: string, other: string): string => { const i = args.indexOf(`--${name}`); return i < 0 ? other : args[i + 1]!; };
   return {
-    beginner: args.includes('--beginner'), rounds: Number(read('rounds', '2000')), people: read('people', '2,4,8').split(',').map(Number), grades: read('grades', GRADES.join(',')).split(',') as Grade[],
+    feel: args.includes('--feel'), beginner: args.includes('--beginner'), rounds: Number(read('rounds', '2000')), people: read('people', '2,4,8').split(',').map(Number), grades: read('grades', GRADES.join(',')).split(',') as Grade[],
     threads: Number(read('threads', '4')), seed: Number(read('seed', '1')), arenas: read('arenas', ARENAS.map((a) => a.id).join(',')).split(','), duels: !args.includes('--no-duels'), only: args.includes('--only-duels'),
   };
 }
@@ -31,7 +32,8 @@ const PIECE = 20;
 /** A stone from the stands has decided a round if the last one to die still suffered from it, or had only been free for so many seconds */
 const DECIDES = 0.5;
 const SUFFERS: readonly string[] = ['stagger', 'down', 'missed', 'getup', 'pinned'];
-export function jobsOf({ beginner, rounds, people, grades, seed, arenas, duels, only }: Options): Job[] {
+export function jobsOf({ feel, beginner, rounds, people, grades, seed, arenas, duels, only }: Options): Job[] | FeelJob[] {
+  if (feel) return feelJobs(rounds, grades, seed);
   const jobs: Job[] = [], add = (count: number, more: Pick<Job, 'people' | 'grades' | 'sets'>): void => {
     for (let from = 0; from < count; from += PIECE) jobs.push({ id: jobs.length, from, count: Math.min(PIECE, count - from), seed, arenas, ...more });
   };
@@ -53,7 +55,8 @@ export function jobsOf({ beginner, rounds, people, grades, seed, arenas, duels, 
 
 const add = (count: Count, what: string, much = 1): void => { count[what] = (count[what] ?? 0) + much; };
 
-export function playJob(job: Job): Result {
+export function playJob(job: Job | FeelJob): Result | FeelResult {
+  if ('scene' in job) return playFeel(job);
   const { id, people, grades, sets } = job, result: Result = {
     id, people, name: grades.join(' : '), seconds: [], waits: [], lives: [], arena: job.arenas[0]!, nobody: 0, kills: {}, events: {}, picked: {}, held: {}, victims: {}, heldWon: {}, expected: {}, won: {}, played: {}, sets,
   };
@@ -78,7 +81,7 @@ function playRound({ people, grades, sets, arenas, seed, beginner }: Job, i: num
     for (const e of world.events) {
       if (e.type === 'hit' && e.kind === 'stone' && world.fighters[e.by]?.state === 'dead') { stoned[e.who] = world.step; add(out.events, 'stones from the stands that hit'); }
       if (e.type !== 'death') continue;
-      if (e.by >= 0) add(out.victims, were[e.who]!);
+      if (e.by >= 0) { add(out.victims, were[e.who]!); if (were[e.who] === 'on the ground') add(out.events, `killed on the ground ${were[e.by] === 'sitting on somebody' ? 'by whoever sits on them' : 'by a strike'}`); }
       if (first < 0) first = world.step;
       last = e.who;
       if (beginner && !e.who) lived = world.step;
@@ -162,7 +165,9 @@ function evening({ grades, arenas }: Options, results: Result[]): string {
   return `Somebody on their first evening against ${results[0]!.people - 1} bots\n\n${table(['bots', 'arena', 'rounds', 'they win', 'median s', '90 %', 'they live s', 'edge closes'], rows)}`;
 }
 
-export function report(options: Options, results: Result[]): string {
+export function report(options: Options, all: (Result | FeelResult)[]): string {
+  if (options.feel) { const { head, rows } = feelRows(all as FeelResult[]); return table(head, rows); }
+  const results = all as Result[];
   const { people, grades, only, beginner } = options;
   if (beginner) return evening(options, results);
   if (only) return duels(results);
@@ -178,9 +183,9 @@ export function report(options: Options, results: Result[]): string {
   out.push('Who is killed, share', table(['', ...people.map((p) => `${p} people`)], Object.keys(merge(victims)).sort().map((n) => [n, ...victims.map((v) => percent((v[n] ?? 0) / sum(v)))])));
   const rounds = groups.map((g) => g.reduce((n, r) => n + r.seconds.length, 0)), happened = groups.map((g) => merge(g.map((r) => r.events)));
   out.push('How often in a round', table(['', ...people.map((p) => `${p} people`)], Object.keys(merge(happened)).sort().map((n) => [n, ...happened.map((h, i) => ((h[n] ?? 0) / rounds[i]!).toFixed(2))])));
-  const kills = merge(killed), picked = merge(free.map((r) => r.picked)), won = merge(free.map((r) => r.heldWon)), expected = merge(free.map((r) => r.expected)), all = sum(kills);
+  const kills = merge(killed), picked = merge(free.map((r) => r.picked)), won = merge(free.map((r) => r.heldWon)), expected = merge(free.map((r) => r.expected)), every = sum(kills);
   out.push('Weapons. Wins: how much more often than by chance whoever has held it wins', table(['', 'struck kills', 'thrown kills', 'picked up', 'wins'], WEAPON_KINDS.map((k) =>
-    [k, percent((kills[k] ?? 0) / all), percent((kills[`thrown ${k}`] ?? 0) / all), `${picked[k] ?? 0}`, expected[k] ? ((won[k] ?? 0) / expected[k]!).toFixed(2) : '-'])));
+    [k, percent((kills[k] ?? 0) / every), percent((kills[`thrown ${k}`] ?? 0) / every), `${picked[k] ?? 0}`, expected[k] ? ((won[k] ?? 0) / expected[k]!).toFixed(2) : '-'])));
   const pairs = results.filter((r) => r.name.includes(':')), sets = results.filter((r) => r.sets);
   if (pairs.length) out.push('Duels between grades', table(['', 'won by the better'], [...new Set(pairs.map((r) => r.name))].map((n) => {
     const w = merge(pairs.filter((r) => r.name === n).map((r) => r.won)), better = n.split(' : ')[1]!;

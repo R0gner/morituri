@@ -53,5 +53,19 @@ export function falling(kind: WeaponKind, id: number, height: number, left: numb
   return out;
 }
 
+/**
+ * Off a body that gives way. In the rules it is stopped a little in front of the body and goes on slowly: here it is at the skin at once,
+ * jumps back and up from there, and comes down where they say. way: where it flew to, done: 0 at the hit, 1 it lies.
+ */
+export function bounced(kind: WeaponKind, angle: number, way: number, done: number, out: Pose): void {
+  const { tip, pommel, pivot } = SHAPES[kind], c = Math.cos(angle - way), reach = isShield(kind) || kind === 'stone' ? tip : Math.max((tip - pivot) * c, (pommel - pivot) * c), gap = Math.max(0, (kind === 'stone' ? 0.48 : TO_SKIN) - reach);
+  const far = gap * (1 - done) - 0.2 * Math.sin(done * Math.PI);
+  out.x += Math.cos(way) * far;
+  out.z += Math.sin(way) * far;
+  out.y += 0.3 * Math.sin(Math.max(0, (done - 0.08) / 0.92) * Math.PI);
+}
+/** From where the rules stop it to the skin. A stone is small and meets the middle of the chest. */
+const TO_SKIN = 0.36;
+
 /** What has just stuck trembles: a small angle, soon over */
 export const tremble = (seconds: number): number => seconds < 0 || seconds > 0.9 ? 0 : 0.13 * Math.exp(-seconds / 0.16) * Math.sin(seconds * Math.PI * 2 * 13);

@@ -2,14 +2,16 @@
  * Weapons on the ground, in the air, stuck in walls, and what comes down from the stands. The view calls show() for every picture,
  * between begin() and end() of its pen and its flat pictures. Nothing here changes the rules, it only remembers when it saw what.
  */
-import { Color, Matrix4, type Object3D } from 'three/webgpu';
+import { Color, Matrix4, Vector3, type Object3D } from 'three/webgpu';
 import { numbers, WEAPONS, type Arena, type Frame, type Person, type Stone, type Thing, type World } from '../../sim';
 import type { Pen } from '../pen';
 import type { Quads } from '../quads';
+import { CHEST } from '../fighter/bones';
 import { blended } from '../space';
 import { AHEAD, isShield, SHAPES, slotOf } from './kinds';
-import { falling, lot, lying, matrixOf, tremble, type Pose } from './pose';
+import { bounced, falling, lot, lying, matrixOf, tremble, type Pose } from './pose';
 import { Rims } from './rim';
+import { GOES, GOES_IN, goesInto, stuckAt, type Body, type Stuck } from './stuck';
 import { Trail } from './trail';
 
 export { heldModel } from './held';
@@ -39,6 +41,9 @@ interface Memory {
   trail: Trail;
   angle: number;                                    // in the last picture, not brought back into one turn
   crossed: number;                                  // edges since the throw
+  drawn: Matrix4 | null;                            // how it flew in the last picture
+  stuck: Stuck | null;                              // in a body
+  hit: number;                                      // where it flew when it bounced off somebody, radians. NaN: it has not
 }
 
 export class Things {
@@ -61,20 +66,24 @@ export class Things {
     this.colors = world.fighters.map((f) => new Color(people.find((p) => p.id === f.person)?.color ?? '#888888'));
   }
 
-  show({ world, before, blend, events }: Frame, tools: Tools): void {
+  /** bodies: of whom something can stick in, as they are in this picture */
+  show({ world, before, blend, events }: Frame, tools: Tools, bodies: readonly (Body | undefined)[] = []): void {
     const now = (world.step - 1 + blend) * numbers.STEP, { arena } = world, passed = Math.max(0, now - this.last);
     this.last = now;
     this.pictures++;
     this.landed.length = 0;
     for (const e of events) if (e.type === 'stoneLands' && e.kind === 'spear') this.landed.push(e);
     this.rims.begin();
+    this.bounces(world, events);
     for (const t of world.things) {
       const was = before.things.get(t.id), at = blended(arena, was, t, blend), height = was ? was.height + (t.height - was.height) * blend : t.height;
       const m = this.memoryOf(t, now);
       m.seen = this.pictures;
       if (t.owner >= 0) m.color.copy(this.colors[t.owner] ?? NOBODY);
       m.owned = t.owner >= 0 && t.mode === 'air' ? 1 : Math.max(0, m.owned - passed / 0.6);
-      this.thing(t, m, at, height, now, blend, arena, tools);
+      const body = GOES[t.kind] && bodies[t.into];
+      if (body) this.inBody(t, m, at, height, now, world, body, tools);
+      else this.thing(t, m, at, height, now, blend, arena, tools);
     }
     for (const s of world.stones) this.coming(s, blend, arena, tools);
     // Whatever is gone still fades away
@@ -87,11 +96,20 @@ export class Things {
 
   dispose(): void { this.rims.dispose(); }
 
+  /** What only knocks down bounces off the body */
+  private bounces(world: World, events: Frame['events']): void {
+    for (const e of events) {
+      if (e.type !== 'hit' || !e.thrown || e.kills) continue;
+      const t = world.things.find((o) => o.falls > numbers.FALL.time - 0.1 && o.kind === e.kind && o.owner === e.by), m = t && this.memories.get(t.id);
+      if (m) m.hit = e.angle;
+    }
+  }
+
   private memoryOf(t: Thing, now: number): Memory {
     let m = this.memories.get(t.id);
     if (!m) {
       const { landed } = this, upright = t.mode === 'ground' && t.kind === 'spear' && landed.some((e) => Math.hypot(e.x - t.x, e.y - t.y) < 0.6);
-      m = { kind: t.kind, seen: 0, mode: t.mode, since: upright ? now : now - 10, spin: 0, upright, owned: 0, color: NOBODY.clone(), trail: new Trail(), angle: t.angle, crossed: 0 };
+      m = { kind: t.kind, seen: 0, mode: t.mode, since: upright ? now : now - 10, spin: 0, upright, owned: 0, color: NOBODY.clone(), trail: new Trail(), angle: t.angle, crossed: 0, drawn: null, stuck: null, hit: NaN };
       this.memories.set(t.id, m);
     }
     if (m.mode !== t.mode) { m.mode = t.mode; m.since = now; }
@@ -115,18 +133,40 @@ export class Things {
         break;
       case 'ground': this.onGround(t, m, since, p); break;
     }
-    const { x, z } = p;
+    matrixOf(kind, p, this.matrix);
+    if (t.mode === 'air' && !t.falls) (m.drawn ??= new Matrix4()).copy(this.matrix);
     pen.at(arena, at.x, at.y);
-    pen.draw(slotOf(kind), matrixOf(kind, p, this.matrix), this.color.copy(NOBODY).lerp(m.color, m.owned));
-    if (t.mode === 'air') return;
+    this.solid(t, m, now, t.mode === 'air' ? -1 : since, { pen, air });
+  }
+  /** In whoever has died of it */
+  private inBody(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, { arena, fighters }: World, body: Body, { pen, air }: Tools): void {
+    const { width, height: high } = arena, x = at.x - width / 2, z = at.y - high / 2, dead = fighters[t.into]!.state === 'dead';
+    if (!m.stuck) {
+      // Whoever comes in late has not seen it fly: it came from where it lies now
+      const flew = m.drawn && t.mode === 'air', chest = middle.setFromMatrixPosition(body.joint(CHEST)), way = flew ? Math.atan2(t.vy, t.vx) : Math.atan2(chest.z - z, chest.x - x);
+      if (flew) nearer(m.drawn!, chest, width, high);
+      m.stuck = goesInto(t.kind, t.id, { x, y: flew ? height : chest.y, z, way, angle: flew ? t.angle : way }, flew ? m.drawn : null, body, flew ? now : now - 9, dead ? GOES_IN.there : GOES_IN.last);
+      if (dead) m.stuck.died = flew ? now : now - 9;
+    }
+    if (dead && m.stuck.died < 0) m.stuck.died = now;
+    stuckAt(t.kind, t.id, m.stuck, body, x, z, now, this.matrix);
+    middle.setFromMatrixPosition(this.matrix);
+    pen.at(arena, middle.x + width / 2, middle.z + high / 2);
+    this.solid(t, m, now, t.mode === 'ground' ? now - m.since : -1, { pen, air });
+  }
+  /** Draws it where this.matrix says. free: for so many seconds it is there to be taken, below 0: it is not. */
+  private solid(t: Thing, m: Memory, now: number, free: number, { pen, air }: Pick<Tools, 'pen' | 'air'>): void {
+    const { kind } = t;
+    pen.draw(slotOf(kind), this.matrix, this.color.copy(NOBODY).lerp(m.color, m.owned));
+    if (free < 0) return;
     // Free to take: once it lies still it has a rim that breathes, everyone at another time
-    if (since > 0.25) this.rims.draw(kind, this.matrix, this.color.copy(RIM).multiplyScalar((0.75 + 0.25 * Math.sin(now * 2.1 + t.id * 1.7)) * (kind === 'stone' ? 0.45 : 1)), pen.copies);
-    if (kind !== 'stone') this.glint(t, now, x, p.y, z, air, pen);
+    if (free > 0.25) this.rims.draw(kind, this.matrix, this.color.copy(RIM).multiplyScalar((0.75 + 0.25 * Math.sin(now * 2.1 + t.id * 1.7)) * (kind === 'stone' ? 0.45 : 1)), pen.copies);
+    if (kind !== 'stone') this.glint(t, now, air, pen);
   }
 
   private inAir(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, blend: number, arena: Arena): void {
     const { kind } = t, p = this.pose;
-    if (t.falls) { falling(kind, t.id, height, Math.min(1, (t.falls + (1 - blend) * numbers.STEP) / numbers.FALL.time), p); return; }
+    if (t.falls) { falling(kind, t.id, height, Math.min(1, (t.falls + (1 - blend) * numbers.STEP) / numbers.FALL.time), p); if (!Number.isNaN(m.hit)) bounced(kind, at.angle, m.hit, 1 - t.falls / numbers.FALL.time, p); return; }
     p.y = height;
     p.pitch = kind === 'stone' ? now * 9 : 0;
     p.roll = kind === 'stone' ? now * 5 : 0;
@@ -150,13 +190,13 @@ export class Things {
   }
 
   /** Now and then the light runs over the blade, or over the boss of a shield */
-  private glint(t: Thing, now: number, x: number, y: number, z: number, air: Quads, pen: Pen): void {
+  private glint(t: Thing, now: number, air: Quads, pen: Pen): void {
     const beat = (now + lot(t.id, 5) * EVERY) % EVERY;
     if (beat > SHINE) return;
     const way = beat / SHINE, { blade, tip } = SHAPES[t.kind], e = this.matrix.elements, strong = Math.sin(way * Math.PI);
-    const far = isShield(t.kind) ? 0 : blade + (tip - blade) * (0.15 + 0.7 * way) - middleOf(t);
-    // Along the second column of the matrix: the way to the point
-    const gx = x + e[4]! * far, gy = y + e[5]! * far + 0.16, gz = z + e[6]! * far;
+    const far = isShield(t.kind) ? 0 : blade + (tip - blade) * (0.15 + 0.7 * way);
+    // From the grip along the second column of the matrix: the way to the point
+    const gx = e[12]! + e[4]! * far, gy = e[13]! + e[5]! * far + 0.16, gz = e[14]! + e[6]! * far;
     for (const [dx, dz] of pen.copies) air.facing('glint', gx + dx, gy, gz + dz, 0.55 * strong, 0.55 * strong, 0.5 + way * 0.5, GLINT, 0.9 * strong);
   }
 
@@ -198,5 +238,9 @@ export class Things {
   }
 }
 
-/** Metres from the grip to the place that p.x and p.z mean */
-const middleOf = ({ mode, kind }: Thing): number => mode === 'stuck' ? SHAPES[kind].pivot : (SHAPES[kind].tip + SHAPES[kind].pommel) / 2;
+const middle = new Vector3();
+/** Through an edge of the arena it is not far: brings it to the side where the body is */
+function nearer({ elements: e }: Matrix4, { x, z }: Vector3, width: number, height: number): void {
+  e[12]! += Math.round((x - e[12]!) / width) * width;
+  e[14]! += Math.round((z - e[14]!) / height) * height;
+}

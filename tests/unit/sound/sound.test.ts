@@ -63,6 +63,7 @@ function sampleWorld(): World {
     owner: 0,
     crossed: 0,
     falls: 0,
+    into: -1,
     passed: [],
   });
   return world;

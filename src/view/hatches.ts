@@ -105,14 +105,14 @@ export class Hatches {
     return high;
   }
 
-  /** Whatever lies on a box that is up is drawn here, the things only know the sand. They get the others. */
+  /** Whatever lies on a box that is up is drawn here, the things only know the sand. They get the others, and what is in a body, which goes up with it. */
   others(frame: Frame): Frame {
     if (!this.all.some((h) => this.busy(h))) return frame;
     return { ...frame, world: { ...frame.world, things: frame.world.things.filter((t) => !this.under(t)) } };
   }
   private busy = ({ stage, time }: Hatch): boolean => stage.up > 0 || (time >= 0 && time < TIMES.down);
   private under(t: Thing): Hatch | undefined {
-    if (t.mode !== 'ground' || t.falls) return undefined;
+    if (t.mode !== 'ground' || t.falls || t.into >= 0) return undefined;
     return this.all.find((h) => this.busy(h) && Math.abs(t.x - h.x) < HALF.x + 0.15 && Math.abs(t.y - h.y) < HALF.y + 0.15);
   }
 
