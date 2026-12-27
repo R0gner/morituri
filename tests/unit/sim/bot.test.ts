@@ -39,7 +39,7 @@ test('a round of eight takes little time', SLOW, () => {
   expect(Math.min(...ratios)).toBeLessThan(8);
 });
 
-const DELAYS: [Grade, number][] = [['easy', 0.45], ['middle', 0.28], ['hard', 0.18]];
+const DELAYS: [Grade, number][] = [['easy', 0.45], ['middle', 0.35], ['hard', 0.18]];
 test.each(DELAYS)('%s bots see a strike only after %f s', (grade, delay) => {
   const inputAt = (time: number, state: 'strike' | 'free', seed: number) => {
     const world = fight([{ x: 5, right: 'roundShield' }, { x: 6.8, angle: Math.PI, both: 'greatsword' }]);

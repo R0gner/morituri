@@ -37,7 +37,7 @@ export function jobsOf({ beginner, rounds, people, grades, seed, arenas, duels, 
   };
   if (beginner) {
     for (const g of grades) for (const arena of arenas) for (let from = 0, most = Math.ceil(rounds / grades.length / arenas.length); from < most; from += PIECE) {
-      jobs.push({ id: jobs.length, from, count: Math.min(PIECE, most - from), seed, arenas: [arena], people: 4, grades: [g], sets: null, beginner });
+      jobs.push({ id: jobs.length, from, count: Math.min(PIECE, most - from), seed, arenas: [arena], people: people.length === 1 ? people[0]! : 4, grades: [g], sets: null, beginner });
     }
     return jobs;
   }
@@ -88,6 +88,7 @@ function playRound({ people, grades, sets, arenas, seed, beginner }: Job, i: num
   }
   const { winner } = world;
   if (beginner && winner === 0) add(out.events, 'beginner wins');
+  if (beginner && closed) add(out.events, 'closes');
   if (beginner) out.lives.push((lived || world.step) / 60 - 2.5);
   out.seconds.push((world.step * 1) / 60 - 2.5);
   out.waits.push((world.step - first) / 60);
@@ -150,14 +151,14 @@ function table(head: string[], rows: string[][]): string {
   return [line(head), `|${wide.map((w) => '-'.repeat(w + 2)).join('|')}|`, ...rows.map(line)].join('\n');
 }
 
-/** Three bots of a grade and somebody on their first evening, who wins one round in four if they are as good as the bots */
+/** Three bots of a grade, or as many as --people says, and somebody on their first evening */
 function evening({ grades, arenas }: Options, results: Result[]): string {
   const rows = grades.flatMap((g) => [...arenas, 'all'].map((a) => {
     const these = results.filter((r) => r.name === g && (a === 'all' || r.arena === a)), s = these.flatMap((r) => r.seconds).sort((x, y) => x - y), lives = these.flatMap((r) => r.lives).sort((x, y) => x - y);
     const middle = (list: number[]): string => list[Math.floor(list.length / 2)]!.toFixed(0);
-    return [g, a, `${s.length}`, percent((merge(these.map((r) => r.events))['beginner wins'] ?? 0) / s.length), middle(s), s[Math.floor(s.length * 0.9)]!.toFixed(0), middle(lives)];
+    return [g, a, `${s.length}`, percent((merge(these.map((r) => r.events))['beginner wins'] ?? 0) / s.length), middle(s), s[Math.floor(s.length * 0.9)]!.toFixed(0), middle(lives), percent((merge(these.map((r) => r.events))['closes'] ?? 0) / s.length)];
   }));
-  return `Somebody on their first evening against three bots\n\n${table(['bots', 'arena', 'rounds', 'they win', 'median s', '90 %', 'they live s'], rows)}`;
+  return `Somebody on their first evening against ${results[0]!.people - 1} bots\n\n${table(['bots', 'arena', 'rounds', 'they win', 'median s', '90 %', 'they live s', 'edge closes'], rows)}`;
 }
 
 export function report(options: Options, results: Result[]): string {

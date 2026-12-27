@@ -30,4 +30,19 @@ test('a beginner wins about one in three rounds against three easy bots, and doe
   expect(hunted).toBeLessThan(0.05);                // never all of them after the same one
 });
 
-test('against middle bots a beginner seldom wins', { timeout: 120_000 }, () => { expect(evening('middle').wins).toBeLessThan(0.15); });
+test('middle is the step in between, and against hard bots a beginner hardly ever wins', { timeout: 120_000 }, () => {
+  const { wins } = evening('middle');
+  expect(wins).toBeGreaterThan(0.04);
+  expect(wins).toBeLessThan(0.22);
+  expect(evening('hard').wins).toBeLessThan(0.05);
+});
+
+test('two easy bots go for each other: the edge seldom closes', { timeout: 120_000 }, () => {
+  let closed = 0;
+  for (let seed = 0; seed < ROUNDS; seed++) {
+    const world = start(2, seed), brains = world.fighters.map((f) => createBrain('easy', seed * 10 + f.id));
+    while (world.phase !== 'over') stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)));
+    if (world.edge) closed++;
+  }
+  expect(closed / ROUNDS).toBeLessThan(0.3);        // about 0.2
+});
