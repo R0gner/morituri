@@ -1,0 +1,88 @@
+/**
+ * A strike as it is written goes to one place. Whoever it meets stands somewhere else within its reach: nearer, further to the side,
+ * or they lie on the sand. So the moment is looked for in which the weapon passes them, and what is still missing then is made up for
+ * with the hip, the front foot and a turn of the body, within what looks natural.
+ */
+import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { strikeOf, WEAPONS, wrapDeltaIn, type Arena, type HandSide, type Meeting, type WeaponKind, type World } from '../../sim';
+import { turned } from './bones';
+import { FEET, FOOT, newPose, sample, TURNS, type Clip, type Pose } from './pose';
+import { handIn, HITS } from './touch';
+
+/** Whom a strike meets, seen from whoever strikes, in the axes of the arena */
+export interface Meets { who: number; since: number; there: number; x: number; z: number; how: 'stands' | 'lies' | 'shield' | 'clash' }
+export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, world: World, by: number, at: { x: number; y: number }): Meets | null {
+  const m = meets.get(by), o = m && world.fighters[m.who];
+  if (!m || !o) return null;
+  const [x, z] = wrapDeltaIn(arena, o.x - at.x, o.y - at.y), lies = o.state === 'down' || o.state === 'pinned' || o.state === 'dead';
+  return { who: m.who, since: m.since, there: m.there, x, z, how: meets.get(m.who)?.who === by && o.state === 'strike' ? 'clash' : o.state === 'raise' ? 'shield' : lies ? 'lies' : 'stands' };
+}
+
+/** clip: when it is there. yaw: to the left, tilt: down to them, both in degrees. right, fore, drop: of the hip. */
+export interface Aim { clip: number; yaw: number; tilt: number; way: number; right: number; fore: number; drop: number; misses: number }
+
+/** From where to where on the handle and the blade it may be, and how far behind (+) or before (-) the middle of the body it ends */
+const USES: Readonly<Record<WeaponKind | 'fist', { points: readonly (readonly [number, number, number])[]; deep: number }>> = (() => {
+  const along = (tip: number, from: number): [number, number, number][] => [0, 0.25, 0.5, 0.75, 1].map((part) => [0, tip * (from + (1 - from) * part), 0]);
+  const edge = (kind: WeaponKind) => HITS[kind].slice(-1), hand = [[0, 0, 0]] as const;
+  return {
+    sword: { points: along(0.69, 0.4), deep: 0.05 }, greatsword: { points: along(1.12, 0.4), deep: 0.05 }, axe: { points: [...edge('axe'), ...along(0.52, 0.3)], deep: 0 }, halberd: { points: [...edge('halberd'), ...along(1.6, 0.25)], deep: 0 },
+    spear: { points: along(0.98, 0.92), deep: 0.1 }, longSpear: { points: [...along(1.7, 0.95), ...along(1.4, 0.4)], deep: 0.1 },
+    stone: { points: hand, deep: -0.14 }, fist: { points: hand, deep: -0.13 }, roundShield: { points: hand, deep: -0.17 }, largeShield: { points: hand, deep: -0.12 },
+  };
+})();
+const HEIGHTS = { stands: [0.8, 1.5], shield: [0.9, 1.4], lies: [0.12, 0.26], clash: [1, 1.5] } as const;
+/** The hip goes so far at most, back and forward */
+const STEP = { back: 0.42, fore: 0.7 };
+const RAD = Math.PI / 180, pose = newPose(), grip = new Matrix4(), at = new Vector3(), clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
+
+/** right, fore: where they are, seen from the body. */
+export function aimAt(clip: Clip, kind: WeaponKind | null, hand: HandSide, holds: Matrix4, right: number, fore: number, how: Meets['how']): Aim {
+  const { points, deep } = USES[kind ?? 'fist'], { arc } = strikeOf(kind), sweeps = arc > 0.8 && !!kind && !WEAPONS[kind].shield && kind !== 'stone', [blow, over] = clip.marks, start = blow;
+  // Only somebody who is very near is met by the handle
+  const [low, high] = HEIGHTS[how], far = Math.hypot(right, fore) || 0.01, ux = right / far, uz = -fore / far, way = Math.atan2(-ux, -uz) / RAD, goal = far + (how === 'shield' ? -0.42 : deep);
+  const most = sweeps ? 30 : (arc / 2) / RAD + 28;
+  let best: Aim | null = null, least = Infinity;
+  for (let i = 0; i <= 20; i++) {
+    const t = start + ((over - start) * i) / 20;
+    sample(pose, clip, t, hand);
+    grip.copy(handIn(pose, hand)).multiply(holds);
+    for (let n = 0; n < points.length; n++) {
+      const point = points[n]!;
+      at.set(...point).applyMatrix4(grip);
+      const yaw = clamp(turnTo(way - Math.atan2(-at.x, -at.z) / RAD), -most, most), c = Math.cos(yaw * RAD), s = Math.sin(yaw * RAD);
+      const x = at.x * c + at.z * s, z = at.z * c - at.x * s, hx = pose[0]! * c + pose[2]! * s, hz = pose[2]! * c - pose[0]! * s;
+      // Seen along the way to them and across it. The hip is what the body leans down from.
+      const along = (x - hx) * ux + (z - hz) * uz, side = x * -uz + z * ux, hip = hx * ux + hz * uz, up = at.y - pose[1]!;
+      for (let tilt = -20; tilt <= (how === 'lies' ? 65 : 20); tilt += 5) {
+        const tc = Math.cos(tilt * RAD), ts = Math.sin(tilt * RAD), drop = Math.max(0, tilt) * 0.0055, y = pose[1]! - drop + up * tc - along * ts, is = hip + along * tc + up * ts;
+        const missing = goal - is, step = clamp(missing, -STEP.back, STEP.fore), across = clamp(-side, -0.25, 0.25), high2 = Math.max(0, low - y, y - high);
+        const misses = Math.hypot(missing - step, -side - across, high2), costs = misses * 6 + Math.abs(step) + Math.abs(across) * 1.5 + Math.abs(tilt) * 0.008 + (n >= 5 || (n && points[0]![0]) ? 0.25 : 0) + Math.abs(yaw) * 0.004;
+        if (costs >= least) continue;
+        least = costs;
+        best = { clip: t, yaw, tilt, way, right: ux * step - uz * across, fore: -(uz * step + ux * across), drop, misses };
+      }
+    }
+  }
+  return best!;
+}
+const turnTo = (a: number): number => ((((a + 180) % 360) + 360) % 360) - 180;
+
+const lean = new Quaternion(), was = new Quaternion(), axis = new Vector3();
+/** much: 0 as it was written, 1 as it was aimed. act: the movement alone, p: over whatever the legs do. */
+export function apply(p: Pose, act: Pose, aim: Aim, much: number): void {
+  const yaw = aim.yaw * RAD * much, c = Math.cos(yaw), s = Math.sin(yaw), way = aim.way * RAD;
+  const x = act[0]! * c + act[2]! * s + aim.right * much, y = act[1]! - aim.drop * much, z = act[2]! * c - act[0]! * s - aim.fore * much;
+  p[0]! += (x - p[0]!) * much;
+  p[1]! += (y - p[1]!) * much;
+  p[2]! += (z - p[2]!) * much;
+  // Around what lies across the way to them, so that whatever is in front goes down
+  lean.setFromAxisAngle(axis.set(-Math.cos(way), 0, Math.sin(way)), aim.tilt * RAD * much).multiply(turned(yaw / RAD, 0, 0, was));
+  lean.multiply(was.fromArray(p, TURNS)).toArray(p, TURNS);
+  const front = p[FEET + 2]! < p[FEET + FOOT + 2]! ? 0 : 1;
+  for (const side of [0, 1]) {
+    const i = FEET + side * FOOT, share = side === front ? 1 : 0.35;
+    p[i]! += aim.right * share * much;
+    p[i + 2]! -= aim.fore * share * much;
+  }
+}

@@ -2,6 +2,7 @@
  * Puts it together: what the devices say goes into a stage, what happens there goes to the picture, the sound and the signs. The stage is
  * the one of this page, or the one of a server. Everything after that is the same. Knows no device, no menu and no picture.
  */
+import { Landing } from './landing';
 import { Local } from './net/local';
 import { pack, type Source } from './net/stage';
 import { numbers, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Part, type Person, type World } from './sim';
@@ -33,6 +34,7 @@ export class Game {
   private source: Source = this.local;
   private round = -1;
   private counted = false;
+  private readonly landing = new Landing();
 
   constructor(private readonly options: GameOptions) { this.local.turned = () => { if (!this.online) this.turned(); }; }
 
@@ -82,6 +84,7 @@ export class Game {
     if (round !== this.round) {
       this.round = round;
       this.counted = false;
+      this.landing.clear();
       for (const part of this.options.parts) part.begin(world, inRound);
     }
     if (!counted || this.counted) return;
@@ -94,6 +97,7 @@ export class Game {
     const events = this.source.happened(), shown = this.source.shown();
     if (!shown) return;
     const { world, before, blend, slow } = shown;
-    for (const part of this.options.parts) part.show({ world, before, blend, slow, seconds, events: missed ? [] : [...events, ...pretended] });
+    const frame = this.landing.next({ world, before, blend, slow, seconds, events: missed ? [] : [...events, ...pretended] });
+    for (const part of this.options.parts) part.show(frame);
   }
 }

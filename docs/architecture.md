@@ -16,7 +16,7 @@ the network ──────────────────────�
 | | what | may import |
 |---|---|---|
 | `src/sim/` | rules, arenas, bots. No DOM, no engine, no clock, no `Math.random()` | only itself |
-| `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera. `renderer.ts` is the only place that makes a renderer (`?renderer=old`: the `WebGLRenderer`), `labstage.ts` shows an object in the lab | `sim` (types, numbers), `address`, three.js |
+| `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera. `renderer.ts` is the only place that makes a renderer (`?renderer=old`: the `WebGLRenderer`), `labstage.ts` shows an object in the lab | `sim` (types, numbers), `landing` (only the lab), `address`, three.js |
 | `src/audio.ts` | the one AudioContext of the page, and the limiter in front of the loudspeakers | nothing |
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input` |
@@ -26,6 +26,7 @@ the network ──────────────────────�
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
 | `src/input/` | devices to `Input` | `sim` (types), SDK |
 | `src/lobby.ts` | the only place that knows the Couchgames SDK | SDK |
+| `src/landing.ts` | holds a hit back until the drawn weapon is there, for picture, sound and signs alike | `sim` |
 | `src/game.ts` | hands inputs to a stage, and what happens there to picture, sound and signs. The stage is that of the page (`net/local.ts`) or that of a server (`net/client.ts`), the rest is the same | everything |
 | `src/flow.ts` | puts it together: which menu is open, who plays, pause, coming and going | everything |
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
@@ -217,8 +218,12 @@ export interface Frame {
   slow: number;                                     // 1: real time, 0.12: after the last kill
   seconds: number;                                  // real time since the last picture
   events: readonly GameEvent[];                     // of all steps since the last picture
+  soon?: readonly GameEvent[];                      // has just happened in the rules and comes in `events` when the weapon is seen there
+  meets?: ReadonlyMap<number, Meeting>;             // by who strikes: whom they have met, and since when
 }
 ```
+
+**A hit is seen when the weapon is there.** The rules find out whom a strike meets in the first step of its active time, for the whole angle. The drawn weapon still has its way before it. So `landing.ts` holds back everything that belongs to the hit (blood, sound, shake, what falls out of the hands, the fall itself) for two steps, in the last kill for 0.06 s, which is half a second in slow motion: then the camera is down there. Until then `world` in the frame shows whoever is hit as they were. Meanwhile `src/view/fighter/aim.ts` brings the weapon to them, with a lunge, a turn and a lean. The rules know nothing of it, and nobody else may delay anything on their own, or picture and sound drift apart.
 
 Picture, sound, music and signs have the same form. Each folder exports it from its `index.ts`, `game.ts` puts them into one list:
 

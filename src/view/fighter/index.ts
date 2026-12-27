@@ -13,6 +13,7 @@ import { Color } from 'three/webgpu';
 import { Figure } from './figure';
 import { loadShape } from './model';
 
+export { meetingOf } from './aim';
 export type { Figure, Scene, Spot } from './figure';
 export const createFighter = (color: string | Color): Figure => new Figure(new Color(color));
 /** Early, so that the model is there when the first round begins */

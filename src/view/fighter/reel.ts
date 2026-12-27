@@ -54,8 +54,8 @@ export class Reel {
     this.right = far > 0.05 ? (x * c - z * s) / far : 0;
     this.fore = far > 0.05 ? (-x * s - z * c) / far : -0.6;
   }
-  next(seconds: number, waits: boolean): void {
-    if (!waits) this.age += seconds;
+  next(seconds: number): void {
+    this.age += seconds;
     const { long } = this.kind, t = this.age / long;
     // There at once, stays for a moment, then up again and a little over it
     this.much = this.age > long * 1.3 ? 0 : smoothstep(this.age, -0.01, ARRIVES) * (1 - 1.1 * smoothstep(t, 0.32, 1) + 0.1 * smoothstep(t, 1, 1.3));

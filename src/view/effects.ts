@@ -21,7 +21,10 @@ interface Bit {
 /** Something has gone through an open edge: both sides light up there for a moment */
 interface Flash { along: 'x' | 'y'; at: number; age: number; color: Color }
 interface Pose { x: number; y: number; angle: number }
-interface Still { until: number; at: Pose | null }
+interface Still { until: number; at: Pose; seen: Pose }
+
+/** So high above the sand somebody bleeds */
+const STANDING = [0.9, 1.4] as const, LYING = [0.2, 0.35] as const;
 
 const roll = (from: number, to: number): number => from + Math.random() * (to - from);
 /** The heavier, the more it shakes and the more dust there is */
@@ -32,6 +35,7 @@ export class Effects {
   readonly ground = new Quads({ most: 500, order: 1 });
   readonly air = new Quads({ most: 1600, order: 2 });
   private bits: Bit[] = [];
+  private below = -1;                               // who was killed by the last blow from above
   private pools: { x: number; y: number; age: number; next: number; angle: number }[] = [];
   private stills: Still[] = [];
   private open: Side[] = [];
@@ -55,7 +59,7 @@ export class Effects {
     this.flashes = [];
     this.places.clear();
     this.pools = [];
-    this.stills = world.fighters.map(() => ({ until: -1, at: null }));
+    this.stills = world.fighters.map(() => ({ until: -1, at: { x: 0, y: 0, angle: 0 }, seen: { x: 0, y: 0, angle: 0 } }));
   }
 
   /** Before anything is drawn: what has happened since the last picture */
@@ -79,12 +83,15 @@ export class Effects {
   /** A heavy hit: the two stand still for a moment and then catch up. Only the picture, the rules go on. */
   held(who: number, now: Pose): Pose {
     const s = this.stills[who];
-    if (!s || this.real > s.until + CATCH_UP) return now;
-    s.at ??= { ...now };
+    if (!s) return now;
+    if (this.real > s.until + CATCH_UP) return Object.assign(s.seen, now);
     const t = Math.max(0, (this.real - s.until) / CATCH_UP), [dx, dy] = wrapDeltaIn(this.arena, now.x - s.at.x, now.y - s.at.y);
-    return { x: now.x - dx * (1 - t), y: now.y - dy * (1 - t), angle: t < 0.5 ? s.at.angle : now.angle };
+    return Object.assign(s.seen, { x: now.x - dx * (1 - t), y: now.y - dy * (1 - t), angle: t < 0.5 ? s.at.angle : now.angle });
   }
-  private stop(...who: number[]): void { for (const i of who) if (this.stills[i]) this.stills[i] = { until: this.real + STOP, at: null }; }
+  private stop(...who: number[]): void { for (const i of who) {
+    const s = this.stills[i];
+    if (s) { s.until = this.real + STOP; s.at = { ...s.seen }; }              // where they were seen, the rules have pushed them already
+  } }
 
   /** The mark at the feet and the reach of a strike. x, z in the space of the picture. */
   fighter(f: Fighter, x: number, z: number, angle: number, height: number, copies: readonly (readonly [number, number])[]): void {
@@ -171,11 +178,14 @@ export class Effects {
         break;
       }
       case 'death': {
-        if (e.kind === 'fist' || e.kind === 'stone') this.bleed(e.x, e.y, e.angle, 0.5);
+        // The last blow from above has no hit of its own
+        const blunt = e.kind === 'fist' || e.kind === 'stone', lay = e.who === this.below;
+        if (lay || blunt) this.bleed(e.x, e.y, e.angle, blunt ? 0.5 : 0.8, lay ? LYING : STANDING);
+        this.below = -1;
         this.pools.push({ x: e.x + Math.cos(e.angle) * 0.35, y: e.y + Math.sin(e.angle) * 0.35, age: 0, next: 0.3, angle: roll(0, 6) });
         break;
       }
-      case 'punch': this.dust(x, z, 3, 1, 0.4); this.eye.shake(0.16); if (e.left < 5) this.bleed(e.x, e.y, roll(0, 6.3), 0.12); break;
+      case 'punch': this.dust(x, z, 3, 1, 0.4); this.eye.shake(0.16); if (e.left < 5) this.bleed(e.x, e.y, roll(0, 6.3), 0.12, LYING); this.below = e.left > 0 ? -1 : e.on; break;
       case 'clash': this.sparks(x, 1.2, z, 0, 16); this.stop(e.a, e.b); this.eye.shake(0.4); break;
       case 'block': this.sparks(x, 1.2, z, world.fighters[e.who]!.angle, e.perfect ? 20 : 9); this.stop(e.who); this.eye.shake(e.broken ? 0.7 : 0.3); break;
       case 'deflect': this.sparks(x, 1.2, z, 0, 14); this.eye.shake(0.35); break;
@@ -214,12 +224,12 @@ export class Effects {
     }
   }
   /** In the direction of the hit. How much: 1 for a blade that kills. */
-  private bleed(px: number, py: number, angle: number, much: number): void {
+  private bleed(px: number, py: number, angle: number, much: number, [low, high]: readonly [number, number] = STANDING): void {
     const x = px - this.arena.width / 2, z = py - this.arena.height / 2;
     if (!settings.blood) { this.dust(x, z, 14 * much, 2.6, 0.7, 0.8); return; }
     for (let i = 0; i < Math.ceil(34 * much * Math.max(0.6, this.share)); i++) {
       const a = angle + roll(-0.5, 0.5) * roll(0.3, 1.6), v = roll(0.6, 5.5);
-      this.bits.push(this.bit('streak', BLOOD, x, roll(0.9, 1.4), z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: roll(0.2, 3), lasts: 3, size: roll(0.09, 0.22), long: 1.8, falls: 9.8, alpha: 0.95, stains: roll(0.12, 0.42) }));
+      this.bits.push(this.bit('streak', BLOOD, x, roll(low, high), z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: roll(0.2, 3), lasts: 3, size: roll(0.09, 0.22), long: 1.8, falls: 9.8, alpha: 0.95, stains: roll(0.12, 0.42) }));
     }
     this.sand.stamp(this.splat(), px + Math.cos(angle) * 0.6 * much, py + Math.sin(angle) * 0.6 * much, 0.5 + 1.9 * much, 0.4 + 1.25 * much, angle, WET, 0.88);
   }

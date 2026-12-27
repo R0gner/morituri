@@ -1,13 +1,14 @@
 /** Every movement with a slider, from above and from the side. Played with the real rules, so the times are those of the game. */
 import { Color, Group, SphereGeometry, type Scene as Stage, type SkinnedMesh } from 'three/webgpu';
 import type { LabItem } from '../../labitem';
+import { Landing } from '../../landing';
 import { createWorld, emptyInput, numbers, remember, stepWorld, strikeOf, type Arena, type Fighter, type FighterState, type GameEvent, type Input, type WeaponKind, type World } from '../../sim';
 import { onStage, type Moving } from '../labstage';
 import { modelOf, shape } from '../models';
 import { Pen } from '../pen';
 import { Quads } from '../quads';
 import { slotOf, Things } from '../things';
-import { createFighter, type Figure } from './index';
+import { createFighter, meetingOf, type Figure } from './index';
 
 const ARENA: Arena = { id: 'lab', width: 12, height: 12, walls: [], columns: [], places: [{ x: 6, y: 6 }, { x: 6, y: 4.9 }], boxes: [] };
 const COLORS = ['#d8402f', '#2f6fd8'].map((c) => new Color(c));
@@ -36,6 +37,7 @@ class Played implements Moving {
   private world!: World;
   private before!: ReturnType<typeof remember>;
   private figures: Figure[] = [];
+  private readonly landing = new Landing();
 
   constructor(private readonly demo: Demo) {
     this.object.add(this.ground.mesh, this.air.mesh);
@@ -51,6 +53,7 @@ class Played implements Moving {
     if (other) other.angle = Math.PI / 2;
     this.demo.begin?.(this.world);
     this.before = remember(this.world);
+    this.landing.clear();
     this.things.begin(this.world, this.world.fighters.map((f, i) => ({ id: f.person, name: f.person, color: `#${COLORS[i]!.getHexString()}`, bot: false })));
     for (const f of this.figures) this.object.remove(f.object);
     this.figures = this.world.fighters.map((_, i) => createFighter(COLORS[i]!));
@@ -71,16 +74,16 @@ class Played implements Moving {
     } while (this.world.step < steps);
   };
   private draw(events: readonly GameEvent[], blend: number): void {
-    const { pen, world, before } = this, mix = (a: number, b: number): number => a + (b - a) * blend;
+    const frame = this.landing.next({ world: this.world, before: this.before, blend: Math.min(1, Math.max(0, blend)), slow: 1, seconds: numbers.STEP, events }), { world, before, meets = new Map() } = frame, { pen } = this, mix = (a: number, b: number): number => a + (b - a) * blend;
     pen.begin();
     this.ground.begin();
     this.air.begin();
     // What has been thrown
-    if (!this.demo.follow) this.things.show({ world, before, blend: Math.min(1, Math.max(0, blend)), slow: 1, seconds: numbers.STEP, events }, { pen, ground: this.ground, air: this.air });
+    if (!this.demo.follow) this.things.show(frame, { pen, ground: this.ground, air: this.air });
     pen.copies = [[0, 0]];
     world.fighters.forEach((f, i) => {
       const b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
-      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins, other: this.figures[f.other], enemy: enemyOf(world, i) });
+      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins, other: this.figures[f.other], enemy: enemyOf(world, i), meets: meetingOf(ARENA, meets, world, i, f) });
       if (this.demo.follow) toMiddle(figure, mix(before.fighters[0]!.x, world.fighters[0]!.x) - 6, mix(before.fighters[0]!.y, world.fighters[0]!.y) - 6);
       if (this.demo.helmet) pen.draw(modelOf('helmet', () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, COLORS[i], figure.crest);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], COLORS[i]!); });
@@ -129,6 +132,15 @@ const meet = (id: string, right: WeaponKind | null, right2: WeaponKind | null, f
     begin({ fighters: [f, o] }) { f!.y = 6 + far / 2; o!.y = 6 - far / 2; o!.holds = [id.startsWith('block') ? 'roundShield' : null, right2]; o!.held = [1, 1]; } });
 };
 
+/** How far the rules let a strike reach, and somebody who stands there: straight ahead, at the side, near, or on the sand. The moment of the hit is at about 0.6 s. */
+const REACHED = (['sword', 'axe', 'spear', 'greatsword', 'halberd', 'longSpear', 'stone', 'fists'] as const).flatMap((name) => {
+  const kind = name === 'fists' ? null : name, { reach, arc } = strikeOf(kind), heavy = !!kind && WHOLE.has(kind), holds: Demo['holds'] = heavy ? [kind, kind] : [null, kind];
+  const at = (id: string, far: number, angle: number, lies = false): LabItem => demo(`${id}-${name}`, 1.8, { two: true, holds, press: (t) => ({ lookY: -1, hand: [false, t > 0.3 && t < 0.34] }), begin({ fighters: [f, o] }) {
+    f!.y = 6.8; o!.x = 6 + Math.sin(angle) * far; o!.y = 6.8 - Math.cos(angle) * far; o!.angle = Math.PI / 2 + angle;
+    if (lies) Object.assign(o!, { state: 'down', lasts: 9, vy: -0.5 });
+  } });
+  return [at('far', reach + 0.3, 0), at('near', 0.85, 0), at('right', reach, arc / 2), at('left', reach, -arc / 2), at('lying', reach * 0.8, 0, true)];
+});
 /** All that something can do, one after the other: its whole row of strikes, then the throw */
 const show = (name: string, left: WeaponKind | null, right: WeaponKind | null, strikes: number): LabItem => {
   const side = left && !right ? 0 : 1, kind = side ? right : left, { windup, active, recover } = strikeOf(kind), each = windup + active + recover, last = 0.4 + strikes * (each + 0.03), one = (on: boolean): [boolean, boolean] => (side ? [false, on] : [on, false]);
@@ -148,6 +160,7 @@ export const items: LabItem[] = [
   demo('pin-back', 4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [t > 1, t > 1] }))),
   demo('pin-face', 3, pinned(0, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1 && t < 1.8], roll: t > 2.2 && t < 2.25 }))),
   ...(['sword', 'greatsword', 'halberd'] as const).map((kind) => demo(`pin-${kind}`, 2.4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1.2] }), [WHOLE.has(kind) ? kind : null, kind]))),
+  ...REACHED,
   // Two against each other: what meets, and how it is felt
   ...(['', 'sword', 'axe', 'greatsword', 'halberd'] as const).map((kind) => meet(`hit-${kind || 'fists'}`, kind || null, null)),
   meet('hit-spear', 'spear', null, 1.75),

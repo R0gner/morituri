@@ -10,7 +10,7 @@ import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
 import { Eye, shotAt, type Shot } from './camera';
 import { Effects } from './effects';
-import { createFighter, loadFighters, type Figure } from './fighter';
+import { createFighter, loadFighters, meetingOf, type Figure } from './fighter';
 import { Ground } from './ground';
 import { Hatches } from './hatches';
 import { skyOf, Sun } from './light';
@@ -133,7 +133,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       grade(quality);
     },
     show(frame: Frame) {
-      const { world, seconds, slow, events } = frame;
+      const { world, seconds, slow, events, soon = [] } = frame;
       if (!arena || !ground || world.arena !== arena) return;
       if (built !== arrived.count) build();
       const next = watch.next(seconds);
@@ -144,6 +144,8 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
         const a = world.fighters[e.by], b = world.fighters[e.who]!, [dx, dy] = a ? wrapDeltaIn(arena, b.x - a.x, b.y - a.y) : [0, 0];
         figures[e.who]?.figure.jar(b, dx, dy);
       }
+      // Who dies last is known before the blade is there: the way down begins at once
+      for (const e of soon) if (e.type === 'death') last = { who: e.who, by: e.by, angle: e.angle };
       for (const e of events) if (e.type === 'death') { last = { who: e.who, by: e.by, angle: e.angle }; stands!.cheer(world.phase === 'over' ? 3 : 1.2); }
       if (world.phase === 'over') {
         overFor += seconds;
@@ -183,7 +185,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
     },
   };
 
-  function fighter(f: Fighter, i: number, { world, before, blend }: Frame, time: number): void {
+  function fighter(f: Fighter, i: number, { world, before, blend, meets }: Frame, time: number): void {
     const at = effects.held(i, blended(arena!, before.fighters[i], f, blend)), x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
     pen.at(arena!, at.x, at.y);
     let rise = hatches.heightAt(at.x, at.y);
@@ -193,7 +195,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
-    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: world.phase === 'over' && world.winner === i, other: figures[f.other]?.figure, enemy: enemyOf(world, f) });
+    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: world.phase === 'over' && world.winner === i, other: figures[f.other]?.figure, enemy: enemyOf(world, f), meets: meets && meetingOf(arena!, meets, world, i, at) });
     twins.show(arena!, at.x, at.y);
     if (figure.ready) pen.draw(helmet(i), figure.head, colors[i], figure.crest);
     const paint = PAINT.copy(colors[i]!).multiplyScalar(1.4);

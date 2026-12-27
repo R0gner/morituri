@@ -7,7 +7,7 @@ const THREE = /^three($|\/)/, SDK = /^couchgames-sdk$/;
 /** Folders in src/ and packages, besides the folder itself */
 const MAY: Record<string, { folders: string[]; packages: RegExp[] }> = {
   sim: { folders: [], packages: [] },
-  view: { folders: ['sim', 'labitem', 'address'], packages: [THREE] },
+  view: { folders: ['sim', 'landing', 'labitem', 'address'], packages: [THREE] },
   sound: { folders: ['sim', 'labitem', 'i18n', 'audio'], packages: [] },
   music: { folders: ['sim', 'labitem', 'i18n', 'audio'], packages: [] },
   ui: { folders: ['sim', 'labitem', 'i18n', 'input'], packages: [] },
@@ -16,6 +16,7 @@ const MAY: Record<string, { folders: string[]; packages: RegExp[] }> = {
   input: { folders: ['sim'], packages: [SDK] },
   lobby: { folders: ['sim'], packages: [SDK] },
   line: { folders: ['net', 'lobby'], packages: [] },
+  landing: { folders: ['sim'], packages: [] },
   labitem: { folders: [], packages: [] },
   audio: { folders: [], packages: [] },
 };
