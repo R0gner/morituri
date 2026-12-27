@@ -10,8 +10,12 @@ A circle of 0.4 m. Runs 4.5 m/s, with a raised shield 2.2, with a weapon held wi
 
 States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `throw`, `roll`, `stagger`, `down`, `getup`, `pin` (sits on somebody), `pinned`, `dead`. What can be done in which state is one table.
 
+Feet are at full speed within 0.08 s. Turning takes a sixth of a second for half a turn, behind a shield a third. While striking or throwing one is 40 % slower, and from the active time on one cannot turn any more. During a roll one goes through others.
+
+A button pressed up to 0.12 s too early still counts. A strike cannot be broken off.
+
 **Buttons:** move, look (if there is no second stick: where one walks), left hand, right hand, throw left, throw right, roll, jump on.
-- **A hand button** with something in the hand: strike, or raise the shield as long as it is held (a short tap is a bash). With an empty hand: picks up what lies in reach, into that hand. If nothing lies there: a punch.
+- **A hand button** with something in the hand: strike, or raise the shield as long as it is held (let go within 0.15 s is a bash). While one shield is raised the other hand can strike, and a second shield bashes. With an empty hand: picks up what lies in reach, into that hand, the nearest thing first. If nothing lies there: a punch. Something for both hands is only taken if nothing else is in reach, and the other hand drops what it holds.
 - **Throw** throws what is in that hand, from an empty hand nothing.
 - **Roll:** 0.45 s, 2.6 m, low for the first 0.32 s, then 0.55 s until the next one. Low means: what flies passes above.
 - **Jump on:** somebody who is down, within 1.2 m.
@@ -32,7 +36,13 @@ States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `thr
 
 The large shield: 4.0 m/s when carried, 1.8 when raised.
 
-Two weapons that meet in their active time bounce off each other, both stagger 0.2 s. A strike against a raised shield from the front is stopped, the one who struck staggers 0.3 s. Heavy ones (greatsword, halberd) break the block: the one behind the shield goes down.
+A strike reaches whoever is touched by its reach and arc at any moment of the active time, everybody once, and never through a wall. It can hit several.
+
+Two who strike at each other in their active time, with something in the hand: if the longer weapon would reach, both bounce off and stagger 0.2 s. So a strike at the right moment is a defence. Fists do not stop a weapon.
+
+A punch pushes and staggers 0.15 s: it breaks off whatever the other one was winding up.
+ 
+A strike against a raised shield from the front is stopped, the one who struck staggers 0.3 s. Heavy ones (greatsword, halberd) break the block: the one behind the shield goes down.
 
 ## What flies
 - At chest height. Hits the first gladiator it touches who is not low, not on the ground and not the thrower. **Once it has crossed an edge it can hit the thrower as well.**

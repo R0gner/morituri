@@ -29,20 +29,22 @@ test('4.5 metres in a second, also diagonally, and through an open edge', () => 
   const f = world.fighters[0]!;
   Object.assign(world.fighters[1]!, { x: 5, y: 1 });
   Object.assign(f, { x: world.arena.width - 1, y: 6 });
+  const run = (steps: number): void => { for (let i = 0; i < steps; i++) stepWorld(world, [{ ...emptyInput(), moveX: 1, moveY: 1 }]); };
+  run(5);                                           // so long until the feet are at full speed
   const before = remember(world).fighters[0]!;
-  for (let i = 0; i < 60; i++) stepWorld(world, [{ ...emptyInput(), moveX: 1, moveY: 1 }]);
+  run(60);
   const [dx, dy] = wrapDelta(world, f.x - before.x, f.y - before.y);
   expect(Math.hypot(dx, dy)).toBeCloseTo(numbers.WALK);
-  expect(f.x).toBeLessThan(3);
+  expect(f.x).toBeLessThan(3.5);
   expect(f.angle).toBeCloseTo(Math.PI / 4);
 });
 
-test('nobody stands in somebody else', () => {
+test('two who stand in each other are moved apart, not all at once', () => {
   const world = start();
   while (world.phase === 'rise') stepWorld(world, []);
   const [a, b] = world.fighters;
   Object.assign(a!, { x: 0.1, y: 5 });
   Object.assign(b!, { x: world.arena.width - 0.1, y: 5 });
-  stepWorld(world, []);
+  for (let i = 0; i < 4; i++) stepWorld(world, []);
   expect(Math.hypot(...wrapDelta(world, a!.x - b!.x, a!.y - b!.y))).toBeCloseTo(numbers.RADIUS * 2);
 });

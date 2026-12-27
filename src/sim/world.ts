@@ -1,23 +1,32 @@
-/** One round. For now gladiators only walk: fighting comes with issue #2. */
-import { RADIUS, RISE, STEP, WALK } from './numbers';
-import { createRng, shuffled } from './rng';
-import { wrap, wrapDelta } from './space';
+/** One round: the order in which a step happens, its beginning and its end. */
+import { strikeAll, type After } from './blows';
+import { act, CAN, enter, press } from './fighter';
+import { APART, RADIUS, RISE, STEP } from './numbers';
+import { createRng, shuffled, whole } from './rng';
+import { outOfWalls, place, wrapDelta } from './space';
+import { moveThings } from './things';
 import type { Arena, Before, Fighter, Input, World } from './types';
 
 export const emptyInput = (): Input => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false });
 const copyInput = (i: Input): Input => ({ ...i, hand: [i.hand[0], i.hand[1]], throw: [i.throw[0], i.throw[1]] });
+const NOTHING: Input = emptyInput();
 
 export function createWorld({ arena, people, seed }: { arena: Arena; people: string[]; seed: number }): World {
   if (people.length > arena.places.length) throw new Error(`${arena.id} has ${arena.places.length} places, not ${people.length}`);
-  const rng = createRng(seed), places = shuffled(rng, arena.places);
+  // As far from each other as possible, and everybody somewhere else every time
+  const rng = createRng(seed), count = arena.places.length, first = whole(rng, count);
+  const places = shuffled(rng, people.map((_, i) => arena.places[(first + Math.floor((i * count) / people.length)) % count]!));
   const fighters = people.map((person, id): Fighter => {
     const { x, y } = places[id]!;
     return {
-      id, person, x, y, vx: 0, vy: 0, angle: Math.atan2(arena.height / 2 - y, arena.width / 2 - x), state: 'rising', time: 0, phase: null, hand: 1, combo: 0,
-      holds: [null, null], low: false, other: -1, punches: 0, rollAgain: 0, before: emptyInput(), mark: null,
+      id, person, x, y, vx: 0, vy: 0, angle: Math.atan2(arena.height / 2 - y, arena.width / 2 - x), state: 'rising', time: 0, lasts: 0, phase: null,
+      hand: 1, combo: 0, row: 0, struck: [], holds: [null, null], low: false, other: -1, punches: 0, fists: 0, fistsFor: 0, rollAgain: 0, walked: 0,
+      before: emptyInput(), early: { roll: 0, jump: 0, throw0: 0, throw1: 0, hand0: 0, hand1: 0 }, held: [9, 9], fresh: [false, false], mark: null,
     };
   });
-  return { step: 0, arena, phase: 'rise', time: 0, fighters, things: [], boxes: [], stones: [], winner: -1, events: [], nextThing: 0, rng };
+  return {
+    step: 0, arena, phase: 'rise', time: 0, fighters, things: [], boxes: [], stones: [], winner: -1, events: [], nextThing: 0, nextBox: 0, nextSpear: 0, rng,
+  };
 }
 
 /** One sixtieth of a second. inputs[i] belongs to fighters[i], a missing one does nothing. */
@@ -25,43 +34,54 @@ export function stepWorld(world: World, inputs: readonly Input[]): void {
   world.events = [];
   world.step++;
   world.time += STEP;
-  if (world.phase === 'rise' && world.time >= RISE) {
-    world.phase = 'fight';
-    world.time = 0;
-    for (const f of world.fighters) { f.state = 'free'; f.time = 0; }
-    world.events.push({ type: 'roundStart', x: world.arena.width / 2, y: world.arena.height / 2 });
-  }
-  for (const f of world.fighters) {
-    const input = inputs[f.id] ?? emptyInput();
-    f.time += STEP;
-    if (f.state === 'free') walk(world, f, input);
+  if (world.phase === 'rise' && world.time >= RISE) begin(world);
+  const count = world.fighters.length, alive = living(world);
+  for (let i = 0; i < count; i++) {                 // another one first in every step: nobody always gets the weapon both reach for
+    const f = world.fighters[(i + world.step) % count]!, input = inputs[f.id] ?? NOTHING;
+    press(f, input);
+    act(world, f, input);
     f.before = copyInput(input);
   }
   apart(world);
+  const after: After = [];
+  if (world.phase === 'fight') strikeAll(world, after);
+  moveThings(world);
+  for (const happens of after) happens();
+  if (world.phase === 'fight') judge(world, alive);
 }
 
-function walk({ arena }: World, f: Fighter, input: Input): void {
-  const far = Math.max(1, Math.hypot(input.moveX, input.moveY));
-  f.vx = (input.moveX / far) * WALK;
-  f.vy = (input.moveY / far) * WALK;
-  f.x = wrap(f.x + f.vx * STEP, arena.width);
-  f.y = wrap(f.y + f.vy * STEP, arena.height);
-  const looks = input.lookX || input.lookY, [x, y] = looks ? [input.lookX, input.lookY] : [f.vx, f.vy];
-  if (x || y) f.angle = Math.atan2(y, x);
+function begin(world: World): void {
+  world.phase = 'fight';
+  world.time = 0;
+  for (const f of world.fighters) enter(f, 'free');
+  world.events.push({ type: 'roundStart', x: world.arena.width / 2, y: world.arena.height / 2 });
 }
 
-/** Nobody stands in somebody else */
+const living = (world: World): number => world.fighters.reduce((n, f) => n + (f.state === 'dead' ? 0 : 1), 0);
+
+/** Whether the round is over. Somebody alone in the arena, to try things, goes on until they are dead. */
+function judge(world: World, before: number): void {
+  const alive = living(world), x = world.arena.width / 2, y = world.arena.height / 2;
+  if (alive === 2 && before > 2) world.events.push({ type: 'twoLeft', x, y });
+  if (alive > (world.fighters.length > 1 ? 1 : 0)) return;
+  world.phase = 'over';
+  world.time = 0;
+  world.winner = world.fighters.findIndex((f) => f.state !== 'dead');
+  world.events.push({ type: 'roundOver', winner: world.winner, x, y });
+}
+
+/** Nobody stands in somebody else, and nobody in a wall */
 function apart(world: World): void {
-  for (const a of world.fighters) for (const b of world.fighters) {
-    if (b.id <= a.id) continue;
-    const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), far = Math.hypot(dx, dy), much = RADIUS * 2 - far;
+  const { arena, fighters } = world;
+  for (const a of fighters) for (const b of fighters) {
+    if (b.id <= a.id || !CAN[a.state].stands || !CAN[b.state].stands) continue;
+    const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), far = Math.hypot(dx, dy), much = Math.min(APART, RADIUS - far / 2);
     if (much <= 0) continue;
     const nx = far ? dx / far : 1, ny = far ? dy / far : 0;
-    a.x = wrap(a.x - (nx * much) / 2, world.arena.width);
-    a.y = wrap(a.y - (ny * much) / 2, world.arena.height);
-    b.x = wrap(b.x + (nx * much) / 2, world.arena.width);
-    b.y = wrap(b.y + (ny * much) / 2, world.arena.height);
+    place(arena, a, a.x - nx * much, a.y - ny * much);
+    place(arena, b, b.x + nx * much, b.y + ny * much);
   }
+  for (const f of fighters) outOfWalls(arena, f, RADIUS);
 }
 
 /** Where everything is now, to be called before a step. */

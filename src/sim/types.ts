@@ -20,6 +20,8 @@ export interface Input {
   jump: boolean;
 }
 
+export type Button = 'roll' | 'jump' | 'throw0' | 'throw1' | 'hand0' | 'hand1';
+
 export type FighterState =
   | 'rising' | 'free' | 'strike' | 'raise' | 'throw' | 'roll' | 'stagger'
   | 'down' | 'getup' | 'jump' | 'pin' | 'pinned' | 'dead';
@@ -33,15 +35,24 @@ export interface Fighter {
   angle: number;
   state: FighterState;
   time: number;                                     // seconds in this state
+  lasts: number;                                    // so many seconds long: stagger, down, getup. 0: the state knows it itself
   phase: StrikePhase | null;                        // strike, throw and bash
   hand: HandSide;                                   // the one that does it
-  combo: number;                                    // which strike of the row, for the movement
+  combo: number;                                    // which strike of the row, for the movement: 0, 1, 2 ...
+  row: number;                                      // seconds left in which the next strike still belongs to the row
+  struck: number[];                                 // whom this strike has met already
   holds: [WeaponKind | null, WeaponKind | null];    // both hands: the same in both
   low: boolean;                                     // rolling: what flies passes above
   other: number;                                    // the one below or above, else -1
   punches: number;                                  // taken while pinned
+  fists: number;                                    // taken while standing, the third knocks down
+  fistsFor: number;                                 // seconds left in which they count together
   rollAgain: number;                                // seconds until the next roll
+  walked: number;                                   // metres on the feet: a foot touches the sand every numbers.STRIDE
   before: Input;                                    // of the last step: what is new in this one has just been pressed
+  early: Record<Button, number>;                    // seconds left in which something pressed still counts
+  held: [number, number];                           // seconds since each hand button was pressed, also after it was let go
+  fresh: [boolean, boolean];                        // that press came after a rest: only then it can catch or block perfectly
   mark: Mark | null;                                // only the dead: where their next stone comes down
 }
 
@@ -59,6 +70,8 @@ export interface Thing {
   spin: number;                                     // radians per second
   owner: number;                                    // who threw it, -1 nobody
   crossed: number;                                  // edges since the throw
+  falls: number;                                    // seconds until it lies on the ground, harmless by then. 0: it flies
+  passed: number[];                                 // who rolled below it: it does not steer to them until the next edge
 }
 
 export interface Box { x: number; y: number; inside: WeaponKind; opensIn: number }
@@ -76,6 +89,8 @@ export interface World {
   winner: number;                                   // -1: nobody yet, or nobody at all
   events: GameEvent[];                              // of the last step only
   nextThing: number;                                // the id of the next thing
+  nextBox: number;                                  // seconds of the fight at which the next box is thought about
+  nextSpear: number;                                // the same for the next spear from the stands
   rng: Rng;
 }
 
@@ -99,8 +114,8 @@ export type GameEvent = { x: number; y: number } & (
   | { type: 'punch'; who: number; on: number; left: number }             // while sitting on somebody
   | { type: 'death'; who: number; by: number; kind: WeaponKind | 'fist' | 'stone'; angle: number }
   | { type: 'box'; kind: WeaponKind }
-  | { type: 'stoneThrown'; from: number; landsIn: number }
-  | { type: 'stoneLands'; from: number }
+  | { type: 'stoneThrown'; from: number; landsIn: number; kind: 'stone' | 'spear' }  // x, y: where it will land
+  | { type: 'stoneLands'; from: number; kind: 'stone' | 'spear' }
   | { type: 'twoLeft' }
   | { type: 'roundStart' } | { type: 'roundOver'; winner: number }
 );
@@ -115,8 +130,8 @@ export interface Arena {
   width: number; height: number;
   walls: Rect[];
   columns: Circle[];
-  places: Point[];                                  // where gladiators rise, as many as people at most
-  boxes: Point[];
+  places: Point[];                                  // where gladiators rise, as many as people at most, in the order around the middle
+  boxes: Point[];                                   // the first one is the middle, for the heavy things. Then around it, an even number.
 }
 /** One file in src/sim/arenas/: the same arena for up to four people and for up to eight. */
 export interface ArenaPlan { id: string; small: Arena; large: Arena }

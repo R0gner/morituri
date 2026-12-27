@@ -14,16 +14,38 @@ export const RADIUS = 0.4;
 /** Nothing in the hands. What a weapon or a raised shield makes of it stands in weapons.ts. */
 export const WALK = 4.5;
 
+/** How fast somebody turns, per second: on their feet, behind a shield. In the active time of a strike and after it not at all. */
+export const TURN = { free: 1100 * DEG, raise: 540 * DEG };
+/** What is left of the speed while striking and throwing */
+export const SLOWED = { strike: 0.6, throw: 0.6 };
+/** m/s per second: feet that want somewhere, and a body that was pushed */
+export const GRIP = { feet: 60, slide: 20 };
+/** Metres between two feet */
+export const STRIDE = 1.1;
+/** How far two who stand in each other are moved apart in one step, each */
+export const APART = 0.12;
+
 export const ROLL = { time: 0.45, far: 2.6, low: 0.32, again: 0.55 };
 /** Pressed so much too early still counts: strike, roll, throw */
 export const EARLY = 0.12;
+/** A shield let go within this time bashes */
+export const TAP = 0.15;
+/** Catching and perfect blocks need a button that was left alone for so long before: nobody gets them by hammering */
+export const REST = 0.4;
+/** The next strike within this time belongs to the same row */
+export const ROW = 0.5;
 /** Where a hand picks something up, from the middle of the gladiator */
 export const PICKUP_REACH = 1.1;
 
 /** So many punches within so many seconds knock down */
 export const PUNCHES = { count: 3, within: 1.5 };
 /** How long somebody staggers after what */
-export const STAGGER = { clash: 0.2, blocked: 0.3, torn: 0.4 };
+export const STAGGER = { fist: 0.15, clash: 0.2, blocked: 0.3, torn: 0.4, perfect: 0.6, off: 0.3 };
+/** m/s with which somebody is pushed by what */
+export const PUSH = { fist: 4, clash: 3, block: 2, down: 5, dead: 4 };
+
+/** Seconds until it leaves the hand, and after that */
+export const THROW = { windup: 0.10, recover: 0.22 };
 
 /** Turns per second of what turns in the air */
 export const TURNS = 3;
@@ -36,10 +58,17 @@ export const FLIGHT = {
   edges: 5,                                         // then it comes down
   comesDown: 3,                                     // within so many metres
   height: 1.2,                                      // chest
+  radius: 0.12,
 };
 /** So long before something arrives */
 export const CATCH = 0.08;
 export const PERFECT = 0.10;
+/** The whole angle in front in which a hand catches */
+export const CATCH_ARC = 140 * DEG;
+/** Sent back by a perfect block: so much faster */
+export const BACK = 1.25;
+/** What does not fly any more: how long it falls, how fast after a wall, a body, a strike (m/s), out of a hand (m/s) */
+export const FALL = { time: 0.35, wall: 0.3, body: 0.15, struck: 9, hand: 1.6 };
 
 export const DOWN = 1.2;
 export const GETUP = 0.4;

@@ -1,0 +1,132 @@
+/** Who hits whom. First everything of a step is found out, then all of it happens: whoever dies in a step still kills in it. */
+import { CAN, enter, push, shieldIn, strikeOf } from './fighter';
+import { letGo } from './ground';
+import { drop, dropAll } from './hands';
+import { DOWN, PERFECT, PUNCHES, PUSH, RADIUS, STAGGER } from './numbers';
+import { sees, turnTo, wrapDelta } from './space';
+import type { Fighter, WeaponKind, World } from './types';
+import { WEAPONS, type Effect } from './weapons';
+
+/** What happens at the end of the step */
+export type After = (() => void)[];
+
+export const lies = (f: Fighter): boolean => f.state === 'down' || f.state === 'pinned';
+const strikes = (f: Fighter): boolean => f.state === 'strike' && f.phase === 'active';
+
+/** Whether the strike of a, as they stand, reaches b */
+function reaches(world: World, a: Fighter, b: Fighter, reach: number): boolean {
+  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), far = Math.hypot(dx, dy);
+  return far - RADIUS <= reach && faces(a, dx, dy, strikeOf(a.holds[a.hand]).arc, RADIUS) && sees(world.arena, a, b);
+}
+/** Whether something so wide in this direction is within an angle in front */
+export function faces(f: Fighter, dx: number, dy: number, arc: number, wide = 0): boolean {
+  const far = Math.hypot(dx, dy);
+  if (far <= wide) return true;
+  return Math.abs(turnTo(f.angle, Math.atan2(dy, dx))) <= arc / 2 + Math.asin(wide / far);
+}
+
+export function strikeAll(world: World, after: After): void {
+  for (const a of world.fighters) {
+    if (!strikes(a)) continue;
+    for (const b of world.fighters) if (b !== a && CAN[b.state].hit && !a.struck.includes(b.id)) strikeOne(world, a, b, after);
+  }
+}
+
+function strikeOne(world: World, a: Fighter, b: Fighter, after: After): void {
+  const kind = a.holds[a.hand], { reach, effect } = strikeOf(kind);
+  if (clashes(world, a, b)) { clash(world, a, b, after); return; }
+  if (!reaches(world, a, b, reach)) return;
+  if (effect !== 'kill' && lies(b)) return;
+  a.struck.push(b.id);
+  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = dx || dy ? Math.atan2(dy, dx) : a.angle;
+  if (covers(b, -dx, -dy)) { blockStrike(world, a, b, angle, after); return; }
+  after.push(() => hurt(world, b, { by: a.id, kind: kind ?? 'fist', effect, angle, thrown: false }));
+}
+
+/** Both strike at each other in their active time, with something in the hand, and the longer one would reach */
+function clashes(world: World, a: Fighter, b: Fighter): boolean {
+  const ka = a.holds[a.hand], kb = strikes(b) ? b.holds[b.hand] : null;
+  if (!ka || !kb || b.struck.includes(a.id)) return false;
+  const reach = Math.max(strikeOf(ka).reach, strikeOf(kb).reach);
+  return reaches(world, a, b, reach) && reaches(world, b, a, reach);
+}
+function clash(world: World, a: Fighter, b: Fighter, after: After): void {
+  a.struck.push(b.id);
+  b.struck.push(a.id);
+  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = Math.atan2(dy, dx);
+  world.events.push({ type: 'clash', a: a.id, b: b.id, x: a.x + dx / 2, y: a.y + dy / 2 });
+  after.push(() => {
+    stagger(a, STAGGER.clash, angle + Math.PI, PUSH.clash);
+    stagger(b, STAGGER.clash, angle, PUSH.clash);
+  });
+}
+
+/** Whether a raised shield is between them and what comes from there */
+export const covers = (f: Fighter, dx: number, dy: number): boolean =>
+  f.state === 'raise' && shieldIn(f, f.hand) && faces(f, dx, dy, WEAPONS[f.holds[f.hand]!].shield!.arc);
+/** Whether the shield was raised at the last moment */
+export const perfect = (f: Fighter): boolean => f.fresh[f.hand] && f.held[f.hand] <= PERFECT;
+
+function blockStrike(world: World, a: Fighter, b: Fighter, angle: number, after: After): void {
+  const kind = a.holds[a.hand], weapon = kind ? WEAPONS[kind] : null, inTime = perfect(b), broken = !inTime && !!weapon?.breaksBlock;
+  world.events.push({ type: 'block', who: b.id, by: a.id, kind: kind ?? 'fist', perfect: inTime, broken, x: b.x, y: b.y });
+  after.push(() => {
+    if (broken) { knock(world, b, angle); return; }
+    stagger(a, inTime ? STAGGER.perfect : STAGGER.blocked, angle + Math.PI, PUSH.block);
+    if (!inTime && weapon?.tearsShield) tear(world, b, angle);
+  });
+}
+/** The raised shield is gone */
+export function tear(world: World, f: Fighter, angle: number): void {
+  if (f.state !== 'raise') return;
+  drop(world, f, f.hand);
+  stagger(f, STAGGER.torn, angle, PUSH.block);
+}
+
+export function stagger(f: Fighter, seconds: number, angle: number, speed: number): void {
+  if (!CAN[f.state].hit || lies(f)) return;
+  enter(f, 'stagger', seconds);
+  push(f, angle, speed);
+}
+
+export interface Blow { by: number; kind: WeaponKind | 'fist'; effect: Effect; angle: number; thrown: boolean }
+
+export function hurt(world: World, f: Fighter, blow: Blow): void {
+  if (!CAN[f.state].hit || (blow.effect !== 'kill' && lies(f))) return;
+  const { by, kind, effect, angle, thrown } = blow;
+  world.events.push({ type: 'hit', who: f.id, by, kind, angle, thrown, kills: effect === 'kill', x: f.x, y: f.y });
+  EFFECTS[effect](world, f, blow);
+}
+const EFFECTS: Record<Effect, (world: World, f: Fighter, blow: Blow) => void> = {
+  kill: (world, f, { by, kind, angle }) => die(world, f, by, kind, angle),
+  down(world, f, { angle }) {
+    if (f.state === 'getup') push(f, angle, PUSH.fist);           // nobody is kept on the ground for ever
+    else knock(world, f, angle);
+  },
+  push(world, f, { angle }) {
+    if (f.state === 'getup') { push(f, angle, PUSH.fist); return; }
+    f.fists = f.fistsFor > 0 ? f.fists + 1 : 1;
+    if (f.fists === 1) f.fistsFor = PUNCHES.within;
+    if (f.fists >= PUNCHES.count) { knock(world, f, angle); return; }
+    letGo(world, f);
+    stagger(f, STAGGER.fist, angle, PUSH.fist);
+  },
+};
+
+export function knock(world: World, f: Fighter, angle: number): void {
+  if (!CAN[f.state].hit || lies(f)) return;
+  letGo(world, f);
+  dropAll(world, f);
+  enter(f, 'down', DOWN);
+  f.fists = f.fistsFor = 0;
+  push(f, angle, PUSH.down);
+  world.events.push({ type: 'down', who: f.id, x: f.x, y: f.y });
+}
+
+export function die(world: World, f: Fighter, by: number, kind: WeaponKind | 'fist', angle: number): void {
+  letGo(world, f);
+  dropAll(world, f);
+  enter(f, 'dead');
+  push(f, angle, PUSH.dead);
+  world.events.push({ type: 'death', who: f.id, by, kind, angle, x: f.x, y: f.y });
+}
