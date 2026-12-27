@@ -160,9 +160,9 @@ function bladeOf(kind: WeaponKind | null): readonly [number, number] {
 const RING = (2 * numbers.RADIUS * 64) / 56;
 const forget = ({ object }: Figure): void => object.traverse((o) => { const { geometry, skeleton } = o as SkinnedMesh; geometry?.dispose(); skeleton?.dispose(); });
 /** Only for looking at it. In the game the bones say where in the arena somebody is. */
-function toMiddle({ object, hands, head }: Figure, x: number, z: number): void {
+function toMiddle({ object, hands, head, crest }: Figure, x: number, z: number): void {
   const mesh = object.children[0] as SkinnedMesh | undefined;
-  for (const m of [...(mesh?.skeleton.bones.map((b) => b.matrixWorld) ?? []), ...hands, head]) { m.elements[12]! -= x; m.elements[14]! -= z; }
+  for (const m of [...(mesh?.skeleton.bones.map((b) => b.matrixWorld) ?? []), ...hands, head, crest]) { m.elements[12]! -= x; m.elements[14]! -= z; }
 }
 const enemyOf = ({ fighters }: World, i: number): number | null => { const f = fighters[i]!, o = fighters[1 - i]; return o ? -Math.atan2(o.y - f.y, o.x - f.x) - Math.PI / 2 : null; };
 const WHOLE = new Set<WeaponKind>(['greatsword', 'halberd', 'longSpear']);

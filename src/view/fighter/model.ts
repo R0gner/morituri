@@ -11,8 +11,8 @@ interface Shape { geometry: BufferGeometry; team: readonly [number, number]; bas
 
 /** Its address with the hash, see deploy/README.md */
 const ADDRESS = Object.values(import.meta.glob<string>('/public/models/fighter.glb', { query: '?url', import: 'default', eager: true }))[0]!;
-/** Moves with the body only */
-const SKIN = new Set(['skin', 'hair']);
+/** The body itself, with its shorts: moves with its bones only. They share corners, so nothing of it may hang on the skirt, or it tears at the hip. */
+const BODY: ReadonlySet<string> = new Set(['skin', 'hair', 'cloth']);
 let shape: Promise<Shape> | null = null;
 /** Loads it once. Asked for early, it is there when the round begins. */
 export const loadShape = (): Promise<Shape> => (shape ??= from(ADDRESS));
@@ -29,7 +29,7 @@ const PLACES = 16, pixels = new Uint8Array(PLACES * 4).fill(255), surface = new 
 surface.minFilter = surface.magFilter = NearestFilter;
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface, side: DoubleSide });
 
-function melt(scene: import('three/webgpu').Object3D): Shape {
+export function melt(scene: import('three/webgpu').Object3D): Shape {
   const parts: SkinnedMesh[] = [];
   scene.traverse((o) => { if (o instanceof SkinnedMesh) parts.push(o); });
   // What takes the colour of the player comes last
@@ -55,10 +55,10 @@ function melt(scene: import('three/webgpu').Object3D): Shape {
     for (let i = 0; i < g.index!.count; i++) index.push(first + g.index!.getX(i));
     first += at.count;
   });
-  // The skirt hangs on a joint of its own, the more the nearer to the hem: only what is no skin, between belt and knee
+  // The skirt hangs on a joint of its own, the more the nearer to the hem: only what the body wears, between belt and knee
   for (let k = 0; k < count; k++) {
-    const x = position[k * 3]!, y = position[k * 3 + 1]!, skin = SKIN.has((parts[Math.floor(uv[k * 2]! * PLACES)]!.material as MeshStandardMaterial).name);
-    if (skin || y > 1.012 || y < 0.68 || Math.abs(x) > 0.36) continue;
+    const x = position[k * 3]!, y = position[k * 3 + 1]!, body = BODY.has((parts[Math.floor(uv[k * 2]! * PLACES)]!.material as MeshStandardMaterial).name);
+    if (body || y > 1.012 || y < 0.68 || Math.abs(x) > 0.36) continue;
     const loose = 0.6 * ((1.012 - y) / 0.3), at = k * 4;
     let least = 0;
     for (let i = 1; i < 4; i++) if (weights[at + i]! < weights[at + least]!) least = i;
