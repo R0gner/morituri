@@ -57,14 +57,39 @@ const deviceOf = ({ input, person }: Lobby['seats'][number]): string => {
     default: return `seat-${person}`;
   }
 };
+/** Seconds after the last sign of somebody who chooses their figure */
+const PATIENCE = 20;
 export class LobbyRoster implements Roster {
   readonly fixed = true;
   private readonly out = new Set<string>();
+  /** Who is still choosing their figure on the phone that will be their controller: what it looked like last, and for how many seconds */
+  private readonly choice = new Map<string, { looks: string; since: number }>();
+  /** Whether this one is in the match that goes on: then they stay in it, whatever they choose meanwhile */
+  plays: (person: string) => boolean = () => false;
   /** gone: a device that says nothing, sooner than the lobby knows it */
   constructor(private readonly lobby: Lobby, private readonly gone: (device: string) => boolean = () => false) {
+    lobby.on('group', () => this.look());
+    this.look();
     lobby.on('group', () => { for (const p of lobby.group.people) if (p.here && !this.gone(this.deviceOf(p.id) ?? '')) this.out.delete(p.id); });
   }
-  people(): Person[] { return peopleOf(this.lobby).filter((p) => !this.out.has(p.id)).slice(0, MOST); }
+  people(): Person[] { return peopleOf(this.lobby).slice(0, MOST).filter((p) => !this.out.has(p.id) && (!this.choice.has(p.id) || this.plays(p.id))); }
+  /** They have a place, but nobody can fight there yet */
+  choosing(): Person[] { return peopleOf(this.lobby).slice(0, MOST).filter((p) => this.choice.has(p.id) && !this.plays(p.id)); }
+  /** Those among them the others should wait for. Not for ever: somebody may have put their phone away. */
+  awaited(): Person[] {
+    const here = new Set(this.lobby.group.people.filter((p) => p.here).map((p) => p.id));
+    return this.choosing().filter((p) => here.has(p.id) && this.choice.get(p.id)!.since < PATIENCE);
+  }
+  pass(seconds: number): void { for (const c of this.choice.values()) c.since += Math.min(seconds, 0.5); }
+  /** Another figure in between is a sign that somebody is still at it */
+  private look(): void {
+    const { people } = this.lobby.group;
+    for (const id of this.choice.keys()) if (!people.some((p) => p.id === id && p.choosing)) this.choice.delete(id);
+    for (const { id, choosing, figure, name, here } of people) {
+      const looks = `${figure} ${name} ${here}`;
+      if (choosing && this.choice.get(id)?.looks !== looks) this.choice.set(id, { looks, since: 0 });
+    }
+  }
   deviceOf(person: string): string | null {
     const seat = this.lobby.seats.find((s) => s.person === person);
     if (!seat) return null;

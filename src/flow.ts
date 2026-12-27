@@ -7,7 +7,7 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -86,6 +86,7 @@ export class Flow {
   private drawn: Health = 'fine';
   private away = '';
   private told = '';
+  private waited = '';
   /** Online: the match had begun already when we came */
   private late = false;
 
@@ -93,6 +94,7 @@ export class Flow {
     const { lobby, line, devices, place } = options;
     this.page = lobby ? null : new PageRoster((d) => devices.has(d));
     this.roster = this.page ?? (line ? new OnlineRoster(lobby!) : new LobbyRoster(lobby!, (d) => devices.gone(d)));
+    if (this.roster instanceof LobbyRoster) this.roster.plays = (p) => this.state === 'fight' && !!this.game.match?.people.includes(p);
     this.signs = new Signs({
       winsOf: (p) => this.game.match?.wins[p] ?? 0,
       kindOf: (p) => { const d = this.roster.deviceOf(p); return d && this.state === 'fight' ? devices.kind(d) : null; },
@@ -128,8 +130,13 @@ export class Flow {
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight' && !line) this.pause(); });
   }
 
+  /** Who is still choosing their figure, and whom to wait for */
+  private get choosing(): readonly Person[] { return this.roster instanceof LobbyRoster ? this.roster.choosing() : []; }
+  private get awaited(): readonly Person[] { return this.roster instanceof LobbyRoster ? this.roster.awaited() : []; }
+
   /** For every picture */
   picture(seconds: number): void {
+    if (this.roster instanceof LobbyRoster) this.roster.pass(seconds);
     this.deaf -= seconds;
     this.joined -= seconds;
     this.menu.deaf = this.deaf > 0;
@@ -158,7 +165,7 @@ export class Flow {
   }
 
   fight(now = false): void {
-    if ((Math.max(this.deaf, this.joined) > 0 && !now) || !this.roster.people().length) return;
+    if ((Math.max(this.deaf, this.joined) > 0 && !now) || !this.roster.people().length || (this.awaited.length && !now)) return;
     for (const p of this.roster.missing()) this.roster.without(p.id);
     if (!this.roster.people().length) return;
     const { arena, seed, line } = this.options, on = ARENAS.map((a) => a.id).filter((id) => (arena ? id === arena : !options.without.includes(id)));
@@ -318,7 +325,7 @@ export class Flow {
       if (person && what === 'name') { this.ways.rename(person); return; }
       if (person && what === 'back') { this.ways.out(device === KEYBOARD ? page.lastAtKeys() ?? person : person); return; }
     }
-    if (what === 'ok' && this.state === 'menu' && menu.top === this.base && menu.at === 'fight') { this.holds = { device, time: 0 }; return; }
+    if (what === 'ok' && this.state === 'menu' && menu.top === this.base && menu.at === 'fight') { if (!this.awaited.length) this.holds = { device, time: 0 }; return; }
     menu.command(what);
   }
 
@@ -335,8 +342,8 @@ export class Flow {
   }
 
   /** People, and bots in the free places. Alone nobody can fight. */
-  private fighters(): Person[] {
-    const people = this.roster.people().map((p) => ({ ...p })), many = Math.min(MOST, Math.max(options.fill, 2));
+  private fighters(besides: readonly Person[] = []): Person[] {
+    const people = [...this.roster.people(), ...besides].map((p) => ({ ...p })), many = Math.min(MOST, Math.max(options.fill, 2));
     return withBots(people, Math.max(0, many - people.length));
   }
   /** Somebody has come or left, or is called something else */
@@ -379,14 +386,17 @@ export class Flow {
   }
   /** Every picture: who is waited for, and who waits */
   private tellWaiting(): void {
+    const awaited = this.awaited.length ? waitsFor(this.awaited) : '';
+    if (awaited !== this.waited) { this.waited = awaited; this.refresh(); }
     const { game, options: { line } } = this, words = t().ui.online, fights = this.state === 'fight';
     const next = !fights ? [] : game.people.filter((p) => !p.bot && !game.world?.fighters.some((f) => f.person === p.id)).map((person) => ({ person, text: t().ui.round.next }));
     const gone = !fights || !line ? [] : game.people.filter((p) => !p.bot && !line.client.members.some((m) => m.id === p.id && m.here)).map((person) => ({ person, text: words.away }));
-    const news = [...gone, ...next.filter((n) => !gone.some((g) => g.person.id === n.person.id))], state = line?.state ?? 'fine', { drawn } = this, now = JSON.stringify([news, state, drawn, document.documentElement.lang]);
+    const news = [...gone, ...next.filter((n) => !gone.some((g) => g.person.id === n.person.id))], state = line?.state ?? 'fine', { drawn } = this, now = JSON.stringify([news, state, drawn, this.state, awaited, document.documentElement.lang]);
     if (now === this.told) return;
     this.told = now;
     this.signs.wait(news);
-    const picture = drawn === 'fine' ? '' : t().ui.picture[drawn];
+    // On the start screen the button says it
+    const others = this.state === 'end' ? awaited : '', picture = drawn === 'fine' ? others : t().ui.picture[drawn];
     this.signs.tell(state === 'fine' ? picture : words[state]);
   }
   /** The menu below all others, drawn anew */
@@ -435,8 +445,8 @@ export class Flow {
   }
 
   private startScreen(): Screen {
-    const people = this.roster.people(), { page } = this;
-    return startScreen({ people, bots: people.length ? this.fighters().slice(people.length) : [], fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind }, this.ways);
+    const people = this.roster.people(), { page, choosing, awaited } = this;
+    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind }, this.ways);
   }
   private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.options.line ? { ...this.ways, toMenu: () => this.options.line!.client.stop() } : this.ways); }
 

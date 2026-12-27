@@ -7,7 +7,7 @@ export const en = {
   ui: {
     // Names of gladiators for whoever has none, at most seven letters
     names: ['Flamma', 'Verus', 'Crixus', 'Priscus', 'Titus', 'Tetra', 'Carpo', 'Hilarus', 'Ferox', 'Amazon', 'Attilia', 'Petra', 'Castor', 'Pollux', 'Hermes', 'Rutuba'],
-    start: { join: 'Press a button', joinTouch: 'Tap here', more: 'Everybody else: press a button', fight: 'Fight', rules: 'Rules', how: 'How to play', settings: 'Settings', second: 'Second at the keyboard', bot: 'Bot', hold: 'hold', color: 'Colour', name: 'Name', tapChange: 'Tap a shield or a name to change it' },
+    start: { join: 'Press a button', joinTouch: 'Tap here', more: 'Everybody else: press a button', fight: 'Fight', rules: 'Rules', how: 'How to play', settings: 'Settings', waits: 'Waiting for {name}', waitsMany: 'Waiting for {n} people', second: 'Second at the keyboard', bot: 'Bot', hold: 'hold', color: 'Colour', name: 'Name', tapChange: 'Tap a shield or a name to change it' },
     round: { wins: '{name} wins', nobody: 'Nobody wins', two: 'Two are left', stones: 'Stones', walk: 'walk', pick: 'pick up', strike: 'strike', shield: 'hold the shield', throws: 'throw', roll: 'roll', jump: 'jump on', next: 'Next round' },
     end: { wins: '{name} has won', again: 'Again', menu: 'Menu', kills: 'Most kills', thrown: 'Killed by throwing', longest: 'Longest throw', own: 'Own blade in the back', metres: '{n} m' },
     online: { waiting: 'Waiting for the server', lost: 'Connection lost, trying again', full: 'No room on the server, trying again', taken: 'This place is taken', version: 'There is a new version, please load the page again', away: 'Away' },

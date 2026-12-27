@@ -101,3 +101,20 @@ test('two at one device, and somebody with fingers', async ({ browser }) => {
     lobby.check();
   } finally { await lobby.close(); }
 });
+
+test('somebody still chooses a figure on the phone that is their controller: both devices wait, the server does not know them yet', async ({ browser }) => {
+  const lobby = await openLobby(browser, { game: `http://localhost:${server.port}/?draw=off`, mode: 'own', shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Cem', input: 'controller', with: 'Ada', choosing: true }, { name: 'Ben', input: 'touch' }] });
+  try {
+    const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben'), cem = lobby.idOf('Cem');
+    for (const name of ['Ada', 'Ben']) await expect(lobby.game(name).locator('[data-go=fight]')).toHaveText('Warte auf Cem');
+    expect(await ada.evaluate(() => (window as unknown as Win).morituri.line.client.members.length)).toBe(2);
+    await lobby.game('Ben').locator('[data-go=fight]').tap();
+    lobby.choosing('Cem', false);
+    await expect.poll(() => ben.evaluate(() => (window as unknown as Win).morituri.line.client.members.length)).toBe(3);
+    expect(await state(ben)).toBe('menu');
+    await lobby.game('Ben').locator('[data-go=fight]').tap();
+    for (const f of [ada, ben]) await expect.poll(() => state(f)).toBe('fight');
+    expect((await sure(ben)).people).toContain(cem);
+    lobby.check();
+  } finally { await lobby.close(); }
+});

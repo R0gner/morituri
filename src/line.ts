@@ -23,6 +23,7 @@ export class Line {
   /** Seconds since there was a line for the last time */
   private without = 0;
   private wish: Wish | null = null;
+  private sitting: ReadonlySet<string> = new Set();
   private refused: LineState | null = null;
 
   constructor(private readonly lobby: Lobby) {
@@ -99,9 +100,11 @@ export class Line {
   private sit(): Seat[] {
     const { seats, group } = this.lobby, sitting = seats.flatMap((s): Seat[] => {
       const person = group.people.find((p) => p.id === s.person);
-      return person ? [{ id: person.id, key: s.key, name: person.name, color: person.color }] : [];
+      // Whoever still chooses their figure on their phone comes when they are done
+      return person && (!person.choosing || this.sitting.has(person.id)) ? [{ id: person.id, key: s.key, name: person.name, color: person.color }] : [];
     });
-    this.client.sits(sitting.map((s) => s.id));
+    this.sitting = new Set(sitting.map((s) => s.id));
+    this.client.sits([...this.sitting]);
     return sitting;
   }
   private hello(): void {

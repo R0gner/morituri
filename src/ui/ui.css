@@ -43,6 +43,9 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .place .shield .icon, .place.free .icon { width: calc(15 * var(--u)); height: calc(15 * var(--u)); filter: drop-shadow(0 calc(.6 * var(--u)) calc(1 * var(--u)) #000); }
 .place.free .icon { opacity: .55; }
 .place.bot { opacity: .5; }
+.place.choosing .shield { animation: chooses 1.4s ease-in-out infinite alternate; }
+@keyframes chooses { from { opacity: .25; } to { opacity: .7; } }
+.plate.waits { opacity: .75; }
 .place .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; letter-spacing: 0; line-height: 1.3; }
 @media (pointer: coarse) { button.name { min-height: 44px !important; } }
 .place .on.shield .icon { filter: drop-shadow(0 0 calc(1.2 * var(--u)) var(--light)); }

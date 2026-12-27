@@ -28,15 +28,17 @@ export interface Ways {
 export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 const away = (ways: Ways): HTMLElement | null => ways.leave && plate('leave', t().back, ways.leave, icon('leave'));
 
-export interface StartState { people: readonly Person[]; bots: readonly Person[]; fixed: boolean; second: boolean; most: number; kind: DeviceKind }
+/** choosing: they have a place, but no figure yet. awaited: those of them nobody begins without. */
+export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; second: boolean; most: number; kind: DeviceKind }
 export function startScreen(state: StartState, ways: Ways): Screen {
-  const { people, bots, fixed, most, kind } = state, words = t().ui.start;
-  const places = make('div.places', {}, ...[...people, ...bots].map((p) => placeOf(p, !fixed && !p.bot, ways)),
-    ...Array.from({ length: Math.max(0, most - people.length - bots.length) }, () => make('div.place.free', {}, icon('place'))));
-  const fight = people.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
-  fight?.classList.add('big');
+  const { people, choosing, awaited, bots, fixed, most, kind } = state, words = t().ui.start;
+  const places = make('div.places', {}, ...people.map((p) => placeOf(p, !fixed, ways)), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
+    ...Array.from({ length: Math.max(0, most - people.length - choosing.length - bots.length) }, () => make('div.place.free', {}, icon('place'))));
+  const waits = awaited.length > 0;
+  const fight = waits ? plate('fight', waitsFor(awaited), ways.fight) : people.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
+  fight?.classList.add(waits ? 'waits' : 'big');
   // A finger or the mouse means it, everybody else has to hold the button: the one who joins first presses it again without looking
-  if (kind !== 'touch') fight?.append(make('small', {}, words.hold), make('i.holding'));
+  if (kind !== 'touch' && !waits) fight?.append(make('small', {}, words.hold), make('i.holding'));
   const change = (action: 'color' | 'name', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
   const tips = !fixed && people.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name)])) : null;
   const join = make('button.join', { type: 'button', tabIndex: -1 }, isTouch() ? words.joinTouch : words.join);
@@ -77,6 +79,8 @@ export function endScreen({ winner, rows, deeds, kind }: EndState, ways: Ways): 
 }
 
 const namesOf = (people: readonly Person[]): string => people.map((p) => p.name).join(', ');
+/** Who still chooses their figure */
+export const waitsFor = (people: readonly Person[]): string => (people.length > 2 ? fill(t().ui.start.waitsMany, { n: people.length }) : fill(t().ui.start.waits, { name: namesOf(people) }));
 export function withoutScreen(missing: readonly Person[], yes: () => void, no: () => void): Screen {
   const words = t().ui.pause, name = namesOf(missing), wait = plate('wait', words.wait, no);
   return {

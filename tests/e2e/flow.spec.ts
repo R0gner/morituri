@@ -366,3 +366,45 @@ test('a phone that is a controller is closed: still at once, a pause after two s
     lobby.check();
   } finally { await lobby.close(); }
 });
+
+test('whoever still chooses a figure has a place but does not fight, and nobody begins without them, but not for ever', async ({ browser, baseURL }) => {
+  const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'controller' }] });
+  try {
+    const frame = await lobby.frame(), ben = lobby.idOf('Ben'), page = lobby.page(), fight = lobby.game().locator('[data-go=fight]');
+    const fights = (): Promise<string[]> => frame.evaluate(() => window.morituri.game.inRound.map((p) => p.id)), state = (): Promise<string> => frame.evaluate(() => window.morituri.flow.state);
+    await expect(fight).toContainText('Kämpfen');
+    lobby.choosing('Ben');
+    await expect(fight).toHaveText('Warte auf Ben');
+    await expect(lobby.game().locator('.place.choosing')).toHaveText('Ben');
+    // The place is Ben's and not one of a bot
+    await expect(lobby.game().locator('.place.bot')).toHaveCount(2);
+    await fight.click();
+    await page.keyboard.down('Enter');
+    await expect(lobby.game().locator('.place.choosing')).toBeVisible();
+    await page.waitForTimeout(900);
+    expect(await state()).toBe('menu');
+    await page.keyboard.up('Enter');
+    lobby.choosing('Ben', false);
+    await expect(fight).toContainText('Kämpfen');
+    // Put away in the middle of it: after 20 seconds the others may begin
+    lobby.choosing('Ben');
+    await expect(fight).toHaveText('Warte auf Ben');
+    const pass = (seconds: number): Promise<void> => frame.evaluate((s) => { for (let i = 0; i < s * 2; i++) (window.morituri.flow.roster as unknown as { pass(n: number): void }).pass(0.5); }, seconds);
+    await pass(18);
+    await expect(fight).toHaveText('Warte auf Ben');
+    await pass(3);
+    await expect(fight).toContainText('Kämpfen');
+    await fight.click();
+    await expect.poll(state).toBe('fight');
+    expect(await fights()).not.toContain(ben);
+    // Done: the next round. And whoever chooses another one in the middle of a match stays in it.
+    lobby.choosing('Ben', false);
+    await expect.poll(() => frame.evaluate((id) => window.morituri.game.people.some((p) => p.id === id), ben)).toBe(true);
+    expect(await fights()).not.toContain(ben);
+    lobby.choosing('Ben');
+    await page.waitForTimeout(300);
+    expect(await frame.evaluate((id) => window.morituri.game.people.some((p) => p.id === id), ben)).toBe(true);
+    expect(await frame.evaluate(() => window.morituri.game.paused)).toBe(false);
+    lobby.check();
+  } finally { await lobby.close(); }
+});
