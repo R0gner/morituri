@@ -5,13 +5,16 @@
 import { BackSide, BatchedMesh, BufferAttribute, BufferGeometry, Matrix4, MeshBasicMaterial, type Color, type Object3D } from 'three/webgpu';
 import { WEAPON_KINDS, type WeaponKind } from '../../sim';
 import type { Model } from '../models';
-import { slotOf } from './kinds';
+import { isShield, slotOf } from './kinds';
 
-const THICK = 0.024, MOST = 64;
+const THICK = 0.024, DOWN = 0.008, MOST = 64;
 
-/** All points of the model, each moved outwards. Points in one place move together, so that it does not tear at edges. */
-function thicker({ plain, team }: Model): BufferGeometry {
-  const at: number[] = [], normals = new Map<string, [number, number, number]>(), keys: string[] = [], index: number[] = [];
+/**
+ * All points of the model, each moved outwards. Points in one place move together, so that it does not tear at edges. Only to the
+ * sides, and a little down (`below`): from above it is around the thing, never in a groove on it.
+ */
+function thicker({ plain, team }: Model, below: number): BufferGeometry {
+  const at: number[] = [], out: number[] = [], normals = new Map<string, [number, number, number]>(), keys: string[] = [], index: number[] = [];
   for (const g of [plain, team]) {
     if (!g) continue;
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), first = keys.length;
@@ -20,24 +23,29 @@ function thicker({ plain, team }: Model): BufferGeometry {
       normals.set(key, [sum[0] + n.getX(i), sum[1] + n.getY(i), sum[2] + n.getZ(i)]);
       keys.push(key);
       at.push(p.getX(i), p.getY(i), p.getZ(i));
+      out.push(n.getX(i), n.getY(i), n.getZ(i));
     }
     for (let i = 0; i < g.index!.count; i++) index.push(first + g.index!.getX(i));
   }
   keys.forEach((key, i) => {
-    const n = normals.get(key)!, far = Math.hypot(...n) || 1;
-    for (let k = 0; k < 3; k++) at[i * 3 + k]! += (n[k]! / far) * THICK;
+    const [x, y, z] = normals.get(key)!, all = Math.hypot(x, y, z) || 1, side = Math.max(Math.hypot(x, y), all * 0.35);
+    at[i * 3]! += (x / side) * THICK;
+    at[i * 3 + 1]! += (y / side) * THICK;
+    at[i * 3 + 2]! += below;
   });
-  const out = new BufferGeometry();
-  out.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
-  out.setIndex(index);
-  return out;
+  const shell = new BufferGeometry();
+  shell.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+  // Not needed for the light, but a batch turns them along and asks for them
+  shell.setAttribute('normal', new BufferAttribute(new Float32Array(out), 3));
+  shell.setIndex(index);
+  return shell;
 }
 
 /** Once for each model, also when another view or the next round wants it */
 const thick = new WeakMap<Model, BufferGeometry>();
-function shellOf(model: Model): BufferGeometry {
+function shellOf(model: Model, kind: WeaponKind): BufferGeometry {
   let shell = thick.get(model);
-  if (!shell) thick.set(model, shell = thicker(model));
+  if (!shell) thick.set(model, shell = thicker(model, isShield(kind) ? DOWN : -DOWN));
   return shell;
 }
 
@@ -82,7 +90,7 @@ export class Rims {
   private build(): void {
     this.drop();
     this.models = WEAPON_KINDS.map((kind) => slotOf(kind).model);
-    const shells = this.models.map(shellOf), points = shells.reduce((n, g) => n + g.getAttribute('position').count, 0), corners = shells.reduce((n, g) => n + g.index!.count, 0);
+    const shells = this.models.map((model, i) => shellOf(model, WEAPON_KINDS[i]!)), points = shells.reduce((n, g) => n + g.getAttribute('position').count, 0), corners = shells.reduce((n, g) => n + g.index!.count, 0);
     const batch = this.batch = new BatchedMesh(MOST, points, corners, this.material);
     for (const g of shells) batch.addGeometry(g);
     for (let i = 0; i < MOST; i++) batch.setVisibleAt(batch.addInstance(0), false);

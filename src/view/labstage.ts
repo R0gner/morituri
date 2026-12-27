@@ -7,6 +7,7 @@
 import { Color, Mesh, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, type Object3D } from 'three/webgpu';
 import type { LabItem } from '../labitem';
 import { address } from '../address';
+import { moodOf } from './arenas';
 import { sky, Sun } from './light';
 import { createRenderer, type AnyRenderer } from './renderer';
 
@@ -87,8 +88,8 @@ function sceneOf(object: Object3D): { scene: Scene; suns: Sun[] } {
   scene.background = new Color('#3a2c1e');
   // The light of the game
   scene.environment = sky();
-  scene.environmentIntensity = 0.62;
-  for (const sun of suns) { sun.size(2048); sun.cover(0, 0, 9, 7); }
+  scene.environmentIntensity = moodOf('sands').soft;
+  for (const sun of suns) { sun.shine(moodOf('sands')); sun.size(2048); sun.cover(0, 0, 9, 7); }
   const sand = new Mesh(new PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#c9a56b', roughness: 1 }));
   sand.receiveShadow = true;
   scene.add(...suns, ...suns.map((sun) => sun.target), sand, object);

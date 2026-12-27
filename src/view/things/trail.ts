@@ -12,7 +12,7 @@ const WHITE = new Color(1, 0.97, 0.9), HOT = new Color(1.7, 0.24, 0.02);
 export interface Size { width: number; height: number }
 
 /** Places in the space of the picture, not brought back over an edge: whoever crosses one leaves the arena here */
-interface Mark { time: number; middle: Vector3; tip: Vector3; inner: Vector3 }
+interface Mark { time: number; seen: boolean /* false: only in between, for the arc */; middle: Vector3; tip: Vector3; inner: Vector3 }
 
 const a0 = new Vector3(), b0 = new Vector3(), a1 = new Vector3(), b1 = new Vector3(), side = new Vector3(), color = new Color();
 /** Beyond an open edge it fades away: there it is seen on the other side */
@@ -42,9 +42,10 @@ export class Trail {
     }
     const pieces = last ? Math.min(12, Math.max(1, Math.ceil(Math.abs(angle - from) / FINE))) : 1;
     for (let i = 1; i <= pieces; i++) {
-      const t = i / pieces, m = this.spare.pop() ?? { time: 0, middle: new Vector3(), tip: new Vector3(), inner: new Vector3() };
+      const t = i / pieces, m = this.spare.pop() ?? { time: 0, seen: true, middle: new Vector3(), tip: new Vector3(), inner: new Vector3() };
       const now = from + (angle - from) * t, c = Math.cos(now), s = Math.sin(now);
       m.time = start + (time - start) * t;
+      m.seen = i === pieces;
       m.middle.set(before.x + (x - before.x) * t, before.y + (y - before.y) * t, before.z + (z - before.z) * t);
       m.tip.set(m.middle.x + c * tip, m.middle.y, m.middle.z + s * tip);
       m.inner.set(m.middle.x + c * inner, m.middle.y, m.middle.z + s * inner);
@@ -58,30 +59,37 @@ export class Trail {
     const { marks } = this, lasts = 0.17 + crossed * 0.075;
     while (marks.length && time - marks[0]!.time > lasts) this.spare.push(marks.shift()!);
     const hot = Math.min(1, crossed / 4), strong = 0.5 + 0.1 * Math.min(5, crossed), broad = wide * (1 + crossed * 0.28);
-    for (let i = 1; i < marks.length; i++) {
-      const p = marks[i - 1]!, q = marks[i]!, from = 1 - (time - p.time) / lasts, to = 1 - (time - q.time) / lasts, inP = within(p.middle, size), inQ = within(q.middle, size);
-      side.set(p.middle.z - q.middle.z, 0, q.middle.x - p.middle.x);
-      const far = side.length();
-      if (far > 1e-5) {
-        side.multiplyScalar(broad / 2 / far);
-        a0.copy(p.middle).addScaledVector(side, from);
-        b0.copy(p.middle).addScaledVector(side, -from);
-        a1.copy(q.middle).addScaledVector(side, to);
-        b1.copy(q.middle).addScaledVector(side, -to);
-        for (const v of [a0, b0, a1, b1]) v.y -= 0.06;
+    let way: Mark | null = null;
+    marks.forEach((q, i) => {
+      if (q.seen) {
         color.copy(owner).lerp(WHITE, 0.08).lerp(HOT, hot * 0.8);
-        this.twice(quads, size, strong * from * from * inP, strong * to * to * inQ);
+        if (way) this.path(quads, way, q, { time, lasts, broad, strong, size });
+        way = q;
       }
-      if (!turns) continue;
-      const young = 1 - (time - p.time) / ARC, younger = 1 - (time - q.time) / ARC;
-      if (younger <= 0) continue;
+      if (!turns || !i || time - q.time > ARC) return;
+      const p = marks[i - 1]!, young = Math.max(0, 1 - (time - p.time) / ARC), younger = 1 - (time - q.time) / ARC;
       a0.copy(p.inner);
       b0.copy(p.tip);
       a1.copy(q.inner);
       b1.copy(q.tip);
       color.copy(WHITE).lerp(owner, 0.12).lerp(HOT, hot * 0.3);
-      this.twice(quads, size, 0.62 * Math.max(0, young) ** 1.5 * inP, 0.62 * younger ** 1.5 * inQ);
-    }
+      this.twice(quads, size, 0.62 * young ** 1.5 * within(p.middle, size), 0.62 * younger ** 1.5 * within(q.middle, size));
+    });
+  }
+
+  /** A piece of the way it has come, narrow where it is old */
+  private path(quads: Quads, p: Mark, q: Mark, { time, lasts, broad, strong, size }: { time: number; lasts: number; broad: number; strong: number; size: Size }): void {
+    const from = 1 - (time - p.time) / lasts, to = 1 - (time - q.time) / lasts;
+    side.set(p.middle.z - q.middle.z, 0, q.middle.x - p.middle.x);
+    const far = side.length();
+    if (far < 1e-5) return;
+    side.multiplyScalar(broad / 2 / far);
+    a0.copy(p.middle).addScaledVector(side, from);
+    b0.copy(p.middle).addScaledVector(side, -from);
+    a1.copy(q.middle).addScaledVector(side, to);
+    b1.copy(q.middle).addScaledVector(side, -to);
+    for (const v of [a0, b0, a1, b1]) v.y -= 0.06;
+    this.twice(quads, size, strong * from * from * within(p.middle, size), strong * to * to * within(q.middle, size));
   }
 
   /** Here, and once more wherever it reaches over an edge */

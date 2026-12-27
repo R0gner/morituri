@@ -171,7 +171,7 @@ export class Things {
 
   private drawTrail(m: Memory, now: number, arena: Arena, { air }: Tools): void {
     const { kind } = m, { way } = WEAPONS[kind].throw;
-    const wide = kind === 'stone' ? 0.16 : way === 'disc' ? 0.42 : way === 'point' ? 0.13 : 0.18;
+    const wide = kind === 'stone' ? 0.16 : way === 'disc' ? 0.42 : way === 'point' ? 0.19 : 0.2;
     m.trail.draw(air, now, { owner: m.color, crossed: m.crossed, turns: way === 'turning', wide, size: arena });
   }
 
