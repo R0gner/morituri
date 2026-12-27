@@ -52,3 +52,8 @@ export const WEAPONS: Readonly<Record<WeaponKind, Weapon>> = {
 };
 
 export const WEAPON_KINDS = Object.keys(WEAPONS) as WeaponKind[];
+
+/** What comes out of the boxes */
+export const IN_BOXES: Readonly<Record<'blades' | 'shields' | 'heavy', readonly WeaponKind[]>> = {
+  blades: ['sword', 'spear', 'axe'], shields: ['roundShield', 'largeShield'], heavy: ['greatsword', 'halberd', 'longSpear'],
+};

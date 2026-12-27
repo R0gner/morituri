@@ -76,10 +76,17 @@ export const JUMP = { reach: 1.2, time: 0.25, off: 0.5 };
 export const PIN = { every: 0.35, kills: 8, longest: 6 };
 
 export const RISE = 2.5;
-export const BOXES = { first: [3, 7, 12], every: 8 };
+/** first: blades, shields, something heavy. heavy: the share of heavy things later. ahead: a later box stands there so long before it opens. */
+export const BOXES = { first: [3, 7, 12], every: 8, heavy: 0.35, ahead: 2 };
 /** From the stands: how long the shadow is there, and how long until the next one */
-export const STONE = { shadow: 0.8, again: 5 };
+export const STONE = { shadow: 0.8, again: 5, first: 2, radius: { stone: 0.35, spear: 0.2 } };
+/** How fast the mark of the dead moves, m/s */
+export const MARK = 9;
 export const SPEARS_AFTER = 60;
+/** Seconds between two at first, what is left of that after every second, never less than. beside: how many metres they miss at most. */
+export const SPEARS = { every: 2.5, quicker: 0.95, least: 0.12, beside: 1.6 };
+/** More does not lie around: the oldest stones go first */
+export const MOST_THINGS = 24;
 /** After the last kill: how slow time is, and for how many real seconds */
 export const LAST_KILL = { slow: 0.12, time: 2.6 };
 export const ROUNDS_TO_WIN = 5;

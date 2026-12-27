@@ -1,0 +1,86 @@
+import { expect, test } from 'vitest';
+import { arenaOf, createWorld, numbers, WEAPONS, type World } from '../../../src/sim';
+import { all, fight, go, RIGHT, states, tap } from './help';
+
+const round = (people: number, seed = 1): World => {
+  const world = createWorld({ arena: arenaOf('sands', people), people: Array.from({ length: people }, (_, i) => `p${i}`), seed });
+  go(world, numbers.RISE + 1 / 60);
+  expect(world.phase).toBe('fight');
+  return world;
+};
+/** A fight in which 1 has just died and 0 stands far away from the third */
+const oneOut = (): World => {
+  const world = fight([{ x: 5 }, { x: 10, y: 2 }, { x: 15 }]);
+  Object.assign(world.fighters[1]!, { state: 'dead' });
+  return world;
+};
+
+test('boxes open after 3, 7 and 12 s: blades, shields, something heavy in the middle', () => {
+  const world = round(4), kinds = (seconds: number): string[] => all(go(world, seconds), 'box').map((e) => e.kind);
+  expect(kinds(2.9)).toEqual([]);
+  const first = kinds(0.2), second = kinds(4), third = kinds(5);
+  expect(['sword', 'spear', 'axe']).toContain(first[0]);
+  expect(first[0]).toBe(first[1]);                  // the same for both sides
+  expect(['roundShield', 'largeShield']).toContain(second[0]);
+  expect(third).toHaveLength(1);
+  expect(WEAPONS[third[0] as 'halberd'].hands).toBe(2);
+  expect(world.things).toHaveLength(5);
+});
+
+test('later there are more only as long as less lies around than people are alive', () => {
+  const world = round(4);
+  go(world, 30);
+  expect(world.things).toHaveLength(5);
+  world.things = [];
+  expect(all(go(world, 9), 'box')).toHaveLength(1);
+});
+
+test('few people get places far from each other', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const [a, b] = round(2, seed).fighters;
+    expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThan(8);
+  }
+});
+
+test('the dead move a mark that all can see and throw stones: 0.8 s of shadow, then whoever stands there goes down', () => {
+  const world = oneOut();
+  go(world, 1, null, { moveX: -1 });
+  expect(world.fighters[1]!.mark!.x).toBeCloseTo(1, 0);
+  Object.assign(world.fighters[1]!.mark!, { x: 5.3, y: 5 });
+  expect(all(tap(world, 0.5, null, RIGHT), 'stoneThrown')).toHaveLength(0);   // the first one only after 2 s
+  go(world, 0.6);
+  expect(all(tap(world, 0.7, null, RIGHT), 'stoneThrown')).toMatchObject([{ from: 1, landsIn: 0.8, kind: 'stone', x: 5.3 }]);
+  expect(states(world)[0]).toBe('free');
+  const events = go(world, 0.2);
+  expect(all(events, 'stoneLands')).toHaveLength(1);
+  expect(all(events, 'hit')).toMatchObject([{ who: 0, by: 1, kind: 'stone', kills: false }]);
+  expect(states(world)[0]).toBe('down');
+  expect(world.things).toMatchObject([{ kind: 'stone', mode: 'ground' }]);
+  expect(all(tap(world, 3.5, null, RIGHT), 'stoneThrown')).toHaveLength(0);
+  go(world, 0.6);
+  expect(all(tap(world, 0.1, null, RIGHT), 'stoneThrown')).toHaveLength(1);
+});
+
+test('a stone can be dodged by walking', () => {
+  const world = oneOut();
+  world.fighters[1]!.mark = { x: 5, y: 5, again: 0 };
+  expect(all([...tap(world, 0.1, null, RIGHT), ...go(world, 0.9, { moveY: 1 })], 'hit')).toHaveLength(0);
+});
+
+test('after 60 s spears come from the stands, more and more, and they kill', () => {
+  const world = fight([{ x: 5 }, { x: 15 }]);
+  world.nextSpear = numbers.SPEARS_AFTER;
+  expect(all(go(world, 59.9), 'stoneThrown')).toHaveLength(0);
+  const events = go(world, 60);
+  const thrown = all(events, 'stoneThrown');
+  expect(thrown[0]).toMatchObject({ from: -1, kind: 'spear' });
+  expect(all(events, 'death')[0]).toMatchObject({ by: -1, kind: 'spear' });
+  expect(world.phase).toBe('over');
+});
+
+test('no more than 24 things lie around', () => {
+  const world = fight([{ x: 5 }, { x: 15 }]);
+  for (let i = 0; i < 40; i++) world.stones.push({ x: 10, y: 1, from: 1, landsIn: 0.1, kind: 'stone' });
+  go(world, 0.2);
+  expect(world.things).toHaveLength(numbers.MOST_THINGS);
+});

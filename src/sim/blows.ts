@@ -38,6 +38,7 @@ function strikeOne(world: World, a: Fighter, b: Fighter, after: After): void {
   if (!reaches(world, a, b, reach)) return;
   if (effect !== 'kill' && lies(b)) return;
   a.struck.push(b.id);
+  if (b.state === 'pin') a.struck.push(b.other);    // the strike that frees somebody does not hit them as well
   const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = dx || dy ? Math.atan2(dy, dx) : a.angle;
   if (covers(b, -dx, -dy)) { blockStrike(world, a, b, angle, after); return; }
   after.push(() => hurt(world, b, { by: a.id, kind: kind ?? 'fist', effect, angle, thrown: false }));

@@ -3,6 +3,7 @@ import { EARLY, GETUP, GRIP, REST, ROLL, ROW, SLOWED, STEP, STRIDE, TAP, THROW, 
 import { pickUp } from './hands';
 import { jumpOn, onTop, whileJumping } from './ground';
 import { place, turnTo } from './space';
+import { aim } from './stands';
 import { throwIt } from './things';
 import type { Button, Fighter, FighterState, HandSide, Input, StrikePhase, WeaponKind, World } from './types';
 import { FIST, WEAPONS, type Strike } from './weapons';
@@ -22,7 +23,7 @@ export const CAN: Readonly<Record<FighterState, Can>> = {
   getup: can(false, true, false, true),
   jump: can(false, false, true, true),
   pin: can(false, false, true, true),
-  pinned: can(false, false, false, true),
+  pinned: can(false, false, false, false),          // whoever sits on them is in the way of everything
   dead: can(false, false, false, false),
 };
 
@@ -88,7 +89,7 @@ const WHILE: Record<FighterState, (world: World, f: Fighter, input: Input) => vo
   jump: whileJumping,
   pin: onTop,
   pinned: nothing,
-  dead: nothing,
+  dead: (world, f, input) => aim(world, f, input),
 };
 function untilOver(next: FighterState) {
   return (_: World, f: Fighter): void => { if (f.time >= f.lasts) enter(f, next); };

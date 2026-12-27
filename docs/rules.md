@@ -56,14 +56,14 @@ Leaves the hand after 0.10 s, then 0.22 s until one can do something else. From 
 - **Answers:** roll. Or a strike or bash whose active time meets it, within its reach and arc: knocked away, hard. A bare fist does not. Or the hand button of an empty hand within 0.08 s before it arrives, from the front (140 deg): caught. Something for both hands needs both hands empty. Or raise a shield within 0.10 s before it arrives: sent back to where it came from, 25 % faster, and now it belongs to whoever sent it. **A shield that was up already** saves the life, but is torn out of the hand, with a stagger of 0.4 s. Catching and the perfect block only work if the button was left alone for 0.4 s before: hammering does not help.
 
 ## On the ground
-- `down` lasts 1.2 s, then `getup` 0.4 s. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above.
-- **Jumping on** takes 0.25 s. Then the one below cannot do anything, the one above strikes with the hand buttons, one punch every 0.35 s, eight kill. Getting off takes 0.5 s (roll button). Whoever hits the one above frees the one below. After 6 s without a kill both are apart by themselves.
+- `down` lasts 1.2 s, then `getup` 0.4 s. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above. Fists, shields and stones do nothing to somebody who is down, and only push whoever is getting up: nobody is kept on the ground for ever.
+- **Jumping on** takes 0.25 s. Then the one below cannot do anything, the one above strikes with the hand buttons, one punch every 0.35 s, eight kill. With a blade in that hand one blow is enough. Getting off takes 0.5 s (roll button), and so does getting up after the kill. If the other one is up again or taken by the time one lands, one staggers 0.3 s. Whoever sits on somebody covers them: only the one above can be hit. Whoever hits them frees the one below, and the same strike does not hit that one. After 6 s without a kill both are apart by themselves.
 
 ## A round
 1. 2.5 s: the platforms rise, bare fists, nobody can hit yet.
-2. Boxes open after 3, 7 and 12 s, then one every 8 s as long as fewer things lie around than people are alive. The places are symmetrical. The first ones have one-handed weapons and shields, heavy ones come later and in the middle.
-3. **Out:** those who are dead choose a place with a mark that all can see and throw a stone from the stands, 0.8 s of shadow before it lands, knocks down, one every 5 s.
-4. After 60 s spears come from the stands too, more and more, each with a shadow before.
+2. Boxes open after 3, 7 and 12 s, then one every 8 s as long as fewer things lie around than people are alive. The places are symmetrical, and what lies opposite is the same: first blades, then shields, then something heavy in the middle. Later boxes stand there for 2 s before they open, a third of them with something heavy in the middle. Stones do not count as things.
+3. **Out:** those who are dead choose a place with a mark that all can see and throw a stone from the stands, 0.8 s of shadow before it lands, knocks down, one every 5 s, the first one 2 s after the death. The stone stays there and can be used. A roll does not help against what comes from above, walking away does.
+4. After 60 s spears come from the stands too, more and more, each with a shadow of 0.8 s before: every 2.5 s at first, eight a second after two minutes, near somebody or where they are going. They kill. No more than 24 things lie around, the oldest stones go first.
 5. One is left: the time slows down to 0.12, the camera rides to the last hit, 2.6 s, then who has how many. If the last two die in the same step nobody gets the round.
 
 **The game:** whoever has five rounds first. Or a fixed number of rounds, and one more between those who are level. Every round in another arena, none twice before all have been there.

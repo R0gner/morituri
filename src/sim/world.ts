@@ -4,6 +4,7 @@ import { act, CAN, enter, press } from './fighter';
 import { APART, RADIUS, RISE, STEP } from './numbers';
 import { createRng, shuffled, whole } from './rng';
 import { outOfWalls, place, wrapDelta } from './space';
+import { boxes, firstBoxes, landStones, spears } from './stands';
 import { moveThings } from './things';
 import type { Arena, Before, Fighter, Input, World } from './types';
 
@@ -44,8 +45,13 @@ export function stepWorld(world: World, inputs: readonly Input[]): void {
   }
   apart(world);
   const after: After = [];
-  if (world.phase === 'fight') strikeAll(world, after);
+  if (world.phase === 'fight') {
+    strikeAll(world, after);
+    boxes(world);
+    spears(world);
+  }
   moveThings(world, after);
+  landStones(world, after);
   for (const happens of after) happens();
   if (world.phase === 'fight') judge(world, alive);
 }
@@ -54,6 +60,7 @@ function begin(world: World): void {
   world.phase = 'fight';
   world.time = 0;
   for (const f of world.fighters) enter(f, 'free');
+  firstBoxes(world);
   world.events.push({ type: 'roundStart', x: world.arena.width / 2, y: world.arena.height / 2 });
 }
 
