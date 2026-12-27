@@ -8,6 +8,7 @@ import { t } from './i18n';
 import type { From, LabItem, LabView, Shown } from './labitem';
 import { COLORS } from './people';
 import { sorted, THINGS, type Thing } from './labsort';
+import { take, takenOf, versions } from './view/versions';
 
 const FOUND = import.meta.glob<{ items: LabItem[] }>('./*/**/lab.ts');
 const FIRST = 'strike-spear', PICTURE = 1 / 60, SPEEDS = [1, 0.5, 0.25], SPEED_NAMES = ['1/1', '1/2', '1/4'];
@@ -40,7 +41,7 @@ export async function openLab(place: HTMLElement): Promise<void> {
   const choose = button('', () => { sheet.hidden = !sheet.hidden; if (!sheet.hidden) list(item ? sorted(item).thing : 'spear'); });
   const views = make('div', { className: 'views' }, ...VIEWS.map((from) => button(words[from], () => view?.look?.(from))));
   const shown: Shown = { path: false, helmet: HELMETS[0]!, color: COLORS[0]! };
-  const path = button(words.path, () => { shown.path = !shown.path; mark(); }), helmet = button(words.helmet, () => { shown.helmet = after(HELMETS, shown.helmet); mark(); });
+  const path = button(words.path, () => { shown.path = !shown.path; mark(); }), helmet = button(words.helmet, () => { shown.helmet = after(HELMETS, shown.helmet); mark(); options.replaceChildren(path, helmet, color, ...compared().map(versionButton)); });
   const color = button(words.color, () => { shown.color = after(COLORS, shown.color); mark(); void open(true); }), options = make('div', { className: 'options' }, path, helmet, color);
   const mark = (): void => { path.setAttribute('aria-pressed', String(shown.path)); helmet.setAttribute('aria-pressed', String(!!shown.helmet)); color.style.borderColor = shown.color; };
   const things = make('nav', { className: 'things' }), moves = make('nav', { className: 'moves' }), sheet = make('div', { className: 'choose', hidden: true }, things, moves);
@@ -63,12 +64,12 @@ export async function openLab(place: HTMLElement): Promise<void> {
   };
   /** again: the same at the same time, only drawn anew */
   const open = async (again = false): Promise<void> => {
-    if (!again) wish();
     const wanted = again && item ? new Map([['lab', item.id]]) : address(), mine = ++opening, next = items.find((i) => i.id === wanted.get('lab')) ?? items.find((i) => i.id === FIRST) ?? items[0] ?? null, at = wanted.get('t');
     view?.close();
     item = view = null;
     if (!next) { middle.textContent = words.nothing; return; }
     choose.textContent = nameOf(next);
+    if (!again) await wish(wanted);
     const opened = await next.open(middle, shown);
     // Something else has been chosen in the meantime
     if (mine !== opening) { opened.close(); return; }
@@ -78,23 +79,35 @@ export async function openLab(place: HTMLElement): Promise<void> {
     slider.max = String(next.length);
     footer.hidden = !next.length;
     views.hidden = !opened.look;
-    options.hidden = !opened.wears;
+    for (const b of [path, helmet, color]) b.hidden = !opened.wears;
+    options.replaceChildren(path, helmet, color, ...compared().map(versionButton));
     // A list of buttons begins below the bar, a picture fills everything
     lab.classList.toggle('page', !opened.look);
     if (!again) setPlaying(at === undefined);
   };
   /** What the address says about it. Without a word it stays as it is. */
-  const wish = (): void => {
-    const wanted = address(), of = <T>(name: string, all: readonly T[], or: T): T => (wanted.has(name) ? all[Number(wanted.get(name))] ?? or : or);
+  const wish = async (wanted: ReadonlyMap<string, string>): Promise<void> => {
+    const of = <T>(name: string, all: readonly T[], or: T): T => (wanted.has(name) ? all[Number(wanted.get(name))] ?? or : or);
     shown.path = of('path', [false, true], shown.path);
     shown.helmet = of('helmet', HELMETS, shown.helmet);
     shown.color = of('color', COLORS, shown.color);
     mark();
+    await Promise.all([...versions.keys()].map((name) => take(name, wanted.get(`v.${name}`) ?? takenOf(name))));
+  };
+  /** The models in the picture of which there are several versions */
+  const compared = (): string[] => [...(view?.models ?? []), ...(view?.wears && shown.helmet ? [shown.helmet] : [])].filter((name) => versions.has(name));
+  /** One press: the next version, at the same moment, in the same light, from the same side */
+  const versionButton = (name: string): HTMLButtonElement => {
+    const label = name === 'fighter' ? words.things.body : (words.things as Record<string, string>)[name] ?? words.helmet;
+    const b = button(`${label}: ${takenOf(name) ?? words.usual}`, () => { void take(name, after([null, ...versions.get(name)!], takenOf(name))).then(() => open(true)); });
+    b.setAttribute('aria-pressed', String(!!takenOf(name)));
+    return b;
   };
   const wished = (): string => [['path', Number(shown.path)], ['helmet', HELMETS.indexOf(shown.helmet)], ['color', COLORS.indexOf(shown.color)]].map(([name, n]) => (n ? `&${name}=${n}` : '')).join('');
+  const chosen = (): string => compared().map((name) => (takenOf(name) ? `&v.${name}=${encodeURIComponent(takenOf(name)!)}` : '')).join('');
   /** The address of exactly this picture */
   const tell = (): void => {
-    const now = item && `#lab=${item.id}${playing || !item.length ? '' : `&t=${time.toFixed(2)}`}${view?.wears ? wished() : ''}`;
+    const now = item && `#lab=${item.id}${playing || !item.length ? '' : `&t=${time.toFixed(2)}`}${view?.wears ? wished() : ''}${chosen()}`;
     if (!now || now === told) return;
     told = now;
     history.replaceState(history.state, '', now);

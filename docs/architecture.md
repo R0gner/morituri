@@ -246,7 +246,7 @@ export interface Part {
 
 ## Trying things out
 
-- `#lab`: every figure, weapon, movement and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests. `#lab=<id>&t=<seconds>` opens one and stops it there, `&path=1` shows the way of the blade and what the rules count as a hit, `&helmet=0..3` and `&color=0..7` dress them. The settings lead there. Each folder has a `lab.ts` with a list of `LabItem` (`src/labitem.ts`).
+- `#lab`: every figure, weapon, movement and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests. `#lab=<id>&t=<seconds>` opens one and stops it there, `&path=1` shows the way of the blade and what the rules count as a hit, `&helmet=0..3` and `&color=0..7` dress them. The settings lead there. Several versions of a model are compared there: `public/models/versions/<name>/<version>.glb` (`fighter`, `spear`, `helmetFins`, ...) shows up by itself as a button that goes on to the next one, `&v.<name>=<version>` in the address. The game never loads one. Whoever has decided moves the file to `public/models/<name>.glb` and deletes the folder. Each folder has a `lab.ts` with a list of `LabItem` (`src/labitem.ts`).
 - `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster. `#play=keys`: into the fight with the keyboard, past the menu.
 - `window.morituri` in test builds: `flow.state`, `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
 

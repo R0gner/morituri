@@ -16,6 +16,7 @@ export interface Shown {
 export type From = 'above' | 'front' | 'side' | 'behind';
 export interface LabView {
   look?(from: From): void;                          // only what can be seen from all sides
+  models?: readonly string[];                       // what is drawn there, for the versions of them (src/view/versions.ts)
   wears?: boolean;                                  // somebody who has a colour and a helmet, and strikes
   at(time: number, playing: boolean): void;         // for every picture, and when the slider is moved
   close(): void;

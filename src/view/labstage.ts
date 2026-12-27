@@ -18,6 +18,8 @@ export interface OnStage {
   make(shown: Shown): Object3D | Moving | Promise<Object3D | Moving>;
   /** A gladiator, see LabView */
   wears?: boolean;
+  /** Names in public/models/, see LabView */
+  models?: readonly string[];
 }
 export interface Moving { object: Object3D; at(time: number): void; close?(): void }
 
@@ -40,7 +42,7 @@ const start = async (): Promise<{ canvas: HTMLCanvasElement; renderer: AnyRender
   return { canvas, renderer: await createRenderer(canvas, address().get('renderer')) };
 };
 
-export function onStage({ id, group, length, make, wears }: OnStage): LabItem {
+export function onStage({ id, group, length, make, wears, models }: OnStage): LabItem {
   return {
     id, group, length,
     async open(place, shown) {
@@ -52,7 +54,7 @@ export function onStage({ id, group, length, make, wears }: OnStage): LabItem {
       const stop = new AbortController();
       listen(canvas, camera, stop.signal);
       return {
-        wears,
+        wears, models,
         look(from) { Object.assign(now, LOOKS[from]); middle.set(0, now.aim, 0); },
         at(time) {
           at(time);

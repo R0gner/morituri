@@ -14,7 +14,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1c130c; col
 .lab header { position: absolute; top: 8px; left: var(--left); right: var(--right); display: flex; gap: 8px; pointer-events: none; }
 .lab header > * { pointer-events: auto; }
 .lab .views, .lab .options { position: absolute; top: 50%; right: var(--right); transform: translateY(-50%); display: grid; gap: 8px; }
-.lab .options { right: auto; left: var(--left); }
+.lab .options { right: auto; left: var(--left); grid-template-rows: repeat(5, auto); grid-auto-flow: column; }
 .lab .options button { border-left-width: 6px; }
 .lab .options button[aria-pressed="true"] { background: #8a5a26; border-color: #f0c060; }
 .lab footer { position: absolute; left: var(--left); right: var(--right); bottom: var(--below); display: flex; gap: 8px; align-items: center; }

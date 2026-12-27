@@ -93,7 +93,7 @@ const lyingAll = (world: World): void => {
 
 export const items: LabItem[] = [
   ...WEAPON_KINDS.map((kind) => onStage({
-    id: kind, group: 'weapons', length: 6,
+    id: kind, group: 'weapons', length: 6, models: [kind],
     make() {
       const object = new Group(), up = heldModel(kind, COLORS[0]!), flat = heldModel(kind, COLORS[1]!);
       up.position.y = isShield(kind) ? 1 : 1.1;

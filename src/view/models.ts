@@ -82,7 +82,7 @@ export function shape(...parts: readonly (readonly [BufferGeometry, LookName, nu
 }
 
 /** '/public/models/sword.glb' to its address, which has a hash in it (deploy/README.md) */
-const FILES = import.meta.glob<string>('/public/models/**/*.glb', { query: '?url', import: 'default', eager: true });
+const FILES = import.meta.glob<string>(['/public/models/**/*.glb', '!/public/models/versions/**'], { query: '?url', import: 'default', eager: true });
 const slots = new Map<string, Slot>(), loader = new GLTFLoader();
 /** Grows with every file that has arrived: whoever has built something out of models builds it anew */
 export const arrived = { count: 0 };
@@ -94,8 +94,16 @@ export function modelOf(name: string, simple: () => Model, dyed = 'team'): Slot 
   if (there) return there;
   const slot: Slot = { name, model: simple(), real: false };
   slots.set(name, slot);
-  void load(name, dyed).then((model) => { if (model) { slot.model = model; slot.real = true; arrived.count++; } });
+  void load(name, dyed).then((model) => { if (model && !slot.real) { slot.model = model; slot.real = true; arrived.count++; } });
   return slot;
+}
+/** Only for the lab: from now on the model in this file has this name, null: that of the game */
+export async function another(name: string, file: string | null): Promise<void> {
+  const slot = modelOf(name, () => ({ plain: null, team: null, points: {} })), model = await load(name, 'team', file ?? undefined);
+  if (!model) return;
+  slot.model = model;
+  slot.real = true;
+  arrived.count++;
 }
 /** The same without a file, only a shape made here */
 export function ownShape(name: string, make: () => Model): Slot {
@@ -104,8 +112,7 @@ export function ownShape(name: string, make: () => Model): Slot {
   return slot;
 }
 
-async function load(name: string, dyed: string): Promise<Model | null> {
-  const file = FILES[`/public/models/${name}.glb`];
+async function load(name: string, dyed: string, file = FILES[`/public/models/${name}.glb`]): Promise<Model | null> {
   if (!file) return null;
   // Without it the simple shape stays: the round goes on
   try { return fromScene((await loader.loadAsync(file)).scene, dyed, name.startsWith('arena/') ? OLD_IRON : 1); } catch { return null; }

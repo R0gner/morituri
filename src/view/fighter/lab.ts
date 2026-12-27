@@ -166,7 +166,7 @@ function toMiddle({ object, hands, head }: Figure, x: number, z: number): void {
 }
 const enemyOf = ({ fighters }: World, i: number): number | null => { const f = fighters[i]!, o = fighters[1 - i]; return o ? -Math.atan2(o.y - f.y, o.x - f.x) - Math.PI / 2 : null; };
 const WHOLE = new Set<WeaponKind>(['greatsword', 'halberd', 'longSpear']);
-const demo = (id: string, length: number, what: Demo): LabItem => onStage({ id, group: 'fighter', length, wears: true, make: (shown) => new Played(what, shown) });
+const demo = (id: string, length: number, what: Demo): LabItem => onStage({ id, group: 'fighter', length, wears: true, models: ['fighter', ...new Set((what.holds ?? []).flatMap((kind) => kind ?? []))], make: (shown) => new Played(what, shown) });
 
 const UP = -Math.PI / 2;
 /** Once around the eight directions, always looking up the screen, and back in the middle after each */

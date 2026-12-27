@@ -15,7 +15,14 @@ const ADDRESS = Object.values(import.meta.glob<string>('/public/models/fighter.g
 const SKIN = new Set(['skin', 'hair']);
 let shape: Promise<Shape> | null = null;
 /** Loads it once. Asked for early, it is there when the round begins. */
-export const loadShape = (): Promise<Shape> => (shape ??= new GLTFLoader().loadAsync(ADDRESS).then(({ scene }) => melt(scene)));
+export const loadShape = (): Promise<Shape> => (shape ??= from(ADDRESS));
+const from = (address: string): Promise<Shape> => new GLTFLoader().loadAsync(address).then(({ scene }) => melt(scene));
+/** Only for the lab: whoever is made from now on has the body in this file, null: that of the game */
+export async function anotherShape(file: string | null): Promise<void> {
+  const next = from(file ?? ADDRESS);
+  // A file that cannot be read changes nothing
+  await next.then(() => { shape = next; }, () => {});
+}
 
 /** Roughness (green) and metalness (blue) of each material stand in one small picture for all */
 const PLACES = 16, pixels = new Uint8Array(PLACES * 4).fill(255), surface = new DataTexture(pixels, PLACES, 1);
