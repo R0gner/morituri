@@ -11,7 +11,7 @@ import { settings } from './settings';
 
 const DUST = new Color(0.62, 0.43, 0.25), TROD = new Color(0.2, 0.115, 0.055), SPARK = new Color(3, 1.9, 0.8), WHITE = new Color(1, 0.96, 0.88), FIRE = new Color(2.4, 0.62, 0.1), FLAME = new Color(3.6, 1.9, 0.5), GATE = new Color(1.5, 1.1, 0.6);
 /** In the air, fresh in the sand, and what it dries to at the rim */
-const BLOOD = new Color(0.3, 0.008, 0.006), WET = new Color(0.17, 0.006, 0.005), DRY = new Color(0.11, 0.01, 0.006);
+const BLOOD = new Color(0.3, 0.008, 0.006), WET = new Color(0.115, 0.005, 0.004), DRY = new Color(0.075, 0.009, 0.006);
 /** Seconds that the two of a heavy hit stand still, and in which they catch up */
 const STOP = 0.05, CATCH_UP = 0.09;
 
@@ -268,9 +268,9 @@ export class Effects {
       p.age += time;
       if (p.age < p.next || !settings.blood) continue;
       // Grows for a while around whoever lies there, dark at the rim
-      const size = 0.55 + p.age * 0.32, a = p.angle + p.age;
-      this.sand.stamp(this.splat(), p.x + Math.cos(a) * 0.12, p.y + Math.sin(a) * 0.12, size * 1.2, size * 1.1, a * 2, DRY, 0.5);
-      this.sand.stamp('disc', p.x, p.y, size * 1.25, size * 1.1, p.angle, WET, 0.75);
+      const size = 0.55 + p.age * 0.32;
+      this.sand.stamp('pool', p.x, p.y, size * 1.14, size, p.angle, DRY, 0.6);
+      this.sand.stamp('pool', p.x, p.y, size * 1.06, size * 0.92, p.angle, WET, 0.85);
       p.next += 0.35;
     }
     this.pools = this.pools.filter((p) => p.age < 3.4);

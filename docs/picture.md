@@ -48,12 +48,16 @@ Do not `dispose()` the picture of the shadows to change its size, only set `mapS
 
 ## Speed
 
-`node tools/speed.mjs` measures a page that is running. Eight people (the simple figures), 20 things more, 1920 x 1080, built-in graphics (Radeon 680M), on a machine busy with other work (load about 10), 27 December 2026. Milliseconds for half, 95 and 99 of 100 pictures. 60 per second need less than 16.7.
+`node tools/speed.mjs` measures a page that is running. Eight gladiators, 20 things more, 1920 x 1080, built-in graphics (Radeon 680M), 27 December 2026. Milliseconds for half, 95 and 99 of 100 pictures. 60 per second need less than 16.7. **The machine was very busy with other work (load about 27), so take these as an upper limit** and measure again on a calm one.
 
 | | picture | of it the processor |
 |---|---|---|
-| WebGPU | 3.3 / 6.2 / 9.6 | 3.0 / 5.5 / 7.9 |
-| WebGL 2, new renderer | 3.7 / 6.7 / 11.6 | 3.4 / 5.8 / 9.4 |
-| WebGL 2, old renderer | 2.9 / 6.1 / 9.9 | 2.6 / 5.3 / 8.7 |
+| WebGPU | 7.5 / 18.0 / 32.3 | 6.7 / 16.1 / 25.4 |
+| WebGL 2, new renderer | 6.4 / 11.4 / 24.0 | 5.8 / 10.3 / 18.8 |
+| WebGL 2, old renderer | 5.0 / 11.5 / 19.6 | 4.5 / 9.8 / 18.5 |
 
-About 40 objects are drawn, however much lies around. Not measured: phones, and a full round with the real gladiators.
+At a load of about 10, with simple figures instead of the gladiators, 95 of 100 pictures took less than 6.7 ms in all three. Nearly all of it is the processor, not the graphics chip. In Four Gates with eight bots at the usual 60 pictures per second the processor worked 6 ms for each: 4 in three.js (1 of them shadows), 0.5 for the crowd, the rest for figures, things and effects. About 65 objects are drawn, however much lies around. Not measured: phones.
+
+## Looking at it with a script
+
+The new renderer moves bones and resizes shadows once for each picture of the browser. Whoever calls `game.step()` many times in a row without a `requestAnimationFrame` in between sees gladiators who stay behind their weapons, and errors about a destroyed texture. In play that does not happen.
