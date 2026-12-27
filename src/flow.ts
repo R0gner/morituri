@@ -9,7 +9,7 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, Fps, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, News, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -58,6 +58,12 @@ export class Flow {
   readonly menu = new Menu();
   private readonly signs: Signs;
   private readonly fps = new Fps();
+  private readonly news = new News();
+  /** The page of somebody is open. by: the device that opened it, the others leave it alone. null: a finger or the mouse. */
+  private card: { screen: Screen; by: string | null } | null = null;
+  /** The device whose press the menu is told now */
+  private by: string | null = null;
+  private arrived: string | null = null;
   private readonly corner: HTMLElement;
   private readonly fingers: HTMLElement | null = null;
   /** The browser wants a key or the mouse for it, a controller is not enough */
@@ -133,8 +139,7 @@ export class Flow {
       join: (touch) => this.join(touch ? TOUCH : KEYBOARD),
       second: () => { this.page?.split(); this.refresh(); },
       recolor: (p) => { this.page?.recolor(p); this.refresh(); },
-      rename: (p) => { this.page?.rename(p); this.refresh(); },
-      out: (p) => { this.page?.leave(p); this.refresh(); },
+      person: (p) => this.personPage(p),
     };
     const { whole } = this;
     this.upright = new Upright(whole?.way === 'switch' ? () => { void whole.sideways(); } : null, this.ways.leave, () => this.turnedPhone());
@@ -142,7 +147,7 @@ export class Flow {
     this.corner = make('div.corner', {}, this.small('pause', t().ui.pause.title, () => { if (this.state === 'fight') this.pause(); }), lobby && this.small('leave', t().back, () => lobby.leave()));
     if (isTouch()) { document.body.classList.add('touch'); this.fingers = touchButtons(); }
     if (line) line.client.turned = () => { this.follow(); this.game.turned(); };
-    place.append(this.signs.element, this.signs.note, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner, this.fps.element, this.upright.element);
+    place.append(this.signs.element, this.signs.note, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner, this.news.element, this.fps.element, this.upright.element);
     onOptions(() => this.tune());
     lobby?.on('group', () => this.changed());
     lobby?.on('pause', () => this.still());
@@ -159,6 +164,7 @@ export class Flow {
   /** For every picture */
   picture(seconds: number): void {
     this.fps.tick(seconds);
+    this.news.pass(seconds);
     if (this.roster instanceof LobbyRoster) this.roster.pass(seconds);
     this.deaf -= seconds;
     this.joined -= seconds;
@@ -335,12 +341,45 @@ export class Flow {
     this.changed();
   }
   join(device: string): void {
-    if (!this.page?.join(device, this.state === 'fight' ? this.game.inRound : [])) return;
+    const { page } = this;
+    if (!page) return;
+    if (!page.join(device, this.state === 'fight' ? this.game.inRound : [])) { this.news.say(t().ui.start.crowded); return; }
+    const person = page.people().find((p) => p.id === page.personOf(device));
+    // On the first page the place says it
+    if (person && !(this.state === 'menu' && this.menu.top === this.base)) this.news.say(fill(t().ui.start.joined, { name: person.name }), person);
+    this.arrived = person?.id ?? null;
     this.fresh.set(device, NEW);
     // The same finger again would begin the fight
     if (this.state === 'menu') this.joined = DEAF.join;
     this.kind = this.options.devices.kind(device);
     this.changed();
+    this.arrived = null;
+  }
+  private leave(id: string): void {
+    const person = this.page?.people().find((p) => p.id === id);
+    if (!person) return;
+    this.page!.leave(id);
+    this.news.say(fill(t().ui.start.left, { name: person.name }), person);
+    this.changed();
+  }
+  private personPage(id: string): void {
+    const { page, menu } = this, person = page?.people().find((p) => p.id === id), device = person && page!.deviceOf(id);
+    if (!page || !person || !device || menu.has(this.card?.screen ?? null)) return;
+    const before = person.color, close = (): void => { if (this.card) menu.remove(this.card.screen); this.card = null; this.refresh(); };
+    const screen = personScreen({ ...person }, this.options.devices.kind(device), {
+      recolor: () => { page.recolor(id); return person.color; },
+      random: (now) => page.nextName(now),
+      done: (name) => { if (name) page.rename(id, name); if (!name && person.color !== before) page.paint(id, before); close(); },
+      out: () => { close(); this.leave(id); },
+    });
+    this.card = { screen, by: this.by };
+    menu.push(screen);
+  }
+  /** Whether a press on this device, on which nobody plays yet, means that somebody wants to. Above the first page the keyboard works the menu. */
+  private joins(device: string, what: Command['what']): boolean {
+    const { page, menu, state } = this;
+    if (!page || page.personOf(device) || isWay(what)) return false;
+    return device === KEYBOARD ? what === 'ok' && (state !== 'menu' || menu.top === this.base) : true;
   }
 
   private firstKind(): void {
@@ -353,17 +392,21 @@ export class Flow {
     Object.assign(this, { kind, used: true });
     // The signs on the buttons are those of the device in the hand
     if (other) this.refresh();
-    if (page && !page.personOf(device) && !isWay(what) && (device !== KEYBOARD || what === 'ok') && (this.state !== 'menu' || menu.top === this.base)) { this.join(device); return; }
+    if (this.joins(device, what)) { this.join(device); return; }
     if (!menu.open) { if (what === 'pause') this.pause(device); return; }
     if (busy || this.deaf > 0) return;
+    // Everybody types their own name. Unless whoever began it has lost their controller.
+    if (this.card?.by && menu.has(this.card.screen) && this.card.by !== device && this.options.devices.has(this.card.by)) return;
     if (this.state === 'menu' && page && menu.top === this.base) {
       const person = page.personOf(device);
       if (person && what === 'color') { this.ways.recolor(person); return; }
-      if (person && what === 'name') { this.ways.rename(person); return; }
-      if (person && what === 'back') { this.ways.out(device === KEYBOARD ? page.lastAtKeys() ?? person : person); return; }
+      if (person && what === 'name') { this.by = device; this.personPage(person); this.by = null; return; }
+      if (person && what === 'back') { this.leave(device === KEYBOARD ? page.lastAtKeys() ?? person : person); return; }
     }
     if (what === 'ok' && this.state === 'menu' && menu.top === this.base && menu.at === 'fight') { if (!this.awaited.length) this.holds = { device, time: 0 }; return; }
+    this.by = device;
     menu.command(what);
+    this.by = null;
   }
 
   /** What everybody does. Nobody here: their fighter stands still. */
@@ -499,9 +542,17 @@ export class Flow {
     return whole?.way === 'switch' ? { on: whole.on, forbidden: whole.refused, toggle: () => { void whole.toggle().finally(redraw); } } : null;
   }
 
+  /** What everybody holds, in words. Controllers are counted as soon as there are two. */
+  private holdings(): ReadonlyMap<string, string> {
+    const { page } = this, words = t().ui.start.holds, out = new Map<string, string>();
+    if (!page) return out;
+    const all = page.people().map((p) => ({ id: p.id, device: page.deviceOf(p.id)! })), pads = all.filter((p) => p.device.startsWith('pad-'));
+    for (const { id, device } of all) out.set(id, device.startsWith('pad-') ? `${words['pad']!}${pads.length > 1 ? ` ${pads.findIndex((p) => p.id === id) + 1}` : ''}` : words[device] ?? '');
+    return out;
+  }
   private startScreen(): Screen {
     const people = this.roster.people(), { page, choosing, awaited } = this;
-    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
+    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, holds: this.holdings(), arrived: this.arrived, keys: !!page?.keyboards, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
   }
   private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.options.line ? { ...this.ways, toMenu: () => this.options.line!.client.stop() } : this.ways); }
 

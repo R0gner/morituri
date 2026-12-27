@@ -75,6 +75,11 @@ for (const size of SIZES) {
       await look(`how with ${kind}`);
       await flow('back');
     }
+    for (const who of ['p1', 'p2']) {
+      await page.evaluate((p) => { (window.morituri.flow as unknown as { ways: { person(id: string): void } }).ways.person(p); }, who);
+      await look(`the name of ${who === 'p1' ? 'somebody at the keyboard' : 'somebody with a controller'}`);
+      await flow('back');
+    }
     for (const moment of ['fight', 'dead', 'score', 'end', 'pause', 'lost', 'without', 'phones']) { await flow(moment); await look(moment); }
     expect(found).toEqual({});
     if (phone) {

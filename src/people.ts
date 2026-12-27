@@ -2,6 +2,7 @@
 import { t } from './i18n';
 import type { Lobby } from './lobby';
 import { peopleOf } from './lobby';
+import { keepLooks, looksOf } from './ownnames';
 import type { Person } from './sim';
 
 export const COLORS = ['#d8402f', '#2f6fd8', '#e5b52c', '#3da35a', '#9a4fd0', '#ef7f2d', '#35b8b8', '#e86aa6'];
@@ -157,7 +158,9 @@ export class PageRoster implements Roster {
     // Whoever is out does not keep a colour from others
     if (this.places.length >= MOST) this.places = this.places.filter((p) => !p.out);
     const colors = [...this.places.map((p) => p.person.color), ...others.map((p) => p.color)], bots = others.filter((p) => p.bot), names = this.freeNames();
-    const color = COLORS.find((c) => !this.places.some((p) => p.person.color === c) && bots.every((b) => apart(b.color, c) >= APART)) ?? freeColor(colors), name = names.find((n) => !others.some((o) => o.name === n)) ?? names[0]!;
+    // As they were called here the last time, unless somebody else is now
+    const again = looksOf(device), near = (c: string): boolean => [...this.people(), ...others].some((p) => apart(p.color, c) < APART);
+    const color = again && !near(again.color) ? again.color : COLORS.find((c) => !this.places.some((p) => p.person.color === c) && bots.every((b) => apart(b.color, c) >= APART)) ?? freeColor(colors), name = again && ![...this.people(), ...others].some((p) => p.name === again.name) ? again.name : names.find((n) => !others.some((o) => o.name === n)) ?? names[0]!;
     this.places.push({ person: { id: `p${this.next++}`, name, color, bot: false }, device, out: false });
     return true;
   }
@@ -181,12 +184,24 @@ export class PageRoster implements Roster {
     if (!person) return;
     const at = COLORS.indexOf(person.color), order = [...COLORS.slice(at + 1), ...COLORS.slice(0, at + 1)];
     person.color = order.find((c) => c === person.color || !this.places.some((p) => p.person.color === c))!;
+    this.remember(id);
   }
-  rename(id: string): void {
-    const person = this.of(id), names = t().ui.names;
+  paint(id: string, color: string): void { const person = this.of(id); if (person) { person.color = color; this.remember(id); } }
+  rename(id: string, name: string): void {
+    const person = this.of(id);
     if (!person) return;
-    const at = names.indexOf(person.name), order = [...names.slice(at + 1), ...names.slice(0, at + 1)];
-    person.name = order.find((n) => !this.places.some((p) => p.person.name === n)) ?? person.name;
+    person.name = name;
+    this.remember(id);
+  }
+  /** One of our names after this one, that nobody has */
+  nextName(now: string): string {
+    const names = t().ui.names, at = names.indexOf(now);
+    return [...names.slice(at + 1), ...names.slice(0, at + 1)].find((n) => !this.places.some((p) => p.person.name === n)) ?? now;
+  }
+  /** Only what somebody has chosen */
+  private remember(id: string): void {
+    const place = this.places.find((p) => p.person.id === id);
+    if (place) keepLooks(place.device, place.person);
   }
   private freeNames(): string[] { return t().ui.names.filter((n) => !this.places.some((p) => p.person.name === n)); }
   private of(id: string): Person | undefined { return this.places.find((p) => p.person.id === id)?.person; }

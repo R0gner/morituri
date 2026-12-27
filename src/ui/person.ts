@@ -1,0 +1,66 @@
+/** Somebody at this device: their name, their colour, and the way out. Each types with what they hold: keys, fingers, or a controller with the letters on the screen. */
+import { t } from '../i18n';
+import type { DeviceKind } from '../input';
+import { cleanName, LONGEST } from '../names';
+import type { Person } from '../sim';
+import { icon, make } from './dom';
+import { glyph } from './glyph';
+import { plate, type Screen } from './menu';
+
+/** The sharp s has no capital that people would expect */
+const capital = (c: string): string => (c === '\u00df' ? c : c.toUpperCase());
+/** What is typed with a controller. Capitals come by themselves: at the beginning and after a space. */
+export function typed(text: string, letter: string): string {
+  if (Array.from(text).length >= LONGEST) return text;
+  return text + (!text || text.endsWith(' ') || text.endsWith('-') ? capital(letter) : letter.toLowerCase());
+}
+export const erased = (text: string): string => Array.from(text).slice(0, -1).join('');
+
+export interface PersonWays {
+  /** Gives the next colour nobody has, and says which one it is */
+  recolor(): string;
+  /** A name of ours that nobody has */
+  random(now: string): string;
+  /** null: they may stay as they are called */
+  done(name: string | null): void;
+  out(): void;
+}
+/** kind: what this person holds */
+export function personScreen(person: Person, kind: DeviceKind, ways: PersonWays): Screen {
+  const words = t().ui.person, pad = kind === 'pad' || kind === 'nintendo', shield = icon('shield', person.color);
+  const field = make('input', { type: 'text', value: person.name, maxLength: LONGEST, tabIndex: -1, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done' });
+  field.setAttribute('aria-label', words.name);
+  field.setAttribute('autocapitalize', 'words');
+  field.dataset['go'] = 'text';
+  field.onclick = () => field.focus();
+  field.onchange = () => { field.value = cleanName(field.value); };
+  const say = (text: string): void => { field.value = text; };
+  const recolor = (): void => { shield.style.color = ways.recolor(); };
+  const erase = (): void => say(erased(field.value)), done = (): void => ways.done(cleanName(field.value) || null);
+  const sign = (action: 'back' | 'pause' | 'color' | 'name'): HTMLElement | null => (pad ? glyph(kind, action) : null);
+  const letter = (c: string): HTMLButtonElement => {
+    const e = make('button.letter', { type: 'button', tabIndex: -1, onclick: () => say(typed(field.value, c)) }, c === ' ' ? words.space : capital(c));
+    e.dataset['go'] = `letter-${c === ' ' ? 'space' : c}`;
+    e.classList.toggle('long', c === ' ');
+    return e;
+  };
+  const keys = pad ? make('div.letters', {}, ...words.letters.map((row) => make('div', {}, ...Array.from(row, letter))), make('div', {}, letter(' '), letter('-'), plate('erase', words.erase, erase, sign('name')))) : null;
+  const finish = plate('done', words.done, done, sign('pause'));
+  // Fingers and keys can write at once
+  if (kind !== 'touch' && !pad) queueMicrotask(() => { field.focus(); field.select(); });
+  return {
+    first: keys?.querySelector<HTMLElement>('button') ?? finish,
+    back: () => ways.done(null),
+    pause: () => { if (pad) done(); else ways.done(null); },
+    press(what) {
+      if (!pad || (what !== 'color' && what !== 'name')) return false;
+      if (what === 'color') recolor(); else erase();
+      return true;
+    },
+    element: make('section.person', {},
+      make('div.head', {}, shield, field),
+      keys,
+      make('div.row', {}, plate('recolor', words.color, recolor, sign('color')), plate('random', words.random, () => say(ways.random(field.value))), plate('out', words.out, ways.out)),
+      make('div.row', {}, finish, pad ? plate('cancel', words.cancel, () => ways.done(null), sign('back')) : null)),
+  };
+}

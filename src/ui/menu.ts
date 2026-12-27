@@ -11,6 +11,8 @@ export interface Screen {
   back?(): void;
   /** The pause button, else the same as back */
   pause?(): void;
+  /** A button that means something only here. false: it does not. */
+  press?(what: What): boolean;
 }
 /** Something with more than two sides: left and right change it, as long as it is chosen */
 const turns = new WeakMap<HTMLElement, (by: 1 | -1) => void>();
@@ -33,7 +35,7 @@ export class Menu {
   constructor() {
     this.element.addEventListener('click', (e) => { if (this.deaf && e.isTrusted) e.stopPropagation(); }, true);
     // The keyboard goes its own way through the menu, the browser must not have one as well
-    this.element.addEventListener('pointerup', () => { (document.activeElement as HTMLElement | null)?.blur(); });
+    this.element.addEventListener('pointerup', (e) => { if (!(e.target instanceof HTMLInputElement)) (document.activeElement as HTMLElement | null)?.blur(); });
   }
   get open(): boolean { return !!this.screens.length; }
   get top(): Screen | null { return this.screens[this.screens.length - 1] ?? null; }
@@ -73,7 +75,9 @@ export class Menu {
 
   command(what: What): void {
     const { top } = this;
-    if (!top) return;
+    if (!top || top.press?.(what)) return;
+    // Whoever types goes on to the buttons
+    if ((what === 'up' || what === 'down') && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     switch (what) {
       case 'ok': this.chosen?.click(); return;
       case 'back': top.back?.(); return;

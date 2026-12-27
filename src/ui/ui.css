@@ -64,6 +64,31 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .plate small { font-size: .5em; opacity: .8; letter-spacing: 0; }
 .tips { display: flex; justify-content: center; gap: 1.4em; font-size: max(2.6 * var(--u), 12px); opacity: .75; }
 .tips span { display: inline-flex; align-items: center; gap: .4em; }
+/* How to come in. Louder than the other tips: without it nobody knows. */
+.joins { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3em 1.2em; }
+.joins b { color: var(--light); }
+.joins span { display: inline-flex; align-items: center; gap: .4em; }
+.holds { font-size: max(2.1 * var(--u), 11px); color: #cda66a; white-space: nowrap; }
+.place.arrived .shield { animation: arrives .5s cubic-bezier(.2, 1.7, .5, 1) both; }
+@keyframes arrives { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.news { position: absolute; z-index: 5; left: 50%; bottom: calc(9 * var(--u) + var(--in-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .5em; padding: .35em 1em; white-space: nowrap; color: var(--light); background: rgba(30, 16, 7, .94); border: 1px solid #d39a48; border-radius: calc(.7 * var(--u)); pointer-events: none; }
+.touch .news { bottom: auto; top: calc(2 * var(--u) + var(--in-top)); }
+
+/* Everything on the first page at once: eight places, how to come in, the bots */
+.menu > .start { gap: calc(2.6 * var(--u)); }
+
+/* The page of somebody: a name, a colour */
+.menu > .person { gap: calc(2.4 * var(--u)); }
+.person .head { display: flex; align-items: center; gap: calc(2 * var(--u)); }
+.person .head .icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
+#signs .person input { font: 800 max(6 * var(--u), 18px)/1.2 Cinzel, 'Times New Roman', serif; width: 11em; min-height: max(9 * var(--u), 44px); box-sizing: border-box; padding: 0 .4em; color: var(--light); background: rgba(12, 6, 2, .75); border: max(.28 * var(--u), 1.5px) solid #7c5628; border-radius: calc(.7 * var(--u)); outline: none; user-select: text; -webkit-user-select: text; }
+#signs .person input:focus, #signs .person input.on { border-color: #ffe9bd; }
+.letters { display: grid; gap: calc(.9 * var(--u)); }
+.letters > div { display: flex; justify-content: center; gap: calc(.9 * var(--u)); }
+#signs .letter { width: calc(8 * var(--u)); height: calc(7.4 * var(--u)); display: grid; place-items: center; font-size: calc(4 * var(--u)); background: rgba(38, 22, 11, .9); border: max(.24 * var(--u), 1px) solid rgba(124, 86, 40, .8); border-radius: calc(.7 * var(--u)); }
+#signs .letter.long { width: calc(24 * var(--u)); font-size: var(--text); }
+#signs .letter.on { color: #2b1605; background: linear-gradient(#ffdf9b, #d39a48); border-color: #ffe9bd; }
+
 .more { min-height: 1.15em; opacity: .85; }
 @keyframes call { from { opacity: .55; } to { opacity: 1; text-shadow: 0 0 calc(3 * var(--u)) #ffb74a; } }
 
@@ -217,7 +242,9 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 /* A phone on its side has no height to give away */
 @media (pointer: coarse) and (max-height: 500px) {
   .menu > .start { gap: 8px; }
-  .start .tips { display: none; }
+  .start .tips, .start .joins, .start .holds { display: none; }
+  /* The keyboard of the phone needs the lower half */
+  .menu > .person { justify-content: flex-start; gap: 8px; }
   .start .big { min-height: 52px !important; }
 }
 /* A phone with the bar of the browser above the game: what a finger needs stays as large, everything else makes room */
