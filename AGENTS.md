@@ -2,8 +2,13 @@
 
 Read `docs/architecture.md` first, then what belongs to your package: `docs/rules.md`, `docs/style.md`.
 
+## How something gets into `main`
+- Nobody can force-push to `main` or delete it. That is a rule on GitHub without exceptions, also for the owner.
+- **The agents in the shared checkout at home** use the owner's account and push small commits straight to `main`, as the next part says.
+- **Everybody else, and their agents:** a branch of your own and a pull request. You may merge it yourself, nobody has to approve it, but only **once its tests are green**. GitHub does not check that by itself, so look. Every merge goes online by itself, see `deploy/README.md`.
+
 ## Several agents in one checkout
-Up to five work here at the same time, all on `main`. So:
+For the shared checkout at home. Up to five work here at the same time, all on `main`. So:
 - **Only your own folders** (table below). If you need something in a folder of somebody else, ask, or make the smallest possible change and say so in the commit message.
 - **Small commits of only your own files:** new files with `git add <paths>` first, then `git commit -m "..." -- <paths>`, then `git push`.
 - **Never** `git add -A` or `git add .`, `commit -a`, `stash`, `reset`, `checkout`, `restore`, `rebase`, `clean`, no other branches, and never touch uncommitted changes of others.

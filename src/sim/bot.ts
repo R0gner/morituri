@@ -265,7 +265,8 @@ function sitting(world: World, f: Fighter, input: Input): Input {
 function goal(world: World, f: Fighter, foe: Fighter, brain: Brain, skill: Skill, input: Input): Way {
   const way = toward(world, f, foe), far = length(way), fled = away(world, f, foe);
   [input.lookX, input.lookY] = way;
-  if (brain.dozes && skill.gentle && pairLeft(world)) brain.dozes = false;                                    // in a duel, keep fighting instead of wandering
+  // Without an idea, but not away from each other. It stays in a duel as well: these moments are what beginners win by.
+  if (brain.dozes && skill.gentle && far > 2 && pairLeft(world)) return onTheWay(world, f, brain, foe);
   if (brain.dozes) { const [x, y] = side(way[0], way[1], brain.side, 0.5); return [x + fled[0], y + fled[1]]; }
   const lying = wanted(world, f, far);
   if (lying) {

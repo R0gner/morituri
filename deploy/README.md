@@ -4,6 +4,15 @@ Every push to `main` goes to https://morituri.maxkroner.de by itself once its te
 
 GitHub only builds. The home server looks for finished builds, checks who made them and fetches the files. No key of the server is on GitHub.
 
+## Who may change `main`
+
+Two rules on GitHub (Settings, Rules):
+
+- **main keeps its history:** nobody can force-push to `main` or delete it, without exceptions.
+- **main through pull requests:** everybody except the owner's account needs a pull request. They may merge it themselves, without an approval, once its tests are green. GitHub does not refuse a merge while they run or after they have failed, so look first. If they are red on `main`, nothing is published until a later push is green.
+
+The agents in the shared checkout at home use the owner's account and go on pushing small commits to `main`.
+
 ## Never into a running game
 
 Whoever plays keeps the version that was opened. Files with a hash in their name stay for a week after they have been replaced, so the old version can still load what it needs. **So everything that is loaded later needs a hash.** Code has one by itself. Models, music and pictures get one like this, never with a written address like `'./models/sword.glb'`:
