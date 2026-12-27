@@ -129,7 +129,9 @@ export function createSound(): SoundPart {
       flight.update(frame, pitch, flightBudget);
       const reserved = flight.activeCount;
 
-      for (const event of frame.events) {
+      // Skip huge fast-forwarded test step batches (frame.seconds > 0.25) to avoid saturating the audio thread
+      const events = frame.seconds > 0.25 ? frame.events.slice(-6) : frame.events;
+      for (const event of events) {
         const outcome = mapEvent(event, frame.world);
         if (outcome.crowd) crowd.react(outcome.crowd);
         for (const trig of outcome.triggers) {

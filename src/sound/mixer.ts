@@ -99,6 +99,8 @@ export interface PlayRequest {
   version?: SoundVariant;
 }
 
+const MAX_PENDING_RENDERS = 4;
+
 export class Mixer {
   readonly sfxBus: GainNode;
   readonly crowdBus: GainNode;
@@ -107,6 +109,8 @@ export class Mixer {
   private readonly cache = new Map<string, CacheEntry>();
   private readonly lastVar = new Map<string, number>();
   private readonly lastGate = new Map<string, number>();
+  private renderChain: Promise<void> = Promise.resolve();
+  private queuedRenders = 0;
   private currentSlow = 1;
   private rate: number;
 
@@ -209,7 +213,8 @@ export class Mixer {
     }
 
     const requestedAt = performance.now();
-    void this.ensureTake(fullKey, req.recipe, req.params, variation, version).then((take) => {
+    if (this.queuedRenders >= MAX_PENDING_RENDERS) return;
+    void this.ensureTake(fullKey, req.recipe, req.params, variation, version, false).then((take) => {
       if (!take) return;
       if (req.variation === undefined && performance.now() - requestedAt > LATE_MS) return;
       this.startBuffer(take.buffer, recipe.level, req.pan ?? 0, req.gain ?? 1, req.rate ?? 1, reservedVoices);
@@ -223,7 +228,7 @@ export class Mixer {
     const version = req.version ?? (recipe.dual ? soundVariants[recipe.dual] : undefined);
     const fullKey = version ? `${req.cacheKey}:v${version}` : req.cacheKey;
     const variation = req.variation ?? 0;
-    const take = await this.ensureTake(fullKey, req.recipe, req.params, variation, version);
+    const take = await this.ensureTake(fullKey, req.recipe, req.params, variation, version, true);
     if (!take) return 0;
     this.startBuffer(take.buffer, recipe.level, req.pan ?? 0, req.gain ?? 1, req.rate ?? 1, 0);
     return take.buffer.duration / Math.max(0.2, (req.rate ?? 1) * this.currentSlow);
@@ -243,23 +248,32 @@ export class Mixer {
     recipeId: RecipeId,
     baseParams: Omit<RecipeParams, 'variation' | 'version'>,
     variation: number,
-    version?: SoundVariant,
+    version: SoundVariant | undefined,
+    urgent: boolean,
   ): Promise<RenderedTake | null> {
     const entry = this.entryOf(key);
     const ready = entry.takes[variation];
     if (ready) return Promise.resolve(ready);
     const running = entry.pending.get(variation);
     if (running) return running;
-    const promise = renderRecipe(recipeId, { ...baseParams, variation, version }, this.rate)
-      .then((take) => {
+    if (!urgent && this.queuedRenders >= MAX_PENDING_RENDERS) return Promise.resolve(null);
+
+    this.queuedRenders++;
+    const run = async (): Promise<RenderedTake | null> => {
+      try {
+        const take = await renderRecipe(recipeId, { ...baseParams, variation, version }, this.rate);
         entry.takes[variation] = take;
-        entry.pending.delete(variation);
         return take;
-      })
-      .catch(() => {
-        entry.pending.delete(variation);
+      } catch {
         return null;
-      });
+      } finally {
+        this.queuedRenders = Math.max(0, this.queuedRenders - 1);
+        entry.pending.delete(variation);
+      }
+    };
+
+    const promise = this.renderChain.then(run, run);
+    this.renderChain = promise.then(() => undefined, () => undefined);
     entry.pending.set(variation, promise);
     return promise;
   }
@@ -270,10 +284,13 @@ export class Mixer {
     baseParams: Omit<RecipeParams, 'variation' | 'version'>,
     version?: SoundVariant,
   ): void {
+    if (this.queuedRenders > 0) return;
     const entry = this.entryOf(key);
     for (const v of VARIATIONS) {
       if (!entry.takes[v] && !entry.pending.has(v)) {
-        void this.ensureTake(key, recipeId, baseParams, v, version);
+        setTimeout(() => {
+          if (this.queuedRenders === 0) void this.ensureTake(key, recipeId, baseParams, v, version, false);
+        }, 32);
         return;
       }
     }
