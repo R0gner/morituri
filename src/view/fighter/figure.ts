@@ -7,6 +7,7 @@ import { numbers, strikeOf, WEAPONS, type Fighter, type HandSide, type WeaponKin
 import { aimAt, apply, type Aim, type Meets } from './aim';
 import { ARM, CHEST, frame, gripAt, HEAD, LEG, NAMES, OFFSETS, PARENTS, RESTS, SKIRT, turned } from './bones';
 import { beats, clipOf, timeAt, type Beat } from './clips';
+import { fingersAt, Hands, PER_HAND } from './fingers';
 import { Legs, type Place } from './legs';
 import { makeBones, makeMesh } from './model';
 import { EMPTY, FISTS, MOVES } from './moves';
@@ -144,6 +145,7 @@ export class Figure {
   private readonly whole = new Whole();
   private readonly at: Spot = { x: 0, z: 0, turn: 0, rise: 0 };
   private readonly reel = new Reel();
+  private readonly palms = new Hands();
   private gaze = 0;
   private readonly skirt = new Swing(0.055, 0.3, 260, 11);
   private readonly comb = new Swing(0.11, 0.42, 420, 12);
@@ -164,6 +166,7 @@ export class Figure {
     at.rise = spot.rise;
     at.turn = this.whole.turn;
     if (seconds > 0 || !this.shown) this.think(f, at, before, seconds, Math.max(0, f.time - (1 - blend) * numbers.STEP), scene);
+    this.palms.next(f, this.shown ? seconds : 9, null);
     this.place(f, at);
     this.swing(seconds);
     this.shown = true;
@@ -361,10 +364,35 @@ export class Figure {
     for (let i = 0; i < LEG[0]; i++) deep = Math.max(deep, va.y + (i === HEAD ? 0.08 : 0.04) - places[i]!.y);
     if (deep > 0) for (let i = 0; i < LEG[0]; i++) places[i]!.y += deep;
     for (const side of SIDES) this.leg(side);
+    for (const side of SIDES) if (!f.holds[side]) this.rests(side, va.y);
     const { bones } = this.bones;
     for (let i = 0; i < SKIRT; i++) bones[i]!.matrixWorld.compose(places[i]!, turns[i]!, ONE);
+    for (const side of SIDES) {
+      const first = SKIRT + 1 + side * PER_HAND, hand = bones[ARM[side] + 3]!.matrixWorld;
+      fingersAt(side, this.palms.open[side]).forEach((m, i) => bones[first + i]!.matrixWorld.multiplyMatrices(hand, m));
+    }
     for (const side of SIDES) this.hands[side].multiplyMatrices(bones[ARM[side] + 3]!.matrixWorld, gripOf(f.holds[side], side));
     this.head.multiplyMatrices(bones[HEAD]!.matrixWorld, HELMET);
+  }
+  /** An empty hand that would be in the sand lies on it: the wrist bends until the lowest finger is up, as little as it takes */
+  private rests(side: HandSide, sand: number): void {
+    const j = ARM[side] + 3, wrist = this.places[j]!, turn = this.turns[j]!, high = wrist.y - sand;
+    if (high > 0.22) return;
+    const fingers = fingersAt(side, this.palms.open[side]);
+    for (let again = 0; again < 4; again++) {
+      let least = ON_SAND - high - 0.001;
+      vb.set(0, 0, 0);
+      for (const m of fingers) {
+        vc.setFromMatrixPosition(m).applyQuaternion(turn);
+        if (vc.y < least) { least = vc.y; vb.copy(vc); }
+      }
+      const long = vb.length();
+      if (!long) return;
+      // Around what lies flat and across the finger
+      vc.set(-vb.z, 0, vb.x);
+      if (vc.lengthSq() < 1e-6) vc.set(1, 0, 0);
+      turn.premultiply(qb.setFromAxisAngle(vc.normalize(), Math.asin(clamp((ON_SAND - high) / long, -1, 1)) - Math.asin(least / long)));
+    }
   }
   /** The skirt comes after the hip, the crest after the head */
   private swing(seconds: number): void {
@@ -414,6 +442,8 @@ export class Figure {
     places[j + 3]!.copy(OFFSETS[j + 3]!).applyQuaternion(turns[j + 2]!).add(ankle);
   }
 }
+/** So high above the sand the joints of a finger lie */
+const ON_SAND = 0.012;
 /** So high above the middle of the helmet the crest begins */
 const ROOT = 0.1;
 const HELMET = new Matrix4().makeTranslation(new Vector3(0, 1.7, -0.006).sub(RESTS[HEAD]!)), bx = new Vector3(), by = new Vector3(), bz = new Vector3();

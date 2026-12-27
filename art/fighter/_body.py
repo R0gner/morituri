@@ -1,6 +1,6 @@
 """Only needed once: makes source/body.glb, the bare body that fighter.py dresses. npm run art -- _body
 From "Universal Base Characters" by Quaternius (CC0 1.0, quaternius.itch.io), the free Standard file: put the path of its
-Superhero_Male_FullBody.gltf (Godot - UE) into BODY. Fewer triangles, hands closed to fists, no fingers in the skeleton,
+Superhero_Male_FullBody.gltf (Godot - UE) into BODY. Fewer triangles, hands closed to fists (the fingers in the skeleton open them),
 the shades of its picture as colours of the corners, and it looks along +Y."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -38,7 +38,9 @@ for b in arm.data.bones:
     G[b.name] = (turned.get(b.name, pq if b.name not in turned and 'leaf' in b.name else pq), pt + pq @ (rest.translation - p.matrix_local.translation))
 names = [g.name for g in body.vertex_groups]
 rest = {b.name: b.matrix_local.translation.copy() for b in arm.data.bones}
-kept = lambda n: ('hand_' + n[-1]) if n.split('_')[0] in ('index', 'middle', 'ring', 'pinky', 'thumb') else n
+finger = lambda n: n.split('_')[0] in ('index', 'middle', 'ring', 'pinky', 'thumb')
+# the end of a finger goes with its last joint
+kept = lambda n: '_'.join((n.split('_')[0], '03', n[-1])) if finger(n) and 'leaf' in n else n
 weights, places = [], []
 for v in body.data.vertices:
     w = {names[g.group]: g.weight for g in v.groups if g.weight > 0.004}
@@ -92,7 +94,7 @@ m.use_symmetry = False
 bpy.ops.object.modifier_apply(modifier='fewer')
 print('MODEL body', len(new.data.polygons), 'triangles')
 
-# --- the skeleton without fingers and without what only points somewhere, joints where they were
+# --- the skeleton without what only points somewhere, joints where they were, those of the fingers where they are in the fist
 data = bpy.data.armatures.new('skeleton')
 rig = bpy.data.objects.new('skeleton', data)
 bpy.context.scene.collection.objects.link(rig)
@@ -102,7 +104,7 @@ for b in arm.data.bones:
     if 'leaf' in b.name or kept(b.name) != b.name or b.name == 'root':
         continue
     e = data.edit_bones.new(b.name)
-    p = rest[b.name]
+    p = G[b.name][1] if finger(b.name) else rest[b.name]
     e.head = (-p.x, -p.y, p.z)
     e.tail = e.head + Vector((0, 0.05, 0))
     if b.parent and b.parent.name in data.edit_bones:

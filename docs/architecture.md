@@ -259,6 +259,8 @@ figure.hands[side]                                  // where the thing in that h
 figure.head                                         // where a helmet sits
 ```
 
+The hands of the model are fists. `fingers.ts` opens them with one number for each hand, 0 fist, 0.6 relaxed, 1 flat and spread: the state says how far, whatever holds something is closed, and an empty hand never goes into the sand but lies on it.
+
 It reads `Fighter` and changes nothing, and nothing in it knows about effects. Eight figures take less than 1.5 ms, a test measures it.
 
 - **Movements are key poses with times** (`moves/`, one file for each weapon), always written for the right hand and mirrored for the left. `solve.ts` works out arms and spine from them, once, when a movement is needed for the first time.

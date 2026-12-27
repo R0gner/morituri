@@ -2,6 +2,10 @@
 import { Bone, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Skeleton, SkinnedMesh, Vector3, type InterleavedBufferAttribute } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { NAMES, RESTS, SKIRT } from './bones';
+import { FINGER_NAMES, FINGER_RESTS } from './fingers';
+
+/** Joints of the body, the skirt, then the fingers */
+const ALL = [...NAMES, 'skirt', ...FINGER_NAMES];
 
 interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array }
 
@@ -29,7 +33,7 @@ function melt(scene: import('three/webgpu').Object3D): Shape {
   let first = 0, team = count;
   parts.forEach((m, place) => {
     const g = m.geometry, get = (name: string): BufferAttribute | InterleavedBufferAttribute => g.getAttribute(name), at = get('position'), n = get('normal'), c = get('color'), j = get('skinIndex'), w = get('skinWeight');
-    const { color, roughness, metalness } = m.material as MeshStandardMaterial, look = isTeam(m) ? new Color(1, 1, 1) : color, names = m.skeleton.bones.map((b) => NAMES.indexOf(b.name));
+    const { color, roughness, metalness } = m.material as MeshStandardMaterial, look = isTeam(m) ? new Color(1, 1, 1) : color, names = m.skeleton.bones.map((b) => ALL.indexOf(b.name));
     pixels.set([255, Math.round(roughness * 255), Math.round(metalness * 255), 255], place * 4);
     if (isTeam(m)) team = Math.min(team, first);
     for (let i = 0; i < at.count; i++) {
@@ -69,11 +73,8 @@ function melt(scene: import('three/webgpu').Object3D): Shape {
 
 /** Bones that are only told where they are in the arena, so the mesh itself always stays at 0,0,0 */
 export function makeBones(): Skeleton {
-  const bones = NAMES.map((name) => { const b = new Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
-  const skirt = bones[0]!.clone(false);
-  skirt.name = 'skirt';
-  bones.push(skirt);
-  return new Skeleton(bones, [...RESTS, RESTS[0]!].map((p: Vector3) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
+  const bones = ALL.map((name) => { const b = new Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
+  return new Skeleton(bones, [...RESTS, RESTS[0]!, ...FINGER_RESTS].map((p: Vector3) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
 }
 export async function makeMesh(skeleton: Skeleton, color: Color): Promise<SkinnedMesh> {
   const { geometry, team: [from, to], base } = await loadShape(), mine = new BufferGeometry(), colors = base.slice();

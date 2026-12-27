@@ -4,6 +4,7 @@ import { Color, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { expect, test, vi } from 'vitest';
 import { createWorld, emptyInput, numbers, stepWorld, strikeOf, WEAPON_KINDS, WEAPONS, type Arena, type WeaponKind, type World } from '../../../src/sim';
 import { NAMES, RESTS } from '../../../src/view/fighter/bones';
+import { FINGER_NAMES, FINGER_RESTS, fingersAt, PER_HAND, RELAXED, type Hands } from '../../../src/view/fighter/fingers';
 import { actOf, Figure, gripOf } from '../../../src/view/fighter/figure';
 import { newPose, sample, turnOf, type Pose } from '../../../src/view/fighter/pose';
 import { handIn, HITS } from '../../../src/view/fighter/touch';
@@ -31,7 +32,8 @@ test('the joints are where the model has them', () => {
   };
   const inside = new Set(json.nodes.flatMap((n) => n.children ?? []));
   json.nodes.forEach((_, i) => { if (!inside.has(i)) walk(i, new Matrix4()); });
-  NAMES.forEach((name, i) => expect(places.get(name)!.distanceTo(RESTS[i]!), name).toBeLessThan(0.002));
+  const all = [...RESTS, ...FINGER_RESTS];
+  [...NAMES, ...FINGER_NAMES].forEach((name, i) => expect(places.get(name)!.distanceTo(all[i]!), name).toBeLessThan(0.002));
 });
 
 test('a foot on the sand does not slide, in any direction', () => {
@@ -130,6 +132,37 @@ test('eight at once take less than 1.5 ms', () => {
   expect(each).toBeLessThan(1.5);
 });
 
+const JOINTS = [...NAMES, 'skirt', ...FINGER_NAMES];
+const openOf = (figure: Figure): [number, number] => (figure as unknown as { palms: Hands }).palms.open;
+test('a hand is a fist when it holds or strikes, and open when somebody falls', () => {
+  const world = begin(1), f = world.fighters[0]!, figure = new Figure(new Color());
+  f.holds = [null, 'sword'];
+  const go = (seconds: number): void => { for (let t = 0; t < seconds; t += numbers.STEP) { figure.show(f, spot(f), numbers.STEP); f.time += numbers.STEP; } };
+  go(0.5);
+  expect(openOf(figure)).toEqual([RELAXED, 0]);
+  Object.assign(f, { state: 'down', time: 0, lasts: 9, holds: [null, null] });
+  go(0.3);
+  expect(openOf(figure)).toEqual([1, 1]);
+  // A first blow with the bare fist: it is closed before it lands
+  Object.assign(f, { state: 'free', time: 0 });
+  go(0.5);
+  Object.assign(f, { state: 'strike', phase: 'windup', time: 0, hand: 1 });
+  go(strikeOf(null).windup);
+  expect(openOf(figure)[1]).toBe(0);
+});
+test('fingers bend without a jump, and in a fist they are where the model has them', () => {
+  for (const side of [0, 1] as const) {
+    fingersAt(side, 0).forEach((m, i) => {
+      const there = FINGER_RESTS[side * PER_HAND + i]!.clone().sub(RESTS[side ? 13 : 9]!);
+      expect(new Vector3().setFromMatrixPosition(m).distanceTo(there), FINGER_NAMES[side * PER_HAND + i]).toBeLessThan(0.001);
+    });
+    for (let open = 0; open < 1; open += 1 / 32) fingersAt(side, open).forEach((m, i) => {
+      const next = fingersAt(side, open + 1 / 32)[i]!, a = new Quaternion().setFromRotationMatrix(m), b = new Quaternion().setFromRotationMatrix(next);
+      expect(a.angleTo(b), `${FINGER_NAMES[side * PER_HAND + i]} at ${open}`).toBeLessThan(0.35);
+    });
+  }
+});
+
 const jointsOf = (figure: Figure): Vector3[] => (figure as unknown as { bones: { bones: { matrixWorld: Matrix4 }[] } }).bones.bones.map((b) => new Vector3().setFromMatrixPosition(b.matrixWorld));
 
 test('whoever is pushed over falls that way, lies on the sand and not in it, and whoever sits on them looks at their head', () => {
@@ -140,7 +173,7 @@ test('whoever is pushed over falls that way, lies on the sand and not in it, and
     Object.assign(f!, { state, lasts: 9, time: 0, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3 });
     for (; f!.time < 1.5; f!.time += numbers.STEP) {
       figure.show(f!, spot(f!), numbers.STEP);
-      jointsOf(figure).forEach((p, i) => expect(p.y, `${words} at ${f!.time}: ${NAMES[i]}`).toBeGreaterThan(-0.01));
+      jointsOf(figure).forEach((p, i) => expect(p.y, `${words} at ${f!.time}: ${JOINTS[i]}`).toBeGreaterThan(-0.01));
     }
     const joints = jointsOf(figure), body = joints[5]!.clone().sub(joints[0]!);
     expect(Math.max(joints[0]!.y, joints[3]!.y, joints[5]!.y), words).toBeLessThan(0.35);
@@ -165,7 +198,7 @@ test('no foot and no hand goes into the sand in a roll, whatever is held', () =>
     for (let step = 0; step < 90; step++) {
       stepWorld(world, [{ ...emptyInput(), moveX: Math.cos(angle), moveY: Math.sin(angle), lookX: 1, roll: step === 20 }]);
       figure.show(f, spot(f), numbers.STEP);
-      jointsOf(figure).forEach((p, i) => expect(p.y, `${kind} ${angle} at ${step}: ${NAMES[i]}`).toBeGreaterThan(-0.01));
+      jointsOf(figure).forEach((p, i) => expect(p.y, `${kind} ${angle} at ${step}: ${JOINTS[i]}`).toBeGreaterThan(-0.01));
     }
   }
 });
