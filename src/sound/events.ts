@@ -6,7 +6,7 @@ import { WEAPONS, wrapDelta, type GameEvent, type WeaponKind, type World } from 
 import { WEAPON_AUDIO, type Material, type StrikeWeapon } from './materials';
 import type { RecipeId, RecipeParams } from './recipes';
 
-export type CrowdCue = 'excitement' | 'twoLeft' | 'roar' | 'gasp' | 'cheer' | 'groan';
+export type CrowdCue = 'excitement' | 'twoLeft' | 'roar' | 'gasp' | 'cheer' | 'groan' | 'winSwell' | 'matchWin' | 'angry';
 
 export interface SoundTrigger {
   recipe: RecipeId;
@@ -17,6 +17,8 @@ export interface SoundTrigger {
   pan: number;
   /** Extra linear gain multiplier. */
   gain: number;
+  /** True when the cue belongs to real-time animation (e.g. winner celebration) and ignores slow-mo. */
+  realTime?: boolean;
 }
 
 export interface EventOutcome {
@@ -387,13 +389,24 @@ const HANDLERS: { [T in GameEvent['type']]: Handler<T> } = {
   },
 
   stoneLands(e, _w, pan) {
-    const isSpear = e.kind === 'spear';
+    if (e.kind === 'spear') {
+      return {
+        triggers: [
+          trigger(
+            'spearLands',
+            'spearLands',
+            { material: 'iron', secondary: 'wood', weight: 0.58, force: 1.05, weapon: 'spear' },
+            pan,
+          ),
+        ],
+      };
+    }
     return {
       triggers: [
         trigger(
           'stoneLands',
-          `stoneLands:${e.kind}`,
-          { material: isSpear ? 'iron' : 'stone', secondary: 'sand', weight: isSpear ? 0.55 : 0.7, force: 1.05, flag: isSpear },
+          'stoneLands:stone',
+          { material: 'stone', secondary: 'sand', weight: 0.7, force: 1.05, flag: false },
           pan,
         ),
       ],

@@ -6,9 +6,12 @@
 import { audioContext } from '../audio';
 import type { Frame, Part, Person, World } from '../sim';
 import { CrowdAudio } from './crowd';
-import { mapEvent } from './events';
+import { mapEvent, type SoundTrigger } from './events';
+import { EdgeFireAudio } from './fire';
 import { FlightAudio } from './flight';
+import { HatchSound } from './hatches';
 import { MAX_VOICES, Mixer, slowRate } from './mixer';
+import { TriumphSound } from './triumph';
 
 export { soundSettings, soundVariants, DUAL_SOUND_IDS, type DualSoundId, type SoundVariant } from './settings';
 export { MAX_VOICES, slowRate } from './mixer';
@@ -45,8 +48,12 @@ export function createSound(): SoundPart {
   let mixer: Mixer | null = null;
   let flight: FlightAudio | null = null;
   let crowd: CrowdAudio | null = null;
+  let fire: EdgeFireAudio | null = null;
   let lastWorld: World | null = null;
+  let edgeIgnited = false;
   let disposed = false;
+  const hatches = new HatchSound();
+  const triumph = new TriumphSound();
 
   const ensureEngine = (): boolean => {
     if (disposed) return false;
@@ -57,10 +64,14 @@ export function createSound(): SoundPart {
       mixer = new Mixer(ctx);
       flight = new FlightAudio(ctx, mixer.sfxBus);
       crowd = new CrowdAudio(ctx, mixer.crowdBus);
-      if (lastWorld) crowd.begin(lastWorld);
+      fire = new EdgeFireAudio(ctx, mixer.sfxBus);
+      if (lastWorld) {
+        crowd.begin(lastWorld);
+        fire.begin();
+      }
       return true;
     } catch {
-      ctx = mixer = flight = crowd = null;
+      ctx = mixer = flight = crowd = fire = null;
       return false;
     }
   };
@@ -99,10 +110,14 @@ export function createSound(): SoundPart {
 
     begin(world: World, _people: readonly Person[]): void {
       lastWorld = world;
-      if (!mixer || !flight || !crowd || !ctx || ctx.state !== 'running') return;
+      edgeIgnited = world.edge > 0;
+      hatches.begin(world);
+      triumph.begin();
+      if (!mixer || !flight || !crowd || !fire || !ctx || ctx.state !== 'running') return;
       flight.clear();
       mixer.setSlow(1);
       crowd.begin(world);
+      fire.begin();
       // Rising platforms & arena gate chains at the start of the round
       mixer.play({
         recipe: 'box',
@@ -115,8 +130,14 @@ export function createSound(): SoundPart {
 
     show(frame: Frame): void {
       lastWorld = frame.world;
+      // Keep deterministic phase trackers in sync even before AudioContext unlocks
+      const hatchTriggers = hatches.next(frame);
+      const triumphOutcome = triumph.next(frame);
+      const justIgnited = !edgeIgnited && frame.world.edge > 0 && frame.world.phase === 'fight';
+      if (justIgnited) edgeIgnited = true;
+
       if (anyGamepadPressed()) unlock();
-      if (!ctx || !mixer || !flight || !crowd || ctx.state !== 'running') return;
+      if (!ctx || !mixer || !flight || !crowd || !fire || ctx.state !== 'running') return;
 
       mixer.syncSettings();
       const pitch = slowRate(frame.slow);
@@ -127,25 +148,45 @@ export function createSound(): SoundPart {
       flight.update(frame, pitch, flightBudget);
       const reserved = flight.activeCount;
 
+      const emit = (trig: SoundTrigger): void => {
+        mixer!.play(
+          {
+            recipe: trig.recipe,
+            cacheKey: trig.cacheKey,
+            params: trig.params,
+            pan: trig.pan,
+            gain: trig.gain,
+            realTime: trig.realTime,
+          },
+          reserved,
+        );
+      };
+
       // Skip huge fast-forwarded test step batches (frame.seconds > 0.25) to avoid saturating the audio thread
       const events = frame.seconds > 0.25 ? frame.events.slice(-6) : frame.events;
       for (const event of events) {
         const outcome = mapEvent(event, frame.world);
         if (outcome.crowd) crowd.react(outcome.crowd);
-        for (const trig of outcome.triggers) {
-          mixer.play(
-            {
-              recipe: trig.recipe,
-              cacheKey: trig.cacheKey,
-              params: trig.params,
-              pan: trig.pan,
-              gain: trig.gain,
-            },
-            reserved,
-          );
+        for (const trig of outcome.triggers) emit(trig);
+      }
+
+      if (frame.seconds <= 0.25) {
+        for (const trig of hatchTriggers) emit(trig);
+        if (triumphOutcome.crowd) crowd.react(triumphOutcome.crowd);
+        for (const trig of triumphOutcome.triggers) emit(trig);
+        if (justIgnited) {
+          crowd.react('angry');
+          emit({
+            recipe: 'edgeIgnite',
+            cacheKey: 'edgeIgnite',
+            params: { material: 'stone', weight: 0.85, force: 1.0 },
+            pan: 0,
+            gain: 1,
+          });
         }
       }
 
+      fire.update(frame, pitch);
       crowd.update(frame, pitch);
     },
 
@@ -155,11 +196,12 @@ export function createSound(): SoundPart {
       detachUnlock();
       flight?.clear();
       crowd?.dispose();
+      fire?.dispose();
       mixer?.stopAll();
       if (ctx) {
         void ctx.close().catch(() => {});
       }
-      ctx = mixer = flight = crowd = null;
+      ctx = mixer = flight = crowd = fire = null;
     },
   };
 }

@@ -25,9 +25,12 @@ export class CrowdAudio {
   private readonly masterLowpass: BiquadFilterNode;
   private excitement = 0.25;
   private hush = false;
+  private angry = false;
   private cheerUntil = 0;
+  private matchCheer = false;
   private lastGasp = -10;
   private lastRoar = -10;
+  private angryCd = 0;
   private seed = 101;
   private disposed = false;
 
@@ -97,7 +100,10 @@ export class CrowdAudio {
     const alive = world.fighters.filter((f) => f.state !== 'dead').length;
     this.excitement = 0.32;
     this.hush = alive === 2;
+    this.angry = false;
     this.cheerUntil = 0;
+    this.matchCheer = false;
+    this.angryCd = 0;
   }
 
   /** React to a combat or match cue. */
@@ -108,14 +114,23 @@ export class CrowdAudio {
         this.excitement = Math.min(1, this.excitement + 0.16);
         return;
       case 'twoLeft':
-        this.hush = true;
-        this.excitement = 0.15;
+        if (!this.angry) {
+          this.hush = true;
+          this.excitement = 0.15;
+        }
+        return;
+      case 'angry':
+        this.hush = false;
+        this.angry = true;
+        this.excitement = Math.max(this.excitement, 0.72);
+        this.angryCd = 2.6;
+        this.burstAngry(1.0);
         return;
       case 'roar':
         this.excitement = Math.min(1, this.excitement + 0.45);
         if (now - this.lastRoar > 0.25) {
           this.lastRoar = now;
-          this.burstRoar(1.0);
+          this.burstRoar(0.85);
         }
         return;
       case 'gasp':
@@ -124,14 +139,31 @@ export class CrowdAudio {
           this.burstGasp();
         }
         return;
+      case 'winSwell':
+        this.hush = false;
+        this.angry = false;
+        this.excitement = Math.max(this.excitement, 0.75);
+        this.cheerUntil = Math.max(this.cheerUntil, now + 1.4);
+        this.burstWinSwell(false);
+        return;
+      case 'matchWin':
+        this.hush = false;
+        this.angry = false;
+        this.excitement = 0.92;
+        this.matchCheer = true;
+        this.cheerUntil = now + 2.4;
+        this.burstWinSwell(true);
+        return;
       case 'cheer':
         this.hush = false;
-        this.excitement = 1;
-        this.cheerUntil = now + 2.5;
+        this.angry = false;
+        this.excitement = 0.82;
+        this.cheerUntil = now + 2.0;
         this.burstCheer();
         return;
       case 'groan':
         this.hush = false;
+        this.angry = false;
         this.excitement = 0.4;
         this.burstGasp();
         return;
@@ -144,28 +176,56 @@ export class CrowdAudio {
     const now = this.ctx.currentTime;
     const dt = Math.max(0, Math.min(0.1, frame.seconds));
     const alive = frame.world.fighters.filter((f) => f.state !== 'dead').length;
+    const edgeClosing = frame.world.phase === 'fight' && frame.world.edge > 0;
 
-    if (frame.world.phase === 'fight' && alive === 2) this.hush = true;
-    if (alive > 2) this.hush = false;
+    if (edgeClosing) {
+      this.angry = true;
+      this.hush = false;
+      this.angryCd -= dt;
+      if (this.angryCd <= 0) {
+        this.angryCd = 2.8 + Math.random() * 1.4;
+        this.burstAngry(0.68);
+      }
+    }
+    if (!edgeClosing && frame.world.phase === 'fight') {
+      this.angry = false;
+      if (alive === 2) this.hush = true;
+      if (alive > 2) this.hush = false;
+    }
 
     this.excitement = Math.max(0.18, this.excitement - dt * 0.11);
     const cheering = now < this.cheerUntil;
+    const matchEnd = !!frame.end?.match;
+    // Keep victory crowd clearly audible yet below victory music
     const targetLevel = cheering
-      ? 0.24
-      : this.hush
-        ? 0.048
-        : 0.085 + 0.11 * this.excitement;
+      ? (this.matchCheer ? 0.175 : 0.15)
+      : matchEnd
+        ? 0.088
+        : this.angry
+          ? 0.155
+          : this.hush
+            ? 0.048
+            : 0.085 + 0.105 * this.excitement;
 
     const versionShift = soundVariants.crowd === 'b' ? 1.2 : 0.96;
-    const toneScale = versionShift * (0.7 + 0.3 * slowPitch);
-    const brightHz = cheering ? 4400 : this.hush ? 1350 : 2100 + 1800 * this.excitement;
+    const angryShift = this.angry ? 0.92 : 1;
+    const toneScale = versionShift * angryShift * (0.7 + 0.3 * slowPitch);
+    const brightHz = cheering
+      ? (matchEnd ? 2600 : 3000)
+      : matchEnd
+        ? 2100
+        : this.angry
+          ? 2450
+          : this.hush
+            ? 1350
+            : 2100 + 1600 * this.excitement;
 
     this.bedGain.gain.setTargetAtTime(targetLevel, now, this.hush ? 0.35 : 0.18);
     this.masterLowpass.frequency.setTargetAtTime(Math.max(700, brightHz * (0.65 + 0.35 * slowPitch)), now, 0.2);
 
     for (const band of this.bands) {
       band.filter.frequency.setTargetAtTime(band.baseHz * toneScale, now, 0.2);
-      band.filter.Q.setTargetAtTime(soundVariants.crowd === 'b' ? 3.5 : 2.3, now, 0.2);
+      band.filter.Q.setTargetAtTime(soundVariants.crowd === 'b' ? 3.5 : this.angry ? 2.7 : 2.3, now, 0.2);
     }
   }
 
@@ -213,15 +273,46 @@ export class CrowdAudio {
   private burstCheer(): void {
     const s = this.cueSynth();
     const shift = soundVariants.crowd === 'b' ? 1.18 : 0.96;
-    const vol = 0.28;
+    const vol = 0.17;
     for (const [hz, q, w] of [
-      [390, 2.0, 0.85],
-      [880, 2.1, 1.0],
-      [1760, 2.4, 0.82],
-      [3050, 2.0, 0.55],
+      [360, 2.0, 0.85],
+      [780, 2.1, 1.0],
+      [1520, 2.4, 0.72],
+      [2450, 2.2, 0.42],
     ] as const) {
-      s.burst(2.1, vol * w, 'bandpass', hz * shift, hz * shift * 1.05, q, 0, 0.14);
+      s.burst(1.8, vol * w, 'bandpass', hz * shift, hz * shift * 1.04, q, 0, 0.16);
     }
-    s.grains(30, 1.9, vol * 0.45, 1000, 4200, 0.12, 2.0, 0.032);
+    s.grains(22, 1.6, vol * 0.4, 950, 3100, 0.12, 2.1, 0.032);
+  }
+
+  private burstWinSwell(match: boolean): void {
+    const s = this.cueSynth();
+    const shift = soundVariants.crowd === 'b' ? 1.18 : 0.96;
+    const vol = match ? 0.19 : 0.145;
+    const len = match ? 1.85 : 1.15;
+    for (const [hz, q, w] of [
+      [340, 2.0, 0.85],
+      [740, 2.1, 1.0],
+      [1460, 2.3, 0.72],
+      [2350, 2.2, match ? 0.48 : 0.32],
+    ] as const) {
+      s.burst(len, vol * w, 'bandpass', hz * shift, hz * shift * 1.05, q, 0, match ? 0.18 : 0.12);
+    }
+    s.grains(match ? 24 : 12, len * 0.86, vol * 0.38, 920, 3000, 0.12, 2.1, 0.034);
+  }
+
+  private burstAngry(strength: number): void {
+    const s = this.cueSynth();
+    const shift = soundVariants.crowd === 'b' ? 1.14 : 0.94;
+    const vol = 0.18 * strength;
+    for (const [hz, q, w] of [
+      [310, 2.4, 0.95],
+      [660, 2.5, 1.0],
+      [1280, 2.6, 0.65],
+      [2050, 2.4, 0.38],
+    ] as const) {
+      s.burst(1.25, vol * w, 'bandpass', hz * shift, hz * shift * 0.88, q, 0, 0.14);
+    }
+    s.vocal(126, 102, 0.9, vol * 0.35, [520 * shift, 1020 * shift], 0.06);
   }
 }

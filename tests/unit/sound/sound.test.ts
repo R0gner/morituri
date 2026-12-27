@@ -10,8 +10,10 @@ import {
   botInput,
   createBrain,
   createWorld,
+  numbers,
   remember,
   stepWorld,
+  type Frame,
   type GameEvent,
   type WeaponKind,
   type World,
@@ -24,13 +26,16 @@ import {
   soundSettings,
   soundVariants,
 } from '../../../src/sound';
-import { HANDLED_EVENTS, mapEvent, panOf } from '../../../src/sound/events';
+import { HANDLED_EVENTS, mapEvent, panOf, type SoundTrigger } from '../../../src/sound/events';
+import { edgeFireStrength } from '../../../src/sound/fire';
 import { nearestTargetDistance, proximityGain } from '../../../src/sound/flight';
+import { HatchSound } from '../../../src/sound/hatches';
 import { LAB_SOUNDS } from '../../../src/sound/lab';
 import { MATERIALS, WEAPON_AUDIO, materialPair, type StrikeWeapon } from '../../../src/sound/materials';
 import { measureBuffer, summarizeVariations } from '../../../src/sound/measure';
 import { chooseVoiceSlot, pickVariation, type VoiceSlot } from '../../../src/sound/mixer';
 import { LEVELS, RECIPES } from '../../../src/sound/recipes';
+import { TriumphSound, WIN_TIMES, winChosen, winWaysWith } from '../../../src/sound/triumph';
 
 function sampleWorld(): World {
   const world = createWorld({ arena: ARENAS[0]!.small, people: ['a', 'b', 'c', 'd'], seed: 7 });
@@ -191,6 +196,152 @@ describe('exhaustive event mapping', () => {
     expect(mapEvent({ type: 'death', who: 1, by: 0, kind: 'sword', angle: 0, x: 5, y: 5 }, world).crowd).toBe('roar');
     expect(mapEvent({ type: 'twoLeft', x: 10, y: 5 }, world).crowd).toBe('twoLeft');
     expect(mapEvent({ type: 'roundOver', winner: 0, x: 10, y: 5 }, world).crowd).toBe('cheer');
+    expect(mapEvent({ type: 'stoneLands', from: -1, kind: 'spear', x: 6, y: 4 }, world).triggers[0]!.recipe).toBe('spearLands');
+    expect(mapEvent({ type: 'stoneLands', from: 1, kind: 'stone', x: 6, y: 4 }, world).triggers[0]!.recipe).toBe('stoneLands');
+  });
+});
+
+describe('winner celebration, hatches, and closing edge timing', () => {
+  function overWorld(holds: [WeaponKind | null, WeaponKind | null], far = 6): World {
+    const world = createWorld({ arena: ARENAS[0]!.small, people: ['a', 'b'], seed: 1 });
+    world.phase = 'over';
+    world.winner = 0;
+    Object.assign(world.fighters[0]!, { state: 'free', x: 5, y: 4.5, angle: 0, holds });
+    Object.assign(world.fighters[1]!, { state: 'dead', x: 5 + far, y: 4.5 });
+    return world;
+  }
+
+  function findSeed(holds: [WeaponKind | null, WeaponKind | null], reachable: boolean, want: 'sky' | 'clang' | 'boot' | 'roar'): number {
+    const ways = winWaysWith(holds, reachable);
+    for (let seed = 0; seed < 200; seed++) {
+      if (winChosen(seed, 'a', ways, undefined) === want) return seed;
+    }
+    throw new Error(`No seed for ${want}`);
+  }
+
+  test('clang strikes three times at BEATS (0.50, 0.86, 1.22 s), material-matched, third strongest, once each', () => {
+    const holds: [WeaponKind | null, WeaponKind | null] = ['sword', 'roundShield'];
+    const seed = findSeed(holds, false, 'clang');
+    const world = overWorld(holds, 6);
+    const triumph = new TriumphSound();
+    triumph.begin();
+
+    const hits: { at: number; trig: SoundTrigger; crowd?: string }[] = [];
+    const dt = 0.02;
+    let t = 0;
+    for (let i = 0; i < 200; i++) {
+      t += dt;
+      const frame: Frame = { world, before: remember(world), blend: 1, slow: 0.12, seconds: dt, events: [], end: { seed, match: false } };
+      const out = triumph.next(frame);
+      for (const trig of out.triggers) hits.push({ at: t - WIN_TIMES.from, trig, crowd: out.crowd });
+    }
+
+    expect(triumph.currentWay).toBe('clang');
+    expect(hits).toHaveLength(3);
+    expect(hits[0]!.at).toBeCloseTo(WIN_TIMES.beats[0], 1);
+    expect(hits[1]!.at).toBeCloseTo(WIN_TIMES.beats[1], 1);
+    expect(hits[2]!.at).toBeCloseTo(WIN_TIMES.beats[2], 1);
+    expect(hits[0]!.trig.recipe).toBe('winClang');
+    expect(hits[0]!.trig.realTime).toBe(true);
+    expect(hits[0]!.trig.params.material).toBe('iron');
+    expect(hits[0]!.trig.params.secondary).toBe('bronze');
+    expect(hits[2]!.trig.params.force).toBeGreaterThan(hits[1]!.trig.params.force);
+    expect(hits[2]!.trig.params.force).toBeGreaterThan(hits[0]!.trig.params.force);
+    expect(hits[2]!.crowd).toBe('winSwell');
+  });
+
+  test('sky, boot, roar, and match-win joy fire at exact movement times with crowd swells', () => {
+    // Sky
+    const skyWorld = overWorld(['sword', null], 6);
+    const skySeed = findSeed(['sword', null], false, 'sky');
+    const tSky = new TriumphSound();
+    tSky.begin();
+    const skyHits: { at: number; recipe: string; crowd?: string }[] = [];
+    for (let i = 1; i <= 150; i++) {
+      const out = tSky.next({ world: skyWorld, before: remember(skyWorld), blend: 1, slow: 0.12, seconds: 0.02, events: [], end: { seed: skySeed, match: false } });
+      if (out.triggers.length) skyHits.push({ at: i * 0.02 - WIN_TIMES.from, recipe: out.triggers[0]!.recipe, crowd: out.crowd });
+    }
+    expect(skyHits).toHaveLength(1);
+    expect(skyHits[0]!.recipe).toBe('winSky');
+    expect(skyHits[0]!.at).toBeCloseTo(WIN_TIMES.sky, 1);
+    expect(skyHits[0]!.crowd).toBe('winSwell');
+
+    // Boot (walks over to nearby loser then lands at BOOT.lands = 0.42 s)
+    const bootWorld = overWorld(['sword', null], 2.0);
+    const bootSeed = findSeed(['sword', null], true, 'boot');
+    const tBoot = new TriumphSound();
+    tBoot.begin();
+    const bootHits: { recipe: string; crowd?: string }[] = [];
+    for (let i = 1; i <= 200; i++) {
+      const events: GameEvent[] = i === 1 ? [{ type: 'death', who: 1, by: 0, kind: 'sword', angle: 0, x: 7, y: 4.5 }] : [];
+      const out = tBoot.next({ world: bootWorld, before: remember(bootWorld), blend: 1, slow: 0.12, seconds: 0.02, events, end: { seed: bootSeed, match: false } });
+      if (out.triggers.length) bootHits.push({ recipe: out.triggers[0]!.recipe, crowd: out.crowd });
+    }
+    expect(tBoot.currentWay).toBe('boot');
+    expect(bootHits).toHaveLength(1);
+    expect(bootHits[0]!.recipe).toBe('winBoot');
+    expect(bootHits[0]!.crowd).toBe('winSwell');
+
+    // Roar at end of match (waits JOY = 1.15 s, triggers matchWin swell without bad voice)
+    const roarWorld = overWorld(['greatsword', 'greatsword'], 6);
+    const roarSeed = findSeed(['greatsword', 'greatsword'], false, 'roar');
+    const tRoar = new TriumphSound();
+    tRoar.begin();
+    const roarHits: { at: number; recipe: string; crowd?: string }[] = [];
+    for (let i = 1; i <= 220; i++) {
+      const out = tRoar.next({ world: roarWorld, before: remember(roarWorld), blend: 1, slow: 0.12, seconds: 0.02, events: [], end: { seed: roarSeed, match: true } });
+      for (const trig of out.triggers) roarHits.push({ at: i * 0.02 - WIN_TIMES.from, recipe: trig.recipe, crowd: out.crowd });
+    }
+    expect(tRoar.currentWay).toBe('roar');
+    const roarCue = roarHits.find((h) => h.recipe === 'winRoar');
+    expect(roarCue).toBeDefined();
+    expect(roarCue!.at).toBeCloseTo(WIN_TIMES.joy + WIN_TIMES.roar, 1);
+    expect(roarCue!.crowd).toBe('matchWin');
+  });
+
+  test('hatches tremble at -1 s, rise at -0.5 s, and sink at +0.56 s from sim steps without repeating', () => {
+    const world = createWorld({ arena: ARENAS[0]!.small, people: ['a', 'b'], seed: 5 });
+    world.phase = 'fight';
+    const place = world.arena.boxes[0]!;
+    world.boxes = [{ x: place.x, y: place.y, inside: 'greatsword', opensIn: 1.2 }];
+    const hatches = new HatchSound();
+    hatches.begin(world);
+
+    const seen: { step: number; recipe: string }[] = [];
+    for (let step = 1; step <= 130; step++) {
+      world.step = step;
+      const events: GameEvent[] = [];
+      if (world.boxes.length) {
+        world.boxes[0]!.opensIn -= numbers.STEP;
+        if (world.boxes[0]!.opensIn <= 0) {
+          events.push({ type: 'box', kind: 'greatsword', x: place.x, y: place.y });
+          world.boxes = [];
+        }
+      }
+      const trigs = hatches.next({ world, before: remember(world), blend: 1, slow: 1, seconds: numbers.STEP, events });
+      for (const trig of trigs) seen.push({ step, recipe: trig.recipe });
+    }
+
+    expect(seen.map((s) => s.recipe)).toEqual(['hatchTremble', 'boxRise', 'boxSink']);
+    // Tremble ~0.2s in (12 steps), rise ~0.7s in (42 steps), open at 72, sink at ~106 steps
+    expect(seen[0]!.step).toBeGreaterThanOrEqual(11);
+    expect(seen[0]!.step).toBeLessThanOrEqual(14);
+    expect(seen[1]!.step).toBeGreaterThanOrEqual(41);
+    expect(seen[1]!.step).toBeLessThanOrEqual(44);
+    expect(seen[2]!.step).toBeGreaterThanOrEqual(105);
+    expect(seen[2]!.step).toBeLessThanOrEqual(108);
+  });
+
+  test('closing edge fire strength ramps smoothly from world.edge and fades on round over', () => {
+    expect(edgeFireStrength(0, 'fight', 0, 0.016)).toBe(0);
+    const mid = edgeFireStrength(0.018, 'fight', 0, 0.016);
+    const full = edgeFireStrength(0.05, 'fight', mid, 0.016);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    expect(full).toBe(1);
+    const fading = edgeFireStrength(0.05, 'over', 1, 0.25);
+    expect(fading).toBeCloseTo(0.5, 2);
+    expect(edgeFireStrength(0.05, 'over', fading, 0.3)).toBe(0);
   });
 });
 

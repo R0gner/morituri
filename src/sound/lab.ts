@@ -96,16 +96,31 @@ export const LAB_SOUNDS: readonly LabSoundEntry[] = [
   { key: 'death', group: 'body', recipe: 'death', cacheKey: 'death', params: { material: 'flesh', secondary: 'sand', weight: 0.85, force: 1.2 } },
   { key: 'boxLight', group: 'body', recipe: 'box', cacheKey: 'box:light', params: { material: 'wood', secondary: 'iron', weight: 0.5, force: 0.9, flag: false } },
   { key: 'boxHeavy', group: 'body', recipe: 'box', cacheKey: 'box:heavy', params: { material: 'wood', secondary: 'iron', weight: 0.9, force: 1.15, flag: true } },
+  { key: 'hatchTremble', group: 'body', recipe: 'hatchTremble', cacheKey: 'hatchTremble:0', params: { material: 'wood', secondary: 'sand', weight: 0.65, force: 0.9, flag: false } },
+  { key: 'boxRise', group: 'body', recipe: 'boxRise', cacheKey: 'boxRise:light:0', params: { material: 'wood', secondary: 'iron', weight: 0.65, force: 0.95, flag: false } },
+  { key: 'boxSink', group: 'body', recipe: 'boxSink', cacheKey: 'boxSink:light:0', params: { material: 'wood', secondary: 'stone', weight: 0.65, force: 0.85, flag: false } },
 
   // Stands and round signals
+  { key: 'edgeIgnite', group: 'arena', recipe: 'edgeIgnite', cacheKey: 'edgeIgnite', params: { material: 'stone', weight: 0.85, force: 1.0 } },
+  { key: 'edgeFire', group: 'arena', recipe: 'edgeFire', cacheKey: 'edgeFire', params: { material: 'stone', weight: 0.7, force: 0.85 } },
   { key: 'stoneThrown', group: 'arena', recipe: 'stoneThrown', cacheKey: 'stoneThrown:stone', params: { material: 'stone', weight: 0.6, force: 0.95, duration: 0.8, flag: false } },
   { key: 'spearThrown', group: 'arena', recipe: 'stoneThrown', cacheKey: 'stoneThrown:spear', params: { material: 'iron', weight: 0.5, force: 0.95, duration: 0.8, flag: true } },
   { key: 'stoneLands', group: 'arena', recipe: 'stoneLands', cacheKey: 'stoneLands:stone', params: { material: 'stone', secondary: 'sand', weight: 0.7, force: 1.05, flag: false } },
-  { key: 'spearLands', group: 'arena', recipe: 'stoneLands', cacheKey: 'stoneLands:spear', params: { material: 'iron', secondary: 'sand', weight: 0.55, force: 1.05, flag: true } },
+  { key: 'spearLands', group: 'arena', recipe: 'spearLands', cacheKey: 'spearLands', params: { material: 'iron', secondary: 'wood', weight: 0.58, force: 1.05, weapon: 'spear' } },
   { key: 'twoLeft', group: 'arena', recipe: 'twoLeft', cacheKey: 'twoLeft', params: { material: 'bronze', weight: 0.9, force: 1.0 } },
   { key: 'roundStart', group: 'arena', recipe: 'roundStart', cacheKey: 'roundStart', params: { material: 'bronze', secondary: 'iron', weight: 0.9, force: 1.0 } },
   { key: 'roundOverWin', group: 'arena', recipe: 'roundOver', cacheKey: 'roundOver:win', params: { material: 'bronze', weight: 0.9, force: 1.0 } },
   { key: 'roundOverDraw', group: 'arena', recipe: 'roundOver', cacheKey: 'roundOver:draw', params: { material: 'bronze', weight: 0.9, force: 0.25 } },
+
+  // Victory poses
+  { key: 'winClangBronze', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:bronze:iron:0', params: { material: 'iron', secondary: 'bronze', weight: 0.5, force: 0.85, weapon: 'sword', flag: false, trimDb: -1.5 } },
+  { key: 'winClangWood', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:iron:wood:0', params: { material: 'iron', secondary: 'wood', weight: 0.66, force: 0.85, weapon: 'sword', flag: false, trimDb: -1.5 } },
+  { key: 'winClangIron', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:iron:iron:0', params: { material: 'iron', secondary: 'iron', weight: 0.45, force: 0.85, weapon: 'sword', flag: false, trimDb: -1.5 } },
+  { key: 'winClangFinal', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:bronze:iron:2', params: { material: 'iron', secondary: 'bronze', weight: 0.55, force: 1.26, weapon: 'sword', flag: true, trimDb: 2.0 } },
+  { key: 'winSkyBlade', group: 'winning', recipe: 'winSky', cacheKey: 'winSky:sword', params: wParams('sword', 1.0) },
+  { key: 'winSkyShield', group: 'winning', recipe: 'winSky', cacheKey: 'winSky:roundShield', params: wParams('roundShield', 1.0) },
+  { key: 'winBoot', group: 'winning', recipe: 'winBoot', cacheKey: 'winBoot:step', params: { material: 'sand', secondary: 'flesh', weight: 0.75, force: 1.0 } },
+  { key: 'winRoar', group: 'winning', recipe: 'winRoar', cacheKey: 'winRoar:iron', params: wParams('sword', 1.0) },
 
   // Flying weapon hums
   { key: 'flightSword', group: 'flight', recipe: 'flightHum', cacheKey: 'flightHum:sword', params: wParams('sword', 1.0), dual: 'flightHum' },
@@ -118,12 +133,15 @@ export const LAB_SOUNDS: readonly LabSoundEntry[] = [
   // Crowd reactions
   { key: 'crowdMurmur', group: 'crowd', recipe: 'crowdMurmur', cacheKey: 'crowdMurmur', params: { material: 'flesh', weight: 0.5, force: 0.7 }, dual: 'crowd' },
   { key: 'crowdHush', group: 'crowd', recipe: 'crowdHush', cacheKey: 'crowdHush', params: { material: 'flesh', weight: 0.4, force: 0.5 }, dual: 'crowd' },
+  { key: 'crowdAngry', group: 'crowd', recipe: 'crowdAngry', cacheKey: 'crowdAngry', params: { material: 'flesh', weight: 0.75, force: 0.95 }, dual: 'crowd' },
   { key: 'crowdRoar', group: 'crowd', recipe: 'crowdRoar', cacheKey: 'crowdRoar', params: { material: 'flesh', weight: 0.8, force: 1.1 }, dual: 'crowd' },
   { key: 'crowdGasp', group: 'crowd', recipe: 'crowdGasp', cacheKey: 'crowdGasp', params: { material: 'flesh', weight: 0.6, force: 1.0 }, dual: 'crowd' },
+  { key: 'crowdWin', group: 'crowd', recipe: 'crowdWin', cacheKey: 'crowdWin', params: { material: 'flesh', weight: 0.7, force: 0.9 }, dual: 'crowd' },
+  { key: 'crowdMatchWin', group: 'crowd', recipe: 'crowdMatchWin', cacheKey: 'crowdMatchWin', params: { material: 'flesh', weight: 0.85, force: 1.05 }, dual: 'crowd' },
   { key: 'crowdCheer', group: 'crowd', recipe: 'crowdCheer', cacheKey: 'crowdCheer', params: { material: 'flesh', weight: 0.9, force: 1.15 }, dual: 'crowd' },
 ];
 
-const GROUP_ORDER: readonly GroupKey[] = ['swings', 'hits', 'throws', 'body', 'arena', 'flight', 'crowd'];
+const GROUP_ORDER: readonly GroupKey[] = ['swings', 'hits', 'throws', 'body', 'arena', 'winning', 'flight', 'crowd'];
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,

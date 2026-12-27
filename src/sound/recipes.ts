@@ -46,6 +46,9 @@ export const LEVELS = {
   step: { db: -29, priority: 2, most: 4, gateMs: 45 },
   crowdCue: { db: -17, priority: 6, most: 2, gateMs: 80, deep: true },
   flight: { db: -19, priority: 5, most: 4, gateMs: 40 },
+  winBeat: { db: -14.5, priority: 9, most: 3, gateMs: 0 },
+  winCue: { db: -16, priority: 9, most: 2, gateMs: 0, deep: true },
+  hatch: { db: -20, priority: 6, most: 4, gateMs: 0, deep: true },
 } as const satisfies Record<string, LevelDef>;
 
 export type Level = keyof typeof LEVELS;
@@ -67,6 +70,8 @@ export interface RecipeParams {
   duration?: number;
   /** Extra boolean flag (e.g. shield torn, spear vs stone, draw vs win). */
   flag?: boolean;
+  /** Optional per-call loudness offset in dB (e.g. stronger third victory beat). */
+  trimDb?: number;
 }
 
 export type RecipeId =
@@ -96,14 +101,27 @@ export type RecipeId =
   | 'box'
   | 'stoneThrown'
   | 'stoneLands'
+  | 'spearLands'
   | 'twoLeft'
   | 'roundStart'
   | 'roundOver'
+  | 'winClang'
+  | 'winSky'
+  | 'winBoot'
+  | 'winRoar'
+  | 'hatchTremble'
+  | 'boxRise'
+  | 'boxSink'
+  | 'edgeIgnite'
+  | 'edgeFire'
   | 'flightHum'
   | 'crowdMurmur'
   | 'crowdHush'
+  | 'crowdAngry'
   | 'crowdRoar'
   | 'crowdGasp'
+  | 'crowdWin'
+  | 'crowdMatchWin'
   | 'crowdCheer';
 
 export interface Recipe {
@@ -777,22 +795,250 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
     level: 'arena',
     len: 0.44,
     paint(ctx, out, p) {
-      const isSpear = !!p.flag;
       const vp = varPitch(p.variation, 0.06);
-      const s = synthFor(ctx, out, `stoneLands:${isSpear ? 'spear' : 'stone'}`, p.variation);
+      const s = synthFor(ctx, out, 'stoneLands:stone', p.variation);
       const vol = 0.84;
 
-      if (isSpear) {
-        // Spear from stands embeds into sand
-        s.crack(2900 * vp, vol * 0.62, 0, 0.009);
-        s.woodKnock([310 * vp, 680 * vp], 0.14, vol * 0.72, 0);
-        s.tone('triangle', 170 * vp, 148 * vp, 0.28, vol * 0.38, 0.008, { attack: 0.003, drop: 0.07 });
-        s.grains(6, 0.16, vol * 0.42, 1600, 4800, 0.005, 1.8, 0.02);
-      } else {
-        // Heavy rock slamming into sand
-        s.stoneHit(780 * vp, 0.24, vol * 0.86, 0);
-        s.grains(9, 0.24, vol * 0.45, 1200, 4800, 0.01, 1.7, 0.022);
+      // Heavy rock slamming into dry sand
+      s.stoneHit(780 * vp, 0.24, vol * 0.86, 0);
+      s.grains(9, 0.24, vol * 0.45, 1200, 4800, 0.01, 1.7, 0.022);
+    },
+  },
+
+  spearLands: {
+    id: 'spearLands',
+    level: 'arena',
+    len: 0.46,
+    trim: 0.5,
+    paint(ctx, out, p) {
+      const vp = varPitch(p.variation, 0.06);
+      const s = synthFor(ctx, out, 'spearLands', p.variation);
+      const vol = 0.86;
+
+      // Final air zip + iron point plunging deep into sand + ash-shaft wobble twang
+      s.whoosh(0.055, vol * 0.45, 3200 * vp, 1500 * vp, 3.0, 0, 0.4);
+      s.crack(2700 * vp, vol * 0.58, 0.018, 0.009);
+      s.thump(160 * vp, 56 * vp, 0.14, vol * 0.72, 0.018, 0.032);
+      s.woodKnock([290 * vp, 640 * vp, 1340 * vp], 0.14, vol * 0.74, 0.018);
+      s.tone('triangle', 152 * vp, 126 * vp, 0.32, vol * 0.44, 0.024, {
+        attack: 0.004,
+        drop: 0.09,
+        fm: [0.19, 0.22],
+      });
+      s.grains(8, 0.18, vol * 0.48, 1700, 5100, 0.02, 1.8, 0.02);
+    },
+  },
+
+  winClang: {
+    id: 'winClang',
+    level: 'winBeat',
+    len: 0.64,
+    paint(ctx, out, p) {
+      const pair = materialPair(p.material, p.secondary ?? p.material);
+      const strong = !!p.flag;
+      const vp = varPitch(p.variation, 0.045);
+      const s = synthFor(ctx, out, `winClang:${pair.kind}:${strong ? 3 : 1}`, p.variation);
+      const force = Math.max(0.65, Math.min(1.4, p.force));
+      const fBase = (pair.kind === 'ironBronze' ? 510 : pair.kind === 'ironIron' ? 1180 : 340) * vp;
+      const vol = 0.78 * force;
+
+      // Deliberate rhythmic victory strike: material-true, clean, no sparks
+      if (pair.ringMix > 0) {
+        const ringLen = (strong ? 0.48 : 0.34) * (pair.kind === 'ironBronze' ? 1.15 : 0.9);
+        s.metalRing(pair.ringMaterial, fBase, ringLen, vol * pair.ringMix * (strong ? 0.56 : 0.44), 0.001, 0.02);
+        if (pair.kind === 'ironIron') {
+          s.metalRing('iron', fBase * 1.34, ringLen * 0.78, vol * 0.34, 0.002, 0.022);
+        }
       }
+      if (pair.woodMix > 0.15) {
+        const modes = MATERIALS.wood.bodyModes.map((m) => m * (strong ? 0.92 : 1.0) * vp);
+        s.woodKnock(modes, strong ? 0.17 : 0.13, vol * pair.woodMix * 0.9, 0);
+        if (p.material === 'iron' || p.secondary === 'iron') {
+          s.metalRing('iron', 980 * vp, strong ? 0.24 : 0.16, vol * 0.24, 0.002, 0.025);
+        }
+      }
+      s.driven(strong ? 2.6 : 1.9, 0.78, (d) => {
+        d.thump((strong ? 185 : 205) * vp, (strong ? 60 : 76) * vp, strong ? 0.16 : 0.11, vol * 0.75, 0, 0.032);
+        d.burst(0.032, vol * 0.55, 'bandpass', fBase * 2.1, fBase * 0.85, 1.8, 0, 0.0008);
+      });
+    },
+  },
+
+  winSky: {
+    id: 'winSky',
+    level: 'winCue',
+    len: 0.62,
+    trim: 0.5,
+    paint(ctx, out, p) {
+      const w = weaponOf(p);
+      const vp = varPitch(p.variation, 0.04);
+      const s = synthFor(ctx, out, `winSky:${p.weapon ?? p.material}`, p.variation);
+      const vol = 0.82;
+
+      // Upward thrust into the sky: short bright blade ring, warm bronze ring, or crisp air whoosh
+      s.whoosh(0.18, vol * 0.52, w.swingFreq[0] * 1.15 * vp, w.swingFreq[1] * 1.25 * vp, Math.max(1.8, w.swingQ), 0, 0.34);
+      if (w.material === 'iron') {
+        const base = Math.max(920, w.fundamental * 1.12) * vp;
+        s.metalRing('iron', base, 0.44, vol * 0.5, 0.025, 0.014);
+        s.burst(0.075, vol * 0.42, 'bandpass', base * 2.2, base * 3.1, 2.8, 0.018, 0.015);
+        return;
+      }
+      if (w.material === 'bronze') {
+        s.metalRing('bronze', w.fundamental * 1.22 * vp, 0.48, vol * 0.48, 0.02, 0.016);
+        return;
+      }
+      s.whoosh(0.16, vol * 0.6, 520 * vp, 1550 * vp, 2.0, 0.02, 0.35);
+      s.thump(145 * vp, 72 * vp, 0.1, vol * 0.42, 0.03, 0.028);
+    },
+  },
+
+  winBoot: {
+    id: 'winBoot',
+    level: 'winCue',
+    len: 0.32,
+    trim: -0.5,
+    paint(ctx, out, p) {
+      const vp = varPitch(p.variation, 0.06);
+      const s = synthFor(ctx, out, 'winBoot', p.variation);
+      const vol = 0.85;
+
+      // Dull weighty boot planted into leather armor and dry arena sand
+      s.driven(2.2, 0.82, (d) => {
+        d.thump(126 * vp, 44 * vp, 0.18, vol * 0.92, 0, 0.042);
+        d.burst(0.09, vol * 0.72, 'lowpass', 760 * vp, 175 * vp, 0.9, 0, 0.002);
+      });
+      // Short leather creak + muted sand crunch
+      s.burst(0.085, vol * 0.42, 'bandpass', 620 * vp, 410 * vp, 4.2, 0.012, 0.012);
+      s.grains(6, 0.14, vol * 0.38, 1350, 3900, 0.006, 1.9, 0.02);
+    },
+  },
+
+  winRoar: {
+    id: 'winRoar',
+    level: 'winCue',
+    len: 0.34,
+    trim: -3.5,
+    paint(ctx, out, p) {
+      const w = weaponOf(p);
+      const vp = varPitch(p.variation, 0.055);
+      const s = synthFor(ctx, out, `winRoar:${p.material}`, p.variation);
+      const vol = 0.76;
+
+      // Clean upward arm-spread / gear sweep without any artificial voice (the crowd answers instead)
+      s.whoosh(0.24, vol * 0.72, 340 * vp, 1380 * vp, 1.4, 0, 0.46);
+      if (w.material === 'iron' || w.material === 'bronze') {
+        s.metalRing(w.material, Math.max(520, w.fundamental) * vp, 0.22, vol * 0.16, 0.06, 0.025);
+      }
+      s.thump(118 * vp, 64 * vp, 0.14, vol * 0.42, 0.04, 0.04);
+    },
+  },
+
+  hatchTremble: {
+    id: 'hatchTremble',
+    level: 'hatch',
+    len: 0.5,
+    trim: -1.5,
+    paint(ctx, out, p) {
+      const heavy = !!p.flag;
+      const vp = varPitch(p.variation, 0.06);
+      const s = synthFor(ctx, out, `hatchTremble:${heavy ? 1 : 0}`, p.variation);
+      const vol = 0.8;
+
+      // Subterranean rumble + wood doors rattling against stone + dry sand trickling from the gap
+      s.driven(2.0, 0.76, (d) => {
+        d.burst(0.42, vol * 0.72, 'lowpass', (heavy ? 240 : 320) * vp, 95 * vp, 1.1, 0, 0.08);
+        d.thump((heavy ? 76 : 94) * vp, 42 * vp, 0.34, vol * 0.55, 0.02, 0.14);
+      });
+      for (const at of [0.05, 0.16, 0.27, 0.37]) {
+        s.woodKnock([210 * vp, 470 * vp], 0.055, vol * 0.42, at);
+      }
+      s.grains(10, 0.38, vol * 0.38, 1500, 4800, 0.04, 1.9, 0.022);
+    },
+  },
+
+  boxRise: {
+    id: 'boxRise',
+    level: 'hatch',
+    len: 0.46,
+    trim: 1.0,
+    paint(ctx, out, p) {
+      const heavy = !!p.flag;
+      const vp = varPitch(p.variation, 0.055);
+      const s = synthFor(ctx, out, `boxRise:${heavy ? 1 : 0}`, p.variation);
+      const vol = 0.82;
+
+      // Rising wooden box scraping against stone hatch + iron lift chains pulling up
+      s.burst(0.36, vol * 0.7, 'bandpass', (heavy ? 220 : 310) * vp, (heavy ? 540 : 720) * vp, 2.2, 0, 0.05);
+      s.chains(heavy ? 6 : 4, 0.3, vol * 0.45, 0.02, (heavy ? 1480 : 1920) * vp);
+      s.woodKnock(
+        heavy ? [155 * vp, 330 * vp, 680 * vp] : [220 * vp, 490 * vp, 980 * vp],
+        0.16,
+        vol * 0.65,
+        0.3,
+      );
+      s.thump((heavy ? 105 : 132) * vp, 52 * vp, 0.15, vol * 0.55, 0.3, 0.04);
+    },
+  },
+
+  boxSink: {
+    id: 'boxSink',
+    level: 'hatch',
+    len: 0.44,
+    trim: -0.5,
+    paint(ctx, out, p) {
+      const heavy = !!p.flag;
+      const vp = varPitch(p.variation, 0.055);
+      const s = synthFor(ctx, out, `boxSink:${heavy ? 1 : 0}`, p.variation);
+      const vol = 0.8;
+
+      // Empty box sliding back down into the sand and thudding flush
+      s.burst(0.32, vol * 0.62, 'bandpass', (heavy ? 520 : 680) * vp, (heavy ? 170 : 230) * vp, 2.0, 0, 0.04);
+      s.woodKnock([185 * vp, 390 * vp, 820 * vp], 0.14, vol * 0.72, 0.28);
+      s.thump((heavy ? 98 : 122) * vp, 44 * vp, 0.16, vol * 0.68, 0.28, 0.04);
+      s.grains(5, 0.12, vol * 0.32, 1300, 3800, 0.29, 1.8, 0.018);
+    },
+  },
+
+  edgeIgnite: {
+    id: 'edgeIgnite',
+    level: 'arena',
+    len: 0.92,
+    trim: 0.5,
+    paint(ctx, out, p) {
+      const vp = varPitch(p.variation, 0.05);
+      const s = synthFor(ctx, out, 'edgeIgnite', p.variation);
+      const vol = 0.85;
+
+      // Line of oil and fire catching around the closing arena perimeter
+      s.driven(2.6, 0.82, (d) => {
+        d.thump(118 * vp, 42 * vp, 0.38, vol * 0.88, 0, 0.09);
+        d.burst(0.75, vol * 0.82, 'lowpass', 920 * vp, 240 * vp, 0.9, 0.01, 0.14);
+      });
+      s.whoosh(0.68, vol * 0.78, 280 * vp, 1650 * vp, 1.2, 0.02, 0.32);
+      s.grains(14, 0.72, vol * 0.36, 1600, 4400, 0.08, 2.8, 0.022);
+    },
+  },
+
+  edgeFire: {
+    id: 'edgeFire',
+    level: 'motion',
+    len: 1.15,
+    trim: -1.0,
+    paint(ctx, out, p) {
+      const vp = varPitch(p.variation, 0.05);
+      const s = synthFor(ctx, out, 'edgeFire', p.variation);
+      const vol = 0.76;
+
+      // Steady burning fire curtain along the closing line with warm crackles
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3600;
+      lp.connect(out);
+      const fs = new Synth(ctx, lp, s.rand, s.start);
+      fs.burst(1.06, vol * 0.78, 'bandpass', 210 * vp, 175 * vp, 1.2, 0, 0.18);
+      fs.burst(1.04, vol * 0.56, 'bandpass', 620 * vp, 540 * vp, 1.6, 0.02, 0.2);
+      fs.burst(0.98, vol * 0.28, 'bandpass', 1280 * vp, 1080 * vp, 2.0, 0.04, 0.22);
+      fs.grains(12, 0.92, vol * 0.38, 1900, 4600, 0.06, 3.0, 0.018);
     },
   },
 
@@ -933,11 +1179,28 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
     },
   },
 
+  crowdAngry: {
+    id: 'crowdAngry',
+    level: 'crowdCue',
+    len: 1.35,
+    trim: -3.5,
+    dual: 'crowd',
+    paint(ctx, out, p) {
+      const version = p.version ?? 'a';
+      const vp = varPitch(p.variation, 0.045);
+      const s = synthFor(ctx, out, `crowdAngry:${version}`, p.variation);
+      // Restless, impatient booing/jeering crowd when the closing edge forces action
+      paintCrowdBed(s, 1.28, 0.8, [330 * vp, 680 * vp, 1320 * vp, 2150 * vp], 2.5, 0.82, 0.16, version);
+      s.vocal(128 * vp, 102 * vp, 0.95, 0.24, [520 * vp, 1040 * vp], 0.08);
+      s.grains(10, 1.05, 0.2, 420, 1450, 0.12, 3.2, 0.065);
+    },
+  },
+
   crowdRoar: {
     id: 'crowdRoar',
     level: 'crowdCue',
     len: 1.55,
-    trim: 1,
+    trim: -1,
     dual: 'crowd',
     paint(ctx, out, p) {
       const version = p.version ?? 'a';
@@ -954,7 +1217,7 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
     id: 'crowdGasp',
     level: 'crowdCue',
     len: 0.56,
-    trim: -1,
+    trim: -2.5,
     dual: 'crowd',
     paint(ctx, out, p) {
       const version = p.version ?? 'a';
@@ -976,20 +1239,50 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
     },
   },
 
+  crowdWin: {
+    id: 'crowdWin',
+    level: 'crowdCue',
+    len: 1.25,
+    trim: -4.5,
+    dual: 'crowd',
+    paint(ctx, out, p) {
+      const version = p.version ?? 'a';
+      const vp = varPitch(p.variation, 0.04);
+      const s = synthFor(ctx, out, `crowdWin:${version}`, p.variation);
+      // Short warm crowd swell answering a round-winning gesture without covering victory music
+      paintCrowdBed(s, 1.18, 0.76, [330 * vp, 720 * vp, 1420 * vp], 2.2, 0.82, 0.14, version);
+      s.grains(14, 0.95, 0.24, 900, 2800, 0.12, 2.2, 0.036);
+    },
+  },
+
+  crowdMatchWin: {
+    id: 'crowdMatchWin',
+    level: 'crowdCue',
+    len: 1.9,
+    trim: -2.5,
+    dual: 'crowd',
+    paint(ctx, out, p) {
+      const version = p.version ?? 'a';
+      const vp = varPitch(p.variation, 0.035);
+      const s = synthFor(ctx, out, `crowdMatchWin:${version}`, p.variation);
+      // Larger, warmer match-end crowd swell that still leaves headroom for the victory music
+      paintCrowdBed(s, 1.82, 0.84, [350 * vp, 780 * vp, 1520 * vp, 2380 * vp], 2.0, 0.88, 0.18, version);
+      s.grains(26, 1.62, 0.28, 950, 3100, 0.14, 2.1, 0.034);
+    },
+  },
+
   crowdCheer: {
     id: 'crowdCheer',
     level: 'crowdCue',
     len: 1.8,
-    trim: 1.5,
+    trim: -3.0,
     dual: 'crowd',
     paint(ctx, out, p) {
       const version = p.version ?? 'a';
       const vp = varPitch(p.variation, 0.04);
       const s = synthFor(ctx, out, `crowdCheer:${version}`, p.variation);
-      paintCrowdBed(s, 1.72, 0.82, [380 * vp, 860 * vp, 1740 * vp, 3100 * vp], 1.9, 1.2, 0.16, version);
-      s.vocal(168 * vp, 195 * vp, 1.2, 0.24, [780 * vp, 1620 * vp], 0.08);
-      // Rhythmic applause and shouting waves
-      s.grains(28, 1.55, 0.34, 1000, 4200, 0.12, 2.0, 0.032);
+      paintCrowdBed(s, 1.72, 0.82, [360 * vp, 800 * vp, 1560 * vp, 2500 * vp], 2.0, 0.9, 0.16, version);
+      s.grains(24, 1.52, 0.28, 950, 3200, 0.12, 2.1, 0.032);
     },
   },
 };
@@ -1032,7 +1325,7 @@ export async function renderRecipe(
   const raw = rendered.getChannelData(0);
   const rawMetrics = measureBuffer(raw, sampleRate);
 
-  const targetDb = level.db + (recipe.trim ?? 0);
+  const targetDb = level.db + (recipe.trim ?? 0) + (params.trimDb ?? 0);
   const wantedGain = rawMetrics.peak > 1e-6
     ? Math.min(
       10 ** ((targetDb - rawMetrics.loudnessDb) / 20),

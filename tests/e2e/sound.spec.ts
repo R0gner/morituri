@@ -5,13 +5,18 @@
  * - Verifies #lab=sounds UI, A/B dual switches, zero console/page errors, and auto-unlock in a match.
  */
 import { expect, test } from '@playwright/test';
-import type { MeasuredEntry } from '../../src/sound/lab';
+import type { render, ROUND } from '../../src/music/lab';
+import { LAB_SOUNDS, type MeasuredEntry } from '../../src/sound/lab';
 import { started, steps } from './helpers';
 
 declare global {
   interface Window {
     morituriSoundLab?: {
       measureLabSounds(keys?: readonly string[]): Promise<MeasuredEntry[]>;
+    };
+    morituriMusicLab: {
+      render: typeof render;
+      ROUND: typeof ROUND;
     };
   }
 }
@@ -22,7 +27,7 @@ test('sound lab renders all recipes within peak/loudness/brightness targets and 
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
   await page.goto('/?draw=off#lab=sounds');
-  await expect(page.locator('.sound-lab button[data-sound]')).toHaveCount(77);
+  await expect(page.locator('.sound-lab button[data-sound]')).toHaveCount(LAB_SOUNDS.length);
 
   // Switch a dual-version toggle and verify it flips A -> B -> A
   const clashToggle = page.locator('.sound-lab button[data-dual="clash"]');
@@ -69,9 +74,35 @@ test('sound lab renders all recipes within peak/loudness/brightness targets and 
   expect(find('death').loudnessDb).toBeGreaterThan(find('swingSword').loudnessDb + 4);
   expect(find('crowdRoar', 'a').loudnessDb).toBeGreaterThan(find('crowdHush', 'a').loudnessDb + 6);
   expect(find('crowdGasp', 'a').centroidHz).toBeLessThan(3500);
+  expect(find('winClangFinal').loudnessDb).toBeGreaterThan(find('winClangBronze').loudnessDb + 2);
+  expect(find('winClangIron').centroidHz).toBeGreaterThan(find('winClangWood').centroidHz);
+  expect(find('winSkyBlade').centroidHz).toBeGreaterThan(find('winBoot').centroidHz * 1.8);
+  expect(find('crowdMatchWin', 'a').loudnessDb).toBeGreaterThan(find('crowdWin', 'a').loudnessDb + 1);
+  expect(find('crowdAngry', 'a').loudnessDb).toBeGreaterThan(find('crowdHush', 'a').loudnessDb + 5);
+  expect(find('spearLands').duration).toBeGreaterThan(0.15);
+  expect(find('hatchTremble').duration).toBeGreaterThan(0.25);
 
   // Trigger a lab button click (plays 4 variations) and verify no errors
   await page.locator('.sound-lab button[data-sound="swingSword"]').click();
+
+  // Check victory crowd swells do not cover the music of victory
+  await page.goto('/?draw=off#lab=music');
+  await page.waitForFunction(() => window.morituriMusicLab);
+  const victoryMusicDb = await page.evaluate(async () => {
+    const { buffer } = await window.morituriMusicLab!.render('own', window.morituriMusicLab!.ROUND, 52, 22050, 1);
+    const data = buffer.getChannelData(0);
+    // Loudest 100 ms RMS in the victory section (43..48 s)
+    const block = Math.round(22050 / 10);
+    let best = 0;
+    for (let i = 43 * 22050; i + block < 48 * 22050; i += block) {
+      let sum = 0;
+      for (let j = 0; j < block; j++) sum += data[i + j]! ** 2;
+      if (sum / block > best) best = sum / block;
+    }
+    return 10 * Math.log10(best + 1e-12);
+  });
+  expect(find('crowdWin', 'a').loudnessDb).toBeLessThan(victoryMusicDb + 1);
+  expect(find('crowdMatchWin', 'a').loudnessDb).toBeLessThan(victoryMusicDb + 2.5);
 
   // Verify live match hooks in sound cleanly and unlocks on first input
   await page.goto('/?draw=off&seed=1#play=bots&arena=sands');

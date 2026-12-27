@@ -80,6 +80,7 @@ interface ActiveStrip extends VoiceSlot {
   pan: StereoPannerNode;
   source: AudioBufferSourceNode | null;
   baseRate: number;
+  realTime: boolean;
 }
 
 interface CacheEntry {
@@ -98,6 +99,8 @@ export interface PlayRequest {
   variation?: number;
   /** Explicit A/B version override. */
   version?: SoundVariant;
+  /** True when the sound follows real-time movement (winner pose) instead of slow motion. */
+  realTime?: boolean;
 }
 
 const MAX_PENDING_RENDERS = 4;
@@ -169,7 +172,7 @@ export class Mixer {
     this.currentSlow = target;
     const now = this.ctx.currentTime;
     for (const strip of this.strips) {
-      if (!strip.source || strip.until <= now) continue;
+      if (!strip.source || strip.until <= now || strip.realTime) continue;
       const nextRate = Math.max(0.2, strip.baseRate * target);
       strip.source.playbackRate.setTargetAtTime(nextRate, now, 0.04);
       const remaining = Math.max(0.01, strip.until - now);
@@ -208,7 +211,7 @@ export class Mixer {
     const entry = this.entryOf(fullKey);
     const ready = entry.takes[variation];
     if (ready) {
-      this.startBuffer(ready.buffer, recipe.level, req.pan ?? 0, req.gain ?? 1, req.rate ?? 1, reservedVoices);
+      this.startBuffer(ready.buffer, recipe.level, req.pan ?? 0, req.gain ?? 1, req.rate ?? 1, reservedVoices, !!req.realTime);
       this.warmRemaining(fullKey, req.recipe, req.params, version);
       return;
     }
@@ -218,7 +221,7 @@ export class Mixer {
     void this.ensureTake(fullKey, req.recipe, req.params, variation, version, false).then((take) => {
       if (!take) return;
       if (req.variation === undefined && performance.now() - requestedAt > LATE_MS) return;
-      this.startBuffer(take.buffer, recipe.level, req.pan ?? 0, req.gain ?? 1, req.rate ?? 1, reservedVoices);
+      this.startBuffer(take.buffer, recipe.level, req.pan ?? 0, req.gain ?? 1, req.rate ?? 1, reservedVoices, !!req.realTime);
       this.warmRemaining(fullKey, req.recipe, req.params, version);
     });
   }
@@ -231,8 +234,9 @@ export class Mixer {
     const variation = req.variation ?? 0;
     const take = await this.ensureTake(fullKey, req.recipe, req.params, variation, version, true);
     if (!take) return 0;
-    this.startBuffer(take.buffer, recipe.level, req.pan ?? 0, req.gain ?? 1, req.rate ?? 1, 0);
-    return take.buffer.duration / Math.max(0.2, (req.rate ?? 1) * this.currentSlow);
+    this.startBuffer(take.buffer, recipe.level, req.pan ?? 0, req.gain ?? 1, req.rate ?? 1, 0, !!req.realTime);
+    const scale = req.realTime ? 1 : this.currentSlow;
+    return take.buffer.duration / Math.max(0.2, (req.rate ?? 1) * scale);
   }
 
   private entryOf(key: string): CacheEntry {
@@ -304,6 +308,7 @@ export class Mixer {
     gainScale: number,
     rate: number,
     reservedVoices: number,
+    realTime: boolean,
   ): void {
     const now = this.ctx.currentTime;
     const { priority, most } = LEVELS[level];
@@ -325,7 +330,7 @@ export class Mixer {
     }
 
     const baseRate = rate * (1 + (Math.random() * 2 - 1) * 0.02);
-    const finalRate = Math.max(0.2, baseRate * this.currentSlow);
+    const finalRate = Math.max(0.2, baseRate * (realTime ? 1 : this.currentSlow));
     const densityScale = 1 / Math.sqrt(1 + 0.25 * Math.min(sameActive, most - 1));
     const finalGain = Math.max(0, gainScale * densityScale * (1 + (Math.random() * 2 - 1) * 0.05));
 
@@ -341,6 +346,7 @@ export class Mixer {
 
     strip.source = src;
     strip.baseRate = baseRate;
+    strip.realTime = realTime;
     strip.level = level;
     strip.priority = priority;
     strip.until = startAt + buffer.duration / finalRate;
@@ -355,6 +361,7 @@ export class Mixer {
       pan,
       source: null,
       baseRate: 1,
+      realTime: false,
       priority: 0,
       level: 'step',
       until: 0,
