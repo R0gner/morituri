@@ -1,11 +1,11 @@
 /** Where something stands in #lab: first what is in the hands, then what is done with it. The ids are those of the lab.ts files. */
-export const THINGS = ['body', 'fists', 'sword', 'left', 'swords', 'axe', 'spear', 'stone', 'roundShield', 'largeShield', 'greatsword', 'halberd', 'longSpear', 'sand', 'ear'] as const;
+export const THINGS = ['body', 'fists', 'sword', 'left', 'swords', 'axe', 'spear', 'stone', 'roundShield', 'largeShield', 'greatsword', 'halberd', 'longSpear', 'arena', 'sand', 'ear'] as const;
 export type Thing = (typeof THINGS)[number];
 
-const HELD = [...THINGS].filter((name) => !['body', 'sand', 'ear'].includes(name)).sort((a, b) => b.length - a.length);
+const HELD = [...THINGS].filter((name) => !['body', 'arena', 'sand', 'ear'].includes(name)).sort((a, b) => b.length - a.length);
 /** left is a side here, not a sword in the left hand */
 const SIDED = /^(stagger|fall|die)-/;
-const GROUPS: Readonly<Record<string, Thing>> = { things: 'sand', sound: 'ear', music: 'ear', figures: 'body' };
+const GROUPS: Readonly<Record<string, Thing>> = { things: 'sand', sound: 'ear', music: 'ear', arena: 'arena' };
 
 export function sorted({ id, group }: { id: string; group: string }): { thing: Thing; move: string } {
   const place = GROUPS[group];

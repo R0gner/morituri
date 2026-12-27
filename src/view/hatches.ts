@@ -58,7 +58,7 @@ function doorShape(): Model {
   return shape(...bits);
 }
 const rim = () => ownShape('hatchRim', rimShape), door = () => ownShape('hatchDoor', doorShape);
-const crate = () => modelOf('arena/crate', () => shape([new BoxGeometry(1.4, CRATE, 0.8).translate(0, CRATE / 2, 0), 'wood']));
+export const crate = () => modelOf('arena/crate', () => shape([new BoxGeometry(1.4, CRATE, 0.8).translate(0, CRATE / 2, 0), 'wood']));
 
 interface Hatch { x: number; y: number; opened: number; stirred: number; time: number; stage: Stage }
 const SHUT = stageAt(-9), UNDYED = new Color(0.1, 0.058, 0.036), RIM = new Color(2.6, 2.1, 1.25);

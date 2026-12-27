@@ -24,6 +24,8 @@ const block = () => ownShape('block', () => shape([box(1, 1, 1), 'stone', 0.9]))
 const steps = () => modelOf('arena/standRow', () => shape(...[0, 1, 2].map((i) => [box(4, 0.5 * (i + 1), 0.8, 0.25 * (i + 1), 0.8 - i * 0.8), 'stone', 0.8] as const)));
 const person = (n: number) => modelOf(`arena/spectator${n}`, simplePerson, 'cloth');
 const simplePerson = (): Model => shape([new CylinderGeometry(0.16, 0.24, 0.75, 7).translate(0, 0.4, 0), 'team'], [new SphereGeometry(0.13, 7, 6).translate(0, 0.95, 0), 'skin']);
+/** One by one, for the lab */
+export const OBJECTS = { wall, gate, portcullis, column, columnBroken: broken, banner, torch, standRow: steps, spectator1: () => person(1), spectator2: () => person(2), spectator3: () => person(3) } as const;
 
 export const TOP = 1.6;
 /** Walls throw their shadow as if they were only so high: otherwise a low sun would leave half of the arena in the dark */

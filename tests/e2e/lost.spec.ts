@@ -67,7 +67,8 @@ test('in the lobby, everybody at their own device: the match goes on, the place 
     await page.setViewportSize({ width: 480, height: 270 });
     await started(ada);
     await page.keyboard.down('Enter');
-    await expect.poll(() => ada.evaluate(() => window.morituri.flow.state)).toBe('fight');
+    // Without a graphics chip the first pictures take seconds each, and the page answers nothing meanwhile
+    await expect.poll(() => ada.evaluate(() => window.morituri.flow.state), { timeout: 60_000 }).toBe('fight');
     await page.keyboard.up('Enter');
     const online = (): Promise<{ tick: number; people: string[]; which: string }> => ada.evaluate(() => {
       const { line, view } = window.morituri as unknown as { line: Line; view: { which: string } }, { world, tick } = line.client.sure;

@@ -10,6 +10,7 @@ import type { From, LabItem, Shown } from '../labitem';
 import { address } from '../address';
 import { moodOf } from './arenas';
 import { sky, Sun } from './light';
+import { arrived } from './models';
 import { createRenderer, type AnyRenderer } from './renderer';
 
 export interface OnStage {
@@ -53,10 +54,18 @@ export function onStage({ id, group, length, make, wears, models }: OnStage): La
       place.replaceChildren(views);
       const stop = new AbortController();
       listen(canvas, camera, stop.signal);
+      // Stopped and looked at from one side it is the same picture: drawn for a moment longer, for what comes late, then left alone
+      let seen = '', since = 0, drawn = 0;
       return {
         wears, models,
         look(from) { Object.assign(now, LOOKS[from]); middle.set(0, now.aim, 0); },
         at(time) {
+          let parts = 0;
+          object.traverse(() => { parts++; });
+          const what = [time, ...Object.values(now), ...middle.toArray(), shown.path, shown.helmet, arrived.count, parts, views.clientWidth, views.clientHeight, devicePixelRatio].join(' ');
+          if (what !== seen) { seen = what; since = performance.now(); drawn = 0; }
+          if (drawn > 20 && performance.now() - since > 1000) return;
+          drawn++;
           at(time);
           const w = views.clientWidth, h = views.clientHeight, ratio = Math.min(2, devicePixelRatio), next = `${w} ${h} ${ratio}`;
           if (!w || !h) return;

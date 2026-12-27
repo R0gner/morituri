@@ -34,8 +34,10 @@ test('the lab on a phone: choose in two steps, stop, one picture on, turn, come 
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#lab=strike-spear&t=0.52');
 
   const fingers = await page.context().newCDPSession(page), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]): Promise<unknown> => fingers.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-  const pictures = [await seen(page)];
-  expect(await seen(page)).toBe(pictures[0]);
+  // On a busy machine the last things come later, then it stands still
+  let last = '';
+  await expect.poll(async () => { const before = last; last = await seen(page); return last === before; }, slow).toBe(true);
+  const pictures = [last];
   await touch('touchStart', [400, 150]); await touch('touchMove', [500, 160]); await touch('touchEnd');
   pictures.push(await seen(page));
   await touch('touchStart', [400, 200], [460, 200]); await touch('touchMove', [330, 200], [530, 200]); await touch('touchEnd');
