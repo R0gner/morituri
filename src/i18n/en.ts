@@ -3,17 +3,7 @@ export const en = {
   title: 'Morituri',
   loading: 'The gates open',
   back: 'Other games',
-  lab: {
-    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
-    // What is in the hands, and what is done with it (src/labsort.ts)
-    things: { body: 'Body', fists: 'Fists', sword: 'Sword', left: 'Sword on the left', swords: 'Two swords', axe: 'Axe', spear: 'Spear', stone: 'Stone', roundShield: 'Round shield', largeShield: 'Large shield', greatsword: 'Greatsword', halberd: 'Halberd', longSpear: 'Long spear', sand: 'On the sand', ear: 'Sounds' },
-    moves: {
-      model: 'Model', colors: 'All colours', stand: 'Stand', walk: 'Walk in all directions', show: 'All strikes, then the throw', strike: 'Strikes, quickly one after the other', throw: 'Throw', 'throw-left': 'Throw with the left', raise: 'Hold it up', bash: 'Bash', roll: 'Roll', far: 'Just out of reach',
-      near: 'Hit from close by', right: 'Hit at the right edge', left: 'Hit at the left edge', lying: 'Hit somebody who lies', hit: 'Hit', pin: 'Kill whoever is held down', 'win-sky': 'Win: to the sky', 'win-clang': 'Win: struck together', 'win-boot': 'Win: a boot on them', 'win-roar': 'Win: a roar', 'win-joy': 'Win: the match',
-      look: 'Look at somebody', turn: 'Turn', rising: 'Rise into the arena', 'roll-sideways': 'Roll sideways', 'roll-up': 'Roll up from the ground', 'stagger-back': 'Stagger backwards', 'stagger-face': 'Stagger forwards', 'stagger-right': 'Stagger to the right', 'stagger-left': 'Stagger to the left', 'fall-back': 'Fall backwards and get up', 'fall-face': 'Fall forwards and get up', 'fall-right': 'Fall to the right and get up', 'fall-left': 'Fall to the left and get up', 'die-back': 'Die: backwards', 'die-face': 'Die: forwards', 'die-right': 'Die: to the right', 'die-left': 'Die: to the left',
-      'pin-back': 'Jump on somebody, on the back', 'pin-face': 'Jump on somebody, on the face', 'hit-bash': 'Hit with the shield', clash: 'Two swords meet', block: 'Block a sword', 'block-axe': 'Block an axe', 'block-perfect': 'Block at the last moment', placeholder: 'Placeholder', turning: 'Flying blades', points: 'Flying points and shields', walls: 'Against a wall', stands: 'From the stands', sounds: 'All sounds', music: 'Music',
-    } as Record<string, string>,
-  },
+  lab: { title: 'Lab', back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet' },
   ui: {
     // Names of gladiators for whoever has none, at most seven letters
     names: ['Flamma', 'Verus', 'Crixus', 'Priscus', 'Titus', 'Tetra', 'Carpo', 'Hilarus', 'Ferox', 'Amazon', 'Attilia', 'Petra', 'Castor', 'Pollux', 'Hermes', 'Rutuba'],
@@ -30,6 +20,7 @@ export const en = {
       title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
     },
     home: { title: 'The whole screen', share: 'Tap Share in the browser, then “Add to Home Screen”.', add: 'Opened from there, Morituri has the whole screen.' },
+    upright: { hold: 'Please hold it sideways', fill: 'Sideways in full screen' },
     how: {
       title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', names: 'Show names', jump: 'Jump on', jumpOn: 'who is down',
       one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', close: 'Got it',

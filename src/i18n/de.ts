@@ -4,17 +4,7 @@ export const de: Texts = {
   title: 'Morituri',
   loading: 'Die Tore öffnen sich',
   back: 'Andere Spiele',
-  lab: {
-    back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts', before: 'Ein Bild zurück', after: 'Ein Bild weiter', speed: 'Tempo', above: 'Oben', front: 'Vorn', side: 'Seite', behind: 'Hinten',
-    // What is in the hands, and what is done with it (src/labsort.ts)
-    things: { body: 'Körper', fists: 'Fäuste', sword: 'Schwert', left: 'Schwert links', swords: 'Zwei Schwerter', axe: 'Axt', spear: 'Speer', stone: 'Stein', roundShield: 'Rundschild', largeShield: 'Großschild', greatsword: 'Großschwert', halberd: 'Hellebarde', longSpear: 'Langspeer', sand: 'Auf dem Sand', ear: 'Töne' },
-    moves: {
-      model: 'Modell', colors: 'Alle Farben', stand: 'Stehen', walk: 'Gehen in alle Richtungen', show: 'Alle Schläge, dann der Wurf', strike: 'Schläge schnell hintereinander', throw: 'Werfen', 'throw-left': 'Werfen mit links', raise: 'Hochhalten', bash: 'Stoßen', roll: 'Rolle', far: 'Knapp zu weit weg',
-      near: 'Treffer ganz nah', right: 'Treffer am rechten Rand', left: 'Treffer am linken Rand', lying: 'Treffer auf Liegende', hit: 'Treffer', pin: 'Festgehaltene töten', 'win-sky': 'Sieg: zum Himmel', 'win-clang': 'Sieg: aneinanderschlagen', 'win-boot': 'Sieg: Fuß darauf', 'win-roar': 'Sieg: Brüllen', 'win-joy': 'Sieg: ganzes Match',
-      look: 'Jemanden ansehen', turn: 'Umdrehen', rising: 'In die Arena fahren', 'roll-sideways': 'Rolle zur Seite', 'roll-up': 'Vom Boden aufrollen', 'stagger-back': 'Taumeln nach hinten', 'stagger-face': 'Taumeln nach vorn', 'stagger-right': 'Taumeln nach rechts', 'stagger-left': 'Taumeln nach links', 'fall-back': 'Nach hinten fallen, aufstehen', 'fall-face': 'Nach vorn fallen, aufstehen', 'fall-right': 'Nach rechts fallen, aufstehen', 'fall-left': 'Nach links fallen, aufstehen', 'die-back': 'Sterben: nach hinten', 'die-face': 'Sterben: nach vorn', 'die-right': 'Sterben: nach rechts', 'die-left': 'Sterben: nach links',
-      'pin-back': 'Anspringen, liegt auf dem Rücken', 'pin-face': 'Anspringen, liegt auf dem Bauch', 'hit-bash': 'Treffer mit dem Schild', clash: 'Zwei Schwerter treffen sich', block: 'Schwert abwehren', 'block-axe': 'Axt abwehren', 'block-perfect': 'Im letzten Moment abwehren', placeholder: 'Platzhalter', turning: 'Fliegende Klingen', points: 'Fliegende Spitzen und Schilde', walls: 'Gegen eine Wand', stands: 'Von den Rängen', sounds: 'Alle Klänge', music: 'Musik',
-    } as Record<string, string>,
-  },
+  lab: { title: 'Labor', back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts' },
   ui: {
     names: ['Flamma', 'Verus', 'Crixus', 'Priscus', 'Titus', 'Tetra', 'Carpo', 'Hilarus', 'Ferox', 'Amazon', 'Attilia', 'Petra', 'Castor', 'Pollux', 'Hermes', 'Rutuba'],
     start: { join: 'Drück eine Taste', joinTouch: 'Tipp hier', more: 'Alle anderen: Taste drücken', fight: 'Kämpfen', rules: 'Spielregeln', how: 'Steuerung', settings: 'Einstellungen', waits: 'Warte auf {name}', waitsMany: 'Warte auf {n} Leute', second: 'Zu zweit an der Tastatur', bot: 'Bot', hold: 'halten', color: 'Farbe', name: 'Name', tapChange: 'Schild oder Name antippen: ändern' },
@@ -30,6 +20,7 @@ export const de: Texts = {
       title: 'Einstellungen', music: 'Musik', kind: 'Musikstil', own: 'Eigene', library: 'Orchester', credits: 'Mitwirkende', changed: 'bearbeitet', font: 'Schrift Cinzel', lab: 'Klanglabor', sounds: 'Geräusche', crowd: 'Publikum', blood: 'Blut', shake: 'Wackeln', quality: 'Bild', low: 'Einfach', middle: 'Gut', high: 'Beste', full: 'Vollbild', fullKey: 'F11 drücken', language: 'Sprache', on: 'An', off: 'Aus', back: 'Zurück', done: 'Fertig',
     },
     home: { title: 'Ganzer Bildschirm', share: 'Tippe im Browser auf Teilen, dann auf „Zum Home-Bildschirm“.', add: 'Von dort geöffnet hat Morituri den ganzen Bildschirm.' },
+    upright: { hold: 'Bitte quer halten', fill: 'Quer im Vollbild' },
     how: {
       title: 'Steuerung', move: 'Laufen', look: 'Blicken', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hand: 'aufheben, schlagen, Schild', throwLeft: 'Links werfen', throwRight: 'Rechts werfen', roll: 'Rolle', names: 'Namen zeigen', jump: 'Draufspringen', jumpOn: 'wenn jemand liegt',
       one: 'Ein Treffer tötet', edge: 'Offene Ränder führen auf die andere Seite', dead: 'Tote werfen Steine', close: 'Alles klar',

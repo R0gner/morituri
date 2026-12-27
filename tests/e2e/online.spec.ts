@@ -14,6 +14,8 @@ test.afterEach(() => server.close());
 
 type Win = Window & { morituri: { line: Line } };
 const state = (f: Frame): Promise<string> => f.evaluate(() => window.morituri.flow.state);
+/** The lobby of the tests holds phones upright */
+const turn = (lobby: TestLobby, name: string): Promise<void> => lobby.page(name).setViewportSize({ width: 915, height: 412 });
 /** Ada holds the key until it begins */
 async function begin(lobby: TestLobby, ada: Frame): Promise<void> {
   const { keyboard } = lobby.page('Ada');
@@ -93,6 +95,7 @@ test('two at one device, and somebody with fingers', async ({ browser }) => {
   const lobby = await openLobby(browser, { game: `http://localhost:${server.port}/?draw=off`, mode: 'own', shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Cem', input: 'controller', with: 'Ada' }, { name: 'Ben', input: 'touch' }] });
   try {
     const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben'), cem = lobby.idOf('Cem');
+    await turn(lobby, 'Ben');
     await lobby.game('Ben').getByRole('button', { name: 'Kämpfen' }).tap();
     for (const f of [ada, ben]) await expect.poll(() => state(f)).toBe('fight');
     await expect.poll(() => ben.evaluate(() => window.morituri.game.world!.phase)).toBe('fight');
@@ -111,6 +114,7 @@ test('somebody still chooses a figure on the phone that is their controller: bot
   const lobby = await openLobby(browser, { game: `http://localhost:${server.port}/?draw=off`, mode: 'own', shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Cem', input: 'controller', with: 'Ada', choosing: true }, { name: 'Ben', input: 'touch' }] });
   try {
     const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben'), cem = lobby.idOf('Cem');
+    await turn(lobby, 'Ben');
     for (const name of ['Ada', 'Ben']) await expect(lobby.game(name).locator('[data-go=fight]')).toHaveText('Warte auf Cem');
     expect(await ada.evaluate(() => (window as unknown as Win).morituri.line.client.members.length)).toBe(2);
     await lobby.game('Ben').locator('[data-go=fight]').tap();

@@ -31,14 +31,22 @@ export class FullScreen {
     this.left = false;
     this.refused = !(await this.fill());
   }
+  /** Held upright: fills the screen and lays the page on its side, also for whoever has switched off turning */
+  async sideways(): Promise<void> {
+    this.left = false;
+    if (this.on) await this.lay(); else await this.fill();
+  }
   /** With the press that begins a fight on a phone */
   begin(): void { if (isPhone() && !this.left && !this.on && this.way === 'switch') void this.fill(); }
 
   private async fill(): Promise<boolean> {
     try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { return false; }
-    // Computers and tablets may refuse to turn
+    await this.lay();
+    return true;
+  }
+  /** Computers and tablets may refuse to turn */
+  private async lay(): Promise<void> {
     const turning = screen.orientation as ScreenOrientation & { lock?(to: string): Promise<void> };
     await turning.lock?.('landscape').catch(() => undefined);
-    return true;
   }
 }

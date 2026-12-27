@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { started } from './helpers';
 
-const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 780, height: 360 }, { width: 915, height: 412 }, { width: 832, height: 320 }];
+const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 780, height: 360 }, { width: 915, height: 412 }, { width: 832, height: 384 }, { width: 832, height: 320 }];
 
 /** What is wider or higher than its box, or lies outside of the window, or over another thing that can be chosen */
 const wrong = (page: Page): Promise<string[]> => page.evaluate(() => {
@@ -11,6 +11,16 @@ const wrong = (page: Page): Promise<string[]> => page.evaluate(() => {
     const r = e.getBoundingClientRect(), what = `${e.className || e.tagName} "${(e.textContent ?? '').slice(0, 30)}"`;
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`outside: ${what}`);
     if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && e.childNodes.length && getComputedStyle(e).display !== 'inline') out.push(`too wide: ${what} ${e.scrollWidth} > ${e.clientWidth}`);
+  }
+  // On a phone the menus keep away from every edge, and from the notch
+  const section = document.querySelector<HTMLElement>('.menu:not([hidden]) > section');
+  if (section && innerHeight < 500) {
+    const { paddingTop, paddingBottom, paddingLeft, paddingRight } = getComputedStyle(section), px = (s: string): number => Math.max(16, parseFloat(s));
+    if (Math.min(...[paddingTop, paddingBottom, paddingLeft, paddingRight].map(parseFloat)) < 16) out.push('too little around the menu');
+    for (const e of section.querySelectorAll<HTMLElement>('*')) {
+      const r = e.getBoundingClientRect();
+      if (r.width && (r.left < px(paddingLeft) - 1 || r.top < px(paddingTop) - 1 || r.right > innerWidth - px(paddingRight) + 1 || r.bottom > innerHeight - px(paddingBottom) + 1)) out.push(`at the edge: ${e.className || e.tagName} "${(e.textContent ?? '').slice(0, 20)}" ${Math.round(r.top)} ${Math.round(innerHeight - r.bottom)}`);
+    }
   }
   const go = seen.filter((e) => e.dataset['go'] || e.matches('h1, h2, .ranks, .deeds'));
   for (const [i, a] of go.entries()) for (const b of go.slice(i + 1)) {
@@ -52,7 +62,7 @@ for (const size of SIZES) {
     await look('empty');
     await flow('full');
     await look('full');
-    for (const screen of ['rules', 'settings', 'how']) { await flow(screen); await look(screen); await flow('back'); }
+    for (const screen of ['rules', 'settings', 'how', 'home']) { await flow(screen); await look(screen); await flow('back'); }
     await flow('settings');
     await page.getByRole('button', { name: 'Mitwirkende' }).click();
     await expect(page.getByText('Kevin MacLeod')).toBeVisible();

@@ -66,6 +66,50 @@ test('an iPhone is told how to do it, and in the lobby there is nothing of it', 
   } finally { await lobby.close(); }
 });
 
+test('held upright there is only one thing to do, and the fight waits until the phone lies on its side', async ({ browser, baseURL }) => {
+  const side = { width: 915, height: 412 }, upright = { width: 412, height: 915 }, page = await phone(browser, baseURL, upright), sign = page.locator('.upright');
+  // The phone turns when the page asks for it, a test has to do that by hand
+  await page.addInitScript(() => { ScreenOrientation.prototype.lock = (to: string) => { document.title = `lies ${to}`; return Promise.resolve(); }; });
+  await page.goto('/?draw=off&seed=3');
+  await started(page);
+  await expect(sign).toContainText('Bitte quer halten');
+  await expect(page.locator('[data-go=settings]')).toBeAttached();
+  expect(await page.evaluate(() => [...document.querySelectorAll('button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).map((e) => e.dataset['go']))).toEqual(['sideways']);
+  await page.locator('[data-go=sideways]').tap();
+  await expect(page).toHaveTitle('lies landscape');
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await page.setViewportSize(side);
+  await expect(sign).toBeHidden();
+  await page.locator('.join').tap();
+  await page.evaluate(() => window.morituri.flow.fight(true));
+  const waits = (): Promise<boolean> => page.evaluate(() => window.morituri.game.paused);
+  expect(await waits()).toBe(false);
+  await page.setViewportSize(upright);
+  await expect(sign).toBeVisible();
+  expect(await waits()).toBe(true);
+  await page.setViewportSize(side);
+  await expect(sign).toBeHidden();
+  // It counts down first
+  expect(await waits()).toBe(true);
+  await expect.poll(waits).toBe(false);
+  expect(await page.evaluate(() => window.morituri.flow.menu.open)).toBe(false);
+  await page.context().close();
+});
+
+test('a computer with a narrow window is no phone, and an iPhone gets the sentence alone', async ({ browser, baseURL, page }) => {
+  await page.setViewportSize({ width: 500, height: 900 });
+  await page.goto('/?draw=off&seed=3');
+  await started(page);
+  await expect(page.locator('.upright')).toBeHidden();
+  const iPhone = await phone(browser, baseURL, { width: 390, height: 844 });
+  await iPhone.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: false }); });
+  await iPhone.goto('/?draw=off&seed=3');
+  await started(iPhone);
+  await expect(iPhone.locator('.upright')).toBeVisible();
+  await expect(iPhone.locator('.upright button')).toHaveCount(0);
+  await iPhone.context().close();
+});
+
 /** As the phone says it: the notch on the left or on the right, and the bar for the gestures */
 const INSETS = [{ top: 0, left: 0, right: 0, bottom: 0 }, { top: 0, left: 37, right: 0, bottom: 15 }, { top: 0, left: 0, right: 37, bottom: 15 }];
 for (const size of [{ width: 915, height: 412 }, { width: 832, height: 320 }]) {
