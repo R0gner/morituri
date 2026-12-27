@@ -2,5 +2,7 @@
 export const en = {
   title: 'Morituri',
   loading: 'The gates open',
+  bot: 'Bot',
+  back: 'Other games',
   lab: { title: 'Lab', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet' },
 };

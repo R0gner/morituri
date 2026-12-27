@@ -1,0 +1,49 @@
+/** Who may import what: the table in docs/architecture.md. */
+import { dirname, join, normalize } from 'node:path';
+import { expect, test } from 'vitest';
+import { filesIn, read } from '../files';
+
+const THREE = /^three($|\/)/, SDK = /^couchgames-sdk$/;
+/** Folders in src/ and packages, besides the folder itself */
+const MAY: Record<string, { folders: string[]; packages: RegExp[] }> = {
+  sim: { folders: [], packages: [] },
+  view: { folders: ['sim', 'labitem', 'address'], packages: [THREE] },
+  sound: { folders: ['sim', 'labitem'], packages: [] },
+  music: { folders: ['sim', 'labitem'], packages: [] },
+  ui: { folders: ['sim', 'labitem', 'i18n', 'input'], packages: [] },
+  i18n: { folders: [], packages: [] },
+  input: { folders: ['sim'], packages: [SDK] },
+  lobby: { folders: ['sim'], packages: [SDK] },
+  labitem: { folders: [], packages: [] },
+};
+/** The folder in src/, or the name of a file that lies directly in it */
+const partOf = (path: string): string => path.split('/')[1]!.replace(/\.ts$/, '');
+
+const imports = filesIn('src', /\.ts$/).flatMap((file) =>
+  Array.from(read(file).matchAll(/(?:\bfrom|\bimport)\s*\(?\s*'([^']+)'/g), ([, to]) => ({ file, to: to! })));
+
+test('there are imports to look at', () => expect(imports.length).toBeGreaterThan(20));
+
+test('everybody imports only what they may', () => {
+  const wrong = imports.filter(({ file, to }) => {
+    const part = partOf(file), rule = MAY[part];
+    if (!to.startsWith('.')) return !(rule?.packages ?? []).some((p) => p.test(to));
+    const target = partOf(normalize(join(dirname(file), to)));
+    return !!rule && target !== part && !rule.folders.includes(target);
+  });
+  expect(wrong).toEqual([]);
+});
+
+test('from outside the rules are only imported through their index', () => {
+  const wrong = imports.filter(({ file, to }) => partOf(file) !== 'sim' && to.startsWith('.') && /^src\/sim\/(?!index$)/.test(normalize(join(dirname(file), to))));
+  expect(wrong).toEqual([]);
+});
+
+test('only renderer.ts knows the old three', () => {
+  expect(imports.filter(({ file, to }) => to === 'three' && file !== 'src/view/renderer.ts')).toEqual([]);
+});
+
+test('the rules know no page, no clock and no chance of their own', () => {
+  const wrong = filesIn('src/sim', /\.ts$/).filter((file) => /\bMath\.random|\bDate\b|\bperformance\b|\bdocument\b|\bwindow\b|\bset(Timeout|Interval)\b/.test(read(file)));
+  expect(wrong).toEqual([]);
+});

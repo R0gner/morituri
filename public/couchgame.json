@@ -1,0 +1,10 @@
+{
+  "contract": 1,
+  "id": "morituri",
+  "name": { "en": "Morituri", "de": "Morituri" },
+  "about": { "en": "Gladiators, everybody against everybody, one hit is enough", "de": "Gladiatoren, jeder gegen jeden, ein Treffer genügt" },
+  "icon": "icon.svg",
+  "players": { "min": 1, "max": 8 },
+  "modes": { "couch": { "inputs": ["controller", "keyboard"] } },
+  "minutes": 10
+}

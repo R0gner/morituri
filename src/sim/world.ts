@@ -46,8 +46,8 @@ function walk({ arena }: World, f: Fighter, input: Input): void {
   f.vy = (input.moveY / far) * WALK;
   f.x = wrap(f.x + f.vx * STEP, arena.width);
   f.y = wrap(f.y + f.vy * STEP, arena.height);
-  if (input.lookX || input.lookY) f.angle = Math.atan2(input.lookY, input.lookX);
-  else if (f.vx || f.vy) f.angle = Math.atan2(f.vy, f.vx);
+  const looks = input.lookX || input.lookY, [x, y] = looks ? [input.lookX, input.lookY] : [f.vx, f.vy];
+  if (x || y) f.angle = Math.atan2(y, x);
 }
 
 /** Nobody stands in somebody else */

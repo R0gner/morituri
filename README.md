@@ -4,7 +4,15 @@ Gladiators in an arena, everybody against everybody, up to eight people. Seen fr
 
 It runs in the browser: at one screen with controllers and a keyboard, on its own or started from the lobby of [Couchgames](https://github.com/R0gner/couchgames).
 
-**State:** being built. Nothing to play yet.
+**State:** being built. One can walk around in an empty arena.
+
+```
+npm install
+npm run dev       # http://localhost:5197
+npm run lobby     # the same in a test lobby, http://localhost:5198
+```
+
+Walk with WASD or a controller. `#lab` shows things one by one, `#play=bots&arena=sands&seed=1` a round of bots.
 
 - [Rules](docs/rules.md)
 - [How it looks](docs/style.md)
