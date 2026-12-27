@@ -15,8 +15,10 @@ Blender is Z up, glTF is Y up. The exporter turns (x, y, z) into (x, z, -y), so 
 import bpy, bmesh, math, os, sys, time
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import delaunay_2d_cdt
 
 ART = os.path.dirname(os.path.abspath(__file__))
+sin, cos, rad = math.sin, math.cos, math.radians
 MODELS = os.path.join(ART, '..', 'public', 'models')
 PREVIEWS = os.path.join(ART, 'previews')              # not in the repository
 
@@ -57,9 +59,10 @@ class Builder:
         if len(out) > 2:
             self.faces.append((out, mat, t))
 
-    def loft(self, rings, mat, tint=1.0):
+    def loft(self, rings, mat, tint=1.0, sides=None):
         """Skin over rings of points. A ring of one point is a tip. Ends are closed.
-        mat and tint may be a list with one entry for each gap between two rings."""
+        mat and tint may be a list with one entry for each gap between two rings.
+        sides: how much darker each side is, for a hard line along the shape."""
         gaps = len(rings) - 1
         mats = mat if isinstance(mat, list) else [mat] * gaps
         tints = tint if isinstance(tint, list) else [tint] * gaps
@@ -70,12 +73,26 @@ class Builder:
             for k in range(n):
                 a, b = ids[g], ids[g + 1]
                 t = tints[g]
-                t = [t[0], t[0], t[1], t[1]] if isinstance(t, tuple) else t
+                t = [t[0], t[0], t[1], t[1]] if isinstance(t, tuple) else [t] * 4
+                if sides:
+                    t = [x * sides[k] for x in t]
                 self.f([at(a, k), at(a, k + 1), at(b, k + 1), at(b, k)], mats[g], t)
         flat = lambda t, e: t[e] if isinstance(t, tuple) else t
         self.f(ids[0], mats[0], flat(tints[0], 0))
         self.f(ids[-1], mats[-1], flat(tints[-1], 1))
         return ids
+
+    def hoop(self, rings, mat, tint=1.0):
+        """The same as loft, but the last ring joins the first: a rim, a band.
+        mat: one, or one for each stretch between two rings. tint: one for each point of a ring."""
+        ids = [[self.v(p) for p in r] for r in rings]
+        n = len(rings[0])
+        t = tint if isinstance(tint, list) else [tint] * n
+        for g, a in enumerate(ids):
+            c = ids[(g + 1) % len(ids)]
+            for k in range(n):
+                m = (k + 1) % n
+                self.f([a[k], a[m], c[m], c[k]], mat[g] if isinstance(mat, list) else mat, [t[k], t[m], t[m], t[k]])
 
     def slab(self, A, B, mat, tint=lambda i, j: 1.0, holes=(), hole=0.62, hole_tint=0.12,
              strip=None):
@@ -169,6 +186,48 @@ def circle(r, z, n, phase=0.5, sx=1, sy=1, tilt=0):
     return out
 
 
+def inside(p, polygon):
+    """Is the point in the polygon?"""
+    x, y = p[0], p[1]
+    odd = False
+    for (ax, ay), (cx, cy) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (ay > y) != (cy > y) and x < ax + (y - ay) / (cy - ay) * (cx - ax):
+            odd = not odd
+    return odd
+
+
+def board(b, outline, front, back, look, shapes=(), lines=(), back_lines=(), back_look=None, side=('wood', 0.5)):
+    """A board of any outline, flat or bent, with painted shapes on its front that need no picture.
+    outline: points (u, v). front(u, v), back(u, v): where that is in space.
+    look(u, v): (material, tint) for a face with its middle there, a third value gives tints for a corner.
+    shapes: polygons, lines: pairs of points. Both become edges on the front, and nothing more is cut."""
+    def side_of(polygons, segments, place, paint):
+        pts, edges = [Vector(p) for p in outline], []
+        for poly in polygons:
+            first = len(pts)
+            pts += [Vector(p) for p in poly]
+            edges += [(first + k, first + (k + 1) % len(poly)) for k in range(len(poly))]
+        for p, q in segments:
+            pts += [Vector(p), Vector(q)]
+            edges.append((len(pts) - 2, len(pts) - 1))
+        out, _, tris, orig, *_ = delaunay_2d_cdt(pts, edges, [list(range(len(outline)))], 1, 1e-4)
+        ids = [b.v(place(*p)) for p in out]
+        for t in tris:
+            u, v = (sum(out[i][k] for i in t) / 3 for k in (0, 1))
+            mat, tint, *corner = paint(u, v)
+            b.f([ids[i] for i in t], mat, [corner[0](*out[i], tint) for i in t] if corner else tint)
+        at = {i: ids[k] for k, group in enumerate(orig) for i in group if i < len(outline)}
+        if len(at) != len(outline) or len(set(at.values())) != len(outline):
+            raise SystemExit('WRONG outline: points too close to each other')
+        return [at[i] for i in range(len(outline))]
+
+    f = side_of(shapes, lines, front, look)
+    k = side_of((), back_lines, back, back_look or look)
+    for i in range(len(outline)):
+        m = (i + 1) % len(outline)
+        b.f([f[i], f[m], k[m], k[i]], *side)
+
+
 def material(name):
     if name in bpy.data.materials:
         return bpy.data.materials[name]
@@ -236,11 +295,17 @@ def check(name, most=1500):
         # in the axes of glTF: x, y up, z towards the back
         print('MODEL %s: %d triangles, x %.3f..%.3f, y %.3f..%.3f, z %.3f..%.3f, %s' % (
             o.name, tris, lo[0], hi[0], lo[2], hi[2], -hi[1], -lo[1], ' '.join(m.name for m in o.data.materials)))
+        seen = set()
+        for f in bm.faces:
+            key = frozenset(v.index for v in f.verts)
+            if key in seen:
+                print('MODEL   the same face twice at', [round(k, 3) for k in f.calc_center_median()])
+            seen.add(key)
         counts = {
             'triangles too many': max(0, tris - most),
             'open edges': sum(len(e.link_faces) != 2 for e in bm.edges),
             'turned faces': sum(len(e.link_faces) == 2 and not e.is_contiguous for e in bm.edges),
-            'doubled faces': tris - len({frozenset(v.index for v in f.verts) for f in bm.faces}),
+            'doubled faces': tris - len(seen),
             'faces without area': sum(f.calc_area() < 1e-8 for f in bm.faces),
             'loose points': sum(not v.link_faces for v in bm.verts),
             'faces of two parts in one place': flicker(bm),
@@ -274,6 +339,7 @@ def flicker(bm):
     for f in bm.faces:
         for _, normal, i, _ in tree.find_nearest_range(f.calc_center_median(), 0.0003):
             if i != f.index and not set(f.verts) & set(bm.faces[i].verts) and abs(normal.dot(f.normal)) > 0.98:
+                print('MODEL   two faces in one place at', [round(k, 3) for k in f.calc_center_median()])
                 n += 1
     return n
 
@@ -374,7 +440,8 @@ def stage(sun_from, elevation=27):
     me.materials.append(m)
 
 
-def shoot(path, size, samples, at, look, lens=50, ortho=None):
+def shoot(path, size, samples, at, look, lens=50, ortho=None, height=None):
+    """height: when the picture is not square, size is its width then."""
     s = bpy.context.scene
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
     s.collection.objects.link(cam)
@@ -385,7 +452,7 @@ def shoot(path, size, samples, at, look, lens=50, ortho=None):
     else:
         cam.data.lens = lens
         cam.rotation_euler = (Vector(look) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
-    s.render.resolution_x = s.render.resolution_y = size
+    s.render.resolution_x, s.render.resolution_y = size, height or size
     s.cycles.samples = samples
     s.cycles.time_limit = 7                       # the machine is shared: no render over 20 seconds
     s.render.filepath = os.path.join(PREVIEWS, path)
