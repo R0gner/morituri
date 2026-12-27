@@ -6,15 +6,14 @@
 import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SkinnedMesh, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
 import { numbers, WEAPONS, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
-import { openParts, solidsOf, Stands } from './arenas/solids';
+import { solidsOf, Stands } from './arenas/solids';
 import { Eye, sideFor } from './camera';
 import { Effects, lid } from './effects';
 import { createFighter, loadFighters, type Figure } from './fighter';
-import { BEYOND, Ground } from './ground';
+import { Ground } from './ground';
 import { skyOf, Sun } from './light';
 import { arrived, modelOf, shape } from './models';
 import { Pen } from './pen';
-import { Quads } from './quads';
 import { createRenderer } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
 import { blended } from './space';
@@ -26,6 +25,10 @@ export { settings, type Quality } from './settings';
 export interface View extends Part {
   /** Where something is on the screen, in pixels of the page, for signs above the picture */
   spot(x: number, y: number, height?: number): { x: number; y: number };
+  /** All shaders are made and something is seen. Needs a round that is shown, behind a menu for example. */
+  readonly ready: Promise<void>;
+  /** Calls this for every picture, null: no more. The only loop there should be: the renderer has one of its own that a second one would run next to. */
+  loop(picture: ((now: number) => void) | null): void;
   /** For measuring: what is drawn now, and at which quality */
   readonly now: { quality: Quality; calls: number; triangles: number; textures: number; shapes: number };
 }
@@ -36,20 +39,31 @@ const platform = () => modelOf('arena/platform', () => shape([new BoxGeometry(1,
 const HELMETS = ['helmet', 'helmetFins', 'helmetLow'];
 const helmet = (i: number) => modelOf(HELMETS[i % HELMETS.length]!, () => shape([new SphereGeometry(0.17, 12, 8), 'bronze']));
 
-const DARK = new Color(0.012, 0.006, 0.003);
+/** Shields are painted a little brighter than cloth, so that they say from afar whose they are */
+const PAINT = new Color();
 
 /** Draws into this element, as large as it is */
 export async function createView(place: HTMLElement, which = ''): Promise<View> {
-  const canvas = document.createElement('canvas'), shade = document.createElement('div');
-  // A little darker towards the corners, as in the evening
-  Object.assign(shade.style, { position: 'absolute', inset: '0', pointerEvents: 'none', background: 'radial-gradient(ellipse at 45% 42%, transparent 55%, rgba(20, 8, 2, 0.5) 125%)' });
-  place.replaceChildren(canvas, shade);
-  const renderer = await createRenderer(canvas, which), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), dusk = new Quads({ most: 16 });
-  void loadFighters().catch(() => {});
+  const canvas = document.createElement('canvas');
+  place.replaceChildren(canvas);
+  const renderer = await createRenderer(canvas, which), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene);
+  // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
+  let warm: 'waits' | 'cold' | 'makes' | 'ready' = 'waits', done = (): void => {};
+  const ready = new Promise<void>((resolve) => { done = resolve; });
+  void loadFighters().catch(() => {}).then(() => { warm = 'cold'; });
+  canvas.style.opacity = '0';
+  canvas.style.transition = 'opacity 0.5s';
+  const make = async (): Promise<void> => {
+    warm = 'makes';
+    try { await ground!.prepare(renderer); await renderer.compileAsync(scene, eye.camera); } catch { /* then they are made with the first picture */ }
+    warm = 'ready';
+    canvas.style.opacity = '1';
+    done();
+  };
   // Under and behind everything, where nothing is built
   const nothing = new Mesh(new PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#140c07' }));
   nothing.position.y = -0.3;
-  scene.add(sun, sun.target, nothing, dusk.mesh);
+  scene.add(sun, sun.target, nothing);
 
   let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [];
   let size = '', last: { who: number; by: number } | null = null, overFor = 0;
@@ -76,14 +90,6 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
     solids = solidsOf(arena!);
     stands = new Stands(arena!, GRADES[quality].crowd, moodOf(arena!.id).cloth);
     scene.add(solids, stands.group);
-    // Far behind an open edge, below the stands, it gets dark
-    dusk.begin();
-    for (const p of openParts(arena!)) {
-      const w = arena!.width / 2, h = arena!.height / 2, side = p.low ? -1 : 1, along = p.along === 'x', deep = (along ? h : w) * side, a = p.from - (along ? w : h), b = p.to - (along ? w : h);
-      const [p0, p1, p2, p3] = [[a, deep + 1.2 * side], [b, deep + 1.2 * side], [a, deep + (BEYOND - 0.1) * side], [b, deep + (BEYOND - 0.1) * side]].map(([u, v]) => new Vector3(along ? u! : v!, 0.02, along ? v! : u!));
-      dusk.strip(p0!, p1!, p2!, p3!, DARK, 0, 0.95);
-    }
-    dusk.end();
   };
   const grade = (next: Quality): void => {
     quality = next;
@@ -92,6 +98,8 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
   };
 
   return {
+    ready,
+    loop(picture) { void renderer.setAnimationLoop(picture); },
     get now() { const { render, memory } = renderer.info; return { quality, calls: (render as { drawCalls?: number }).drawCalls ?? render.calls, triangles: render.triangles, textures: memory.textures, shapes: memory.geometries }; },
     spot(x, y, height = 0) {
       spot.set(x - arena!.width / 2, height, y - arena!.height / 2).project(eye.camera);
@@ -151,6 +159,8 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       effects.last(pen);
       pen.end();
       stands!.next(seconds, quality === 'low');
+      if (warm === 'cold' && figures.every(({ figure }) => figure.ready)) void make();
+      if (warm !== 'ready') return;
       ground.paint(renderer);
       void renderer.render(scene, eye.camera);
     },
@@ -169,9 +179,10 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
     figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, effects.stopped(i) ? 0 : time, blend, { wins: world.phase === 'over' && world.winner === i });
     twins.show(arena!, at.x, at.y);
     if (figure.ready) pen.draw(helmet(i), figure.head, colors[i]);
+    const paint = PAINT.copy(colors[i]!).multiplyScalar(1.4);
     const [left, right] = f.holds, heavy = !!left && WEAPONS[left].hands === 2;
-    if (left && !heavy) pen.draw(slotOf(left), figure.hands[0], colors[i]);
-    if (right) pen.draw(slotOf(right), figure.hands[1], colors[i]);
+    if (left && !heavy) pen.draw(slotOf(left), figure.hands[0], left.endsWith('Shield') ? paint : colors[i]);
+    if (right) pen.draw(slotOf(right), figure.hands[1], right.endsWith('Shield') ? paint : colors[i]);
     effects.fighter(f, x, z, at.angle, rise, pen.copies);
   }
   function leave(figure: Figure, twins: Twins): void {

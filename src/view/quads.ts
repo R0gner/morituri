@@ -5,7 +5,7 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, type Object3D, type Vector3 } from 'three/webgpu';
 import { dice } from './noise';
 
-export const FIELDS = { disc: 0, ring: 1, splat0: 2, splat1: 3, splat2: 4, streak: 5, glint: 6, puff: 7, aim: 8, foot: 9, solid: 10, scuff: 11, thin: 12 } as const;
+export const FIELDS = { disc: 0, ring: 1, splat0: 2, splat1: 3, splat2: 4, streak: 5, glint: 6, puff: 7, aim: 8, foot: 9, solid: 10, scuff: 11, thin: 12, glow: 13 } as const;
 export type Field = keyof typeof FIELDS;
 const SIDE = 4, SIZE = 128;
 
@@ -46,6 +46,8 @@ function fields(): DataTexture {
     solid: () => c.fillRect(-64, -64, 128, 128),
     scuff() { const roll = dice(9); c.globalAlpha = 0.5; for (let i = 0; i < 16; i++) c.fillRect(-52 + roll() * 30, (roll() - 0.5) * 60, 30 + roll() * 44, 1.5 + roll() * 3); },
     thin: () => ring(56, 3),
+    // Long and soft at both ends, the same all along
+    glow() { c.filter = 'blur(9px)'; c.fillRect(-46, -26, 92, 52); c.filter = 'none'; },
   };
   for (const [name, i] of Object.entries(FIELDS) as [Field, number][]) {
     c.save();

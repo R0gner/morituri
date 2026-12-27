@@ -2,7 +2,7 @@
  * The sand, and everything that stays on it: blood, footprints, scars. They are painted into the picture of the ground once
  * and cost nothing afterwards. The picture fits to itself like the arena: what runs over an edge goes on at the other side.
  */
-import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, RepeatWrapping, Scene, SRGBColorSpace, Vector2 } from 'three/webgpu';
+import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, RepeatWrapping, Scene, SRGBColorSpace, Vector2, type WebGPURenderer } from 'three/webgpu';
 import type { Arena } from '../sim';
 import type { Mood } from './arenas';
 import { dice, noise } from './noise';
@@ -11,7 +11,7 @@ import { Quads, type Field } from './quads';
 import type { AnyRenderer } from './renderer';
 
 /** How far the sand goes on behind the edge */
-export const BEYOND = 2.8;
+export const BEYOND = 6;
 const PIXELS = 2048, GRAIN = 512, GRAIN_METRES = 5;
 
 let sand: DataTexture | null = null, grain: DataTexture | null = null;
@@ -19,10 +19,11 @@ let sand: DataTexture | null = null, grain: DataTexture | null = null;
 function sandPicture(): DataTexture {
   if (sand) return sand;
   const w = 1024, h = 576, data = new Uint8Array(w * h * 4), broad = noise(1, 6, 4), middle = noise(2, 26, 15), fine = noise(3, 120, 68), dust = noise(4, 512, 288);
-  const dark = [150, 116, 78], light = [203, 169, 122];
+  // Calm in the small and a little cooler than skin and leather, so that nobody gets lost in it
+  const dark = [128, 107, 83], light = [177, 155, 125];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u = x / w, v = y / h, t = broad(u, v) * 0.26 + middle(u, v) * 0.1 + fine(u, v) * 0.22 + dust(u, v) * 0.42;
-    const s = Math.min(1, Math.max(0, (t - 0.22) * 1.8));
+    const u = x / w, v = y / h, t = broad(u, v) * 0.52 + middle(u, v) * 0.26 + fine(u, v) * 0.07 + dust(u, v) * 0.15;
+    const s = Math.min(1, Math.max(0, (t - 0.2) * 1.65));
     for (let k = 0; k < 3; k++) data[(y * w + x) * 4 + k] = dark[k]! + (light[k]! - dark[k]!) * s;
     data[(y * w + x) * 4 + 3] = 255;
   }
@@ -72,7 +73,7 @@ export class Ground {
     const normals = grainPicture().clone();
     normals.repeat.set(Math.round(width / GRAIN_METRES), Math.round(height / GRAIN_METRES));
     normals.needsUpdate = true;
-    this.mesh = new Mesh(plane, new MeshStandardMaterial({ map: this.target.texture, normalMap: normals, normalScale: new Vector2(0.75, 0.75), roughness: 0.95, metalness: 0 }));
+    this.mesh = new Mesh(plane, new MeshStandardMaterial({ map: this.target.texture, normalMap: normals, normalScale: new Vector2(0.42, 0.42), roughness: 0.95, metalness: 0 }));
     this.mesh.receiveShadow = true;
     this.base = new Mesh(new PlaneGeometry(width, height).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: sandPicture(), color: tint, depthTest: false, depthWrite: false }));
     this.base.renderOrder = -1;
@@ -108,6 +109,14 @@ export class Ground {
     for (const [dx, dz] of copiesOf(this.arena, x, y, long)) this.stamps.flat(field, x - width / 2 + dx, 0, y - height / 2 + dz, long, wide, angle, color, alpha);
   }
 
+  /** Makes the shaders for painting, without waiting for them in the middle of a picture */
+  async prepare(renderer: AnyRenderer): Promise<void> {
+    const r = renderer as WebGPURenderer;
+    r.setRenderTarget(this.target);
+    const made = r.compileAsync(this.scene, this.camera);
+    r.setRenderTarget(null);
+    await made;
+  }
   /** Before each picture: paints what is new */
   paint(renderer: AnyRenderer): void {
     if (!this.stamps.end() && !this.fresh) return;

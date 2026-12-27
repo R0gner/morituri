@@ -4,11 +4,12 @@
  */
 import { MathUtils, Matrix4, PerspectiveCamera, Vector3 } from 'three/webgpu';
 import type { Arena } from '../sim';
+import { isOpen } from './arenas/edges';
 
 /** Narrow and high up, so that nobody leans at the edges */
 const ANGLE = 16, CLOSE_ANGLE = 32;
-/** So much is seen around the arena: the first row of the stands, or sand behind an open edge */
-export const MARGIN = 0.75;
+/** So much is seen beyond the edge: the wall and one row of people, or next to nothing where it is open */
+export const MARGIN = { walled: 0.75, open: 0.25 };
 export const RIDE = { down: 0.5, up: 0.55 };
 const CLOSE = { far: 5.2, high: 0.2, aim: 1.05, turn: 0.42 };
 
@@ -16,8 +17,9 @@ const half = (degrees: number): number => Math.tan((degrees * Math.PI) / 360);
 const smooth = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 
 /** How high it hangs, so that all of the arena fits */
-export function heightFor(arena: { width: number; height: number }, aspect: number): number {
-  return Math.max(arena.height + MARGIN * 2, (arena.width + MARGIN * 2) / aspect) / 2 / half(ANGLE);
+export function heightFor(arena: Arena, aspect: number): number {
+  const beside = isOpen(arena, 'y') ? MARGIN.open : MARGIN.walled, above = isOpen(arena, 'x') ? MARGIN.open : MARGIN.walled;
+  return Math.max(arena.height + above * 2, (arena.width + beside * 2) / aspect) / 2 / half(ANGLE);
 }
 
 export interface Shot { x: number; z: number; round: number }

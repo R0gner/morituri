@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { started } from './helpers';
 
 for (const renderer of ['', 'old']) {
+  test.setTimeout(120_000);
   test(`draws bots and the lab with the ${renderer || 'new'} renderer`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -10,7 +11,9 @@ for (const renderer of ['', 'old']) {
     await page.setViewportSize({ width: 640, height: 360 });
     await page.goto(`/?renderer=${renderer}#play=bots&arena=sands&seed=3&speed=2`);
     await started(page);
-    await expect.poll(() => page.evaluate(() => window.morituri.game.world!.step)).toBeGreaterThan(20);
+    await expect.poll(() => page.evaluate(() => window.morituri.game.world!.step), { timeout: 40_000 }).toBeGreaterThan(20);
+    // The shaders are made at the side and the picture appears when they are there. Without a graphics chip that takes its time.
+    await expect(page.locator('#stage canvas').first()).toHaveCSS('opacity', '1', { timeout: 40_000 });
     // Sand, stands and four colours: a picture with one colour only is a small file
     expect((await page.screenshot()).length).toBeGreaterThan(8_000);
     await page.goto('about:blank');

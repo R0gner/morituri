@@ -16,6 +16,8 @@ export const GRADES: Readonly<Record<Quality, Grade>> = {
 };
 const ORDER: readonly Quality[] = ['low', 'middle', 'high'];
 const SLOW = 0.020, FOR = 2;
+/** So many pictures one after the other that take as long as this: there is no graphics chip, at once to the lowest */
+const CRAWLS = 0.095, IN_A_ROW = 4;
 
 /** Goes one grade down when pictures take longer than 20 ms for two seconds. Up again only when somebody chooses it. */
 export class Watch {
@@ -23,11 +25,14 @@ export class Watch {
   private chosen = settings.quality;
   private slowFor = 0;
   private usual = 0.016;
+  private crawling = 0;
 
   /** After every picture. A pause (another window in front) does not count. */
   next(seconds: number): Quality {
     if (settings.quality !== this.chosen) { this.chosen = this.grade = settings.quality; this.slowFor = 0; }
     if (seconds <= 0 || seconds > 0.25) return this.grade;
+    this.crawling = seconds >= CRAWLS ? this.crawling + 1 : 0;
+    if (this.crawling >= IN_A_ROW) this.grade = 'low';
     this.usual += (seconds - this.usual) * 0.1;
     this.slowFor = this.usual > SLOW ? this.slowFor + seconds : 0;
     if (this.slowFor < FOR) return this.grade;

@@ -1,14 +1,14 @@
 import { Bone, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, Object3D, Scene, Skeleton, SkinnedMesh, Vector3 } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import { ARENAS, arenaOf, type Arena } from '../../../src/sim';
-import { openParts } from '../../../src/view/arenas/solids';
+import { isOpen, openParts } from '../../../src/view/arenas/edges';
 import { Eye, MARGIN, RIDE, sideFor } from '../../../src/view/camera';
 import { shape } from '../../../src/view/models';
 import { copiesOf } from '../../../src/view/pen';
 import { settings, Watch } from '../../../src/view/settings';
 import { Twins } from '../../../src/view/twins';
 
-const sands = arenaOf('sands', 8);
+const sands: Arena = { ...arenaOf('sands', 8), width: 28, height: 15.75 };
 const walled: Arena = { ...sands, walls: [{ x: 0, y: 0, width: 10, height: 0.5 }, { x: 14, y: 0, width: 14, height: 0.5 }] };
 
 describe('the camera', () => {
@@ -21,7 +21,7 @@ describe('the camera', () => {
       expect(corner.x).toBeLessThan(1);
       expect(-corner.y).toBeLessThan(1);
       // and it is not smaller than it must be
-      const rim = new Vector3(arena.width / 2 + MARGIN, 0, arena.height / 2 + MARGIN).project(eye.camera);
+      const rim = new Vector3(arena.width / 2 + MARGIN[isOpen(arena, 'y') ? 'open' : 'walled'], 0, arena.height / 2 + MARGIN[isOpen(arena, 'x') ? 'open' : 'walled']).project(eye.camera);
       expect(Math.max(rim.x, -rim.y)).toBeCloseTo(1);
     }
   });
@@ -61,6 +61,7 @@ test('near an edge there is a copy, in a corner there are three', () => {
 
 test('the open parts of the edges', () => {
   expect(openParts(sands)).toHaveLength(4);
+  expect([isOpen(sands, 'x'), isOpen(walled, 'x'), isOpen(walled, 'y')]).toEqual([true, false, true]);
   expect(openParts(walled).filter((p) => p.along === 'x' && p.low)).toEqual([{ along: 'x', low: true, from: 10, to: 14 }]);
 });
 
@@ -77,6 +78,10 @@ test('the quality goes down by itself when pictures take too long, and up only w
   expect(watch.next(0.04)).toBe('middle');
   for (let i = 0; i < 300; i++) watch.next(1 / 60);
   expect(watch.next(1 / 60)).toBe('middle');
+  // Without a graphics chip nobody has to wait two seconds for each grade
+  const crawling = new Watch();
+  for (let i = 0; i < 3; i++) expect(crawling.next(0.1)).toBe('high');
+  expect(crawling.next(0.1)).toBe('low');
   settings.quality = 'low';
   expect(watch.next(1 / 60)).toBe('low');
   settings.quality = 'high';

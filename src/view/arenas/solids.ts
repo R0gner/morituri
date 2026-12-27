@@ -4,6 +4,7 @@ import type { Arena, Rect } from '../../sim';
 import { modelOf, ownShape, shape, type Model } from '../models';
 import { dice } from '../noise';
 import { still } from '../pen';
+import { isOpen as wideOpen, openParts } from './edges';
 
 const UP = new Vector3(0, 1, 0);
 /** At x, z, turned so that its +Z looks along `turn`, with its own size */
@@ -27,23 +28,6 @@ export const TOP = 1.6;
 const SHADE = 0.75;
 /** Is not in the picture, only its shadow is */
 const unseen = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-
-export interface Side { along: 'x' | 'y'; low: boolean; from: number; to: number }
-/** The open parts of the four edges */
-export function openParts(arena: Arena): Side[] {
-  const parts: Side[] = [];
-  for (const along of ['x', 'y'] as const) for (const low of [true, false]) {
-    const long = along === 'x' ? arena.width : arena.height, deep = along === 'x' ? arena.height : arena.width, line = low ? 0.02 : deep - 0.02;
-    const [a, b, w, h] = along === 'x' ? (['x', 'y', 'width', 'height'] as const) : (['y', 'x', 'height', 'width'] as const);
-    let from = 0;
-    for (const wall of arena.walls.filter((r) => r[b] <= line && r[b] + r[h] >= line).sort((p, q) => p[a] - q[a])) {
-      if (wall[a] > from + 0.1) parts.push({ along, low, from, to: wall[a] });
-      from = Math.max(from, wall[a] + wall[w]);
-    }
-    if (from < long - 0.1) parts.push({ along, low, from, to: long });
-  }
-  return parts;
-}
 
 /** Everything of an arena that throws shadows and never moves */
 export function solidsOf(arena: Arena): Group {
@@ -92,8 +76,9 @@ export function solidsOf(arena: Arena): Group {
 }
 
 const CLOTHES = ['#8d7a5c', '#a99372', '#6f5a41', '#7c4230', '#5e6250', '#8f6a3a', '#b7a78c', '#5b4a52'].map((c) => new Color(c));
-/** Every tier is so deep and so much higher. The first one stands right behind the walls, only where there are any: an open edge is
- *  sand up to the rim of the picture. The second one goes all around. */
+/** Every tier is so deep and so much higher. The first one stands right behind the walls, only where there are any. The second one goes
+ *  all around. Beyond an open edge it stands so much farther away that even a wide screen shows nothing but sand there. */
+const FARTHER = 3.4;
 const DEPTH = 2.4, RISE = 1.35, TIERS = 3, FRONT = TOP - 0.05, LINTEL = 2;
 const SEATS = [[0.75, 0], [-0.05, 0.45], [-0.85, 0.9]] as const;
 
@@ -118,15 +103,16 @@ export class Stands {
       people[kind]!.push(put(x, y, z, turn + (roll() - 0.5) * 0.7, 1, 0.92 + roll() * 0.2, 1));
       colors[kind]!.push(CLOTHES[Math.floor(roll() * CLOTHES.length)]!);
     };
+    const gaps = { x: wideOpen(arena, 'x') ? FARTHER : 0, y: wideOpen(arena, 'y') ? FARTHER : 0 };
     /** Four sides, seen from the middle. `along` goes to the right of whoever sits there. */
-    for (const [turn, long, far] of [[0, w, h], [Math.PI, w, h], [Math.PI / 2, h, w], [-Math.PI / 2, h, w]] as const) {
-      const sin = Math.sin(turn), cos = Math.cos(turn), place = (along: number, out: number): [number, number] => [cos * along - sin * (far + out), -sin * along - cos * (far + out)];
+    for (const [turn, long, edge, gap, next] of [[0, w, h, gaps.x, gaps.y], [Math.PI, w, h, gaps.x, gaps.y], [Math.PI / 2, h, w, gaps.y, gaps.x], [-Math.PI / 2, h, w, gaps.y, gaps.x]] as const) {
+      const far = edge + gap, sin = Math.sin(turn), cos = Math.cos(turn), place = (along: number, out: number): [number, number] => [cos * along - sin * (far + out), -sin * along - cos * (far + out)];
       const isOpen = (along: number): boolean => {
-        const [x, z] = place(along, 0), onX = Math.abs(cos) > 0.5;
+        const [x, z] = place(along, -gap), onX = Math.abs(cos) > 0.5;
         return open.some((p) => (p.along === 'x') === onX && p.low === ((onX ? z : x) < 0) && (onX ? x + w : z + h) > p.from && (onX ? x + w : z + h) < p.to);
       };
       for (let tier = 0; tier < TIERS; tier++) {
-        const half = long + tier * DEPTH, y = FRONT + tier * RISE, n = tier ? Math.ceil((half * 2) / 4) : Math.round(half), each = (half * 2) / n, middle = tier * DEPTH + DEPTH / 2;
+        const half = long + (tier ? next : 0) + tier * DEPTH, y = FRONT + tier * RISE, n = tier ? Math.ceil((half * 2) / 4) : Math.round(half), each = (half * 2) / n, middle = tier * DEPTH + DEPTH / 2;
         for (let i = 0; i < n; i++) {
           const along = (i + 0.5) * each - half;
           if (!tier && (isOpen(along - each * 0.4) || isOpen(along + each * 0.4))) continue;
@@ -141,7 +127,7 @@ export class Stands {
           front.push(put(px, 0, pz, turn, 0.3, LINTEL / 1.6 + 0.01, 0.6));
         }
       }
-      for (const along of long > h ? [-0.36 * long, 0.36 * long] : [-0.5 * long, 0.5 * long]) {
+      if (!gap) for (const along of long > h ? [-0.36 * long, 0.36 * long] : [-0.5 * long, 0.5 * long]) {
         const [x, z] = isOpen(along) ? place(along, DEPTH + 0.2) : place(along, 0.12);
         flags.push(put(x, isOpen(along) ? FRONT + RISE : FRONT, z, turn, 0.95, 0.8, 0.95));
       }
@@ -161,14 +147,15 @@ export class Stands {
     });
     const homes = alive(flags);
     for (const mesh of still(banner(), flags, { colors: flags.map(() => cloth), shadow: false })) { group.add(mesh); this.flags.push({ mesh, homes }); }
-    // A fire at each corner: on the wall, or beside it on the sand
-    const lights = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => {
+    // A fire on the wall at each corner. Where a corner is open nothing stands in the way.
+    const lights = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, z]) => {
       const walled = arena.walls.some((r) => (x! < 0 ? r.x <= 0.1 : r.x + r.width >= arena.width - 0.1) && (z! < 0 ? r.y <= 0.1 : r.y + r.height >= arena.height - 0.1));
-      const at = walled ? put(x! * (w - 0.2), TOP - 0.75, z! * (h - 0.2)) : put(x! * (w + 0.35), 0, z! * (h + 0.35));
+      if (!walled) return [];
+      const at = put(x! * (w - 0.2), TOP - 0.75, z! * (h - 0.2));
       this.fires.push(new Vector3(0, 1.7, 0).applyMatrix4(at));
-      return at;
+      return [at];
     });
-    group.add(...still(torch(), lights, flat), ...doors(arena));
+    group.add(...still(torch(), lights, flat), ...doors(arena, gaps));
   }
 
   cheer(much: number): void { this.excited = Math.max(this.excited, much); }
@@ -203,8 +190,8 @@ export class Stands {
 const at3 = ([x, z]: [number, number], y: number): [number, number, number] => [x, y, z];
 
 /** Under the stands it is dark, all around */
-function doors(arena: Arena): Mesh[] {
-  const dark = new MeshBasicMaterial({ color: '#3f2717' }), w = arena.width / 2 + DEPTH + 0.4, h = arena.height / 2 + DEPTH + 0.4;
+function doors(arena: Arena, gaps: { x: number; y: number }): Mesh[] {
+  const dark = new MeshBasicMaterial({ color: '#3f2717' }), w = arena.width / 2 + gaps.y + DEPTH + 0.4, h = arena.height / 2 + gaps.x + DEPTH + 0.4;
   return ([[0, -h, 0, w], [0, h, Math.PI, w], [-w, 0, Math.PI / 2, h], [w, 0, -Math.PI / 2, h]] as const).map(([x, z, turn, half]) => {
     const mesh = new Mesh(new PlaneGeometry(half * 2, LINTEL + 0.4), dark);
     mesh.position.set(x, LINTEL / 2, z);

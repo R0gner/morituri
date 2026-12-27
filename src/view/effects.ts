@@ -1,6 +1,7 @@
 /** What events look like: dust, sparks, blood that flies and stays, arcs of strikes, marks at the feet, a short stop for a heavy hit. */
 import { BoxGeometry, Color, Matrix4, Vector3, type Object3D } from 'three/webgpu';
 import { numbers, strikeOf, wrapDeltaIn, WEAPONS, type Arena, type Fighter, type Frame, type GameEvent, type WeaponKind, type World } from '../sim';
+import { openParts, type Side } from './arenas/edges';
 import type { Eye } from './camera';
 import type { Ground } from './ground';
 import { modelOf, shape } from './models';
@@ -8,7 +9,7 @@ import { copiesOf, type Pen } from './pen';
 import { Quads, type Field } from './quads';
 import { settings } from './settings';
 
-const DUST = new Color(0.62, 0.43, 0.25), TROD = new Color(0.2, 0.115, 0.055), SPARK = new Color(3, 1.9, 0.8), WHITE = new Color(1, 0.96, 0.88), FIRE = new Color(2.4, 0.62, 0.1), FLAME = new Color(3.6, 1.9, 0.5);
+const DUST = new Color(0.62, 0.43, 0.25), TROD = new Color(0.2, 0.115, 0.055), SPARK = new Color(3, 1.9, 0.8), WHITE = new Color(1, 0.96, 0.88), FIRE = new Color(2.4, 0.62, 0.1), FLAME = new Color(3.6, 1.9, 0.5), GATE = new Color(1.5, 1.1, 0.6);
 /** In the air, fresh in the sand, and what it dries to at the rim */
 const BLOOD = new Color(0.3, 0.008, 0.006), WET = new Color(0.17, 0.006, 0.005), DRY = new Color(0.11, 0.01, 0.006);
 /** Seconds that the two of a heavy hit stand still, and in which they catch up */
@@ -19,6 +20,8 @@ interface Bit {
   age: number; lasts: number; size: number; grows: number; alpha: number; falls: number; slows: number; long: number; turn: number; stains: number;
 }
 interface Lid { x: number; z: number; age: number; turn: number; vx: number; vz: number }
+/** Something has gone through an open edge: both sides light up there for a moment */
+interface Flash { along: 'x' | 'y'; at: number; age: number; color: Color }
 interface Pose { x: number; y: number; angle: number }
 interface Still { until: number; at: Pose | null }
 
@@ -36,6 +39,10 @@ export class Effects {
   private lids: Lid[] = [];
   private pools: { x: number; y: number; age: number; next: number; angle: number }[] = [];
   private stills: Still[] = [];
+  private open: Side[] = [];
+  private flashes: Flash[] = [];
+  /** Where everybody and everything that flies was in the last picture */
+  private places = new Map<string, { x: number; y: number }>();
   private real = 0;
   private arena!: Arena;
   private sand!: Ground;
@@ -50,18 +57,23 @@ export class Effects {
     this.colors = colors;
     this.bits = [];
     this.lids = [];
+    this.open = openParts(this.arena);
+    this.flashes = [];
+    this.places.clear();
     this.pools = [];
     this.stills = world.fighters.map(() => ({ until: -1, at: null }));
   }
 
   /** Before anything is drawn: what has happened since the last picture */
-  first({ world, events, seconds, slow }: Frame, camera: Object3D, share: number): void {
+  first(frame: Frame, camera: Object3D, share: number): void {
+    const { world, events, seconds, slow } = frame;
     this.real += seconds;
     this.share = share;
     this.ground.begin();
     this.air.begin(camera);
     for (const e of events) this.happens(e, world);
     this.move(seconds * slow);
+    this.edges(frame);
     for (const m of world.fighters) if (m.mark && m.state === 'dead' && world.phase === 'fight') this.mark(m.mark, this.colors[m.id]!);
   }
   last(pen: Pen): void {
@@ -95,6 +107,7 @@ export class Effects {
     if (f.state === 'dead' || height < -0.5 || !still) return;
     const color = this.colors[f.id]!, lies = f.state === 'down' || f.state === 'pinned';
     for (const [dx, dz] of copies) {
+      this.ground.flat('disc', x + dx, 0.02, z + dz, 1.9, 1.9, 0, color, (lies ? 0.2 : 0.5) * still);
       this.ground.flat('ring', x + dx, 0.025, z + dz, 1.62, 1.62, angle, color, (lies ? 0.35 : 0.95) * still);
       if (f.state === 'strike' && f.phase !== 'recover') this.reach(f, x + dx, z + dz, angle);
     }
@@ -112,6 +125,35 @@ export class Effects {
   private mark(m: { x: number; y: number; again: number }, color: Color): void {
     const x = m.x - this.arena.width / 2, z = m.y - this.arena.height / 2, ready = m.again <= 0;
     for (const [dx, dz] of copiesOf(this.arena, m.x, m.y, 1)) this.ground.flat('aim', x + dx, 0.04, z + dz, 1.1, 1.1, ready ? this.real : 0, color, ready ? 0.95 : 0.4);
+  }
+
+  /** Where one can go through there lies a faint light on the sand, in pieces, so that it does not look like the end of the arena */
+  private edges({ world, seconds }: Frame): void {
+    const { width, height } = this.arena, still = 1 - Math.min(1, this.eye.close * 3);
+    const seen = new Map<string, { x: number; y: number }>();
+    const look = (key: string, { x, y }: { x: number; y: number }, color: Color): void => { this.through(this.places.get(key), { x, y }, color); seen.set(key, { x, y }); };
+    for (const f of world.fighters) if (f.state !== 'dead') look(`f${f.id}`, f, this.colors[f.id]!);
+    for (const t of world.things) if (t.mode === 'air') look(`t${t.id}`, t, this.colors[t.owner] ?? GATE);
+    this.places = seen;
+    for (const { along, low, from, to } of this.open) {
+      const n = Math.max(1, Math.round((to - from) / 1.4)), each = (to - from) / n, line = low ? 0.07 : (along === 'x' ? height : width) - 0.07;
+      for (let i = 0; i < n; i++) this.lie(along, from + (i + 0.5) * each, line, each * 0.62, 0.24, GATE, (0.13 + 0.05 * Math.sin(this.real * 1.6 + i * 0.7)) * still);
+    }
+    this.flashes = this.flashes.filter((f) => (f.age += seconds) < 0.5);
+    for (const { along, at, age, color } of this.flashes) for (const line of [0.1, (along === 'x' ? height : width) - 0.1]) {
+      const left = 1 - age / 0.5;
+      this.lie(along, at, line, 1.6 + age * 3, 0.8, color, 0.9 * left * still);
+      this.lie(along, at, line, 1.2 + age * 2, 0.3, WHITE, 0.9 * left * left * still);
+    }
+  }
+  private lie(along: 'x' | 'y', at: number, line: number, long: number, wide: number, color: Color, alpha: number): void {
+    const x = (along === 'x' ? at : line) - this.arena.width / 2, z = (along === 'x' ? line : at) - this.arena.height / 2;
+    this.ground.flat('glow', x, 0.03, z, long, wide, along === 'x' ? 0 : Math.PI / 2, color, alpha);
+  }
+  private through(was: { x: number; y: number } | undefined, now: { x: number; y: number }, color: Color): void {
+    if (!was) return;
+    if (Math.abs(now.x - was.x) > this.arena.width / 2) this.flashes.push({ along: 'y', at: now.y, age: 0, color });
+    if (Math.abs(now.y - was.y) > this.arena.height / 2) this.flashes.push({ along: 'x', at: now.x, age: 0, color });
   }
 
   /** Flames, without a memory: every picture somewhere else on their way up */
