@@ -2,7 +2,7 @@
 import { botInput, createBrain, type GameEvent } from '../../../src/sim';
 import { Client } from '../../../src/net/client';
 import { sumOf } from '../../../src/net/copy';
-import { toServer, VERSION, type ToDevice } from '../../../src/net/messages';
+import { toServer, type ToDevice } from '../../../src/net/messages';
 import { PretendedNet, type Line } from '../../../src/net/pretend';
 import { Room, type Device } from '../../../src/net/room';
 import { pack } from '../../../src/net/stage';
@@ -12,7 +12,7 @@ export interface Player { client: Client; people: string[]; events: GameEvent[];
 
 export function evening(lines: readonly Line[], { seed = 1, perDevice = 1, rounds = 50, rate = 60, fill = 0 } = {}) {
   const net = new PretendedNet(seed), sums = new Map<number, number>();
-  const room = new Room({ seed: () => seed, fill: (people, count) => [...people, ...Array.from({ length: count }, (_, i) => ({ id: `bot-${i}`, name: 'Bot', color: '#000000', bot: true }))], color: () => '#123456' });
+  const room = new Room({ version: 'x', seed: () => seed, fill: (people, count) => [...people, ...Array.from({ length: count }, (_, i) => ({ id: `bot-${i}`, name: 'Bot', color: '#000000', bot: true }))], color: () => '#123456' });
   const players = lines.map((line, d): Player => {
     const people = Array.from({ length: perDevice }, (_, i) => `p${d}${i}`);
     let device: Device | null = null, up: ((message: object) => void) | null = null;
@@ -28,7 +28,7 @@ export function evening(lines: readonly Line[], { seed = 1, perDevice = 1, round
         mine.send = down;
         up = net.way(line, (text) => { const m = toServer(text, ARENAS); if (!m) throw new Error(`not understood: ${text}`); if (device === mine) room.receive(mine, m); });
         client.opened();
-        up({ t: 'hi', version: VERSION, room: 'r', seats: people.map((id) => ({ id, key: `k${id}`, name: id, color: `#00000${d}` })) });
+        up({ t: 'hi', version: 'x', room: 'r', seats: people.map((id) => ({ id, key: `k${id}`, name: id, color: `#00000${d}` })), group: { revision: 1, people: [] } });
       },
     };
     player.join();

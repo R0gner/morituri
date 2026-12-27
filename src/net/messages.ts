@@ -2,21 +2,24 @@
 import type { Grade, MatchOptions, Person } from '../sim';
 import { isPacked, type Act } from './stage';
 
-export const VERSION = 1;
 export const MOST_PEOPLE = 8;
 
 /** Somebody who sits at a device. key: secret, whoever has it gets this place back. */
 export interface Seat { id: string; key: string; name: string; color: string }
 export interface Wish { goal: MatchOptions['goal']; arenas: string[]; fill: number; grade: Grade }
+/** Who is in the group of the lobby, as this device knows it. The highest revision is right. */
+export interface Group { revision: number; people: string[] }
 /** here: their device is connected */
 export interface Member extends Omit<Person, 'bot'> { here: boolean }
 
 export type ToServer =
   /** At the beginning, and whenever who sits here has changed */
-  | { t: 'hi'; version: number; room: string; seats: Seat[] }
+  | { t: 'hi'; version: string; room: string; seats: Seat[]; group: Group }
   /** Inputs of all who sit here, in the order of the seats: for tick `at`, and those after it */
   | { t: 'in'; at: number; inputs: number[][] }
   | { t: 'go'; wish: Wish }
+  /** Enough of this match */
+  | { t: 'stop' }
   /** The sum was another one: the whole stage, please */
   | { t: 'whole' }
   | { t: 'ping'; n: number };
@@ -41,8 +44,14 @@ const list = <T>(v: unknown, most: number, check: (one: unknown) => T | null): T
   return out.some((one) => one === null) ? null : out as T[];
 };
 
+const isId = (v: unknown): v is string => isText(v, 80) && !v.startsWith('bot-') && v !== '__proto__';
+function groupOf(v: unknown): Group | null {
+  if (!isObject(v) || !isWhole(v['revision'], 0, Number.MAX_SAFE_INTEGER)) return null;
+  const people = list(v['people'], 50, (one) => (isId(one) ? one : null));
+  return people && { revision: v['revision'], people };
+}
 const seatOf = (v: unknown): Seat | null =>
-  (isObject(v) && isText(v['id'], 80) && !v['id'].startsWith('bot-') && v['id'] !== '__proto__' && isText(v['key'], 200) && isText(v['name'], 40) && typeof v['color'] === 'string' && /^#[\da-f]{6}$/i.test(v['color'])
+  (isObject(v) && isId(v['id']) && isText(v['key'], 200) && isText(v['name'], 40) && typeof v['color'] === 'string' && /^#[\da-f]{6}$/i.test(v['color'])
     ? { id: v['id'], key: v['key'], name: v['name'], color: v['color'] } : null);
 function wishOf(v: unknown, arenas: readonly string[]): Wish | null {
   if (!isObject(v) || !isObject(v['goal'])) return null;
@@ -58,14 +67,15 @@ export function toServer(text: string, arenas: readonly string[]): ToServer | nu
   if (!isObject(v)) return null;
   switch (v['t']) {
     case 'hi': {
-      const seats = list(v['seats'], MOST_PEOPLE, seatOf);
-      return seats && isWhole(v['version'], 0, 1e6) && isText(v['room'], 200) ? { t: 'hi', version: v['version'], room: v['room'], seats } : null;
+      const seats = list(v['seats'], MOST_PEOPLE, seatOf), group = groupOf(v['group']);
+      return seats && group && isText(v['version'], 80) && isText(v['room'], 200) ? { t: 'hi', version: v['version'], room: v['room'], seats, group } : null;
     }
     case 'in': {
       const inputs = list(v['inputs'], 60, (step) => list(step, MOST_PEOPLE, (one) => (isPacked(one) ? one : null)));
       return inputs && isWhole(v['at'], 0, Number.MAX_SAFE_INTEGER) ? { t: 'in', at: v['at'], inputs } : null;
     }
     case 'go': { const wish = wishOf(v['wish'], arenas); return wish && { t: 'go', wish }; }
+    case 'stop': return { t: 'stop' };
     case 'whole': return { t: 'whole' };
     case 'ping': return isWhole(v['n'], 0, Number.MAX_SAFE_INTEGER) ? { t: 'ping', n: v['n'] } : null;
     default: return null;

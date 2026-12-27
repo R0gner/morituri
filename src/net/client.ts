@@ -6,7 +6,7 @@
 import { numbers, remember, type Before, type GameEvent, type World } from '../sim';
 import { copyStage, read, sumOf } from './copy';
 import type { Member, ToDevice, ToServer } from './messages';
-import { createStage, NOTHING, slowOf, tick, type Order, type Stage } from './stage';
+import { createStage, NOTHING, slowOf, tick, type Order, type Shown, type Source, type Stage } from './stage';
 
 const SECOND = numbers.STEPS_PER_SECOND;
 /** So many ticks are guessed at most. After that the picture waits for the server. */
@@ -40,12 +40,11 @@ const nameOf = (e: GameEvent): string => {
   }
 };
 
-/** What the picture gets. The world is not changed by anybody. */
-export interface Shown { stage: Stage; world: World; before: Before; blend: number; slow: number }
 interface Guessed { inputs: Record<string, number> }
 
-export class Client {
+export class Client implements Source {
   sure: Stage = createStage();
+  turned = (): void => {};
   private guess: Stage = this.sure;
   /** The tick that is seen, with its fraction */
   private now = 0;
@@ -151,6 +150,10 @@ export class Client {
   }
 
   private whole(stage: Stage): void {
+    this.take(stage);
+    this.turned();
+  }
+  private take(stage: Stage): void {
     const first = !this.ready, far = Math.abs(stage.tick - this.now) > MOST_GUESSED;
     this.sure = stage;
     this.ready = true;
@@ -176,6 +179,7 @@ export class Client {
     if (mine && this.people.some((p) => mine[p] !== (this.sure.inputs[p] ?? NOTHING))) this.counts.late++;
     this.own.delete(at);
     if (order.acts || (guessed && !same(guessed.inputs, this.sure.inputs))) this.wrong = true;
+    this.turned();
   }
   /** Once: whatever was told already is not told again when a guess is made anew */
   private tell(e: GameEvent, at: number): void {

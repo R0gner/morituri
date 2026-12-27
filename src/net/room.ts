@@ -1,7 +1,7 @@
 /** The side of the server, without any network: it orders the inputs, says for every tick which ones count, and computes the same stage as everybody. */
 import type { Person } from '../sim';
 import { sumOf, write } from './copy';
-import { MOST_PEOPLE, VERSION, type Member, type Seat, type ToDevice, type ToServer, type Wish } from './messages';
+import { MOST_PEOPLE, type Group, type Member, type Seat, type ToDevice, type ToServer, type Wish } from './messages';
 import { buttonsOf, createStage, NOTHING, tick, withButtons, type Act, type Order, type Stage } from './stage';
 
 const SECOND = 60;
@@ -16,6 +16,8 @@ interface Place { seat: Seat; device: Device | null; waiting: Map<number, number
 interface State { early: number; asked: boolean }
 
 export interface RoomOptions {
+  /** Of the rules: only devices with the same ones can compute the same */
+  version: string;
   seed(): number;
   /** Bots for the free places, with names and colours that nobody has */
   fill(people: readonly Person[], count: number): Person[];
@@ -29,6 +31,8 @@ export class Room {
   private readonly devices = new Map<Device, State>();
   private acts: Act[] = [];
   private bots = 0;
+  /** The newest list of the lobby that a device has brought */
+  private revision = 0;
 
   constructor(private readonly options: RoomOptions) {}
 
@@ -41,12 +45,13 @@ export class Room {
   }
 
   receive(device: Device, message: ToServer): void {
-    if (message.t === 'hi') { this.sit(device, message.version, message.seats); return; }
+    if (message.t === 'hi') { this.sit(device, message.version, message.seats, message.group); return; }
     const state = this.devices.get(device);
     if (!state) return;
     switch (message.t) {
       case 'in': this.inputs(device, state, message.at, message.inputs); return;
       case 'go': this.go(message.wish); return;
+      case 'stop': if (this.stage.match) this.acts.push({ t: 'stop' }); return;
       case 'whole': state.asked = true; return;
       case 'ping': device.send({ t: 'pong', n: message.n });
     }
@@ -107,10 +112,12 @@ export class Room {
       p.last = input;
     }));
   }
-  private sit(device: Device, version: number, seats: readonly Seat[]): void {
-    if (version !== VERSION) { device.send({ t: 'no', why: 'version' }); return; }
-    // Whoever had a place and is not in the list any more has left
-    this.keep((p) => p.device !== device || seats.some((s) => s.id === p.seat.id));
+  private sit(device: Device, version: string, seats: readonly Seat[], group: Group): void {
+    if (version !== this.options.version) { device.send({ t: 'no', why: 'version' }); return; }
+    // Whoever sat here and does not any more has left, and so has whoever is not in the newest list of the lobby
+    const newer = group.revision > this.revision;
+    if (newer) this.revision = group.revision;
+    this.keep((p) => seats.some((s) => s.id === p.seat.id) || (p.device !== device && (!newer || group.people.includes(p.seat.id))));
     const news = seats.filter((s) => !this.places.some((p) => p.seat.id === s.id));
     if (seats.some((s) => this.places.some((p) => p.seat.id === s.id && p.seat.key !== s.key))) { device.send({ t: 'no', why: 'taken' }); return; }
     if (this.places.length + news.length > MOST_PEOPLE) { device.send({ t: 'no', why: 'full' }); return; }
@@ -140,8 +147,11 @@ export class Room {
   }
   private changed(): void {
     const { match } = this.stage;
-    if (match && !match.winner && this.places.length) this.acts.push({ t: 'people', people: this.all() });
     this.tellRoom();
+    if (!match || match.winner || !this.places.length) return;
+    const people = this.all();
+    // A device that only comes back changes nothing
+    if (JSON.stringify(people) !== JSON.stringify(this.stage.people)) this.acts.push({ t: 'people', people });
   }
   private tellRoom(): void {
     const people = this.places.map((p): Member => ({ id: p.seat.id, name: p.seat.name, color: p.seat.color, here: !!p.device }));

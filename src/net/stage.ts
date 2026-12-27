@@ -4,7 +4,7 @@
  *
  * Plain data without functions. The same stage and the same orders give the same stage, on the server, on every device, and at one screen.
  */
-import { botInput, createBrain, createMatch, endRound, leave, numbers, startRound, stepWorld, type Brain, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Person, type World } from '../sim';
+import { botInput, createBrain, createMatch, endRound, leave, numbers, startRound, stepWorld, type Before, type Brain, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Person, type World } from '../sim';
 
 /** Real seconds between two rounds, to see who has how many */
 export const SCORE_TIME = 2;
@@ -16,7 +16,9 @@ export type Act =
   /** Somebody has come or left. Newcomers play from the next round on, whoever has left dies at once. */
   | { t: 'people'; people: Person[] }
   /** Somebody has been away for long: a bot plays for them, until they are back */
-  | { t: 'away'; person: string; on: boolean };
+  | { t: 'away'; person: string; on: boolean }
+  /** The match ends without a winner */
+  | { t: 'stop' };
 /** What is new in a tick. Whoever is not in `inputs` goes on doing what they did. */
 export interface Order { inputs?: Readonly<Record<string, number>>; acts?: readonly Act[] }
 
@@ -41,6 +43,19 @@ export interface Stage {
   over: number;
   /** The round is over and counted */
   counted: boolean;
+}
+
+/** What the picture gets. The world is not changed by anybody. */
+export interface Shown { stage: Stage; world: World; before: Before; blend: number; slow: number }
+/** Where a fight comes from: this page or a server */
+export interface Source {
+  /** What cannot be taken back */
+  readonly sure: Stage;
+  /** Is called after every tick of the sure stage */
+  turned: () => void;
+  /** Everything that has happened since the last question */
+  happened(): GameEvent[];
+  shown(): Shown | null;
 }
 
 export const createStage = (): Stage => ({
@@ -90,7 +105,7 @@ export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => vo
   if (!match.winner && stage.over >= (numbers.LAST_KILL.time + SCORE_TIME) * numbers.STEPS_PER_SECOND) nextRound(stage);
 }
 
-function follow(stage: Stage, act: Act): void {
+export function follow(stage: Stage, act: Act): void {
   switch (act.t) {
     case 'start':
       Object.assign(stage, { people: act.people, grade: act.grade, brains: {}, match: createMatch({ ...act.match, people: act.people.map((p) => p.id) }) });
@@ -104,6 +119,7 @@ function follow(stage: Stage, act: Act): void {
       for (const p of stage.inRound) if (!p.bot && !match.people.includes(p.id) && !world.leaving.includes(p.id)) leave(world, p.id);
       return;
     }
+    case 'stop': Object.assign(stage, { match: null, world: null }); return;
     default:
       stage.away = stage.away.filter((p) => p !== act.person);
       if (act.on) stage.away.push(act.person);
