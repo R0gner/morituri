@@ -1,0 +1,17 @@
+{
+  "name": "Morituri",
+  "short_name": "Morituri",
+  "description": "Gladiators, everybody against everybody, one hit is enough. For 1 to 8 people.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e0703",
+  "theme_color": "#0e0703",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
