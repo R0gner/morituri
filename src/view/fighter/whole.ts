@@ -8,6 +8,7 @@ import { BELOW, BUTT, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_F
 import { rollOf } from './moves/roll';
 import { mainHand, winningOf, type Way } from './moves/winning';
 import { mirrorArm, newPose, sample, turnOf, type Pose } from './pose';
+import { cleared } from './room';
 import type { Move } from './solve';
 
 const { clamp, smoothstep } = MathUtils, around = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -36,6 +37,7 @@ export class Whole {
   private punches = 0;
   private jolt = 0;
   private sat = false;
+  private lay = false;                             // came from the sand
 
   /** Before everything else. Whether something new begins. */
   notice(f: Fighter, turn: number, seconds: number, on: Whole | undefined): void {
@@ -58,6 +60,7 @@ export class Whole {
   private enter(f: Fighter, turn: number): void {
     const lay = LIES.has(this.was), sat = this.was === 'pin';
     this.was = f.state;
+    this.lay = lay;
     this.sat = f.state === 'getup' && sat;
     this.turnsOver = f.state === 'pinned' && this.face;
     if (this.turnsOver) {          // turned over on the back, the head stays where it is
@@ -97,8 +100,9 @@ export class Whole {
       default: return null;
     }
   }
-  private roll(out: Pose, f: Fighter, time: number): HandSide {
-    const [left, right] = f.holds;
+  private roll(out: Pose, f: Fighter, now: number): HandSide {
+    // Whoever lies on the sand already does not dive first
+    const [left, right] = f.holds, begins = this.lay ? LOW : 0, time = begins + now * (1 - begins / numbers.ROLL.time);
     sample(out, clipOf(rollOf(right, false)), time);
     if (left && left === right && WEAPONS[left].hands === 2) return 1;
     sample(half, clipOf(rollOf(left, !!right)), time);
@@ -130,9 +134,11 @@ export class Whole {
   }
   private win(out: Pose, f: Fighter, { way, since }: Wins): HandSide {
     const side = mainHand(f.holds), { move, again } = winningOf(way, f.holds[side], f.holds[side ? 0 : 1]);
-    return play(out, move, since < move.length || again >= move.length ? since : again + ((since - again) % (move.length - again)), side);
+    return play(out, move, since < move.length || again >= move.length ? since : again + ((since - again) % (move.length - again)), side, [f.holds[side], f.holds[side ? 0 : 1]], again);
   }
 }
+/** Seconds after which a roll is lowest */
+const LOW = 0.16;
 /** So long the last blow is seen, in seconds */
 const LAST = 0.17;
 const both = new Map<string, Move>();
@@ -152,7 +158,8 @@ function blowOf(f: Fighter): Move {
   // Whatever is on a long pole is too long for that: the other end
   return withBoth(WEAPONS[kind].hands === 2 && MOVES[kind].leads ? BUTT : STAB, kind);
 }
-function play(out: Pose, move: Move, time: number, hand: HandSide = 1): HandSide {
-  sample(out, clipOf(move), time, hand);
+/** holds: what is in the hand that does it, and in the other one */
+function play(out: Pose, move: Move, time: number, hand: HandSide = 1, holds: readonly [WeaponKind | null, WeaponKind | null] | null = null, again = Infinity): HandSide {
+  sample(out, holds ? cleared(clipOf(move), [holds[1], holds[0]], null, again) : clipOf(move), time, hand);
   return hand;
 }

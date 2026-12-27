@@ -268,7 +268,8 @@ It reads `Fighter` and changes nothing, and nothing in it knows about effects. E
 - **The rules decide the times.** `marks` say where in a movement the blow begins and ends, `clips.ts` stretches everything around that to `strikeOf(kind)`.
 - **Legs are worked out for every picture** (`legs.ts`): a foot on the sand stays where it is in the arena until it is lifted, in the rhythm of `walked`.
 - Whatever changes blends for 0.05 to 0.14 s from the pose that was there last.
-- **Nothing goes through anything.** `shapes.ts` has the body, the weapons and the shields as simple shapes. `room.ts` uses them for every picture: whatever a hand holds is pushed out of the trunk, the head, the legs and the sand, and the arm follows. A weapon that is in whoever it met only makes way for the sand.
+- **Nothing goes through anything.** `shapes.ts` has the body, the weapons and the shields as simple shapes. `room.ts` uses them for every picture: whatever a hand holds is pushed out of the trunk, the head, the legs and the sand, and the arm follows. A weapon that is in whoever it met only makes way for the sand. Strikes, throws and triumphs are known in advance: `cleared` in `room.ts` goes through them once, so the arm begins to make way early instead of too late.
+- **A foot on the sand never slides** (`steps` in `figure.ts`): whatever wants it somewhere else, it is lifted and gets there in a step.
 - **Nothing jumps**: no joint turns further than 34 degrees from one picture to the next, except in the blow of a strike, which has to be where the rules say (`calm` in `figure.ts`).
 - Whoever walks sideways or backwards takes flat steps and the hip turns along. A roll is one file, `moves/roll.ts`, with a place close to the chest for each weapon.
 - `#lab=walk-sword`, `#lab=strike-axe` and so on play the real rules. A new movement belongs in `lab.ts`.

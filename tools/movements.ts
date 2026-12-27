@@ -6,7 +6,7 @@
  */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { Landing } from '../src/landing';
-import { numbers, remember, WEAPON_KINDS, WEAPONS, type WeaponKind } from '../src/sim';
+import { numbers, remember, WEAPON_KINDS, WEAPONS, type WeaponKind, type World } from '../src/sim';
 import { NAMES, PARENTS } from '../src/view/fighter/bones';
 import { createFighter, meetingOf, type Figure } from '../src/view/fighter';
 import { DEMOS, step, worldOf, type Demo, type Named } from '../src/view/fighter/lab';
@@ -43,6 +43,8 @@ const UNIT: Readonly<Record<Kind, readonly [string, number]>> = { limb: ['cm', 1
 const BAD: Readonly<Record<Kind, number>> = { limb: 0.05, weapon: 0.06, sand: 0.05, slides: 1.5, joint: 25, turn: 15, jump: 6 };
 export interface Found { move: string; kind: Kind; what: string; most: number; at: number; long: number; bad: number }
 
+/** So much of the quickness of an arm counts in a blow */
+const BLOW = 0.35;
 const LIMITS = { knee: 152, elbow: 150, wrist: 78, neck: 95, thighUp: 130, thighBack: 40, across: 38, foot: 75 } as const;
 const qa = new Quaternion(), qb = new Quaternion(), DEG = 180 / Math.PI;
 
@@ -55,7 +57,9 @@ class Watch {
   private joint(i: number): Matrix4 { return (this.figure as unknown as { bones: { bones: { matrixWorld: Matrix4 }[] } }).bones.bones[i]!.matrixWorld; }
   private place(name: string, out: Vector3): Vector3 { return out.setFromMatrixPosition(this.joint(NAMES.indexOf(name))); }
 
-  look(holds: readonly [WeaponKind | null, WeaponKind | null], state: string, speed: { far: number; way: number }, seen: Seen, dt: number): void {
+  /** blow: a weapon goes through its blow or has just hit. It is quick then and stops at once, as it should: only much more of that is wrong. */
+  look(holds: readonly [WeaponKind | null, WeaponKind | null], state: string, speed: { far: number; way: number }, blow: boolean, all: Seen, dt: number): void {
+    const seen: Seen = (kind, name, much) => all(kind, name, blow && (kind === 'turn' || kind === 'jump') && /arm|hand|elbow|Head/.test(name) ? much * BLOW : much);
     for (const s of BODY) { const m = this.joint(s.joint); s.a.copy(s.from).applyMatrix4(m); s.b.copy(s.to).applyMatrix4(m); }
     for (const [i, k, soft] of PAIRS) {
       const a = BODY[i]!, b = BODY[k]!, deep = a.r + b.r - soft - apart(a.a, a.b, b.a, b.b);
@@ -163,20 +167,24 @@ export function look({ id, length, what }: Named, every = 1): Found[] {
   // Everybody breathes from another moment on. Here always from the same one, so that two runs say the same.
   for (const figure of figures) (figure as unknown as { breath: number }).breath = 0;
   const steps = Math.round(length / numbers.STEP);
+  let struck = -1;
   for (let i = 0; i < steps; i++) {
     const before = remember(world);
     step(what, world);
-    const { meets = new Map() } = landing.next({ world, before, blend: 1, slow: 1, seconds: numbers.STEP, events: world.events }) as { meets?: Map<number, never> }, now = (i + 1) * numbers.STEP;
-    world.fighters.forEach((f, k) => {
-      const o = world.fighters[1 - k];
+    // Whoever is hit is drawn as they were until the weapon is there
+    const { world: shown, meets = new Map() } = landing.next({ world, before, blend: 1, slow: 1, seconds: numbers.STEP, events: world.events }) as { world: World; meets?: Map<number, never> }, now = (i + 1) * numbers.STEP;
+    shown.fighters.forEach((f, k) => {
+      const o = shown.fighters[1 - k];
       figures[k]!.show(f, { x: f.x, z: f.y, turn: -f.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 1, {
-        wins: what.wins && !k ? { way: what.wins, since: now } : null, other: figures[f.other], enemy: o ? -Math.atan2(o.y - f.y, o.x - f.x) - Math.PI / 2 : null, meets: meetingOf({ ...ARENA, id: 'lab', walls: [], columns: [], places: [], boxes: [] }, meets, world, k, f),
+        wins: what.wins && !k ? { way: what.wins, since: now } : null, other: figures[f.other], enemy: o ? -Math.atan2(o.y - f.y, o.x - f.x) - Math.PI / 2 : null, meets: meetingOf({ ...ARENA, id: 'lab', walls: [], columns: [], places: [], boxes: [] }, meets, shown, k, f),
       });
     });
     if (i % every) continue;
-    const f = world.fighters[0]!;
+    const f = shown.fighters[0]!;
+    if (f.state === 'strike' && (f.phase === 'active' || (meets as Map<number, unknown>).has(0))) struck = now;
+    const blow = now - struck < 0.12 || (f.state === 'throw' && f.time < 0.3) || f.state === 'pin';
     const right = -f.vx * Math.sin(f.angle) + f.vy * Math.cos(f.angle), fore = f.vx * Math.cos(f.angle) + f.vy * Math.sin(f.angle);
-    watch.look(f.holds, f.state, { far: Math.hypot(f.vx, f.vy), way: Math.atan2(right, fore) * DEG }, (kind, name, much) => {
+    watch.look(f.holds, f.state, { far: Math.hypot(f.vx, f.vy), way: Math.atan2(right, fore) * DEG }, blow, (kind, name, much) => {
       const over = much - FINE[kind];
       if (over <= 0) return;
       const key = `${kind} ${name}`, there = found.get(key) ?? { move: id, kind, what: name, most: 0, at: 0, long: 0, bad: 0 };
