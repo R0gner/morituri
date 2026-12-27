@@ -7,7 +7,7 @@
 3. `ground.ts` paints what stays (blood, footprints, scuffs) into the picture of the ground, once. After that it costs nothing.
 4. One sun with shadows, one sky that lights and mirrors (`light.ts`), one camera (`camera.ts`).
 
-Walls, columns, gates and stands are put together out of the `Arena` of the rules (`arenas/solids.ts`): a gap of up to 6 m between two walls gets a gate, a wall thicker than 1.2 m gets seats on it. A new arena only needs a line in `MOODS` (`arenas/index.ts`): sun, sky, sand, old blood, banners. Without one it is the evening of The Sands.
+Walls, columns, gates and stands are put together out of the `Arena` of the rules (`arenas/solids.ts`): a gap of up to 6 m between two walls gets a gate, a wall thicker than 1.2 m gets seats on it. Nothing is built for a fixed size. The picture ends just behind the walls, with one row of people, and right at the edge where a side is open from end to end (`arenas/edges.ts`). There the sand goes on, a faint broken light lies on the edge, and both sides flash in the colour of whoever or whatever goes through. Walls throw a shadow as if they were only 0.75 m high, so that nobody disappears at the edge. A new arena only needs a line in `MOODS` (`arenas/index.ts`): sun, sky, sand, old blood, banners. Without one it is the evening of The Sands.
 
 ## Drawing something
 
@@ -20,18 +20,25 @@ pen.draw(slotOf('roundShield'), matrix, color);     // the part made of `team` t
 - **`modelOf(name, simple)`** loads `public/models/<name>.glb`. Until it is there, and for as long as there is no such file, `simple()` is drawn. A new model needs no change in the code.
 - Every model is melted into one shape, or two if it has `team`. All share one material: colour is in the corners, roughness and metalness in one small picture. So a new material name costs nothing, but **pictures on a model are not carried over**.
 - **An object that draws itself** (a figure with bones) goes into the scene as usual and gets its other side of an edge from `Twins` (`twins.ts`).
+- **Whatever is taken out of the scene for good** goes through `forget()` (`twins.ts`). The new renderer otherwise keeps every mesh with its shape and bones, about 1 MB for each round.
 - `quads.flat()` lies on the ground, `facing()` looks to the camera, `strip()` is a piece of a trail. Colours above 1 glow. New shapes: one more field in `FIELDS`.
 - `x` and `z` of the picture are 0,0 in the middle of the arena, `x` and `y` of the rules in its upper left corner.
 
 ## Settings
 
-`settings` from `src/view` is a plain object, the menus write into it at any time: `blood` (false: dust), `shake`, `quality`. The quality is the best that is tried. When pictures take longer than 20 ms for two seconds it goes one grade down, and up again only when somebody chooses it. `view.now` says where it is.
+`settings` from `src/view` is a plain object, the menus write into it at any time: `blood` (false: dust), `shake`, `quality`. The quality is the best that is tried. When pictures take longer than 20 ms for two seconds it goes one grade down, and up again only when somebody chooses it. Four pictures of 0.1 s in a row mean that there is no graphics chip: at once to the lowest. `view.now` says where it is.
 
 `view.spot(x, y, height)` says where a place is on the screen, for names and signs.
 
 ## The last kill
 
 `Eye` in `camera.ts` has one formula from above to close by, and one number between 0 and 1 that goes there and back. So there is no cut, whatever happens in between. It looks from the side on which no wall or column stands in between, and is above again before the next round begins.
+
+## The first picture and the loop
+
+Shaders are made at the side as soon as a round is shown for the first time, behind the menu for example. Until then the canvas is transparent and the rules go on. `view.ready` says when it is done: 0.4 to 0.9 s with a graphics chip, 10 s and more without one, most of which is the first drawing itself.
+
+The new renderer has a loop of its own. `view.loop(picture)` puts ours into it, so that there are not two `requestAnimationFrame` next to each other.
 
 ## Renderers
 

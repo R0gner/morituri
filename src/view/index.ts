@@ -18,7 +18,7 @@ import { createRenderer } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
 import { blended } from './space';
 import { slotOf, Things } from './things';
-import { Twins } from './twins';
+import { forget, Twins } from './twins';
 
 export { settings, type Quality } from './settings';
 
@@ -67,6 +67,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
 
   let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [];
   let size = '', last: { who: number; by: number } | null = null, overFor = 0;
+  const drawn = { calls: 0, triangles: 0 };
   const focus = { x: 0, z: 0 }, matrix = new Matrix4(), spot = new Vector3();
 
   const fit = (): void => {
@@ -100,7 +101,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
   return {
     ready,
     loop(picture) { void renderer.setAnimationLoop(picture); },
-    get now() { const { render, memory } = renderer.info; return { quality, calls: (render as { drawCalls?: number }).drawCalls ?? render.calls, triangles: render.triangles, textures: memory.textures, shapes: memory.geometries }; },
+    get now() { const { memory } = renderer.info; return { quality, ...drawn, textures: memory.textures, shapes: memory.geometries }; },
     spot(x, y, height = 0) {
       spot.set(x - arena!.width / 2, height, y - arena!.height / 2).project(eye.camera);
       const { left, top, width, height: high } = canvas.getBoundingClientRect();
@@ -163,6 +164,9 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       if (warm !== 'ready') return;
       ground.paint(renderer);
       void renderer.render(scene, eye.camera);
+      const { render } = renderer.info;
+      drawn.calls = (render as { drawCalls?: number }).drawCalls ?? render.calls;
+      drawn.triangles = render.triangles;
     },
   };
 
@@ -188,6 +192,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
   function leave(figure: Figure, twins: Twins): void {
     twins.close();
     scene.remove(figure.object);
+    forget(figure.object);
     figure.object.traverse((o) => { if (o instanceof SkinnedMesh) { o.geometry.dispose(); o.skeleton.dispose(); } });
   }
   /** A box comes up out of the sand and shakes before it opens */

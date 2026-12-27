@@ -2,7 +2,7 @@
  * For objects that draw themselves (a figure with bones): the same once more on the other side of an open edge. A twin shares
  * shape, material and bones, so it costs only the drawing. Whatever is drawn with the pen has this already.
  */
-import { DetachedBindMode, Matrix4, Mesh, Object3D, SkinnedMesh, type Scene } from 'three/webgpu';
+import { DetachedBindMode, Matrix4, Mesh, Object3D, SkinnedMesh, type Scene, type EventDispatcher } from 'three/webgpu';
 import type { Arena } from '../sim';
 import { copiesOf } from './pen';
 
@@ -60,11 +60,18 @@ export class Twins {
     return { root, pairs };
   }
   close(): void {
-    for (const { root } of this.sets) this.scene.remove(root);
+    for (const { root } of this.sets) { this.scene.remove(root); forget(root); }
     this.sets = [];
   }
 }
 const MOVE = new Matrix4();
+/**
+ * For everything that is taken out of the scene for good. The new renderer keeps notes about each mesh, with its shape and bones, until the
+ * mesh itself says that it is gone. Without this every round leaves a megabyte behind. Shapes and materials stay, they may be shared.
+ */
+export function forget(object: Object3D): void {
+  object.traverse((o) => { (o as unknown as EventDispatcher<{ dispose: object }>).dispatchEvent({ type: 'dispose' }); });
+}
 function seen(o: Object3D, until: Object3D): boolean {
   for (let p: Object3D | null = o; p && p !== until; p = p.parent) if (!p.visible) return false;
   return true;

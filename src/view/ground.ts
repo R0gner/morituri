@@ -9,6 +9,7 @@ import { dice, noise } from './noise';
 import { copiesOf } from './pen';
 import { Quads, type Field } from './quads';
 import type { AnyRenderer } from './renderer';
+import { forget } from './twins';
 
 /** How far the sand goes on behind the edge */
 export const BEYOND = 6;
@@ -132,6 +133,8 @@ export class Ground {
   }
 
   dispose(): void {
+    forget(this.scene);
+    forget(this.mesh);
     this.target.dispose();
     this.stamps.dispose();
     this.mesh.geometry.dispose();
