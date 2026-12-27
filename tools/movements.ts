@@ -160,6 +160,8 @@ const ARENA = { width: 12, height: 12 };
 /** Plays one of them and says what is wrong, the first gladiator only */
 export function look({ id, length, what }: Named, every = 1): Found[] {
   const world = worldOf(what), figures = world.fighters.map(() => createFighter('#ffffff')), watch = new Watch(figures[0]!), landing = new Landing(), found = new Map<string, Found>();
+  // Everybody breathes from another moment on. Here always from the same one, so that two runs say the same.
+  for (const figure of figures) (figure as unknown as { breath: number }).breath = 0;
   const steps = Math.round(length / numbers.STEP);
   for (let i = 0; i < steps; i++) {
     const before = remember(world);
