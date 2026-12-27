@@ -28,6 +28,9 @@ States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `thr
 | greatsword | 2 | 0.32 / 0.16 / 0.50 | 2.1 | 200 | kills, breaks a block | 11, turns |
 | halberd | 2 | 0.28 / 0.12 / 0.45 | 2.5 | 90 | kills, breaks a block | 11, turns |
 | long spear | 2 | 0.22 / 0.08 / 0.40 | 3.0 | 15 | kills | 17, point first |
+| stone | 1 | 0.12 / 0.08 / 0.24 | 0.95 | 60 | knocks down | 15, knocks down |
+
+The large shield: 4.0 m/s when carried, 1.8 when raised.
 
 Two weapons that meet in their active time bounce off each other, both stagger 0.2 s. A strike against a raised shield from the front is stopped, the one who struck staggers 0.3 s. Heavy ones (greatsword, halberd) break the block: the one behind the shield goes down.
 

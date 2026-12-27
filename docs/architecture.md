@@ -23,6 +23,9 @@ network, later ─────────────────────�
 | `src/input/` | devices to `Input` | `sim` (types), SDK |
 | `src/lobby.ts` | the only place that knows the Couchgames SDK | SDK |
 | `src/game.ts` | puts it together: loop, match, who plays | everything |
+| `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
+| `src/labitem.ts` | the types for it | nothing, all may import it |
+| `src/main.ts` | the beginning: address, lobby, game or lab | everything |
 | `art/` | Blender scripts, one per model | |
 | `public/models/` | the finished `.glb` | |
 | `tests/unit/`, `tests/e2e/` | Vitest, Playwright | |
@@ -76,7 +79,12 @@ export interface Fighter {
   other: number;                                    // the one below or above, else -1
   punches: number;                                  // taken while pinned
   rollAgain: number;                                // seconds until the next roll
+  before: Input;                                    // of the last step: what is new in this one has just been pressed
+  mark: Mark | null;                                // only the dead: where their next stone comes down
 }
+
+/** Where somebody who is dead aims from the stands. All can see it. */
+export interface Mark { x: number; y: number; again: number /* seconds until the next stone */ }
 
 /** Lies on the ground, flies, or sticks in a wall. */
 export interface Thing {
@@ -105,11 +113,14 @@ export interface World {
   stones: Stone[];                                  // on their way down
   winner: number;                                   // -1: nobody yet, or nobody at all
   events: GameEvent[];                              // of the last step only
+  nextThing: number;                                // the id of the next thing
   rng: Rng;
 }
 ```
 
-An arena is data: `{ id, width, height, walls: Rect[], columns: Circle[], places: Point[], boxes: Point[] }`. An open edge is simply an edge without a wall.
+An arena is data: `{ id, width, height, walls: Rect[], columns: Circle[], places: Point[], boxes: Point[] }`. 0,0 is its upper left corner, `x` and `y` of a `Rect` are its upper left corner as well. An open edge is simply an edge without a wall. Every arena has a file in `src/sim/arenas/` with a small one (up to four people) and a large one: `arenaOf(id, people)`.
+
+All of it is plain data without functions, so that it can be compared, copied and sent. `Rng` is only `{ state }`, the functions are in `src/sim/rng.ts`: `random(rng)`, `between`, `whole`, `pick`, `shuffled`.
 
 ## The events
 
@@ -148,14 +159,44 @@ export type GameEvent = { x: number; y: number } & (
 ```ts
 createWorld(options: { arena: Arena; people: string[]; seed: number }): World
 stepWorld(world: World, inputs: readonly Input[]): void      // changes the world, no copy
-botInput(world: World, who: number, brain: Brain): Input
+remember(world: World): Before                               // where everything is, before a step, for blending
+createBrain(grade: Grade, seed: number): Brain
+botInput(world: World, who: number, brain: Brain): Input     // may change the brain, never the world
 createMatch(options: MatchOptions): Match                    // rounds, who has how many, which arena next
+startRound(match: Match): World
+endRound(match: Match, world: World): void                   // then match.winner is there, or startRound() again
 wrapDelta(world, dx, dy): [number, number]                   // the short way around the edge
+```
+
+`match.people` may change between two rounds: whoever comes late plays from the next one on.
+
+## Who gets what for every picture
+
+Several steps can lie between two pictures, or none. So nobody reads `world.events`: `game.ts` collects them and gives everybody the same `Frame`:
+
+```ts
+export interface Frame {
+  world: World;
+  before: Before;                                   // places and angles one step ago
+  blend: number;                                    // 0: as in before, 1: as in world
+  slow: number;                                     // 1: real time, 0.12: after the last kill
+  seconds: number;                                  // real time since the last picture
+  events: readonly GameEvent[];                     // of all steps since the last picture
+}
+```
+
+Picture, sound, music and signs have the same form. Each folder exports it from its `index.ts`, `game.ts` puts them into one list:
+
+```ts
+export interface Part {
+  begin(world: World, people: readonly Person[]): void;      // a new round. Person: { id, name, color, bot }
+  show(frame: Frame): void;
+}
 ```
 
 ## The picture
 
-- `view.show(world, before, blend, slow)` is called for every picture. It keeps a pool of entities and never asks the rules for anything else.
+- `view.show(frame)` is called for every picture. It keeps a pool of entities and never asks the rules for anything else.
 - **An open edge:** whatever is closer than 1.5 m to it is drawn a second time on the other side, so that nobody jumps.
 - Movement of the figures: legs from the speed, arms from `state`, `phase` and the weapon. The times come from `src/sim/weapons.ts`, the movement stretches itself to them.
 - Everything that stays (blood, footprints) is painted into one texture for the ground, not kept as objects.
@@ -163,6 +204,6 @@ wrapDelta(world, dx, dy): [number, number]                   // the short way ar
 
 ## Trying things out
 
-- `#lab`: every figure, weapon, movement and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests.
+- `#lab`: every figure, weapon, movement and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests. `#lab=<id>&t=<seconds>` opens one and stops it there. Each folder has a `lab.ts` with a list of `LabItem` (`src/labitem.ts`).
 - `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster.
 - `window.morituri` in test builds: the world, the inputs, a step by hand. Browser tests use that, not the clock.

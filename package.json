@@ -1,0 +1,28 @@
+{
+  "name": "morituri",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --port 5197 --strictPort",
+    "lobby": "couchgames-lobby http://localhost:5197 --port 5198 -- npm run dev",
+    "types": "tsc",
+    "build": "tsc && vite build",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "check": "tsc && vitest run"
+  },
+  "dependencies": {
+    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.3/couchgames-sdk-1.0.0-beta.3.tgz",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

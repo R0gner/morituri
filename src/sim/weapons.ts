@@ -1,0 +1,54 @@
+/** Every number of every weapon. The table is the one of docs/rules.md, change both. Seconds, metres, radians. */
+import { TURNS } from './numbers';
+import type { WeaponKind } from './types';
+
+const DEG = Math.PI / 180;
+
+/** What a hit does: push, knock down, or kill */
+export type Effect = 'push' | 'down' | 'kill';
+
+/** A strike, a punch or a bash. Reach from the middle of the gladiator, arc the whole angle in front. */
+export interface Strike { windup: number; active: number; recover: number; reach: number; arc: number; effect: Effect }
+
+export interface Throw {
+  speed: number;
+  /** turning: the blade half kills, the other knocks down. point: point first, sticks in walls. disc: flat, both halves the same. */
+  way: 'turning' | 'point' | 'disc';
+  spin: number;                                     // radians per second
+  effect: Effect;
+}
+
+export interface Weapon {
+  hands: 1 | 2;
+  strike: Strike;                                   // of a shield: the bash
+  throw: Throw;
+  /** Only shields: the whole angle that is covered, and how fast one walks behind it */
+  shield: { arc: number; walk: number } | null;
+  walk: number;                                     // m/s while it is held
+  breaksBlock: boolean;                             // the one behind the shield goes down
+  tearsShield: boolean;                             // out of the hand
+}
+
+const strike = (windup: number, active: number, recover: number, reach: number, arc: number, effect: Effect): Strike => ({ windup, active, recover, reach, arc: arc * DEG, effect });
+const turning = (speed: number): Throw => ({ speed, way: 'turning', spin: TURNS * 2 * Math.PI, effect: 'kill' });
+const point = (speed: number): Throw => ({ speed, way: 'point', spin: 0, effect: 'kill' });
+const disc = (speed: number): Throw => ({ speed, way: 'disc', spin: TURNS * 2 * Math.PI, effect: 'down' });
+
+const ONE = { hands: 1, shield: null, walk: 4.5, breaksBlock: false, tearsShield: false } as const;
+const TWO = { hands: 2, shield: null, walk: 4.0, breaksBlock: false, tearsShield: false } as const;
+
+export const FIST: Strike = strike(0.08, 0.08, 0.18, 0.95, 60, 'push');
+
+export const WEAPONS: Readonly<Record<WeaponKind, Weapon>> = {
+  sword: { ...ONE, strike: strike(0.12, 0.10, 0.22, 1.5, 110, 'kill'), throw: turning(14) },
+  spear: { ...ONE, strike: strike(0.14, 0.08, 0.28, 2.1, 20, 'kill'), throw: point(18) },
+  axe: { ...ONE, strike: strike(0.18, 0.10, 0.30, 1.3, 90, 'kill'), throw: turning(13), tearsShield: true },
+  roundShield: { ...ONE, strike: strike(0.10, 0.10, 0.25, 0.95, 70, 'down'), throw: disc(13), shield: { arc: 120 * DEG, walk: 2.2 } },
+  largeShield: { ...ONE, strike: strike(0.16, 0.10, 0.32, 0.95, 80, 'down'), throw: disc(9), shield: { arc: 170 * DEG, walk: 1.8 }, walk: 4.0 },
+  greatsword: { ...TWO, strike: strike(0.32, 0.16, 0.50, 2.1, 200, 'kill'), throw: turning(11), breaksBlock: true },
+  halberd: { ...TWO, strike: strike(0.28, 0.12, 0.45, 2.5, 90, 'kill'), throw: turning(11), breaksBlock: true },
+  longSpear: { ...TWO, strike: strike(0.22, 0.08, 0.40, 3.0, 15, 'kill'), throw: point(17) },
+  stone: { ...ONE, strike: strike(0.12, 0.08, 0.24, 0.95, 60, 'down'), throw: { speed: 15, way: 'disc', spin: 6, effect: 'down' } },
+};
+
+export const WEAPON_KINDS = Object.keys(WEAPONS) as WeaponKind[];

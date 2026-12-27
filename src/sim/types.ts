@@ -1,0 +1,172 @@
+/**
+ * The state of a round and everything that can happen in it. Metres, seconds, radians. x to the right, y downwards on the
+ * screen, 0,0 is the upper left corner of the arena. An angle of 0 looks to the right and grows clockwise.
+ *
+ * All of it is plain data without functions, so that it can be compared, copied and sent. docs/architecture.md says the same.
+ */
+
+export type HandSide = 0 | 1;                       // 0 left, 1 right
+export type WeaponKind =
+  | 'sword' | 'spear' | 'axe' | 'roundShield' | 'largeShield'
+  | 'greatsword' | 'halberd' | 'longSpear' | 'stone';
+
+/** What a device, a bot or the network says for one step. */
+export interface Input {
+  moveX: number; moveY: number;                     // -1..1, length at most 1
+  lookX: number; lookY: number;                     // 0,0: look where one walks
+  hand: [boolean, boolean];                         // held down
+  throw: [boolean, boolean];
+  roll: boolean;
+  jump: boolean;
+}
+
+export type FighterState =
+  | 'rising' | 'free' | 'strike' | 'raise' | 'throw' | 'roll' | 'stagger'
+  | 'down' | 'getup' | 'jump' | 'pin' | 'pinned' | 'dead';
+
+export type StrikePhase = 'windup' | 'active' | 'recover';
+
+export interface Fighter {
+  id: number;                                       // place in world.fighters
+  person: string;                                   // id from the lobby, or 'bot-1'
+  x: number; y: number; vx: number; vy: number;
+  angle: number;
+  state: FighterState;
+  time: number;                                     // seconds in this state
+  phase: StrikePhase | null;                        // strike, throw and bash
+  hand: HandSide;                                   // the one that does it
+  combo: number;                                    // which strike of the row, for the movement
+  holds: [WeaponKind | null, WeaponKind | null];    // both hands: the same in both
+  low: boolean;                                     // rolling: what flies passes above
+  other: number;                                    // the one below or above, else -1
+  punches: number;                                  // taken while pinned
+  rollAgain: number;                                // seconds until the next roll
+  before: Input;                                    // of the last step: what is new in this one has just been pressed
+  mark: Mark | null;                                // only the dead: where their next stone comes down
+}
+
+/** Where somebody who is dead aims from the stands. All can see it. */
+export interface Mark { x: number; y: number; again: number /* seconds until the next stone */ }
+
+/** Lies on the ground, flies, or sticks in a wall. */
+export interface Thing {
+  id: number;
+  kind: WeaponKind;
+  mode: 'ground' | 'air' | 'stuck';
+  x: number; y: number; vx: number; vy: number;
+  height: number;                                   // above the sand, only for the picture
+  angle: number;                                    // where the blade points
+  spin: number;                                     // radians per second
+  owner: number;                                    // who threw it, -1 nobody
+  crossed: number;                                  // edges since the throw
+}
+
+export interface Box { x: number; y: number; inside: WeaponKind; opensIn: number }
+export interface Stone { x: number; y: number; from: number; landsIn: number; kind: 'stone' | 'spear' }
+
+export interface World {
+  step: number;
+  arena: Arena;
+  phase: 'rise' | 'fight' | 'over';
+  time: number;                                     // seconds in this phase
+  fighters: Fighter[];
+  things: Thing[];
+  boxes: Box[];
+  stones: Stone[];                                  // on their way down
+  winner: number;                                   // -1: nobody yet, or nobody at all
+  events: GameEvent[];                              // of the last step only
+  nextThing: number;                                // the id of the next thing
+  rng: Rng;
+}
+
+export type GameEvent = { x: number; y: number } & (
+  | { type: 'step'; who: number }                                        // a foot touches the sand
+  | { type: 'swing'; who: number; kind: WeaponKind | 'fist' }            // the active time begins
+  | { type: 'hit'; who: number; by: number; kind: WeaponKind | 'fist'; angle: number; thrown: boolean; kills: boolean }
+  | { type: 'clash'; a: number; b: number }                              // two weapons meet
+  | { type: 'block'; who: number; by: number; kind: WeaponKind | 'fist'; perfect: boolean; broken: boolean }
+  | { type: 'throw'; who: number; thing: number; kind: WeaponKind }
+  | { type: 'deflect'; who: number; thing: number }                      // hit out of the air
+  | { type: 'catch'; who: number; thing: number }
+  | { type: 'edge'; thing: number }                                      // flies through an open edge
+  | { type: 'wall'; thing: number; kind: WeaponKind; sticks: boolean }
+  | { type: 'land'; thing: number; kind: WeaponKind }
+  | { type: 'pickup'; who: number; kind: WeaponKind; hand: HandSide }
+  | { type: 'drop'; who: number; kind: WeaponKind }
+  | { type: 'roll'; who: number }
+  | { type: 'down'; who: number }
+  | { type: 'jump'; who: number; on: number }
+  | { type: 'punch'; who: number; on: number; left: number }             // while sitting on somebody
+  | { type: 'death'; who: number; by: number; kind: WeaponKind | 'fist' | 'stone'; angle: number }
+  | { type: 'box'; kind: WeaponKind }
+  | { type: 'stoneThrown'; from: number; landsIn: number }
+  | { type: 'stoneLands'; from: number }
+  | { type: 'twoLeft' }
+  | { type: 'roundStart' } | { type: 'roundOver'; winner: number }
+);
+
+export interface Point { x: number; y: number }
+export interface Circle { x: number; y: number; radius: number }
+/** x and y are the upper left corner */
+export interface Rect { x: number; y: number; width: number; height: number }
+
+export interface Arena {
+  id: string;
+  width: number; height: number;
+  walls: Rect[];
+  columns: Circle[];
+  places: Point[];                                  // where gladiators rise, as many as people at most
+  boxes: Point[];
+}
+/** One file in src/sim/arenas/: the same arena for up to four people and for up to eight. */
+export interface ArenaPlan { id: string; small: Arena; large: Arena }
+
+/** Only the number the next one is made of. src/sim/rng.ts has the functions. */
+export interface Rng { state: number }
+
+/** How well a bot plays, and what it remembers. The bot may add what it needs, as plain data. */
+export type Grade = 'easy' | 'middle' | 'hard';
+export interface Brain { grade: Grade; rng: Rng }
+
+export interface MatchOptions {
+  people: string[];
+  /** first: whoever has so many rounds first. fixed: so many rounds, and one more between those who are level. */
+  goal: { kind: 'first' | 'fixed'; rounds: number };
+  arenas: string[];                                 // ids to choose from
+  seed: number;
+}
+export interface Match {
+  options: MatchOptions;
+  people: string[];                                 // whoever plays the next round. Can change between rounds.
+  round: number;                                    // finished rounds
+  wins: Record<string, number>;                     // by person, also of those who have left
+  left: string[];                                   // arenas that have not been there yet
+  arena: string;                                    // of this round, or of the next one between two
+  winner: string | null;                            // the match is over
+  rng: Rng;
+}
+
+/** Who somebody is, for the picture, the sound and the menus. The rules know only the id. */
+export interface Person { id: string; name: string; color: string; bot: boolean }
+
+/** Where everything was one step ago, for blending. Things by their id. */
+export interface Before {
+  fighters: { x: number; y: number; angle: number }[];
+  things: Map<number, { x: number; y: number; angle: number; height: number }>;
+}
+
+/** What the picture, the sound and the signs get for every picture. Nobody changes anything in it. */
+export interface Frame {
+  world: World;
+  before: Before;
+  blend: number;                                    // 0: as in before, 1: as in world
+  slow: number;                                     // 1: real time, 0.12: after the last kill
+  seconds: number;                                  // real time since the last picture
+  events: readonly GameEvent[];                     // of all steps since the last picture, often none, sometimes of several
+}
+
+/** The picture, the sound, the music and the signs all have this form. game.ts calls them. */
+export interface Part {
+  begin(world: World, people: readonly Person[]): void;      // a new round
+  show(frame: Frame): void;
+}
