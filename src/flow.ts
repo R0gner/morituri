@@ -8,7 +8,7 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, Fps, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -52,6 +52,7 @@ export class Flow {
   state: State = 'menu';
   readonly menu = new Menu();
   private readonly signs: Signs;
+  private readonly fps = new Fps();
   private readonly corner: HTMLElement;
   private readonly fingers: HTMLElement | null = null;
   /** The browser wants a key or the mouse for it, a controller is not enough */
@@ -132,7 +133,7 @@ export class Flow {
     this.corner = make('div.corner', {}, this.small('pause', t().ui.pause.title, () => { if (this.state === 'fight') this.pause(); }), lobby && this.small('leave', t().back, () => lobby.leave()));
     if (isTouch()) { document.body.classList.add('touch'); this.fingers = touchButtons(); }
     if (line) line.client.turned = () => { this.follow(); this.game.turned(); };
-    place.append(this.signs.element, this.signs.note, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner, this.upright.element);
+    place.append(this.signs.element, this.signs.note, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner, this.fps.element, this.upright.element);
     onOptions(() => this.tune());
     lobby?.on('group', () => this.changed());
     lobby?.on('pause', () => this.still());
@@ -145,6 +146,7 @@ export class Flow {
 
   /** For every picture */
   picture(seconds: number): void {
+    this.fps.tick(seconds);
     if (this.roster instanceof LobbyRoster) this.roster.pass(seconds);
     this.deaf -= seconds;
     this.joined -= seconds;
@@ -451,7 +453,7 @@ export class Flow {
     this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && (this.menu.open || this.count > 0 || this.drawn !== 'fine' || this.upright.on) && !this.game.online);
   }
 
-  private tune(): void { this.options.tune(options, this.state === 'menu'); }
+  private tune(): void { this.fps.on = options.fps; this.options.tune(options, this.state === 'menu'); }
 
   /** A menu above the one that is open, drawn anew whenever something is chosen in it */
   private above(draw: (redraw: () => void, close: () => void) => Screen): void {

@@ -3,6 +3,7 @@ import './ui.css';
 
 export { creditsScreen, rulesScreen, settingsScreen, type Credit, type Full } from './choices';
 export { Deeds } from './deeds';
+export { Fps } from './fps';
 export { make, icon, fill } from './dom';
 export { howScreen } from './how';
 export { Menu, type Screen } from './menu';

@@ -27,7 +27,7 @@ export const en = {
       title: 'Rules', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', fewer: 'One bot fewer', moreBots: 'One bot more', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },
     settings: {
-      title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', figures: 'Figure lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
+      title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', figures: 'Figure lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', fps: 'FPS', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
     },
     home: { title: 'The whole screen', share: 'Tap Share in the browser, then “Add to Home Screen”.', add: 'Opened from there, Morituri has the whole screen.' },
     upright: { hold: 'Please hold it sideways', fill: 'Sideways in full screen' },

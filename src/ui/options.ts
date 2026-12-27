@@ -11,6 +11,7 @@ export interface Options {
   grade: Grade;
   blood: boolean;
   shake: boolean;
+  fps: boolean;
   quality: Quality;
   /** 0 to 10 */
   music: number;
@@ -24,7 +25,7 @@ export interface Options {
   version: number;
 }
 const STORED = 'morituri';
-const USUAL: Options = { goal: { kind: 'first', rounds: 5 }, without: [], fill: 4, grade: 'easy', blood: true, shake: true, quality: 'high', music: 6, musicKind: 'own', sounds: 8, crowd: 6, language: '', version: 2 };
+const USUAL: Options = { goal: { kind: 'first', rounds: 5 }, without: [], fill: 4, grade: 'easy', blood: true, shake: true, fps: false, quality: 'high', music: 6, musicKind: 'own', sounds: 8, crowd: 6, language: '', version: 2 };
 
 function load(): Options {
   const out: Options = { ...copy(USUAL), version: 1 };

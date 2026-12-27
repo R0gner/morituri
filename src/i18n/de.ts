@@ -27,7 +27,7 @@ export const de: Texts = {
       title: 'Spielregeln', goal: 'Sieg', first: 'Wer zuerst {n} hat', fixed: '{n} Runden', bots: 'Bots', fewer: 'Ein Bot weniger', moreBots: 'Ein Bot mehr', none: 'Keine', fill: 'Bis {n} Kämpfer', grade: 'Stärke', easy: 'Leicht', middle: 'Mittel', hard: 'Schwer', arenas: 'Arenen', random: 'Alle, zufällig', blood: 'Blut',
     },
     settings: {
-      title: 'Einstellungen', music: 'Musik', kind: 'Musikstil', own: 'Eigene', library: 'Orchester', credits: 'Mitwirkende', changed: 'bearbeitet', font: 'Schrift Cinzel', lab: 'Klanglabor', figures: 'Figurenlabor', sounds: 'Geräusche', crowd: 'Publikum', blood: 'Blut', shake: 'Wackeln', quality: 'Bild', low: 'Einfach', middle: 'Gut', high: 'Beste', full: 'Vollbild', fullKey: 'F11 drücken', language: 'Sprache', on: 'An', off: 'Aus', back: 'Zurück', done: 'Fertig',
+      title: 'Einstellungen', music: 'Musik', kind: 'Musikstil', own: 'Eigene', library: 'Orchester', credits: 'Mitwirkende', changed: 'bearbeitet', font: 'Schrift Cinzel', lab: 'Klanglabor', figures: 'Figurenlabor', sounds: 'Geräusche', crowd: 'Publikum', blood: 'Blut', shake: 'Wackeln', fps: 'FPS', quality: 'Bild', low: 'Einfach', middle: 'Gut', high: 'Beste', full: 'Vollbild', fullKey: 'F11 drücken', language: 'Sprache', on: 'An', off: 'Aus', back: 'Zurück', done: 'Fertig',
     },
     home: { title: 'Ganzer Bildschirm', share: 'Tippe im Browser auf Teilen, dann auf „Zum Home-Bildschirm“.', add: 'Von dort geöffnet hat Morituri den ganzen Bildschirm.' },
     upright: { hold: 'Bitte quer halten', fill: 'Quer im Vollbild' },
