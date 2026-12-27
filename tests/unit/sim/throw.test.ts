@@ -179,6 +179,7 @@ test('everything can be thrown and lies somewhere in the end', () => {
     const world = two(kind, { x: 5, y: 0 });
     tap(world, 0.35, THROW_RIGHT);
     outOfTheWay(world);
+    world.quiet = -Infinity;                        // nobody meets here, but the edge stays open
     go(world, 15);
     expect(world.things, kind).toMatchObject([{ kind, mode: 'ground' }]);
   }

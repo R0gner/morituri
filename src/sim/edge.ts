@@ -27,11 +27,11 @@ function meetEachOther(world: World, e: GameEvent): boolean {
 /** At the end of a step. Once it has begun it goes on until the round is over. */
 export function closing(world: World): void {
   const alive = world.fighters.filter((f) => f.state !== 'dead');
-  if (alive.length !== 2 || world.time < CLOSING.notBefore) return;
+  if (alive.length !== 2) return;
   if (!world.edge && world.events.some((e) => meetEachOther(world, e))) world.quiet = 0;
   world.quiet += STEP;
-  if (world.quiet < CLOSING.after) return;
-  world.edge = Math.min(CLOSING.most, ((world.quiet - CLOSING.after) / CLOSING.time) * CLOSING.most);
+  if (!world.edge && (world.quiet < CLOSING.after || world.time < CLOSING.notBefore)) return;
+  world.edge = Math.min(CLOSING.most, world.edge + (CLOSING.most / CLOSING.time) * STEP);
   if (world.step % Math.round(CLOSING.every * STEPS_PER_SECOND)) return;
   const outside = alive.filter((f) => !isOpen(world, f));
   if (!outside.length) { spearAt(world, beyond(world)); return; }

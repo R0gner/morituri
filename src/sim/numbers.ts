@@ -93,8 +93,10 @@ export const MARK = 9;
 export const SPEARS_AFTER = 60;
 /** Seconds between two at first, what is left of that after every second, never less than. beside: how many metres they miss at most. */
 export const SPEARS = { every: 2.5, quicker: 0.95, least: 0.12, beside: 1.6 };
-/** More does not lie around: the oldest stones go first */
+/** More does not lie around: first goes what lies beyond the closing edge, then the oldest stones */
 export const MOST_THINGS = 24;
+/** So many weapons on the open ground never go, else only fists would be left */
+export const WEAPONS_STAY = 2;
 /** After the last kill: how slow time is, and for how many real seconds */
 export const LAST_KILL = { slow: 0.12, time: 2.6 };
 export const ROUNDS_TO_WIN = 5;

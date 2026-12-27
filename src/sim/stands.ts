@@ -1,12 +1,13 @@
 /** What comes into the arena: boxes, the stones of the dead, and spears when a round takes too long. */
 import { hurt, lies, type After } from './blows';
+import { isOpen } from './edge';
 import { CAN } from './fighter';
 import { atan2, cos, hypot, power, sin } from './math';
-import { AGAIN, BOXES, MARK, MOST_THINGS, RADIUS, SPEARS, SPEARS_AFTER, STEP, STONE } from './numbers';
+import { AGAIN, BOXES, MARK, MOST_THINGS, RADIUS, SPEARS, SPEARS_AFTER, STEP, STONE, WEAPONS_STAY } from './numbers';
 import { between, pick, random } from './rng';
 import { place, wrap, wrapDelta } from './space';
 import { layDown, newThing } from './things';
-import type { Fighter, Input, Point, Stone, WeaponKind, World } from './types';
+import type { Fighter, Input, Point, Stone, Thing, WeaponKind, World } from './types';
 import { IN_BOXES, WEAPONS } from './weapons';
 
 /** The boxes of the beginning. What lies opposite is the same, so nobody has it better: first shields, then blades, then something heavy in the middle. */
@@ -37,12 +38,13 @@ export function boxes(world: World): void {
   }
   world.boxes = world.boxes.filter((b) => b.opensIn > 0);
 }
-/** Only if fewer blades lie around than people are alive. */
+const isBlade = (t: Thing): boolean => WEAPONS[t.kind].strike.effect === 'kill';
+/** Only if fewer blades lie on the open ground than people are alive */
 function moreBoxes(world: World): void {
-  const lying = world.things.filter((t) => WEAPONS[t.kind].strike.effect === 'kill').length + world.boxes.length;
+  const lying = world.things.filter((t) => isBlade(t) && isOpen(world, t)).length + world.boxes.filter((b) => isOpen(world, b)).length;
   if (lying >= world.fighters.filter((f) => f.state !== 'dead').length) return;
-  const { boxes: places } = world.arena, { rng } = world, index = random(rng) < BOXES.heavy ? 0 : 1 + Math.floor(random(rng) * (places.length - 1));
-  const { x, y } = places[index] ?? places[0]!;
+  const { boxes: places } = world.arena, { rng } = world, any = random(rng) < BOXES.heavy ? 0 : 1 + Math.floor(random(rng) * (places.length - 1));
+  const index = places[any] && isOpen(world, places[any], 0.5) ? any : 0, { x, y } = places[index]!;
   world.boxes.push({ x, y, inside: pick(rng, index ? [...IN_BOXES.blades, ...IN_BOXES.shields] : IN_BOXES.heavy), opensIn: BOXES.ahead });
 }
 
@@ -97,10 +99,15 @@ export function landStones(world: World, after: After): void {
   world.stones = world.stones.filter((s) => s.landsIn > 0);
   while (world.things.length > MOST_THINGS) if (!clearOne(world)) return;
 }
-/** The oldest stone that lies around goes, then the oldest of everything else */
+/** The oldest that lies beyond the closing edge goes, then the oldest stone, then the oldest of everything else. The last weapons on the open ground stay. */
 function clearOne(world: World): boolean {
-  const { things } = world, stone = things.findIndex((t) => t.mode === 'ground' && t.kind === 'stone');
-  const index = stone < 0 ? things.findIndex((t) => t.mode !== 'air') : stone;
-  if (index >= 0) things.splice(index, 1);
-  return index >= 0;
+  const { things } = world, few = things.filter((t) => t.mode !== 'air' && isBlade(t) && isOpen(world, t)).length <= WEAPONS_STAY;
+  const goes = [(t: Thing) => !isOpen(world, t), (t: Thing) => t.kind === 'stone', (t: Thing) => !few || !isBlade(t)];
+  for (const may of goes) {
+    const index = things.findIndex((t) => t.mode !== 'air' && may(t));
+    if (index < 0) continue;
+    things.splice(index, 1);
+    return true;
+  }
+  return false;
 }
