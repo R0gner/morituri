@@ -2,7 +2,7 @@ import { Bone, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshStan
 import { describe, expect, test } from 'vitest';
 import { ARENAS, arenaOf, type Arena } from '../../../src/sim';
 import { isOpen, openParts } from '../../../src/view/arenas/edges';
-import { Eye, MARGIN, RIDE, shotAt } from '../../../src/view/camera';
+import { below, Eye, MARGIN, RIDE, shotAt } from '../../../src/view/camera';
 import { shape } from '../../../src/view/models';
 import { copiesOf } from '../../../src/view/pen';
 import { settings, Watch } from '../../../src/view/settings';
@@ -24,6 +24,20 @@ describe('the camera', () => {
       const rim = new Vector3(arena.width / 2 + MARGIN[isOpen(arena, 'y') ? 'open' : 'walled'], 0, arena.height / 2 + MARGIN[isOpen(arena, 'x') ? 'open' : 'walled']).project(eye.camera);
       expect(Math.max(rim.x, -rim.y)).toBeCloseTo(1);
     }
+  });
+  test('says which place is seen at a pixel, the other way round from drawing it', () => {
+    const eye = new Eye(), at = new Vector3();
+    for (const [w, h] of [[1920, 1080], [915, 412]] as const) {
+      eye.fit(sands, w, h);
+      eye.next(0, false);
+      for (const [x, y] of [[0, 0], [28, 0], [14, 7], [3, 15.75]] as const) for (const height of [0, 1]) {
+        at.set(x - sands.width / 2, height, y - sands.height / 2).project(eye.camera);
+        const seen = below(eye.camera, sands, at.x, at.y, height)!;
+        expect(seen.x).toBeCloseTo(x);
+        expect(seen.y).toBeCloseTo(y);
+      }
+    }
+    expect(below(eye.camera, sands, 0, 0, 1000)).toBeNull();
   });
   test('rides down and up again without a jump', () => {
     const eye = new Eye(), before = new Vector3(), looked = new Vector3(), looks = new Vector3();

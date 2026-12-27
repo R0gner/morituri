@@ -1,6 +1,6 @@
 """Only needed once: makes source/body.glb, the bare body that fighter.py dresses. npm run art -- _body
 From "Universal Base Characters" by Quaternius (CC0 1.0, quaternius.itch.io), the free Standard file: put the path of its
-Superhero_Male_FullBody.gltf (Godot - UE) into BODY. Fewer triangles, hands closed to fists (the fingers in the skeleton open them),
+Superhero_Male_FullBody.gltf (Godot - UE) into BODY. All triangles stay, the muscles of its picture of normals become shape, hands closed to fists (the fingers in the skeleton open them),
 the shades of its picture as colours of the corners, and it looks along +Y."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -8,7 +8,7 @@ from common import *
 from mathutils import Quaternion
 import numpy as np
 
-TRIANGLES = 5600
+TRIANGLES = int(os.environ.get('TRIANGLES', 99999))
 fresh()
 bpy.ops.import_scene.gltf(filepath=os.environ['BODY'], bone_heuristic='BLENDER')
 arm, body = bpy.data.objects['Armature'], bpy.data.objects['SuperHero_Male']
@@ -68,6 +68,46 @@ shade = [sum(s) / max(1, len(s)) for s in shade]
 print('MODEL shades', np.percentile(shade, [1, 10, 50, 90, 99]))
 middle = float(np.percentile(shade, 60))
 
+# --- the muscles that the original only has as a picture of normals become form: heights whose slopes are those of the picture
+shape = next(i for i in bpy.data.images if 'Superhero_Male_Normal' in i.name)
+w, h = shape.size
+nx = np.empty(w * h * 4, dtype=np.float32)
+shape.pixels.foreach_get(nx)
+nx = nx.reshape(h, w, 4)[:, :, :3] * 2 - 1
+flat = body.data
+flat.calc_tangents(uvmap=flat.uv_layers.active.name)
+slope, seen = np.zeros((len(places), 3)), np.zeros(len(places))
+for l in flat.loops:
+    u, v = uv[l.index].uv
+    y, x = int(v % 1 * (h - 1)), int(u % 1 * (w - 1))
+    a, c, d = nx[max(0, y - 7):y + 8, max(0, x - 7):x + 8].reshape(-1, 3).mean(axis=0)
+    slope[l.vertex_index] -= np.array(l.tangent * float(a / d) + l.bitangent * float(c / d))
+    seen[l.vertex_index] += 1
+slope /= np.maximum(1, seen)[:, None]
+flat_at = np.array([v.co[:] for v in flat.vertices])
+key = {}
+same = np.array([key.setdefault(tuple(np.round(p, 5)), len(key)) for p in flat_at])        # seams of the picture are no seams of the body
+E = np.array([e.vertices[:] for e in flat.edges])
+rise = ((slope[E[:, 0]] + slope[E[:, 1]]) / 2 * (flat_at[E[:, 1]] - flat_at[E[:, 0]])).sum(axis=1)
+I, J, n = same[E[:, 0]], same[E[:, 1]], len(key)
+def much(x):
+    d = x[J] - x[I]
+    return np.bincount(J, d, n) - np.bincount(I, d, n) + 0.004 * x
+b_ = np.bincount(J, rise, n) - np.bincount(I, rise, n)
+x = np.zeros(n); r = b_.copy(); p = r.copy(); rr = r @ r
+for _ in range(600):
+    q = much(p); a = rr / (p @ q); x += a * p; r -= a * q; new_rr = r @ r
+    if new_rr < 1e-16: break
+    p = r + p * new_rr / rr; rr = new_rr
+print('MODEL heights', np.percentile(x, [1, 10, 50, 90, 99]))
+out = np.zeros((n, 3)); np.add.at(out, same, np.array([v.normal[:] for v in flat.vertices])); out /= np.linalg.norm(out, axis=1)[:, None] + 1e-9
+STRENGTH = float(os.environ.get('MUSCLE', 1.6))
+for i in range(len(places)):
+    names_i = max(weights[i], key=weights[i].get)
+    k = 0.0 if finger(names_i) or names_i.startswith('hand') else 0.5 if names_i == 'Head' else 1.0
+    q = Quaternion()                                  # only fingers are turned, and those stay
+    places[i] = places[i] + Vector(out[same[i]]) * float(np.clip(x[same[i]] * STRENGTH * k, -0.012, 0.012))
+
 # one mesh of welded corners
 me = bpy.data.meshes.new('body')
 me.from_pydata([(-p.x, -p.y, p.z) for p in places], [], [tuple(p.vertices) for p in body.data.polygons])
@@ -88,10 +128,11 @@ bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
 bm.to_mesh(me)
 bm.free()
 # where a joint bends and in the hands more is left than on the flat parts
-m = new.modifiers.new('fewer', 'DECIMATE')
-m.ratio = TRIANGLES / sum(len(p.vertices) - 2 for p in me.polygons)
-m.use_symmetry = False
-bpy.ops.object.modifier_apply(modifier='fewer')
+if TRIANGLES < 12000:
+  m = new.modifiers.new('fewer', 'DECIMATE')
+  m.ratio = TRIANGLES / sum(len(p.vertices) - 2 for p in me.polygons)
+  m.use_symmetry = False
+  bpy.ops.object.modifier_apply(modifier='fewer')
 print('MODEL body', len(new.data.polygons), 'triangles')
 
 # --- the skeleton without what only points somewhere, joints where they were, those of the fingers where they are in the fist

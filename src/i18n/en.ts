@@ -4,7 +4,7 @@ export const en = {
   loading: 'The gates open',
   back: 'Other games',
   lab: {
-    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', path: 'Path and hits', helmet: 'Helmet', usual: 'as in the game', versions: { detail: 'more detail B', detailA: 'more detail A' } as Record<string, string>, color: 'Colour', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
+    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', path: 'Path and hits', helmet: 'Helmet', usual: 'as in the game', versions: { light: 'fewer triangles' } as Record<string, string>, color: 'Colour', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
     // What is in the hands, and what is done with it (src/labsort.ts)
     things: { body: 'Body', fists: 'Fists', sword: 'Sword', left: 'Sword on the left', swords: 'Two swords', axe: 'Axe', spear: 'Spear', stone: 'Stone', roundShield: 'Round shield', largeShield: 'Large shield', greatsword: 'Greatsword', halberd: 'Halberd', longSpear: 'Long spear', arena: 'Arena', sand: 'On the sand', ear: 'Sounds' },
     moves: {
@@ -33,7 +33,7 @@ export const en = {
     upright: { hold: 'Please hold it sideways', fill: 'Sideways in full screen' },
     how: {
       title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', names: 'Show names', jump: 'Jump on', jumpOn: 'who is down',
-      one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', close: 'Got it',
+      one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', mouse: 'A click in the fight: aim with the mouse', keys: 'without a mouse', close: 'Got it',
     },
     // The buttons of a phone that is a controller, called as in public/couchgame.json
     phone: { ok: 'OK', back: 'Back', pause: 'Menu', handLeft: 'Left hand', handRight: 'Right hand', hands: 'Both hands', jump: 'Jump on', roll: 'Roll', throwLeft: 'Throw left', throwRight: 'Throw right' } as Record<string, string>,
@@ -45,7 +45,7 @@ export const en = {
     link: 'Speed', title: 'speed of this device', about: 'Eight gladiators fight for half a minute, always the same fight. Then it says how long a picture takes here, and you can copy that and send it to somebody. This page sends nothing itself.',
     once: 'Measure, half a minute', compare: 'Compare renderers and bodies, two to three minutes', leave: 'Back', measures: 'Measuring', copy: 'Copy all', copied: 'Copied', notCopied: 'The browser did not allow it. The text is marked: copy it by hand.',
     webgpu: 'WebGPU', webgl: 'WebGL 2, new renderer', old: 'WebGL 2, older renderer', asked: { '': 'As in the game', webgl: 'WebGL 2, new renderer', old: 'WebGL 2, older renderer' } as Record<string, string>,
-    usual: 'body as in the game', bodies: { detail: 'body with more detail B', detailA: 'body with more detail A' } as Record<string, string>,
+    usual: 'body as in the game', bodies: { light: 'body with fewer triangles' } as Record<string, string>,
     broken: 'broke off, no numbers', times: 'picture {picture} ms, of it the processor {processor} ms', counted: '{n} pictures in {seconds} s, {late} of them late, drawn {field}, picture quality in the end: {quality}', quality: { low: 'simple', middle: 'good', high: 'best' },
     legend: 'So quick are half, 95 of 100 and 99 of 100 pictures. A picture is never quicker than the screen shows the next one.',
     chip: 'Graphics chip', none: 'not here', browser: 'Browser', page: 'Page', screen: 'Screen', rate: '{n} pictures per second',

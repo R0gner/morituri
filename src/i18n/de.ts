@@ -5,7 +5,7 @@ export const de: Texts = {
   loading: 'Die Tore öffnen sich',
   back: 'Andere Spiele',
   lab: {
-    back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts', before: 'Ein Bild zurück', after: 'Ein Bild weiter', speed: 'Tempo', path: 'Weg und Treffer', helmet: 'Helm', usual: 'wie im Spiel', versions: { detail: 'mehr Details B', detailA: 'mehr Details A' }, color: 'Farbe', above: 'Oben', front: 'Vorn', side: 'Seite', behind: 'Hinten',
+    back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts', before: 'Ein Bild zurück', after: 'Ein Bild weiter', speed: 'Tempo', path: 'Weg und Treffer', helmet: 'Helm', usual: 'wie im Spiel', versions: { light: 'weniger Dreiecke' }, color: 'Farbe', above: 'Oben', front: 'Vorn', side: 'Seite', behind: 'Hinten',
     // What is in the hands, and what is done with it (src/labsort.ts)
     things: { body: 'Körper', fists: 'Fäuste', sword: 'Schwert', left: 'Schwert links', swords: 'Zwei Schwerter', axe: 'Axt', spear: 'Speer', stone: 'Stein', roundShield: 'Rundschild', largeShield: 'Großschild', greatsword: 'Großschwert', halberd: 'Hellebarde', longSpear: 'Langspeer', arena: 'Arena', sand: 'Auf dem Sand', ear: 'Töne' },
     moves: {
@@ -33,7 +33,7 @@ export const de: Texts = {
     upright: { hold: 'Bitte quer halten', fill: 'Quer im Vollbild' },
     how: {
       title: 'Steuerung', move: 'Laufen', look: 'Blicken', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hand: 'aufheben, schlagen, Schild', throwLeft: 'Links werfen', throwRight: 'Rechts werfen', roll: 'Rolle', names: 'Namen zeigen', jump: 'Draufspringen', jumpOn: 'wenn jemand liegt',
-      one: 'Ein Treffer tötet', edge: 'Offene Ränder führen auf die andere Seite', dead: 'Tote werfen Steine', close: 'Alles klar',
+      one: 'Ein Treffer tötet', edge: 'Offene Ränder führen auf die andere Seite', dead: 'Tote werfen Steine', mouse: 'Ein Klick im Kampf: mit der Maus zielen', keys: 'ohne Maus', close: 'Alles klar',
     },
     // The buttons of a phone that is a controller, called as in public/couchgame.json
     phone: { ok: 'OK', back: 'Zurück', pause: 'Menü', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hands: 'Beide Hände', jump: 'Sprung', roll: 'Rollen', throwLeft: 'Links werfen', throwRight: 'Rechts werfen' } as Record<string, string>,
@@ -44,7 +44,7 @@ export const de: Texts = {
     link: 'Tempo', title: 'Tempo dieses Geräts', about: 'Acht Gladiatoren kämpfen eine halbe Minute lang, immer derselbe Kampf. Danach steht hier, wie lange ein Bild dauert, und du kannst das kopieren und jemandem schicken. Die Seite selbst verschickt nichts.',
     once: 'Messen, eine halbe Minute', compare: 'Zeichenwege und Körper vergleichen, zwei bis drei Minuten', leave: 'Zurück', measures: 'Messung', copy: 'Alles kopieren', copied: 'Kopiert', notCopied: 'Der Browser hat es nicht erlaubt. Der Text ist markiert: bitte von Hand kopieren.',
     webgpu: 'WebGPU', webgl: 'WebGL 2, neuer Zeichenweg', old: 'WebGL 2, älterer Zeichenweg', asked: { '': 'Wie im Spiel', webgl: 'WebGL 2, neuer Zeichenweg', old: 'WebGL 2, älterer Zeichenweg' },
-    usual: 'Körper wie im Spiel', bodies: { detail: 'Körper mit mehr Details B', detailA: 'Körper mit mehr Details A' },
+    usual: 'Körper wie im Spiel', bodies: { light: 'Körper mit weniger Dreiecken' },
     broken: 'abgebrochen, keine Zahlen', times: 'Bild {picture} ms, davon der Prozessor {processor} ms', counted: '{n} Bilder in {seconds} s, davon {late} zu spät, gezeichnet {field}, Bildqualität am Ende: {quality}', quality: { low: 'einfach', middle: 'gut', high: 'am besten' },
     legend: 'So schnell sind die Hälfte, 95 von 100 und 99 von 100 Bildern. Ein Bild ist nie schneller, als der Bildschirm das nächste zeigt.',
     chip: 'Grafikchip', none: 'gibt es hier nicht', browser: 'Browser', page: 'Seite', screen: 'Bildschirm', rate: '{n} Bilder pro Sekunde',

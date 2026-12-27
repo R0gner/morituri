@@ -33,12 +33,10 @@ const PAIRS: readonly (readonly [number, number, number])[] = (() => {
 })();
 
 /**
- * Corners of the skirt, around it at its hem and higher up, and the joints they hang on. As measured on the figures: the one of the game
- * and detailA are alike, detail has thicker thighs and a wider skirt. skin: how thick a thigh is under it.
+ * Corners of the skirt, around it at its hem and higher up, and the joints they hang on. As measured on the figure. skin: how thick a thigh is under it.
  */
 const CLOTH = [
   { skin: 0.102, rings: [[0.712, 0.241, 0.216], [0.76, 0.232, 0.203], [0.81, 0.222, 0.194]] },
-  { skin: 0.109, rings: [[0.712, 0.254, 0.247], [0.76, 0.245, 0.237], [0.81, 0.239, 0.227]] },
 ].flatMap(({ skin, rings }) => rings.flatMap(([y, wide, deep], row) => Array.from({ length: 24 }, (_, i) => {
   const at = new Vector3(wide! * Math.cos((i * Math.PI) / 12), y, 0.028 + deep! * Math.sin((i * Math.PI) / 12));
   return { at, skin, hem: !row, on: hangsOn(at.x, at.y, at.z) };

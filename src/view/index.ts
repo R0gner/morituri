@@ -8,7 +8,7 @@ import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeome
 import { midway, numbers, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
-import { Eye, shotAt, type Shot } from './camera';
+import { below, Eye, shotAt, type Shot } from './camera';
 import { Closing } from './closing';
 import { Effects } from './effects';
 import { createFighter, loadFighters, meetingOf, type Figure } from './fighter';
@@ -33,6 +33,8 @@ export { settings, type Quality } from './settings';
 export interface View extends Part {
   /** Where something is on the screen, in pixels of the page, for signs above the picture */
   spot(x: number, y: number, height?: number): { x: number; y: number };
+  /** The other way round: which place in the arena is seen at this pixel, so high above the sand. null: none. */
+  place(x: number, y: number, height?: number): { x: number; y: number } | null;
   /** All shaders are made and something is seen. Needs a round that is shown, behind a menu for example. */
   readonly ready: Promise<void>;
   /** Calls this for every picture, null: no more. The only loop there should be: the renderer has one of its own that a second one would run next to. */
@@ -130,6 +132,10 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       spot.set(x - arena!.width / 2, height, y - arena!.height / 2).project(eye.camera);
       const { left, top, width, height: high } = canvas.getBoundingClientRect();
       return { x: left + ((spot.x + 1) / 2) * width, y: top + ((1 - spot.y) / 2) * high };
+    },
+    place(x, y, height = 0) {
+      const { left, top, width, height: high } = canvas.getBoundingClientRect();
+      return arena && width && high ? below(eye.camera, arena, ((x - left) / width) * 2 - 1, 1 - ((y - top) / high) * 2, height) : null;
     },
     begin(world: World, people: readonly Person[]) {
       const same = arena === world.arena;

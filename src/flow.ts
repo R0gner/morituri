@@ -1,4 +1,5 @@
 /** From the page into the fight and back: which menu is open, who plays, what happens when somebody comes, leaves or presses pause. */
+import { Aim } from './aim';
 import { Game } from './game';
 import { FullScreen } from './fullscreen';
 import { setLanguage, t } from './i18n';
@@ -8,7 +9,7 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, Fps, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, Fps, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -31,6 +32,8 @@ export interface FlowOptions {
   devices: Devices;
   parts: readonly Part[];
   spot: ((x: number, y: number, height?: number) => { x: number; y: number }) | null;
+  /** The other way round, for the mouse */
+  under: ((x: number, y: number, height?: number) => { x: number; y: number } | null) | null;
   seed: number | null;
   arena: string | null;
   /** Tells the picture and the sound what was chosen. behind: the fight is only something to look at behind the menu. */
@@ -107,8 +110,10 @@ export class Flow {
       names: () => devices.names(),
       spot: options.spot ?? (() => null),
     });
+    const aim = new Aim(options.under ?? (() => null));
+    devices.aims = (pointer) => { const person = this.atKeyboard; return person ? aim.at(person.id, pointer) : null; };
     this.game = new Game({
-      parts: [...options.parts, this.deeds, this.signs],
+      parts: [...options.parts, this.deeds, this.signs, aim],
       read: () => this.read(),
       roundOver: (m, world) => this.roundOver(m, world),
       over: (m) => this.over(m),
@@ -144,6 +149,9 @@ export class Flow {
   private get choosing(): readonly Person[] { return this.roster instanceof LobbyRoster ? this.roster.choosing() : []; }
   private get awaited(): readonly Person[] { return this.roster instanceof LobbyRoster ? this.roster.awaited() : []; }
 
+  /** Two at one keyboard have no hand left for a mouse */
+  private get atKeyboard(): Person | undefined { return this.roster.people().find((p) => this.roster.deviceOf(p.id) === KEYBOARD); }
+
   /** For every picture */
   picture(seconds: number): void {
     this.fps.tick(seconds);
@@ -168,6 +176,12 @@ export class Flow {
     this.lookElsewhere();
     this.tellWaiting();
     this.seeThrough();
+    this.point();
+  }
+  /** The mouse belongs to whoever is at the keyboard, as long as they fight */
+  private point(): void {
+    const person = this.state === 'fight' && !this.menu.open && !this.options.lobby?.paused ? this.atKeyboard : undefined;
+    showPointer(this.options.devices.pointing(!!person) ? person!.color : null);
   }
   /** Nobody is hidden by a button for the fingers */
   private seeThrough(): void {
@@ -523,6 +537,7 @@ export class Flow {
     const e = make('button', { type: 'button', tabIndex: -1, onclick }, icon(name));
     e.setAttribute('aria-label', label);
     e.title = label;
+    e.classList.add(`to-${name}`);
     return e;
   }
 }

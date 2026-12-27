@@ -58,14 +58,14 @@ test('the way of the blade, another helmet, another colour and another body, and
   for (const name of ['Path and hits', 'Helmet', 'Colour', 'Body: as in the game']) { await page.getByRole('button', { name, exact: true }).tap(); pictures.push(await seen(page)); }
   expect(new Set(pictures).size).toBe(pictures.length);
   await expect(clock).toHaveText('0.35');
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#lab=strike-spear&t=0.35&path=1&helmet=1&color=1&v.fighter=detail');
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#lab=strike-spear&t=0.35&path=1&helmet=1&color=1&v.fighter=light');
 
   // Whoever gets this address sees the same
   await page.reload();
   await expect(clock).toHaveText('0.35', slow);
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Path and hits' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Body: more detail B' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Body: fewer triangles' })).toBeVisible();
   // The last helmet is none
   await page.goto('/?language=en#lab=strike-spear&t=0.35&helmet=3');
   await expect.poll(() => page.evaluate(() => location.hash)).toContain('&helmet=3');

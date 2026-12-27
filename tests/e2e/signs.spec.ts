@@ -45,7 +45,7 @@ for (const [width, height] of [[1280, 720], [1920, 1080]] as const) test(`eight 
         look();
         look();
       }
-      for (const kind of ['phone', 'pad', 'keys', 'keys-right']) for (const line of ['handLeft handRight:pick', 'handLeft:shield', 'throwLeft:throws', 'throwRight:throws', 'roll:roll', 'jump:jump', 'move handRight:stones', 'move:walk']) {
+      for (const kind of ['phone', 'pad', 'keys', 'keys-right', 'mouse']) for (const line of ['handLeft handRight:pick', 'handLeft:shield', 'throwLeft:throws', 'throwRight:throws', 'roll:roll', 'jump:jump', 'move handRight:stones', 'look handRight:stones', 'move:walk']) {
         inBar.pupils.clear();
         for (const c of inBar.chips) Object.assign(c, { kind, next: [line] });
         look();

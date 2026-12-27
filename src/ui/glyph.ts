@@ -1,6 +1,6 @@
 /** Buttons as pictures, by their place: the letters differ between controllers, the places do not. Keys with what is printed on them. */
 import { t } from '../i18n';
-import { LAYOUTS, type DeviceKind, type KeyLayout } from '../input';
+import { LAYOUTS, WITH_MOUSE, type DeviceKind, type KeyLayout } from '../input';
 import { icon, make, svg } from './dom';
 
 export type Action = 'ok' | 'back' | 'pause' | 'color' | 'name' | 'move' | 'look' | 'handLeft' | 'handRight' | 'throwLeft' | 'throwRight' | 'roll' | 'jump' | 'names';
@@ -21,6 +21,10 @@ const stick = (right: boolean): string => picture('0 0 76 48', `<circle cx="20" 
 const LEFT_STICK = stick(false).replace('0 0 76 48', '0 0 38 48');
 const MENU = picture('0 0 48 48', `<rect x="5" y="15" width="38" height="18" rx="9" stroke-width="2.5" ${part(false)}/><circle cx="33" cy="24" r="6" stroke-width="2" ${part(true)}/>`);
 const ARROWS = picture('0 0 76 48', [[27, 1, 'M38 8l5 7H33z'], [2, 25, 'M9 36l7-5v10z'], [27, 25, 'M38 41l5-7H33z'], [52, 25, 'M67 36l-7-5v10z']].map(([x, y, d]) => `<rect x="${x}" y="${y}" width="22" height="21" rx="4" stroke-width="2.5" ${part(false)}/><path d="${d}" fill="#ffd98a"/>`).join(''));
+
+/** A mouse from above, one of its buttons lit. Or all of it, as a sign for aiming with it. */
+const mouse = (lit: 'left' | 'right' | null): string => picture('0 0 48 48', `<rect x="11" y="4" width="26" height="40" rx="13" stroke-width="2.5" ${part(false)}/><path d="M24 4v16M11 20h26" stroke-width="2.5" ${part(false)}/>`
+  + (lit ? `<path d="${lit === 'left' ? 'M22 6v12H13v-1Q13 7 22 6z' : 'M26 6v12h9v-1Q35 7 26 6z'}" stroke-width="1.5" stroke-linejoin="round" ${part(true)}/>` : `<circle cx="24" cy="31" r="5" stroke-width="2.5" ${part(false)}/><path d="M24 23v4M24 35v4M16 31h4M28 31h4" stroke-width="2.5" ${part(true)}/>`));
 
 const pad = (action: Action, nintendo: boolean): string | null => {
   switch (action) {
@@ -44,8 +48,14 @@ void keyboard?.getLayoutMap?.().then((map) => { printed = map; }, () => undefine
 const nameOf = (code: string): string => t().ui.keys[code] ?? (printed.get(code) ?? code.replace(/^Key/, '')).toUpperCase();
 const key = (text: string): HTMLElement => make('kbd', {}, text);
 
-function keys(action: Action, layout: KeyLayout): HTMLElement[] {
-  const of = LAYOUTS[layout];
+function keys(action: Action, layout: KeyLayout | 'mouse'): HTMLElement[] {
+  const of = layout === 'mouse' ? WITH_MOUSE : LAYOUTS[layout];
+  if (layout === 'mouse') switch (action) {
+    case 'handLeft': return [svg(mouse('left'))];
+    case 'handRight': return [svg(mouse('right'))];
+    case 'look': return [svg(mouse(null))];
+    default:
+  }
   switch (action) {
     case 'move': return layout === 'keys-right' ? [svg(ARROWS, 'wide')] : [key(['up', 'left', 'down', 'right'].map((k) => nameOf(of[k as 'up'][0]!)).join(''))];
     case 'look': return [];

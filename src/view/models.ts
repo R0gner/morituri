@@ -5,7 +5,7 @@
  * player. Colour goes into the corners, roughness and metalness into one small picture for all. So a sword of four materials is
  * drawn at once, and all swords together (batch.ts).
  */
-import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, NearestFilter, Vector3, type Color, type Matrix4, type Object3D } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, Matrix3, NearestFilter, Vector3, type Color, type Matrix4, type Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export interface Model { plain: BufferGeometry | null; team: BufferGeometry | null; points: Readonly<Record<string, Vector3>> }
@@ -47,22 +47,25 @@ function melt(pieces: readonly Piece[]): BufferGeometry | null {
   if (!pieces.length) return null;
   const count = pieces.reduce((n, p) => n + p.geometry.getAttribute('position').count, 0);
   const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), color = new Float32Array(count * 3), uv = new Float32Array(count * 2);
-  const index: number[] = [];
+  const index: number[] = [], v = new Vector3(), turn = new Matrix3();
   let first = 0;
-  for (const { geometry, look, matrix, tint = 1 } of pieces) {
-    const g = matrix ? geometry.clone().applyMatrix4(matrix) : geometry, at = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
+  for (const { geometry: g, look, matrix, tint = 1 } of pieces) {
+    if (matrix) turn.getNormalMatrix(matrix);
+    const at = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
     const u = (placeOf(look[3], look[4]) + 0.5) / PLACES;
     for (let i = 0; i < at.count; i++) {
       const j = first + i;
-      position.set([at.getX(i), at.getY(i), at.getZ(i)], j * 3);
-      normal.set([n.getX(i), n.getY(i), n.getZ(i)], j * 3);
+      // A file counts in small steps (art/pack.mjs), so the matrix is for the numbers here and not for those in it
+      v.fromBufferAttribute(at, i);
+      (matrix ? v.applyMatrix4(matrix) : v).toArray(position, j * 3);
+      v.fromBufferAttribute(n, i);
+      (matrix ? v.applyMatrix3(turn).normalize() : v).toArray(normal, j * 3);
       color.set([look[0] * tint * (c ? c.getX(i) : 1), look[1] * tint * (c ? c.getY(i) : 1), look[2] * tint * (c ? c.getZ(i) : 1)], j * 3);
       uv.set([u, 0.5], j * 2);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) index.push(first + g.index.getX(i));
     else for (let i = 0; i < at.count; i++) index.push(first + i);
     first += at.count;
-    if (g !== geometry) g.dispose();
   }
   const out = new BufferGeometry();
   out.setAttribute('position', new BufferAttribute(position, 3));

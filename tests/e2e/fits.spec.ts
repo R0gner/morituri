@@ -69,10 +69,12 @@ for (const size of SIZES) {
     await look('credits');
     await flow('back');
     await flow('back');
-    await page.evaluate(() => { (window.morituri.flow as unknown as { kind: string }).kind = 'nintendo'; });
-    await flow('how');
-    await look('how with a controller');
-    await flow('back');
+    for (const kind of ['nintendo', 'keys', 'mouse']) {
+      await page.evaluate((k) => { (window.morituri.flow as unknown as { kind: string }).kind = k; }, kind);
+      await flow('how');
+      await look(`how with ${kind}`);
+      await flow('back');
+    }
     for (const moment of ['fight', 'dead', 'score', 'end', 'pause', 'lost', 'without', 'phones']) { await flow(moment); await look(moment); }
     expect(found).toEqual({});
     if (phone) {

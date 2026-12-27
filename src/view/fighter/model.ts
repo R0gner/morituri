@@ -40,7 +40,8 @@ export function hangsOn(x: number, y: number, z: number): (readonly [number, num
   return four.map(([bone, w]) => [bone, w / sum]);
 }
 export function melt(scene: import('three/webgpu').Object3D): Shape {
-  const parts: SkinnedMesh[] = [];
+  const parts: SkinnedMesh[] = [], bind = new Matrix4(), v = new Vector3();
+  scene.updateMatrixWorld(true);
   scene.traverse((o) => { if (o instanceof SkinnedMesh) parts.push(o); });
   // What takes the colour of the player comes last
   const isTeam = (m: Mesh): boolean => (m.material as MeshStandardMaterial).name === 'team';
@@ -53,10 +54,12 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
     const { color, roughness, metalness } = m.material as MeshStandardMaterial, look = isTeam(m) ? new Color(1, 1, 1) : color, names = m.skeleton.bones.map((b) => ALL.indexOf(b.name));
     pixels.set([255, Math.round(roughness * 255), Math.round(metalness * 255), 255], place * 4);
     if (isTeam(m)) team = Math.min(team, first);
+    // The file counts in small steps (art/pack.mjs), and its joints know how far they are
+    bind.multiplyMatrices(m.skeleton.bones[0]!.matrixWorld, m.skeleton.boneInverses[0]!);
     for (let i = 0; i < at.count; i++) {
       const k = first + i;
-      position.set([at.getX(i), at.getY(i), at.getZ(i)], k * 3);
-      normal.set([n.getX(i), n.getY(i), n.getZ(i)], k * 3);
+      v.fromBufferAttribute(at, i).applyMatrix4(bind).toArray(position, k * 3);
+      v.fromBufferAttribute(n, i).normalize().toArray(normal, k * 3);
       base.set([look.r * (c ? c.getX(i) : 1), look.g * (c ? c.getY(i) : 1), look.b * (c ? c.getZ(i) : 1)], k * 3);
       uv.set([(place + 0.5) / PLACES, 0.5], k * 2);
       bones.set([j.getX(i), j.getY(i), j.getZ(i), j.getW(i)].map((b) => Math.max(0, names[b] ?? 0)), k * 4);
