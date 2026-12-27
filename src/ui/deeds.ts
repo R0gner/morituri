@@ -15,9 +15,17 @@ export class Deeds implements Part {
   private dead: string[] = [];
 
   clear(): void {
-    for (const m of [this.kills, this.thrown, this.own, this.points, this.names]) m.clear();
+    for (const m of this.maps) m.clear();
     this.longest = { person: '', metres: 0 };
   }
+  /** For another page that goes on with this match */
+  keep(): unknown { return [...this.maps.map((m) => [...m]), this.longest]; }
+  back(kept: unknown): void {
+    const all = kept as unknown[];
+    this.maps.forEach((m, i) => { for (const [k, v] of all[i] as [string, never][]) m.set(k, v); });
+    this.longest = all[this.maps.length] as Deeds['longest'];
+  }
+  private get maps(): Map<string, unknown>[] { return [this.kills, this.thrown, this.own, this.points, this.names]; }
   begin(_: World, people: readonly Person[]): void {
     this.dead = [];
     this.flown.clear();

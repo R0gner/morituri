@@ -12,7 +12,8 @@ export const SCORE_TIME = 2;
 const ALMOST = 1e-9;
 
 export type Act =
-  | { t: 'start'; match: Omit<MatchOptions, 'people'>; people: Person[]; grade: Grade }
+  /** kept: this one goes on, with a new round */
+  | { t: 'start'; match: Omit<MatchOptions, 'people'>; people: Person[]; grade: Grade; kept?: Match }
   /** Somebody has come or left. Newcomers play from the next round on, whoever has left dies at once. */
   | { t: 'people'; people: Person[] }
   /** Somebody has been away for long: a bot plays for them, until they are back */
@@ -114,7 +115,7 @@ export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => vo
 export function follow(stage: Stage, act: Act): void {
   switch (act.t) {
     case 'start':
-      Object.assign(stage, { people: act.people, grade: act.grade, brains: {}, match: createMatch({ ...act.match, people: act.people.map((p) => p.id) }) });
+      Object.assign(stage, { people: act.people, grade: act.grade, brains: {}, match: act.kept ?? createMatch({ ...act.match, people: act.people.map((p) => p.id) }) });
       nextRound(stage);
       return;
     case 'people': {

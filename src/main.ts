@@ -1,6 +1,7 @@
 /** The beginning: the lobby first, everything else is loaded after that. */
 import { address } from './address';
 import { setLanguage } from './i18n';
+import { loadAgain, takeKept } from './kept';
 import { findLobby, type Lobby } from './lobby';
 import type { Input, Part } from './sim';
 
@@ -42,6 +43,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
     credits: music.credits,
     // In the lobby a page that is gone for long looks broken
     lab: lobby ? null : () => { location.hash = '#lab=sounds'; location.reload(); },
+    anew: loadAgain,
     tune({ blood, shake, quality, music: volume, musicKind, sounds, crowd }, behind) {
       if (picture) Object.assign(picture.settings, { blood, shake, quality });
       // Ears do not count in steps of the same size, and behind the menu the fight is only heard from far away
@@ -52,16 +54,22 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   });
   const { game } = flow;
   game.speed = Number(wanted.get('speed') ?? 1);
-  switch (wanted.get('play')) {
-    case 'bots': flow.watch(Math.min(8, Math.max(1, Number(wanted.get('people') ?? 4)))); break;
-    case 'keys': flow.join(KEYBOARD); flow.fight(true); break;
-    default: flow.toMenu();
-  }
+  if (view) view.turned = (state) => flow.drawing(state);
+  const kept = takeKept(), begins = (): void => {
+    switch (wanted.get('play')) {
+      case 'bots': flow.watch(Math.min(8, Math.max(1, Number(wanted.get('people') ?? 4)))); break;
+      case 'keys': flow.join(KEYBOARD); flow.fight(true); break;
+      default: flow.toMenu();
+    }
+  };
+  if (kept) flow.resume(kept); else begins();
+  // On this device nothing could be drawn from the beginning
+  if (view && view.state !== 'fine') flow.drawing(view.state);
 
   if (TESTS) {
     Object.assign(window, {
       morituri: {
-        game, flow, line,
+        game, flow, line, view,
         /** Holds this for somebody until it is called with null */
         hold(person: string, input: Input | null) { if (input) held.set(person, input); else held.delete(person); },
       },

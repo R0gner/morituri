@@ -2,17 +2,38 @@
  * The only place that makes a renderer. WebGPURenderer takes WebGPU, and WebGL 2 by itself where there is none.
  * ?renderer=old takes the WebGLRenderer instead, ?renderer=webgl the new one without WebGPU.
  */
-import { ACESFilmicToneMapping, PCFShadowMap, WebGPURenderer } from 'three/webgpu';
+import { ACESFilmicToneMapping, PCFShadowMap, SkinnedMesh, WebGPURenderer, type BufferAttribute, type Object3D } from 'three/webgpu';
 import type { WebGLRenderer } from 'three';
+import type { Trouble } from './lasting';
 
 export type AnyRenderer = WebGPURenderer | WebGLRenderer;
 
-export async function createRenderer(canvas: HTMLCanvasElement, which = ''): Promise<AnyRenderer> {
+export async function createRenderer(canvas: HTMLCanvasElement, which = '', trouble: Trouble = { lost() {}, wrong() {} }): Promise<AnyRenderer> {
   const renderer = await make(canvas, which);
+  watch(canvas, renderer, trouble);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   return renderer;
+}
+
+/** WebGPU makes large numbers out of those of the bones, in the shape itself. The old renderer cannot read them any more: nothing of the body is seen.
+ * All gladiators share these numbers, so once is enough. */
+export function readable(renderer: AnyRenderer, object: Object3D): void {
+  if (!('isWebGLRenderer' in renderer)) return;
+  object.traverse((o) => {
+    const bones = o instanceof SkinnedMesh ? o.geometry.getAttribute('skinIndex') : null;
+    if (bones?.array instanceof Uint32Array) (bones as BufferAttribute).array = Uint16Array.from(bones.array);
+  });
+}
+
+/** three says it for some ways to get lost and not for others, so the device is asked itself */
+function watch(canvas: HTMLCanvasElement, renderer: AnyRenderer, { lost, wrong }: Trouble): void {
+  canvas.addEventListener('webglcontextlost', lost);
+  const { device } = ((renderer as { backend?: { device?: Partial<GPUDevice> } }).backend ?? {});
+  if (!device?.lost) return;
+  void device.lost.then(lost);
+  device.addEventListener!('uncapturederror', wrong);
 }
 
 async function make(canvas: HTMLCanvasElement, which: string): Promise<AnyRenderer> {

@@ -2,11 +2,13 @@
 import { Game } from './game';
 import { setLanguage, t } from './i18n';
 import { isWay, KEYBOARD, TOUCH, type Command, type Devices, type DeviceKind } from './input';
+import type { Kept } from './kept';
 import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
-import { ARENAS, type Input, type Match, type Part, type Person, type World } from './sim';
+import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
 import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, Signs, startScreen, touchButtons, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
+import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
 const DEAF = { end: 3, lost: 0.6, join: 0.45 };
@@ -34,6 +36,8 @@ export interface FlowOptions {
   credits: readonly Credit[];
   /** Opens the sounds of #lab */
   lab: (() => void) | null;
+  /** The picture does not come back on this page: loads it again and goes on there. false: that was of no use. */
+  anew(kept: Kept): boolean;
   /** Held by tests */
   held: ReadonlyMap<string, Input>;
 }
@@ -72,6 +76,8 @@ export class Flow {
   private count = 0;
   /** Everybody of the match, also whoever has left */
   private readonly known = new Map<string, Person>();
+  /** Whether anything is seen */
+  private drawn: Health = 'fine';
   private away = '';
   private told = '';
   /** Online: the match had begun already when we came */
@@ -181,6 +187,32 @@ export class Flow {
     this.signs.element.hidden = false;
     this.behind(people);
   }
+  /** The graphics device was lost, or is there again. At one screen the fight waits for it, online it goes on. */
+  drawing(now: Health): void {
+    this.drawn = now;
+    if (now === 'failed' && this.options.anew(this.keep())) return;
+    if (now === 'fine' && this.state === 'fight' && !this.menu.open && !this.game.online) this.soon(); else this.still();
+  }
+  /** What another page needs to go on here */
+  private keep(): Kept {
+    const { game, state, deeds, roster, known } = this, { match, world, online } = game, here = state !== 'menu' && !online && !!match;
+    // Whoever has won the round has won it, also in the middle of the last kill
+    if (here && world?.phase === 'over' && !game.counted && !match.winner) { deeds.counted(world); endRound(match, world); }
+    for (const p of game.people) known.set(p.id, p);
+    return { roster: roster.keep(), match: here ? match : null, people: game.people.slice(), known: [...known.values()], deeds: deeds.keep(), told: state === 'end' };
+  }
+  /** Goes on with what the page before this one has kept: the same people and points, and the round from its beginning */
+  resume({ roster, match, people, known, deeds, told }: Kept): void {
+    this.roster.back(roster);
+    if (!match) { this.toMenu(); return; }
+    this.enter();
+    this.deeds.back(deeds);
+    for (const p of known) this.known.set(p.id, p);
+    if (match.winner) { this.behind(); this.finish(match, told); return; }
+    this.game.start(match.options, people, options.grade, match);
+    this.soon();
+    this.look();
+  }
   /** by: the device of whoever wanted it */
   pause(by?: string): void {
     if (this.state !== 'fight' || this.menu.open) return;
@@ -224,8 +256,9 @@ export class Flow {
     this.still();
   }
   private countDown(seconds: number): void {
-    if (this.count <= 0 || this.options.lobby?.paused) return;
-    this.count -= seconds;
+    if (this.count <= 0 || this.options.lobby?.paused || this.drawn !== 'fine') return;
+    // The first picture after a pause can take long, and nobody has seen a number in it
+    this.count -= Math.min(seconds, 0.25);
     // What is held now counts from the beginning, what was only tapped does not
     this.read();
     this.signs.say(this.count > 0 ? String(Math.ceil(this.count)) : '', 1);
@@ -317,11 +350,12 @@ export class Flow {
     const { game, options: { line } } = this, words = t().ui.online, fights = this.state === 'fight';
     const next = !fights ? [] : game.people.filter((p) => !p.bot && !game.world?.fighters.some((f) => f.person === p.id)).map((person) => ({ person, text: t().ui.round.next }));
     const gone = !fights || !line ? [] : game.people.filter((p) => !p.bot && !line.client.members.some((m) => m.id === p.id && m.here)).map((person) => ({ person, text: words.away }));
-    const news = [...gone, ...next.filter((n) => !gone.some((g) => g.person.id === n.person.id))], state = line?.state ?? 'fine', now = JSON.stringify([news, state, document.documentElement.lang]);
+    const news = [...gone, ...next.filter((n) => !gone.some((g) => g.person.id === n.person.id))], state = line?.state ?? 'fine', { drawn } = this, now = JSON.stringify([news, state, drawn, document.documentElement.lang]);
     if (now === this.told) return;
     this.told = now;
     this.signs.wait(news);
-    this.signs.tell(state === 'fine' ? '' : words[state]);
+    const picture = drawn === 'fine' ? '' : t().ui.picture[drawn];
+    this.signs.tell(state === 'fine' ? picture : words[state]);
   }
   /** The menu below all others, drawn anew */
   private refresh(): void {
@@ -339,7 +373,7 @@ export class Flow {
     this.corner.hidden = this.menu.open;
     if (this.fingers) this.fingers.hidden = this.menu.open || this.roster.personOf(TOUCH) === null;
     this.tune();
-    this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && (this.menu.open || this.count > 0) && !this.game.online);
+    this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && (this.menu.open || this.count > 0 || this.drawn !== 'fine') && !this.game.online);
   }
 
   private tune(): void { this.options.tune(options, this.state === 'menu'); }
@@ -376,6 +410,9 @@ export class Flow {
 
   private rows(match: Match): Row[] {
     for (const p of this.game.people) this.known.set(p.id, p);
+    return this.listed(match);
+  }
+  private listed(match: Match): Row[] {
     return match.people.map((id) => ({ person: this.known.get(id)!, wins: match.wins[id] ?? 0 })).filter((r) => r.person);
   }
   private roundOver(match: Match, world: World): void {
@@ -385,12 +422,16 @@ export class Flow {
   }
   private over(match: Match): void {
     if (this.state !== 'fight') return;
+    this.rows(match);
+    this.finish(match, false);
+  }
+  private finish(match: Match, told: boolean): void {
     this.state = 'end';
     this.signs.element.hidden = true;
     this.guard(DEAF.end);
-    const rows = this.rows(match).sort((a, b) => b.wins - a.wins);
+    const rows = this.listed(match).sort((a, b) => b.wins - a.wins);
     this.open(endScreen({ winner: this.known.get(match.winner!) ?? null, rows, deeds: this.deeds.lines(), kind: this.kind }, this.ways));
-    this.tell(match);
+    if (!told) this.tell(match);
   }
   /** Only people count in the lobby, bots are nobody */
   private tell(match: Match): void {

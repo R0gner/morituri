@@ -11,6 +11,7 @@ export const de: Texts = {
     round: { wins: '{name} gewinnt', nobody: 'Niemand gewinnt', two: 'Noch zwei', stones: 'Steine', walk: 'laufen', pick: 'aufheben', strike: 'schlagen', shield: 'Schild halten', throws: 'werfen', roll: 'rollen', jump: 'draufspringen', next: 'Nächste Runde' },
     end: { wins: '{name} hat gesiegt', again: 'Nochmal', menu: 'Menü', kills: 'Meiste Gegner besiegt', thrown: 'Durch Würfe getötet', longest: 'Weitester Wurf', own: 'Eigene Klinge im Rücken', metres: '{n} m' },
     online: { waiting: 'Warte auf den Server', lost: 'Verbindung weg, neuer Versuch', full: 'Kein Platz auf dem Server, neuer Versuch', taken: 'Dieser Platz ist vergeben', version: 'Es gibt eine neue Version, bitte die Seite neu laden', away: 'Nicht da' },
+    picture: { lost: 'Das Bild kommt gleich wieder', failed: 'Kein Bild mehr. Bitte die Seite neu laden' },
     pause: { title: 'Pause', on: 'Weiter', end: 'Spiel beenden', gone: '{name}: Controller weg', without: 'Weiter ohne {name}', comes: 'Es geht von selbst weiter, sobald der Controller wieder da ist', sure: 'Ohne {name}?', dies: '{name} stirbt in dieser Runde', wait: 'Warten' },
     rules: {
       title: 'Spielregeln', goal: 'Sieg', first: 'Wer zuerst {n} hat', fixed: '{n} Runden', bots: 'Bots', none: 'Keine', fill: 'Bis {n} Kämpfer', grade: 'Stärke', easy: 'Leicht', middle: 'Mittel', hard: 'Schwer', arenas: 'Arenen', random: 'Alle, zufällig', blood: 'Blut',

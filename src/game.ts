@@ -33,7 +33,8 @@ export class Game {
   private readonly local = new Local();
   private source: Source = this.local;
   private round = -1;
-  private counted = false;
+  /** This round is over and in the score */
+  counted = false;
   private readonly landing = new Landing();
 
   constructor(private readonly options: GameOptions) { this.local.turned = () => { if (!this.online) this.turned(); }; }
@@ -46,11 +47,11 @@ export class Game {
   get inRound(): readonly Person[] { return this.source.sure.inRound; }
   get online(): boolean { return this.source !== this.local; }
 
-  /** A match on this page */
-  start(match: Omit<MatchOptions, 'people'>, people: readonly Person[], grade: Grade = 'middle'): void {
+  /** A match on this page. kept: one that has begun already, it goes on with a new round. */
+  start(match: Omit<MatchOptions, 'people'>, people: readonly Person[], grade: Grade = 'middle', kept?: Match): void {
     this.source = this.local;
     this.round = -1;
-    this.local.act({ t: 'start', match, people: people.slice(), grade });
+    this.local.act({ t: 'start', match, people: people.slice(), grade, ...(kept && { kept }) });
   }
   /** A match that somebody else counts. They call turned() after every tick. */
   watch(source: Source): void {

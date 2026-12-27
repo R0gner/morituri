@@ -44,6 +44,9 @@ export interface Roster {
   missing(): Person[];
   /** The others go on without them, until their device is back */
   without(person: string): void;
+  /** Plain data for another page, and back from it */
+  keep(): unknown;
+  back(kept: unknown): void;
 }
 
 /** As they are called in src/input */
@@ -74,6 +77,8 @@ export class LobbyRoster implements Roster {
     return this.people().filter((p) => asleep.has(p.id));
   }
   without(person: string): void { this.out.add(person); }
+  keep(): unknown { return [...this.out]; }
+  back(kept: unknown): void { for (const p of kept as string[]) this.out.add(p); }
 }
 
 /** Everybody on their own device. The server knows who is away and lets a bot play for them. */
@@ -96,6 +101,8 @@ export class PageRoster implements Roster {
   }
   missing(): Person[] { return this.places.filter((p) => !p.out && !this.has(p.device)).map((p) => p.person); }
   without(person: string): void { const place = this.places.find((p) => p.person.id === person); if (place) place.out = true; }
+  keep(): unknown { return { places: this.places, next: this.next }; }
+  back(kept: unknown): void { Object.assign(this, kept); }
 
   /** With a controller somebody gets back what was lost last, whatever number the browser gives it now. others: who fights at the moment, bots as well. false: there is no room. */
   join(device: string, others: readonly Person[] = []): boolean {

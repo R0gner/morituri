@@ -17,6 +17,7 @@ const MAY: Record<string, { folders: string[]; packages: RegExp[] }> = {
   lobby: { folders: ['sim'], packages: [SDK] },
   line: { folders: ['net', 'lobby'], packages: [] },
   landing: { folders: ['sim'], packages: [] },
+  kept: { folders: ['sim'], packages: [] },
   labitem: { folders: [], packages: [] },
   audio: { folders: [], packages: [] },
 };

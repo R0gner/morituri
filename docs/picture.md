@@ -53,6 +53,20 @@ Shaders are made at the side as soon as a round is shown for the first time, beh
 
 The new renderer has a loop of its own. `view.loop(picture)` puts ours into it, so that there are not two `requestAnimationFrame` next to each other.
 
+## When the graphics device gets lost
+
+The driver starts anew, the computer slept, another program took it down: everything on the chip is gone. `lasting.ts` stands between the game and the view and makes a new one (`device.lost`, `webglcontextlost`, or ten pictures in a row with an error):
+
+1. The same renderer again. That takes 0.1 s with a graphics chip.
+2. Lost once more within a minute after it came back, or it cannot be made: the old renderer.
+3. That one as well: the page loads itself again (`src/kept.ts`), at most once a minute. After that a sign asks people to do it.
+
+`Flow.drawing()` stops the fight meanwhile, says so, and counts 3, 2, 1 before it goes on. Online it goes on without waiting. A new view begins in the middle of a round: it is told once more who has died, so that they lie in blood and the last kill is seen from close by. All other marks on the sand are gone. A new page has the same people, points and settings, and begins the round anew; a round that was won is counted.
+
+A shape that WebGPU has drawn is not the same any more: it widens the numbers of the bones to 32 bits, and the old renderer cannot read those (`readable()` in `renderer.ts`).
+
+To try it, in the console: `document.querySelector('#stage canvas').getContext('webgpu').getConfiguration().device.destroy()`, or `.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()`.
+
 ## Renderers
 
 `WebGPURenderer` with WebGPU, the same with WebGL 2 (`?renderer=webgl`), and the old `WebGLRenderer` (`?renderer=old`) draw the same picture with one difference: the old one mixes what is half transparent after the colours have been made for the screen, so dust and glow look a little duller there.

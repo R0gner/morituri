@@ -13,15 +13,17 @@ import { Effects } from './effects';
 import { createFighter, loadFighters, meetingOf, type Figure } from './fighter';
 import { Ground } from './ground';
 import { Hatches } from './hatches';
+import { lasting, type LastingView, type Trouble } from './lasting';
 import { skyOf, Sun } from './light';
 import { arrived, modelOf, shape } from './models';
 import { Pen } from './pen';
-import { createRenderer } from './renderer';
+import { createRenderer, readable } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
 import { blended } from './space';
 import { slotOf, Things } from './things';
 import { forget, Twins } from './twins';
 
+export type { Health, LastingView } from './lasting';
 export { settings, type Quality } from './settings';
 
 export interface View extends Part {
@@ -33,6 +35,8 @@ export interface View extends Part {
   loop(picture: ((now: number) => void) | null): void;
   /** For measuring: what is drawn now, and at which quality */
   readonly now: { quality: Quality; calls: number; triangles: number; textures: number; shapes: number };
+  /** Another one takes its place */
+  close(): void;
 }
 
 const platform = () => modelOf('arena/platform', () => shape([new BoxGeometry(1, 0.16, 1).translate(0, 0.08, 0), 'wood']));
@@ -43,11 +47,13 @@ const helmet = (i: number) => modelOf(HELMETS[i % HELMETS.length]!, () => shape(
 /** Shields are painted a little brighter than cloth, so that they say from afar whose they are */
 const PAINT = new Color();
 
-/** Draws into this element, as large as it is */
-export async function createView(place: HTMLElement, which = ''): Promise<View> {
+/** Draws into this element, as large as it is, and begins anew by itself when the graphics device gets lost */
+export const createView = (place: HTMLElement, which = ''): Promise<LastingView> => lasting((now, trouble) => createOnce(place, now, trouble), which);
+
+async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches();
+  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
   let warm: 'waits' | 'cold' | 'makes' | 'ready' = 'waits', done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
@@ -56,6 +62,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
   canvas.style.transition = 'opacity 0.5s';
   const make = async (): Promise<void> => {
     warm = 'makes';
+    readable(renderer, scene);
     try { await ground!.prepare(renderer); await renderer.compileAsync(scene, eye.camera); } catch { /* then they are made with the first picture */ }
     warm = 'ready';
     canvas.style.opacity = '1';
@@ -81,7 +88,8 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
   };
-  new ResizeObserver(fit).observe(place);
+  const sizes = new ResizeObserver(fit);
+  sizes.observe(place);
 
   /** Walls and stands, anew when more models have arrived */
   const build = (): void => {
@@ -104,6 +112,11 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
   return {
     ready,
     loop(picture) { void renderer.setAnimationLoop(picture); },
+    close() {
+      sizes.disconnect();
+      // Its device may be gone already
+      void (async () => { await renderer.setAnimationLoop(null); await renderer.dispose(); })().catch(() => {});
+    },
     get now() { const { memory } = renderer.info; return { quality, ...drawn, textures: memory.textures, shapes: memory.geometries }; },
     spot(x, y, height = 0) {
       spot.set(x - arena!.width / 2, height, y - arena!.height / 2).project(eye.camera);
