@@ -1,6 +1,8 @@
 /** The beginning: the lobby first, everything else is loaded after that. */
 import { address } from './address';
 import { setLanguage } from './i18n';
+import type { Line } from './line';
+import { isCode, readCode } from './net/codes';
 import { loadAgain, lostToday, pictureLost, takeKept } from './kept';
 import { beginReport } from './report';
 import { findLobby, type Lobby } from './lobby';
@@ -32,6 +34,12 @@ async function keepVariants(): Promise<void> {
   addEventListener('pagehide', () => { try { localStorage.setItem(stored, JSON.stringify(soundVariants)); } catch { /* then only until now */ } });
 }
 
+async function lineOf(lobby: Lobby): Promise<Line> {
+  const { Line, Visit } = await import('./line'), line = new Line(new Visit(lobby));
+  lobby.on('group', () => line.hello());
+  return line;
+}
+
 /** `#play=bots`: only bots, at once. `#play=keys`: into the fight with the keyboard, without a menu. */
 async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): Promise<void> {
   const [{ Flow }, { Devices, KEYBOARD }] = await Promise.all([import('./flow'), import('./input')]);
@@ -45,12 +53,13 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   if (measure) parts.push(measure);
   parts.push(sound.createSound(), music.createMusic(() => flow.state));
   // Everybody on their own device. At one screen there is no server at all.
-  const line = lobby?.start.mode === 'own' ? new (await import('./line')).Line(lobby) : null;
+  const line = lobby?.start.mode === 'own' ? await lineOf(lobby) : null;
   if (picture && line) picture.settings.own = (person) => lobby!.seats.some((s) => s.person === person);
   const flow = new Flow({
     place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: (view ?? measure)?.spot ?? null, under: (view ?? measure)?.place ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
     credits: music.credits,
+    owns(check) { if (picture) picture.settings.own = check ?? (() => true); },
     // In the lobby a page that is gone for long looks broken
     lab: lobby ? null : (what) => { location.hash = `#lab=${what}`; location.reload(); },
     anew: loadAgain,
@@ -73,6 +82,12 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
     }
   };
   if (kept) flow.resume(kept); else begins();
+  if (!lobby) {
+    // The link of a room, also when somebody opens another one in this tab
+    const invited = (): void => { const code = readCode(address().get('room') ?? ''); if (isCode(code)) flow.enterRoom(code); };
+    invited();
+    addEventListener('hashchange', invited);
+  }
   // On this device nothing could be drawn from the beginning
   if (view && view.state !== 'fine') flow.drawing(view.state);
 

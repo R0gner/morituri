@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { toServer, type ToDevice, type ToServer } from '../src/net/messages';
+import { toServer, type Hi, type ToDevice, type ToServer } from '../src/net/messages';
 import { ARENAS } from '../src/sim';
 import { addressOf } from './address';
 import { pageOf } from './page';
@@ -16,7 +16,7 @@ const MOST_MESSAGES = 400;
 const MOST_HI = 8;
 /** So many bytes wait for a device that does not take them: it is let go and comes back for the whole stage */
 const MOST_WAITING = 512 * 1024;
-const MOST_DEVICES = 200, MOST_ROOMS = 30;
+const MOST_DEVICES = 200, MOST_ROOMS = 30, MOST_OPEN = 20;
 /** Of these from one address, which a whole household or a class can share */
 const MOST_PER_ADDRESS = 40;
 /** Milliseconds: whoever does not answer any more is let go */
@@ -37,7 +37,7 @@ export interface ServerOptions {
 export interface Running { port: number; rooms: Rooms; close(): Promise<void> }
 
 export async function startServer({ at, build, version, origins, page }: ServerOptions): Promise<Running> {
-  const rooms = new Rooms({ version, most: MOST_ROOMS, now: () => performance.now() }), give = page === null ? null : pageOf(page);
+  const rooms = new Rooms({ version, most: MOST_ROOMS, mostOpen: MOST_OPEN, now: () => performance.now() }), give = page === null ? null : pageOf(page);
   /** Connections by address */
   const from = new Map<string, number>();
   const http = createServer((req, res) => {
@@ -122,7 +122,6 @@ export async function startServer({ at, build, version, origins, page }: ServerO
     },
   };
 }
-type Hi = Extract<ToServer, { t: 'hi' }>;
 const seatsOf = ({ seats }: Hi): string => JSON.stringify(seats.map((s) => s.id));
 const arenas = ARENAS.map((a) => a.id);
 /** With a word if there is still somebody to hear it. Not for ever: the other side may never hang up. */

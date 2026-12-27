@@ -137,6 +137,10 @@ export class PageRoster implements Roster {
   readonly fixed = false;
   private places: Place[] = [];
   private next = 1;
+  /** Behind the id of everybody here, as long as there are people at other devices */
+  private suffix = '';
+  /** Those at other devices */
+  others: readonly Person[] = [];
   constructor(private readonly has: (device: string) => boolean) {}
 
   people(): Person[] { return this.places.filter((p) => !p.out).map((p) => p.person); }
@@ -145,23 +149,32 @@ export class PageRoster implements Roster {
     const here = this.places.filter((p) => !p.out);
     return (here.find((p) => p.device === device) ?? (device === 'keys' ? here.find((p) => p.device.startsWith('keys')) : undefined))?.person.id ?? null;
   }
-  missing(): Person[] { return this.places.filter((p) => !p.out && !this.has(p.device)).map((p) => p.person); }
+  /** Online nobody stops the fight because of a controller */
+  missing(): Person[] { return this.suffix ? [] : this.places.filter((p) => !p.out && !this.has(p.device)).map((p) => p.person); }
   without(person: string): void { const place = this.places.find((p) => p.person.id === person); if (place) place.out = true; }
-  keep(): unknown { return { places: this.places, next: this.next }; }
+  keep(): unknown { return { places: this.places, next: this.next, suffix: this.suffix }; }
   back(kept: unknown): void { Object.assign(this, kept); }
 
+  /** Ids that no other device has, or the simple ones again. Not in the middle of a match. */
+  apart(on: boolean): void {
+    if (on === !!this.suffix) return;
+    this.suffix = on ? `-${Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(16).padStart(2, '0')).join('')}` : '';
+    if (!on) this.others = [];
+    for (const { person } of this.places) person.id = person.id.split('-')[0]! + this.suffix;
+  }
   /** With a controller somebody gets back what was lost last, whatever number the browser gives it now. others: who fights at the moment, bots as well. false: there is no room. */
-  join(device: string, others: readonly Person[] = []): boolean {
+  join(device: string, fighting: readonly Person[] = []): boolean {
+    const others = [...fighting, ...this.others];
     const lost = device.startsWith('pad-') ? this.places.slice().reverse().find((p) => p.device === device || (p.device.startsWith('pad-') && !this.has(p.device))) : undefined;
     if (lost && (lost.out || lost.device !== device) && (!lost.out || this.people().length < MOST)) { Object.assign(lost, { device, out: false }); return true; }
-    if (this.people().length >= MOST) return false;
+    if (this.people().length + this.others.length >= MOST) return false;
     // Whoever is out does not keep a colour from others
     if (this.places.length >= MOST) this.places = this.places.filter((p) => !p.out);
     const colors = [...this.places.map((p) => p.person.color), ...others.map((p) => p.color)], bots = others.filter((p) => p.bot), names = this.freeNames();
     // As they were called here the last time, unless somebody else is now
     const again = looksOf(device), near = (c: string): boolean => [...this.people(), ...others].some((p) => apart(p.color, c) < APART);
     const color = again && !near(again.color) ? again.color : COLORS.find((c) => !this.places.some((p) => p.person.color === c) && bots.every((b) => apart(b.color, c) >= APART)) ?? freeColor(colors), name = again && ![...this.people(), ...others].some((p) => p.name === again.name) ? again.name : names.find((n) => !others.some((o) => o.name === n)) ?? names[0]!;
-    this.places.push({ person: { id: `p${this.next++}`, name, color, bot: false }, device, out: false });
+    this.places.push({ person: { id: `p${this.next++}${this.suffix}`, name, color, bot: false }, device, out: false });
     return true;
   }
   leave(person: string): void {
@@ -174,7 +187,7 @@ export class PageRoster implements Roster {
   /** Two at one keyboard: the first one goes to the left */
   split(): void {
     const first = this.places.find((p) => !p.out && p.device === 'keys');
-    if (!first || this.people().length >= MOST) return;
+    if (!first || this.people().length + this.others.length >= MOST) return;
     first.device = 'keys-left';
     this.join('keys-right');
   }
@@ -183,9 +196,11 @@ export class PageRoster implements Roster {
     const person = this.of(id);
     if (!person) return;
     const at = COLORS.indexOf(person.color), order = [...COLORS.slice(at + 1), ...COLORS.slice(0, at + 1)];
-    person.color = order.find((c) => c === person.color || !this.places.some((p) => p.person.color === c))!;
+    person.color = order.find((c) => c === person.color || !this.all().some((p) => p.color === c))!;
     this.remember(id);
   }
+  /** As the server has it. Nobody has chosen that, so it is not kept. */
+  repaint(id: string, color: string): void { const person = this.of(id); if (person) person.color = color; }
   paint(id: string, color: string): void { const person = this.of(id); if (person) { person.color = color; this.remember(id); } }
   rename(id: string, name: string): void {
     const person = this.of(id);
@@ -193,16 +208,23 @@ export class PageRoster implements Roster {
     person.name = name;
     this.remember(id);
   }
+  /** These were here first: whoever is called the same without having chosen it gets another name. true: somebody has. */
+  yields(first: readonly { name: string }[]): boolean {
+    const same = this.places.filter(({ device, person }) => first.some((o) => o.name === person.name) && looksOf(device)?.name !== person.name);
+    for (const { person } of same) person.name = this.nextName(person.name);
+    return same.length > 0;
+  }
   /** One of our names after this one, that nobody has */
   nextName(now: string): string {
     const names = t().ui.names, at = names.indexOf(now);
-    return [...names.slice(at + 1), ...names.slice(0, at + 1)].find((n) => !this.places.some((p) => p.person.name === n)) ?? now;
+    return [...names.slice(at + 1), ...names.slice(0, at + 1)].find((n) => !this.all().some((p) => p.name === n)) ?? now;
   }
   /** Only what somebody has chosen */
   private remember(id: string): void {
     const place = this.places.find((p) => p.person.id === id);
     if (place) keepLooks(place.device, place.person);
   }
+  private all(): Person[] { return [...this.places.map((p) => p.person), ...this.others]; }
   private freeNames(): string[] { return t().ui.names.filter((n) => !this.places.some((p) => p.person.name === n)); }
   private of(id: string): Person | undefined { return this.places.find((p) => p.person.id === id)?.person; }
 }
