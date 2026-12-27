@@ -4,9 +4,10 @@
  *
  *   export const items: LabItem[] = [onStage({ id: 'sword', group: 'weapons', length: 0, make: () => loadSword() })];
  */
-import { Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, type Object3D } from 'three/webgpu';
+import { Color, Mesh, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, type Object3D } from 'three/webgpu';
 import type { LabItem } from '../labitem';
 import { address } from '../address';
+import { sky, Sun } from './light';
 import { createRenderer, type AnyRenderer } from './renderer';
 
 const PIXELS_PER_METRE = 90;
@@ -32,7 +33,7 @@ export function onStage({ id, group, length, make }: OnStage): LabItem {
     async open(place) {
       sides ??= Promise.all([side(), side()]);
       const [above, near] = await sides, made = await make(), { object, at } = 'at' in made ? made : { object: made, at: () => {} };
-      const scene = sceneOf(object), top = new OrthographicCamera(), camera = new PerspectiveCamera(35, 1, 0.05, 100);
+      const { scene, suns } = sceneOf(object), top = new OrthographicCamera(), camera = new PerspectiveCamera(35, 1, 0.05, 100);
       const views = document.createElement('div');
       views.className = 'lab-views';
       views.append(above.canvas, near.canvas);
@@ -69,8 +70,11 @@ export function onStage({ id, group, length, make }: OnStage): LabItem {
           camera.updateProjectionMatrix();
           camera.position.set(Math.sin(turn) * Math.cos(high) * far, 0.9 + Math.sin(high) * far, Math.cos(turn) * Math.cos(high) * far);
           camera.lookAt(0, 0.9, 0);
-          above.renderer.render(scene, top);
-          near.renderer.render(scene, camera);
+          // Each renderer has a sun of its own: they cannot share a shadow
+          for (const [i, s, c] of [[0, above, top], [1, near, camera]] as const) {
+            suns.forEach((sun, k) => { sun.visible = k === i; });
+            s.renderer.render(scene, c);
+          }
         },
         close() { stop.abort(); views.remove(); },
       };
@@ -78,15 +82,15 @@ export function onStage({ id, group, length, make }: OnStage): LabItem {
   };
 }
 
-function sceneOf(object: Object3D): Scene {
-  const scene = new Scene(), sun = new DirectionalLight('#ffd9a0', 4);
+function sceneOf(object: Object3D): { scene: Scene; suns: Sun[] } {
+  const scene = new Scene(), suns = [new Sun(), new Sun()];
   scene.background = new Color('#3a2c1e');
-  sun.position.set(-5, 5, -3);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 });
+  // The light of the game
+  scene.environment = sky();
+  scene.environmentIntensity = 0.62;
+  for (const sun of suns) { sun.size(2048); sun.cover(0, 0, 9, 7); }
   const sand = new Mesh(new PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#c9a56b', roughness: 1 }));
   sand.receiveShadow = true;
-  scene.add(sun, new HemisphereLight('#cfe0ff', '#8a6a40', 1.2), sand, object);
-  return scene;
+  scene.add(...suns, ...suns.map((sun) => sun.target), sand, object);
+  return { scene, suns };
 }

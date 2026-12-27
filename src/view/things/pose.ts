@@ -1,0 +1,57 @@
+/**
+ * Where a thing is and how it is turned, as a matrix in the space of the picture. Only numbers: no scene, no memory.
+ * Weapons lie on their flat side with the edge ahead of the turn, shields with the face up.
+ */
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import type { WeaponKind } from '../../sim';
+import { isShield, SHAPES } from './kinds';
+
+export interface Pose {
+  x: number; y: number; z: number;                  // of the pivot, in the space of the picture
+  angle: number;                                    // of the rules: where the point is
+  pitch: number;                                    // the point goes down
+  roll: number;                                     // the edge goes down
+  pivot: number;                                    // metres from the grip towards the point
+}
+
+const basis = (x: Vector3, y: Vector3, z: Vector3): Quaternion => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+/** The point of the model along x, its flat side or its face up */
+const FLAT = basis(v(0, 0, 1), v(1, 0, 0), v(0, 1, 0)), FACE_UP = basis(v(0, 0, -1), v(1, 0, 0), v(0, -1, 0));
+const euler = new Euler(), turned = new Quaternion(), place = new Vector3(), one = v(1, 1, 1), shift = new Matrix4();
+
+export function matrixOf(kind: WeaponKind, p: Pose, out: Matrix4): Matrix4 {
+  turned.setFromEuler(euler.set(p.roll, -p.angle, -p.pitch, 'YZX')).multiply(isShield(kind) ? FACE_UP : FLAT);
+  return out.compose(place.set(p.x, p.y, p.z), turned, one).multiply(shift.makeTranslation(0, -p.pivot, 0));
+}
+
+/** Always the same number from 0 to 1 for the same thing. `which`: another one of it. */
+export function lot(id: number, which: number): number {
+  const s = Math.sin(id * 127.1 + which * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** How it lies on the sand: each a little differently */
+export function lying(kind: WeaponKind, id: number, out: Pose): Pose {
+  const { lift, pitch, roll, tip, pommel } = SHAPES[kind];
+  if (kind === 'stone') return Object.assign(out, { y: lift, pitch: lot(id, 1) * 6, roll: lot(id, 2) * 6, pivot: 0 });
+  // A shield leans to any side, everything else goes down with its point and its edge
+  const way = isShield(kind) ? 2 * lot(id, 1) - 1 : 0.7 + 0.6 * lot(id, 1), side = isShield(kind) ? 2 * lot(id, 2) - 1 : 0.4 + lot(id, 2);
+  return Object.assign(out, { y: lift, pitch: pitch * way, roll: roll * side, pivot: isShield(kind) ? 0 : (tip + pommel) / 2 });
+}
+
+/** From the air to the ground. `left`: 1 it has just stopped flying, 0 it lies. It tumbles once around itself. */
+export function falling(kind: WeaponKind, id: number, height: number, left: number, out: Pose): Pose {
+  lying(kind, id, out);
+  const down = 1 - left, tumble = Math.PI * 2 * left * left * (3 - 2 * left);
+  out.y += height;
+  out.pitch = mix(out.pitch, 0, left) + Math.sin(left * Math.PI) * 0.35;
+  out.roll = kind === 'stone' ? out.roll + tumble : mix(0, out.roll, down) - tumble;
+  out.pivot = mix(out.pivot, SHAPES[kind].pivot, left);
+  return out;
+}
+
+/** What has just stuck trembles: a small angle, soon over */
+export const tremble = (seconds: number): number => seconds < 0 || seconds > 0.9 ? 0 : 0.13 * Math.exp(-seconds / 0.16) * Math.sin(seconds * Math.PI * 2 * 13);
