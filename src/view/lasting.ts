@@ -110,7 +110,8 @@ export async function lasting(make: Make, instead: Instead, which = '', before: 
     // Wanted, or there is no other one: however long it takes
     await now.ready;
     if (view !== now) return;
-    back = performance.now();
+    // The very first picture is no comeback: a loss soon after it is still the first one
+    if (state !== 'makes') back = performance.now();
     turn('fine');
   };
   const wait = async (): Promise<void> => {

@@ -6,6 +6,7 @@ import type { Line } from '../../src/line';
 import { rulesNow } from '../../tools/rules.mjs';
 import { started } from './helpers';
 
+interface Said { text: string; step: number; paused: boolean }
 const lose = (page: Page | Frame): Promise<void> => page.evaluate(() => { document.querySelector<HTMLCanvasElement>('#stage canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext(); });
 /** What Chrome does after the second loss within two minutes: no 3D picture of this address, whatever the page does */
 const refuse = (page: Page | Frame, seconds: number): Promise<void> => page.evaluate((time) => {
@@ -36,12 +37,22 @@ test('the picture comes back, also when the browser refuses it for a while, and 
     Object.assign(window, { seen });
     setInterval(() => { const text = document.querySelector('.banner.there')?.textContent, now = `${text} ${window.morituri.game.world!.step}`; if (text && seen[seen.length - 1] !== now) seen.push(now); }, 30);
   });
+  // Every word below the picture and how the fight was then: the picture may be back before anybody has looked from outside
+  await page.evaluate(() => {
+    const said: Said[] = [], note = document.querySelector('.note')!;
+    Object.assign(window, { said });
+    new MutationObserver(() => { const { game } = window.morituri; said.push({ text: note.textContent!, step: game.world!.step, paused: game.paused }); }).observe(note, { childList: true });
+  });
+  const said = (): Promise<Said[]> => page.evaluate(() => (window as unknown as { said: Said[] }).said);
   await lose(page);
-  await expect(page.getByText('The picture comes back in a moment')).toBeVisible();
-  const lost = await now(page);
+  const isLost = ({ text }: Said): boolean => text === 'The picture comes back in a moment';
+  await expect.poll(async () => (await said()).some(isLost)).toBe(true);
+  const lost = (await said()).find(isLost)!;
   expect(lost.paused).toBe(true);
   await expect(picture).toHaveCSS('opacity', '1', slow);
   await expect.poll(async () => (await now(page)).step, slow).toBeGreaterThan(lost.step);
+  // The first time it comes back at once, nobody is told to wait for two minutes
+  expect((await said()).filter(({ text }) => text.includes('two minutes'))).toEqual([]);
   // It counted, and nothing moved until then
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
   for (const n of [3, 2, 1]) expect(seen).toContain(`${n} ${lost.step}`);

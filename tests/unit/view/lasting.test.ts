@@ -114,6 +114,17 @@ test('the older one that is lost at once, over and over, is not made without a p
   expect(made.length).toBeLessThan(5);
 });
 
+test('the older one that is lost for the first time comes back at once, however soon after the start', async () => {
+  const { told } = await open('old');
+  last().trouble.lost();
+  await soon();
+  expect(told).toEqual(['lost', 'fine']);
+  // Only the next one within a minute is the second
+  last().trouble.lost();
+  await soon();
+  expect(told.slice(2)).toEqual(['lost', 'waits']);
+});
+
 test('ten pictures in a row with an error count as lost, nine do not', async () => {
   const { view, told } = await open();
   last().breaks = true;
