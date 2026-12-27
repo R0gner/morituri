@@ -37,8 +37,8 @@ export interface FlowOptions {
   tune(options: Options, behind: boolean): void;
   /** Whoever made the music */
   credits: readonly Credit[];
-  /** Opens the sounds or the figures of #lab */
-  lab: ((what: 'sounds' | 'strike-spear') => void) | null;
+  /** Opens the sounds of #lab */
+  lab: (() => void) | null;
   /** The picture has not come back for longer than any browser refuses it: loads the page again and goes on there. false: that was of no use. */
   anew(kept: Kept): boolean;
   /** Held by tests */
