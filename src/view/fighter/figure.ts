@@ -8,7 +8,7 @@ import { ARM, CHEST, frame, gripAt, HEAD, LEG, NAMES, OFFSETS, PARENTS, RESTS, t
 import { beats, clipOf, timeAt, type Beat } from './clips';
 import { Legs, type Place } from './legs';
 import { makeBones, makeMesh } from './model';
-import { EMPTY, MOVES } from './moves';
+import { EMPTY, FISTS, MOVES } from './moves';
 import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixArm, mixFeet, newPose, sample, turnOf, type Clip, type Pose } from './pose';
 import { solve, type Hand, type Move } from './solve';
 
@@ -62,12 +62,17 @@ function gripOf(kind: WeaponKind | null, side: HandSide): Matrix4 {
 // ---------------------------------------------------------------- strikes and throws in the time of the rules
 interface Act { clip: Clip; beats: readonly Beat[]; hand: HandSide }
 const acts = new Map<string, Act>();
-function strikeAct(kind: WeaponKind | null, combo: number, hand: HandSide): Act | null {
-  const moves = kind ? MOVES[kind].strikes : MOVES.sword.strikes, n = combo % moves.length, side = isTwo(kind) ? 1 : hand, key = `${kind} ${n} ${side}`;
+/** Of a throw the rules only know when it leaves the hand: in the middle of the blow, where the arm is quickest */
+function throwBeats(clip: Clip, kind: WeaponKind): Beat[] {
+  const { windup = numbers.THROW.windup } = WEAPONS[kind].throw as { windup?: number }, [blow, over] = clip.marks, leaves = (blow + over) / 2, rest = over - leaves;
+  return beats({ ...clip, marks: [leaves, over] }, windup, rest, numbers.THROW.recover - rest);
+}
+function actOf(kind: WeaponKind | null, throws: boolean, combo: number, hand: HandSide): Act {
+  const moves = throws ? [MOVES[kind!].throw] : kind ? MOVES[kind].strikes : FISTS, n = combo % moves.length, side = isTwo(kind) ? 1 : hand, key = `${kind} ${throws} ${n} ${side}`;
   let act = acts.get(key);
   if (!act) {
     const clip = clipOf(moves[n]!), { windup, active, recover } = strikeOf(kind);
-    acts.set(key, act = { clip, beats: beats(clip, windup, active, recover), hand: side });
+    acts.set(key, act = { clip, beats: throws ? throwBeats(clip, kind!) : beats(clip, windup, active, recover), hand: side });
   }
   return act;
 }
@@ -108,6 +113,7 @@ export class Figure {
   private raised = 0;
   private slow = { x: 0, z: 0 };                    // the speed a moment ago: whoever speeds up leans into it
   private breath = Math.random() * 6;
+  private thrown: WeaponKind | null = null;
   private lying = 0;
   private rolled = 0;
   private readonly turns = NAMES.map(() => new Quaternion());
@@ -128,7 +134,7 @@ export class Figure {
     const held = `${f.holds[0]} ${f.holds[1]}`, state = `${f.state} ${f.hand} ${f.state === 'strike' ? f.combo : ''}`;
     if (!this.shown) { this.stance = this.wantedStance(f); this.legs.reset(spot, this.stance); }
     if (this.shown && (state !== this.state || f.time < this.time - 0.001)) this.begin(f.state === 'strike' || f.state === 'throw' ? 0.05 : 0.11);
-    if (this.shown && state === this.state && held !== this.held) this.begin(0.14);
+    if (this.shown && state === this.state && held !== this.held && f.state !== 'throw') this.begin(0.14);
     this.state = state;
     this.held = held;
     this.time = f.time;
@@ -162,7 +168,7 @@ export class Figure {
   private wantedStance(f: Fighter): number {
     if (f.state === 'raise') return f.hand ? -1 : 1;
     const [left, right] = f.holds;
-    if (isTwo(left)) return 1;
+    if (left && isTwo(left)) return MOVES[left].leads ? -1 : 1;
     if (isShield(right) && !isShield(left)) return -1;
     return left && !isShield(left) && !right ? -1 : 1;
   }
@@ -212,7 +218,7 @@ export class Figure {
   }
   private carry(f: Fighter, side: HandSide, beat: number, w: number): void {
     const kind = f.holds[side], front = side === 0 ? this.stance > 0 : this.stance < 0, two = isTwo(kind), p = this.walkPose, at = ARMS[side];
-    const arm = carried(kind, two ? 1 : side, two ? false : front);
+    const arm = carried(kind, two ? 1 : side, two ? !!MOVES[kind!].leads : front);
     p.set(arm.subarray(at, at + ARM_SIZE), at);
     if (this.raised > 0 && kind && MOVES[kind].raise && side === f.hand) mixArm(p, p, carried(kind, side, front, true), side, this.raised * (2 - this.raised));
     const swing = (kind ? MOVES[kind].swings : 1) * beat * w * (side ? 1 : -1) * (1 - this.raised);
@@ -250,9 +256,11 @@ export class Figure {
   /** The movement of the state into actPose. null: only walking. */
   private act(f: Fighter, time: number, scene: Scene): Act | null {
     void scene;
-    if (f.state !== 'strike') return null;
-    const act = strikeAct(f.holds[f.hand], f.combo, f.hand);
-    if (act) sample(this.actPose, act.clip, timeAt(act.beats, time), act.hand);
+    if (f.state !== 'strike' && f.state !== 'throw') return null;
+    // What is thrown is not in the hand any more when it flies
+    if (f.state === 'throw' && f.holds[f.hand]) this.thrown = f.holds[f.hand];
+    const throws = f.state === 'throw', act = actOf(throws ? this.thrown : f.holds[f.hand], throws && !!this.thrown, f.combo, f.hand);
+    sample(this.actPose, act.clip, timeAt(act.beats, time), act.hand);
     return act;
   }
   /** The movement over the walking: feet go on walking if they do, and the other hand goes on holding what it holds */

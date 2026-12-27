@@ -95,4 +95,10 @@ export const items: LabItem[] = [
   ...HELD.map(([name, left, right]) => demo(`walk-${name}`, 19.2, { holds: [left, right], press: walkAround, follow: true })),
   demo('turn', 4, { holds: ['roundShield', 'sword'], press: (t) => ({ lookX: Math.cos(UP + Math.floor(t) * 2.2), lookY: Math.sin(UP + Math.floor(t) * 2.2) }) }),
   ...HELD.map(([name, left, right]) => demo(`strike-${name}`, 3, { holds: [left, right], press: (t) => ({ hand: [name === 'left' && t % 1.5 < 0.05, name !== 'left' && (t % 0.5 < 0.05) && t < 1.6] }) })),
+  ...HELD.filter(([, , right]) => right).map(([name, left, right]) => demo(`throw-${name}`, 1.2, { holds: [left, right], press: (t) => ({ throw: [false, t > 0.18 && t < 0.24] }) })),
+  ...(['roundShield', 'largeShield'] as const).flatMap((kind) => [
+    demo(`raise-${kind}`, 4, { holds: [kind, 'sword'], follow: true, press: (t) => ({ hand: [t > 0.3 && t < 3.6, false], moveX: t > 1.2 && t < 2.2 ? 1 : 0, moveY: t > 2.2 && t < 3.2 ? -1 : 0, lookY: -1 }) }),
+    demo(`bash-${kind}`, 1.2, { holds: [kind, 'sword'], press: (t) => ({ hand: [t > 0.2 && t < 0.24, false] }) }),
+    demo(`throw-${kind}-left`, 1.2, { holds: [kind, 'sword'], press: (t) => ({ throw: [t > 0.18 && t < 0.24, false] }) }),
+  ]),
 ];

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Color, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { expect, test, vi } from 'vitest';
-import { createWorld, emptyInput, numbers, stepWorld, WEAPON_KINDS, type Arena, type World } from '../../../src/sim';
+import { createWorld, emptyInput, numbers, stepWorld, strikeOf, WEAPON_KINDS, WEAPONS, type Arena, type WeaponKind, type World } from '../../../src/sim';
 import { NAMES, RESTS } from '../../../src/view/fighter/bones';
 import { Figure } from '../../../src/view/fighter/figure';
 
@@ -66,6 +66,36 @@ test('nothing breaks, whatever is held and done', () => {
       for (const g of figures) for (const m of [...g.hands, g.head]) if (!m.elements.every(Number.isFinite)) throw new Error(`${kind} ${hand} at ${step}`);
     }
   }
+});
+
+test('the point is where the rules say that it hits', () => {
+  const TIPS: Partial<Record<WeaponKind, number>> = { sword: 0.69, spear: 0.98, axe: 0.52, greatsword: 1.12, halberd: 1.6, longSpear: 1.7 };
+  const lines: string[] = [], checks: (() => void)[] = [];
+  for (const [kind, tip] of Object.entries(TIPS) as [WeaponKind, number][]) for (let combo = 0; combo < 3; combo++) {
+    const world = begin(1), f = world.fighters[0]!, figure = new Figure(new Color()), { windup, active, recover, reach, arc } = strikeOf(kind), two = WEAPONS[kind].hands === 2;
+    f.holds = two ? [kind, kind] : [null, kind];
+    f.angle = 0;
+    for (let i = 0; i < 20; i++) figure.show(f, spot(f), numbers.STEP);
+    Object.assign(f, { state: 'strike', hand: 1, combo });
+    let far = 0, from = 9, to = -9;
+    for (f.time = 0; f.time < windup + active + recover; f.time += numbers.STEP / 2) {
+      figure.show(f, spot(f), numbers.STEP / 2);
+      if (f.time < windup || f.time > windup + active) continue;
+      const p = new Vector3(0, tip, 0).applyMatrix4(figure.hands[1]), x = p.x - f.x, z = p.z - f.y, way = Math.atan2(z, x);
+      far = Math.max(far, Math.hypot(x, z));
+      if (Math.hypot(x, z) < reach * 0.7) continue;   // a blade above the head points nowhere
+      from = Math.min(from, way);
+      to = Math.max(to, way);
+    }
+    lines.push(`${kind} ${combo}: ${far.toFixed(2)} m of ${reach}, ${Math.round(((to - from) * 180) / Math.PI)} degrees of ${Math.round((arc * 180) / Math.PI)}`);
+    checks.push(() => {
+      expect(Math.abs(far - reach), `${kind} ${combo}`).toBeLessThan(0.65);
+      expect((to + from) / 2, `${kind} ${combo} looks forward`).toBeGreaterThan(-1);
+      expect((to + from) / 2, `${kind} ${combo} looks forward`).toBeLessThan(1);
+    });
+  }
+  console.log(lines.join('\n'));
+  for (const check of checks) check();
 });
 
 test('eight at once take less than 1.5 ms', () => {
