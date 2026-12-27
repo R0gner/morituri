@@ -1,7 +1,7 @@
 /** Everything around the fight: menus and signs, plain DOM. What the menus do is said by src/flow.ts. */
 import './ui.css';
 
-export { rulesScreen, settingsScreen } from './choices';
+export { creditsScreen, rulesScreen, settingsScreen, type Credit } from './choices';
 export { Deeds } from './deeds';
 export { make, icon, fill } from './dom';
 export { howScreen } from './how';

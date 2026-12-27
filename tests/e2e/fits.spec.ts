@@ -44,6 +44,12 @@ for (const size of SIZES) {
     await flow('full');
     await look('full');
     for (const screen of ['rules', 'settings', 'how']) { await flow(screen); await look(screen); await flow('back'); }
+    await flow('settings');
+    await page.getByRole('button', { name: 'Mitwirkende' }).click();
+    await expect(page.getByText('Kevin MacLeod')).toBeVisible();
+    await look('credits');
+    await flow('back');
+    await flow('back');
     await page.evaluate(() => { (window.morituri.flow as unknown as { kind: string }).kind = 'nintendo'; });
     await flow('how');
     await look('how with a controller');

@@ -3,7 +3,7 @@ export const en = {
   title: 'Morituri',
   loading: 'The gates open',
   back: 'Other games',
-  lab: { title: 'Lab', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet' },
+  lab: { title: 'Lab', back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet' },
   ui: {
     // Names of gladiators for whoever has none, at most seven letters
     names: ['Flamma', 'Verus', 'Crixus', 'Priscus', 'Titus', 'Tetra', 'Carpo', 'Hilarus', 'Ferox', 'Amazon', 'Attilia', 'Petra', 'Castor', 'Pollux', 'Hermes', 'Rutuba'],
@@ -15,7 +15,7 @@ export const en = {
       title: 'Match', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },
     settings: {
-      title: 'Settings', music: 'Music', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
+      title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
     },
     how: {
       title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', jump: 'Jump on', jumpOn: 'who is down',

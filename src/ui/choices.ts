@@ -16,7 +16,7 @@ function row(go: string, label: string, value: Node | string, turn: (by: 1 | -1)
 /** One after the other, and from the last back to the first */
 const next = <T>(list: readonly T[], now: number, by: 1 | -1): T => list[(Math.max(0, now) + by + list.length) % list.length]!;
 
-type Key = 'fill' | 'grade' | 'blood' | 'shake' | 'quality';
+type Key = 'musicKind' | 'fill' | 'grade' | 'blood' | 'shake' | 'quality';
 function oneOf<K extends Key>(key: K, label: string, values: readonly Options[K][], name: (v: Options[K]) => string, redraw: () => void): HTMLElement {
   return row(key, label, name(options[key]), (by) => { choose({ [key]: next(values, values.indexOf(options[key]), by) }); redraw(); });
 }
@@ -51,8 +51,8 @@ export function rulesScreen(arenas: readonly string[], redraw: () => void, close
   };
 }
 
-export interface SettingsWays { redraw(): void; close(): void; /** null: that is up to the lobby */ language: (() => void) | null; full: { on: boolean; forbidden: boolean; toggle(): void } | null }
-export function settingsScreen({ redraw, close, language, full }: SettingsWays): Screen {
+export interface SettingsWays { credits(): void; /** null: not here, the lab is a page of its own */ lab: (() => void) | null; redraw(): void; close(): void; /** null: that is up to the lobby */ language: (() => void) | null; full: { on: boolean; forbidden: boolean; toggle(): void } | null }
+export function settingsScreen({ redraw, close, language, full, credits, lab }: SettingsWays): Screen {
   const words = t().ui.settings;
   const loud = (key: 'music' | 'sounds' | 'crowd'): HTMLElement => {
     const bar = make('span.loud', {}, ...Array.from({ length: 10 }, (_, i) => make(i < options[key] ? 'i.full' : 'i')));
@@ -62,12 +62,28 @@ export function settingsScreen({ redraw, close, language, full }: SettingsWays):
   const first = loud('music');
   return {
     first, back: close,
-    element: make('section.choices', {},
+    element: make('section.choices.settings', {},
       make('h2', {}, words.title),
-      make('div.rows', {}, first, loud('sounds'), loud('crowd'),
+      make('div.rows', {}, first, oneOf('musicKind', words.kind, ['own', 'library'], (k) => words[k], redraw), loud('sounds'), loud('crowd'),
         oneOf('quality', words.quality, ['low', 'middle', 'high'], (q) => words[q], redraw), onOff('blood', words.blood, redraw), onOff('shake', words.shake, redraw),
         full && row('full', words.full, full.forbidden ? words.fullKey : full.on ? words.on : words.off, full.toggle),
         language && row('language', words.language, document.documentElement.lang === 'de' ? 'Deutsch' : 'English', language)),
-      plate('done', words.done, close)),
+      make('div.row', {}, plate('done', words.done, close), plate('credits', words.credits, credits), lab && plate('lab', words.lab, lab))),
+  };
+}
+
+export interface Credit { title: string; author: string; licence: string; licenceUrl: string; url: string; changed: boolean }
+/** Whoever made what is not ours. The licences ask for it to be seen. */
+export function creditsScreen(credits: readonly Credit[], close: () => void): Screen {
+  const words = t().ui.settings, done = plate('done', words.done, close), plain = (url: string): string => url.replace(/^https:\/\/|\/$/g, '');
+  return {
+    first: done, back: close,
+    element: make('section.credits', {},
+      make('h2', {}, words.credits),
+      ...Array.from(new Set(credits.map((c) => c.author)), (author) => {
+        const of = credits.filter((c) => c.author === author), { licence, licenceUrl, changed } = of[0]!;
+        return make('div.credit', {}, make('p', {}, author), make('p.titles', {}, of.map((c) => c.title).join(', ')), make('small', {}, `${licence}, ${plain(licenceUrl)}${changed ? `, ${words.changed}` : ''}`));
+      }),
+      done),
   };
 }

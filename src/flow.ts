@@ -5,7 +5,7 @@ import { isWay, KEYBOARD, TOUCH, type Command, type Devices, type DeviceKind } f
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, PageRoster, withBots } from './people';
 import { ARENAS, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, settingsScreen, Signs, startScreen, touchButtons, type Options, type Row, type Screen, type Ways } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, settingsScreen, Signs, startScreen, touchButtons, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
 
 /** Real seconds in which a press does not count, because it was meant for something else: the last blow, or the place that was just taken */
 const DEAF = { end: 0.8, join: 0.45 };
@@ -23,6 +23,10 @@ export interface FlowOptions {
   arena: string | null;
   /** Tells the picture and the sound what was chosen. behind: the fight is only something to look at behind the menu. */
   tune(options: Options, behind: boolean): void;
+  /** Whoever made the music */
+  credits: readonly Credit[];
+  /** Opens the sounds of #lab */
+  lab: (() => void) | null;
   /** Held by tests */
   held: ReadonlyMap<string, Input>;
 }
@@ -67,7 +71,7 @@ export class Flow {
     this.ways = {
       fight: () => this.fight(), toMenu: () => this.toMenu(), goOn: () => this.goOn(),
       rules: () => this.above((redraw, close) => rulesScreen(ARENAS.map((a) => a.id), redraw, close)),
-      settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, language: lobby ? null : () => this.otherLanguage(redraw), full: lobby || !document.fullscreenEnabled ? null : { on: !!document.fullscreenElement, forbidden: this.noFull, toggle: () => this.full(redraw) } })),
+      settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, credits: () => this.credits(), lab: options.lab, language: lobby ? null : () => this.otherLanguage(redraw), full: lobby || !document.fullscreenEnabled ? null : { on: !!document.fullscreenElement, forbidden: this.noFull, toggle: () => this.full(redraw) } })),
       how: () => this.above((_, close) => howScreen(this.kind, close)),
       leave: lobby ? () => lobby.leave() : null,
       join: (touch) => this.join(touch ? TOUCH : KEYBOARD),
@@ -220,6 +224,10 @@ export class Flow {
     const redraw = (): void => { const next = draw(redraw, close); this.menu.replace(screen, next); screen = next; };
     screen = draw(redraw, close);
     this.menu.push(screen);
+  }
+  private credits(): void {
+    const font: Credit = { title: t().ui.settings.font, author: 'The Cinzel Project Authors', licence: 'SIL Open Font License 1.1', licenceUrl: 'https://openfontlicense.org', url: 'https://github.com/NDISCOVER/Cinzel', changed: false };
+    this.above((_, close) => creditsScreen([...this.options.credits, font], close));
   }
   private otherLanguage(redraw: () => void): void {
     const language = document.documentElement.lang === 'de' ? 'en' : 'de';

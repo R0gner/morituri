@@ -11,8 +11,18 @@ async function begin(): Promise<void> {
   const lobby = await findLobby(), wanted = address();
   const { options } = await import('./ui/options');
   setLanguage(lobby?.start.shared ?? wanted.get('language') ?? (options.language || navigator.language));
+  await keepVariants();
   if (wanted.has('lab')) { const { openLab } = await import('./lab'); await openLab(stage); return; }
   await play(lobby, wanted);
+}
+
+/** Which of two versions of a sound somebody likes better is chosen in the lab and counts in the fight as well */
+async function keepVariants(): Promise<void> {
+  const { soundVariants } = await import('./sound'), stored = 'morituri-sounds';
+  try {
+    for (const [sound, variant] of Object.entries(JSON.parse(localStorage.getItem(stored) ?? '{}') as object)) if (sound in soundVariants && (variant === 'a' || variant === 'b')) Object.assign(soundVariants, { [sound]: variant });
+  } catch { /* nothing is kept here */ }
+  addEventListener('pagehide', () => { try { localStorage.setItem(stored, JSON.stringify(soundVariants)); } catch { /* then only until now */ } });
 }
 
 /** `#play=bots`: only bots, at once. `#play=keys`: into the fight with the keyboard, without a menu. */
@@ -27,12 +37,15 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const flow = new Flow({
     place: signs, lobby, devices: new Devices(lobby), parts, held, spot: view?.spot ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
-    tune({ blood, shake, quality, music: volume, sounds, crowd }, behind) {
+    credits: music.credits,
+    // In the lobby a page that is gone for long looks broken
+    lab: lobby ? null : () => { location.hash = '#lab=sounds'; location.reload(); },
+    tune({ blood, shake, quality, music: volume, musicKind, sounds, crowd }, behind) {
       if (picture) Object.assign(picture.settings, { blood, shake, quality });
       // Ears do not count in steps of the same size, and behind the menu the fight is only heard from far away
       const loud = (n: number): number => (n / 10) ** 1.6 * (behind ? 0.25 : 1);
       Object.assign(sound.soundSettings, { sounds: loud(sounds), crowd: loud(crowd) });
-      music.musicSettings.volume = (volume / 10) ** 1.6;
+      Object.assign(music.musicSettings, { volume: (volume / 10) ** 1.6, kind: musicKind });
     },
   });
   const { game } = flow;

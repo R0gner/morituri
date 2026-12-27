@@ -88,3 +88,17 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
     lobby.check();
   } finally { await lobby.close(); }
 });
+
+test('the sound lab and back, and what was chosen there stays', async ({ page }) => {
+  await page.goto('/?draw=off&seed=2&language=de');
+  await started(page);
+  await page.getByRole('button', { name: 'Einstellungen' }).click();
+  await page.getByText('Musikstil').click();
+  await expect(page.getByText('Orchester')).toBeVisible();
+  await page.getByRole('button', { name: 'Klanglabor' }).click();
+  await expect(page.getByRole('button', { name: 'Zurück zum Spiel' })).toBeVisible();
+  await page.evaluate(() => { (window as unknown as { morituriSoundLab: { soundVariants: Record<string, string> } }).morituriSoundLab.soundVariants['clash'] = 'b'; });
+  await page.keyboard.press('Escape');
+  await started(page);
+  expect(await page.evaluate(() => [localStorage.getItem('morituri-sounds'), localStorage.getItem('morituri')].join())).toMatch(/"clash":"b".*"musicKind":"library"/);
+});

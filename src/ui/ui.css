@@ -125,6 +125,13 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .toggle[aria-pressed=false]::before { background: #120a05; box-shadow: none; }
 .toggle[aria-pressed=false] span { opacity: .45; }
 
+.settings .rows { grid-template-rows: repeat(5, auto); }
+.menu > .settings { gap: calc(2 * var(--u)); }
+.credit { text-align: center; }
+.credit p:first-child { color: var(--light); }
+.credit .titles { max-width: calc(150 * var(--u)); }
+.credit small { font-size: max(2.4 * var(--u), 11px); color: #d8b885; }
+
 /* How to play */
 .how .buttons { display: flex; justify-content: center; gap: calc(8 * var(--u)); }
 .how .buttons.pad { gap: calc(1.5 * var(--u)); height: calc(52 * var(--u)); }

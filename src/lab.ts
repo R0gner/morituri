@@ -14,9 +14,13 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTML
   return e;
 };
 
+/** Back into the game */
+const leave = (): void => { location.hash = ''; location.reload(); };
+const padLeaves = (): boolean => { try { return navigator.getGamepads().some((p) => p?.buttons[9]?.pressed); } catch { return false; } };
+
 export async function openLab(place: HTMLElement): Promise<void> {
   const items = (await Promise.all(Object.values(FOUND).map((load) => load()))).flatMap((m) => m.items);
-  const nav = make('nav', {}, make('strong', { textContent: t().lab.title })), middle = make('main');
+  const nav = make('nav', {}, make('button', { textContent: t().lab.back, onclick: leave }), make('strong', { textContent: t().lab.title })), middle = make('main');
   const slider = make('input', { type: 'range', min: '0', step: '0.001', ariaLabel: t().lab.time }), clock = make('output'), play = make('button');
   place.replaceChildren(make('div', { className: 'lab' }, nav, middle, make('footer', {}, play, slider, clock)));
 
@@ -44,12 +48,14 @@ export async function openLab(place: HTMLElement): Promise<void> {
     slider.disabled = play.disabled = !next.length;
     setPlaying(at === undefined);
   };
+  addEventListener('keydown', (e) => { if (e.code === 'Escape') leave(); });
   addEventListener('hashchange', () => void open());
 
   let last = performance.now();
   const picture = (now: number): void => {
     const seconds = Math.min(0.1, (now - last) / 1000);
     last = now;
+    if (padLeaves()) { leave(); return; }
     if (item && view) {
       if (playing && item.length) time = (time + seconds) % item.length;
       slider.value = String(time);

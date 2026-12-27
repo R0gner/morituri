@@ -14,13 +14,15 @@ export interface Options {
   quality: Quality;
   /** 0 to 10 */
   music: number;
+  /** Composed by code, or pieces played by an orchestra */
+  musicKind: 'own' | 'library';
   sounds: number;
   crowd: number;
   /** '': of the device */
   language: string;
 }
 const STORED = 'morituri';
-const USUAL: Options = { goal: { kind: 'first', rounds: 5 }, without: [], fill: 4, grade: 'middle', blood: true, shake: true, quality: 'high', music: 6, sounds: 8, crowd: 6, language: '' };
+const USUAL: Options = { goal: { kind: 'first', rounds: 5 }, without: [], fill: 4, grade: 'middle', blood: true, shake: true, quality: 'high', music: 6, musicKind: 'own', sounds: 8, crowd: 6, language: '' };
 
 function load(): Options {
   const out: Options = copy(USUAL);
@@ -32,6 +34,7 @@ function load(): Options {
   if (!['first', 'fixed'].includes(out.goal.kind) || !(out.goal.rounds > 0)) out.goal = { ...USUAL.goal };
   if (!['easy', 'middle', 'hard'].includes(out.grade)) out.grade = USUAL.grade;
   if (!['low', 'middle', 'high'].includes(out.quality)) out.quality = USUAL.quality;
+  if (!['own', 'library'].includes(out.musicKind)) out.musicKind = USUAL.musicKind;
   return out;
 }
 /** Old televisions do not know structuredClone */
