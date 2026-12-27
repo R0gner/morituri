@@ -6,7 +6,7 @@ import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { WEAPONS, type Fighter, type HandSide, type WeaponKind } from '../../sim';
 import { ARM, CHEST, LEG, OFFSETS, PARENTS } from './bones';
 import { gripOf } from './grips';
-import { newPose, turnOf, type Clip } from './pose';
+import { mixArm, newPose, turnOf, type Clip, type Pose } from './pose';
 import { regrip, type Before } from './solve';
 import { apart, BOARD, BODY, nearest, RODS, type Stick } from './shapes';
 
@@ -14,8 +14,8 @@ const SIDES: readonly HandSide[] = [0, 1], clamp = MathUtils.clamp;
 /** What arms make way for, and the parts of each arm: upper arm, lower arm, hand */
 const OBSTACLES = BODY.filter((s) => !/arm|hand|toes/.test(s.name)), PARTS = ['l', 'r'].map((x) => BODY.filter((s) => s.name.endsWith(` ${x}`) && /arm|hand/.test(s.name)));
 /** The upper arm only makes way for these: it lies beside the chest */
-const FOR_UPPER = OBSTACLES.filter((s) => s.name === 'belly' || s.name.startsWith('thigh'));
-const long = (s: Stick): number => s.from.distanceTo(s.to) / 2 + s.r, FAR = new Map(BODY.map((s) => [s, long(s)]));
+const UPPER_TOO = OBSTACLES.map((s) => s.name === 'belly' || s.name.startsWith('thigh'));
+const long = (s: Stick): number => s.from.distanceTo(s.to) / 2 + s.r, FAR = new Map(BODY.map((s) => [s, long(s)])), WIDE = OBSTACLES.map(long);
 /** Most are far away from each other: that is quickly seen */
 const middle = OBSTACLES.map(() => new Vector3()), here = new Vector3();
 const UPPER = OFFSETS[ARM[0] + 2]!.length(), LOWER = OFFSETS[ARM[0] + 3]!.length();
@@ -83,9 +83,11 @@ function pushed(holds: Holds, side: HandSide, two: boolean, places: readonly Vec
     put(s, places, turns);
     if (upper) { s.a.add(bend); s.b.add(bend); } else { s.a.addScaledVector(shift, hands ? 1 : 0.3).addScaledVector(bend, hands ? 0 : 0.8); s.b.add(shift); }
     here.addVectors(s.a, s.b).multiplyScalar(0.5);
-    for (const o of busy ? [] : upper ? FOR_UPPER : OBSTACLES) {
-      const near = FAR.get(s)! + FAR.get(o)!;
-      if (here.distanceToSquared(middle[OBSTACLES.indexOf(o)]!) > near * near) continue;
+    const wide = FAR.get(s)!;
+    for (let i = 0; i < OBSTACLES.length && !busy; i++) {
+      const near = wide + WIDE[i]!;
+      if ((upper && !UPPER_TOO[i]) || here.distanceToSquared(middle[i]!) > near * near) continue;
+      const o = OBSTACLES[i]!;
       const deep = s.r + o.r - SOFT - apart(s.a, s.b, o.a, o.b), at = nearest.first;
       if (deep > 0) out(deep, hands ? 1 : 0.25 + 0.7 * at, upper || (!hands && at < 0.3) ? bend : null);
     }
@@ -102,8 +104,9 @@ function pushed(holds: Holds, side: HandSide, two: boolean, places: readonly Vec
     here.addVectors(from, to).multiplyScalar(0.5);
     const half = from.distanceTo(to) / 2 + r;
     for (let i = 0; i < OBSTACLES.length && !busy; i++) {
-      const o = OBSTACLES[i]!, near = half + FAR.get(o)!;
+      const near = half + WIDE[i]!;
       if (here.distanceToSquared(middle[i]!) > near * near) continue;
+      const o = OBSTACLES[i]!;
       const deep = r + o.r - SOFT - apart(from, to, o.a, o.b);
       if (deep > 0) { out(deep, 1, null); from.add(push); to.add(push); }
     }
@@ -159,7 +162,7 @@ function reach(side: HandSide, places: readonly Vector3[], turns: readonly Quate
 
 // ---------------------------------------------------------------- a movement that is known in advance
 /** So many pictures ahead an arm begins to make way */
-const AHEAD = 7, ROUNDS = 3;
+const AHEAD = 7, ROUNDS = 3, EVEN = 2;
 /** Metres: in a blow the weapon goes where the rules say, only so much of it is given away */
 const IN_BLOW = 0.04;
 const clear = new Map<Clip, Map<string, Clip>>();
@@ -167,9 +170,35 @@ const clear = new Map<Clip, Map<string, Clip>>();
 export function cleared(clip: Clip, holds: Holds, does: 'strike' | 'throw' | null = null, again = Infinity): Clip {
   const key = `${holds} ${does}`, all = clear.get(clip) ?? new Map<string, Clip>(), there = all.get(key);
   if (there) return there;
+  clear.set(clip, all);
+  // Each arm only makes way for what is in its own hand: with something else in the other one it is the same again
+  const arm = (side: HandSide): Clip => {
+    const name = `${side} ${holds[side]} ${does}`, made = all.get(name) ?? makeWay(clip, holds, does, again, [side]);
+    all.set(name, made);
+    return made;
+  };
+  let made: Clip;
+  if (clip.both) made = makeWay(clip, holds, does, again, [1]);
+  else {
+    const [l, r] = [arm(0), arm(1)], from = turnOf(ARM[0]);
+    made = { ...clip, poses: r.poses.map((p, i) => { const q = newPose(); q.set(p); q.set(l.poses[i]!.subarray(from, from + 16), from); return q; }) };
+  }
+  all.set(key, made);
+  return made;
+}
+/** sides: the hands that make way, with what they hold */
+function makeWay(clip: Clip, holds: Holds, does: 'strike' | 'throw' | null, again: number, sides: readonly HandSide[]): Clip {
   const grips = [gripOf(holds[0], 0), gripOf(holds[1], 1)] as const, leaves = does === 'throw' ? (clip.marks[0] + clip.marks[1]) / 2 : Infinity;
   const poses = clip.poses.map((p) => { const q = newPose(); q.set(p); return q; });
-  for (const side of clip.both ? [1 as const] : SIDES) for (let round = 0; round < ROUNDS; round++) {
+  /** The left hand turns around the handle as its arm wants, instead of bending the wrist */
+  const left = (pose: Pose, places: readonly Vector3[], turns: readonly Quaternion[], bend: Vector3, before: Before): void => {
+    const a = ARM[0], held = new Matrix4().compose(places[ARM[1] + 3]!, turns[ARM[1] + 3]!, ONE).multiply(grips[1]);
+    way.subVectors(places[a + 3]!, places[a + 1]!).normalize();
+    push.subVectors(places[a + 2]!, places[a + 1]!).add(bend);
+    before.elbow = before.bent;
+    regrip(held, clip.below, places[a]!, turns[CHEST]!, push.addScaledVector(way, -push.dot(way)).clone(), before).forEach((t, k) => t.toArray(pose, turnOf(a + k)));
+  };
+  for (const side of sides) for (let round = 0; round < ROUNDS; round++) {
     const worlds = poses.map(worldOf), wanted = worlds.map(({ places, turns }, i) => {
       OBSTACLES.forEach((s, k) => { if (s.joint < LEG[0]) put(s, places, turns); else { s.a.set(0, 99, 0); s.b.copy(s.a); } middle[k]!.addVectors(s.a, s.b).multiplyScalar(0.5); });
       return wants(i / clip.rate < leaves ? holds : [holds[0], null], side, clip.both, places, turns, grips, 0, false, 10);
@@ -183,24 +212,20 @@ export function cleared(clip: Clip, holds: Holds, does: 'strike' | 'throw' | nul
       const before: Before = {};
       poses.forEach((pose, i) => {
         const { places, turns } = worlds[i]!, a = ARM[one];
-        if (clip.both && !one && !does) {
-          // It turns around the handle as its arm wants, instead of bending the wrist
-          const held = new Matrix4().compose(places[ARM[1] + 3]!, turns[ARM[1] + 3]!, ONE).multiply(grips[1]);
-          way.subVectors(places[a + 3]!, places[a + 1]!).normalize();
-          push.subVectors(places[a + 2]!, places[a + 1]!).add(bends[i]!);
-          before.elbow = before.bent;
-          regrip(held, clip.below, places[a]!, turns[CHEST]!, push.addScaledVector(way, -push.dot(way)).clone(), before).forEach((t, k) => t.toArray(pose, turnOf(a + k)));
-          return;
-        }
+        if (clip.both && !one && !does) { left(pose, places, turns, bends[i]!, before); return; }
         around = reach(one, places, turns, shifts[i]!, bends[i]!, around, i ? 0.25 : 9);
         for (let j = a + 1; j < a + 4; j++) q.copy(turns[j - 1]!).invert().multiply(turns[j]!).toArray(pose, turnOf(j));
       });
     }
   }
-  const made = { ...clip, poses };
-  all.set(key, made);
-  clear.set(clip, all);
-  return made;
+  if (!does) {
+    for (const side of clip.both ? SIDES : sides) evenly(poses, ARM[side]);
+    const before: Before = {}, none = new Vector3();
+    if (clip.both) for (const pose of poses) { const { places, turns } = worldOf(pose); left(pose, places, turns, none, before); }
+    const goesOn = poses[Math.round(again * clip.rate)];
+    if (goesOn) for (let k = 0; k < 2 * AHEAD; k++) { const p = poses[poses.length - 1 - k]!; for (const side of clip.both ? SIDES : sides) mixArm(p, p, goesOn, side, 0.5 + 0.5 * Math.cos((Math.PI * k) / (2 * AHEAD))); }
+  }
+  return { ...clip, poses };
 }
 /** Whatever is needed in one picture begins before it and ends after it, without a jump */
 function calm(all: readonly Vector3[], ahead: number): Vector3[] {
@@ -217,6 +242,25 @@ function calm(all: readonly Vector3[], ahead: number): Vector3[] {
     for (const [k, w] of [[-2, 0.1], [-1, 0.2], [0, 0.4], [1, 0.2], [2, 0.1]] as const) sum.addScaledVector(wide[clamp(i + k, 0, all.length - 1)]!, w);
     return sum;
   });
+}
+const SHARES = Array.from({ length: EVEN * 6 + 1 }, (_, m) => Math.exp(-((m - EVEN * 3) ** 2) / (2 * EVEN * EVEN)));
+/** The joints of an arm take the middle of the pictures around: an elbow that has to go around something does it without a jerk */
+function evenly(poses: readonly Pose[], arm: number): void {
+  for (let j = arm; j < arm + 4; j++) {
+    const k = turnOf(j), n = poses.length, was = new Float32Array(n * 4);
+    poses.forEach((p, i) => { for (let c = 0; c < 4; c++) was[i * 4 + c] = p[k + c]!; });
+    poses.forEach((pose, i) => {
+      const at = i * 4;
+      let x = 0, y = 0, z = 0, w = 0;
+      SHARES.forEach((share, m) => {
+        const o = clamp(i + m - EVEN * 3, 0, n - 1) * 4, a = was[o]!, b = was[o + 1]!, c = was[o + 2]!, d = was[o + 3]!;
+        const much = a * was[at]! + b * was[at + 1]! + c * was[at + 2]! + d * was[at + 3]! < 0 ? -share : share;
+        x += a * much; y += b * much; z += c * much; w += d * much;
+      });
+      const far = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
+      pose[k] = x / far; pose[k + 1] = y / far; pose[k + 2] = z / far; pose[k + 3] = w / far;
+    });
+  }
 }
 /** The last picture is like the one it goes on with */
 function meet(all: Vector3[], again: number): void {

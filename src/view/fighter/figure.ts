@@ -118,7 +118,7 @@ function palmsOf({ holds }: Fighter, { way }: Wins): [number, number] {
 function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean, wins: boolean): number {
   if (over || (f.state === 'free' && wins)) return 0.25;
   if (killed || (last === 'pin' && f.state !== 'pin')) return 0.3;
-  if (last === 'down' && f.state === 'roll') return 0.16;
+  if (f.state === 'roll') return 0.16;
   if (HURT.has(f.state)) return 0.07;
   return f.state === 'strike' || f.state === 'throw' || f.state === 'pin' ? 0.05 : 0.11;
 }
@@ -403,8 +403,9 @@ export class Figure {
     if (f.state !== 'roll' && f.state !== 'free' && !act.clip?.both && f.holds[other] && !isTwo(f.holds[other])) mixArm(p, p, this.walkPose, other, 1);
     // What was thrown is gone, and the arms go back to how empty hands are held, not to where the handle was
     if (f.state === 'throw' && !f.holds[act.hand]) {
-      const gone = smoothstep(this.time, numbers.THROW.windup + 0.12, numbers.THROW.windup + 0.28);
-      for (const side of SIDES) mixArm(p, p, this.walkPose, side, gone);
+      // The left hand on a long handle lets go first
+      const since = this.time - numbers.THROW.windup;
+      for (const side of SIDES) mixArm(p, p, this.walkPose, side, act.clip?.both && !side ? smoothstep(since, 0, 0.16) : smoothstep(since, 0.12, 0.28));
     }
     if (f.state === 'strike' && this.met?.aim) apply(p, this.actPose, this.met.aim, Math.min(1, this.met.since / this.met.there) * (1 - smoothstep(this.met.since - this.met.there, STAYS, BACK)));
   }

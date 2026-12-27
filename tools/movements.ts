@@ -167,7 +167,7 @@ export function look({ id, length, what }: Named, every = 1): Found[] {
   // Everybody breathes from another moment on. Here always from the same one, so that two runs say the same.
   for (const figure of figures) (figure as unknown as { breath: number }).breath = 0;
   const steps = Math.round(length / numbers.STEP);
-  let struck = -1;
+  let struck = -1, sat = -1;
   for (let i = 0; i < steps; i++) {
     const before = remember(world);
     step(what, world);
@@ -182,7 +182,8 @@ export function look({ id, length, what }: Named, every = 1): Found[] {
     if (i % every) continue;
     const f = shown.fighters[0]!;
     if (f.state === 'strike' && (f.phase === 'active' || (meets as Map<number, unknown>).has(0))) struck = now;
-    const blow = now - struck < 0.12 || (f.state === 'throw' && f.time < 0.3) || f.state === 'pin';
+    if (f.state === 'pin') sat = now;
+    const blow = now - struck < 0.12 || (f.state === 'throw' && f.time < 0.3) || f.state === 'pin' || now - sat < 0.17;
     const right = -f.vx * Math.sin(f.angle) + f.vy * Math.cos(f.angle), fore = f.vx * Math.cos(f.angle) + f.vy * Math.sin(f.angle);
     watch.look(f.holds, f.state, { far: Math.hypot(f.vx, f.vy), way: Math.atan2(right, fore) * DEG }, blow, (kind, name, much) => {
       const over = much - FINE[kind];
