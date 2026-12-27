@@ -22,7 +22,7 @@ const STANCE = [[-0.15, 0.22, 6], [0.16, -0.19, -44]] as const;
 const RAD = MathUtils.DEG2RAD, { STRIDE } = numbers;
 const STEP_TIME = 0.15, WALKS = 0.6, REACH = 0.72;
 /** Metres: from the middle to each foot, how far a foot goes around the other leg. How quick a foot is at most, m/s, and how suddenly, m/s per second. */
-const WIDE = 0.12, AROUND = 0.1, QUICK = 11.5, SPEEDS_UP = 280, TURNS_BACK = 500;
+const WIDE = 0.14, AROUND = 0.14, QUICK = 11.5, SPEEDS_UP = 280, TURNS_BACK = 500;
 /** Seconds */
 const TURNING = 0.06;
 const smooth = (x: number): number => x * x * (3 - 2 * x);

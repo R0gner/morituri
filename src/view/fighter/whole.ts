@@ -37,6 +37,7 @@ export class Whole {
   private punches = 0;
   private jolt = 0;
   private sat = false;
+  private rode = 0;                                // how they sat on somebody
   private lay = false;                             // came from the sand
 
   /** Before everything else. Whether something new begins. */
@@ -53,7 +54,9 @@ export class Whole {
     if (LIES.has(f.state)) return this.dir;
     if (f.state === 'getup' && !this.sat) return turn + around(this.dir - turn) * (1 - smoothstep(f.time, 0, f.lasts));
     if (this.last) return this.under!.headed;
-    if (f.state === 'pin' && on) return on.headed;
+    if (f.state === 'pin' && on) return this.rode = on.headed;
+    // Whoever sat on somebody turns around while they get up
+    if (f.state === 'getup') return turn + around(this.rode - turn) * (1 - smoothstep(f.time, 0, Math.min(f.lasts, 0.3)));
     if (f.state === 'jump' && on) return turn + around(on.headed - turn) * smoothstep(f.time, 0, f.lasts);
     return turn;
   }

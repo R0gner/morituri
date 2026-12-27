@@ -95,7 +95,7 @@ const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number
 /** Walking sideways the hip turns so much of the way along, so that the legs go past each other. The back twists so far, in degrees. */
 const SIDEWAYS = 0.8, TWIST = 62, HIP_TURNS = 24;
 /** No joint turns quicker, radians per second. A blade that hits is still slower. */
-const QUICKEST = 34 * RAD * 60, KNEE = 24 * RAD * 60, BENDS = 20 * RAD * 60;
+const QUICKEST = 34 * RAD * 60, KNEE = 24 * RAD * 60, BENDS = 20 * RAD * 60, TOES = 18 * RAD * 60;
 /** Whoever stands, walks or strikes takes steps */
 const STEPS = new Set(['free', 'strike', 'throw', 'raise', 'getup', 'rising', 'stagger', 'roll']);
 /** The ball of a foot, seen from the body */
@@ -232,7 +232,11 @@ export class Figure {
   private calm(seconds: number): void {
     const { pose, last } = this;
     for (let i = TURNS + 4; i < FEET; i += 4) slower(pose, last, i, QUICKEST * seconds);
-    for (const side of SIDES) slower(pose, last, FEET + side * FOOT + 3, QUICKEST * seconds);
+    for (const side of SIDES) {
+      const i = FEET + side * FOOT, toes = i + 7, most = TOES * seconds;
+      slower(pose, last, i + 3, QUICKEST * seconds);
+      pose[toes] = clamp(pose[toes]!, last[toes]! - most, last[toes]! + most);
+    }
   }
   /** A foot on the sand never slides: whatever wants it somewhere else, it is lifted and gets there in a step */
   private steps(f: Fighter, spot: Spot, seconds: number): void {
@@ -347,7 +351,7 @@ export class Figure {
   }
   /** From the arena into the pose */
   private foot(p: Pose, side: HandSide, spot: Spot): void {
-    const foot = this.legs.feet[side], i = FEET + side * FOOT, c = Math.cos(spot.turn), s = Math.sin(spot.turn), dx = foot.x - spot.x, dz = foot.z - spot.z, yaw = (foot.yaw - spot.turn) / RAD;
+    const foot = this.legs.feet[side], i = FEET + side * FOOT, c = Math.cos(spot.turn), s = Math.sin(spot.turn), dx = foot.x - spot.x, dz = foot.z - spot.z, off = foot.yaw - spot.turn, yaw = Math.atan2(Math.sin(off), Math.cos(off)) / RAD;
     turned(yaw, foot.heel, 0, qa);
     va.copy(BACK_OF_FOOT[side]!).applyQuaternion(qa);
     p[i] = dx * c - dz * s + va.x;
@@ -355,7 +359,7 @@ export class Figure {
     p[i + 2] = dx * s + dz * c + va.z;
     qa.toArray(p, i + 3);
     p[i + 7] = (0.7 * clamp(foot.up / 0.08, 0, 1) - 1) * foot.heel * RAD;
-    const knee = (yaw + this.hipYaw) / 2 * RAD, wide = (side ? 1 : -1) * 0.12;
+    const knee = (yaw + this.hipYaw) / 2 * RAD, wide = (side ? 1 : -1) * 0.3;
     p[i + 8] = -Math.sin(knee) + wide;
     p[i + 9] = 0;
     p[i + 10] = -Math.cos(knee);

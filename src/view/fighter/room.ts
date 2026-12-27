@@ -37,7 +37,7 @@ export class Room {
   private readonly elbows = [new Vector3(), new Vector3()];
 
   /** places, turns: of all joints, in the arena. The ones of the arms are changed. grips: from the hand joint to the thing. busy: what this one
-   *  holds is in whoever it has met just now, and only makes way for the sand. */
+   *  holds is in whoever it has met just now: the hand only makes way for the sand, and the elbow for the body. */
   make(f: Fighter, places: readonly Vector3[], turns: readonly Quaternion[], grips: readonly [Matrix4, Matrix4], sand: number, seconds: number, busy: HandSide | null): void {
     const right = f.holds[1], two = !!right && WEAPONS[right].hands === 2;
     OBSTACLES.forEach((s, i) => { put(s, places, turns); middle[i]!.addVectors(s.a, s.b).multiplyScalar(0.5); });
@@ -84,12 +84,12 @@ function pushed(holds: Holds, side: HandSide, two: boolean, places: readonly Vec
     if (upper) { s.a.add(bend); s.b.add(bend); } else { s.a.addScaledVector(shift, hands ? 1 : 0.3).addScaledVector(bend, hands ? 0 : 0.8); s.b.add(shift); }
     here.addVectors(s.a, s.b).multiplyScalar(0.5);
     const wide = FAR.get(s)!;
-    for (let i = 0; i < OBSTACLES.length && !busy; i++) {
+    for (let i = 0; i < OBSTACLES.length && !(busy && hands); i++) {
       const near = wide + WIDE[i]!;
       if ((upper && !UPPER_TOO[i]) || here.distanceToSquared(middle[i]!) > near * near) continue;
       const o = OBSTACLES[i]!;
       const deep = s.r + o.r - SOFT - apart(s.a, s.b, o.a, o.b), at = nearest.first;
-      if (deep > 0) out(deep, hands ? 1 : 0.25 + 0.7 * at, upper || (!hands && at < 0.3) ? bend : null);
+      if (deep > 0) out(deep, hands ? 1 : 0.25 + 0.7 * at, upper || busy || (!hands && at < 0.3) ? bend : null);
     }
     const low = hands ? sand + 0.045 - Math.min(s.a.y, s.b.y) : 0;
     if (low > 0) { shift.y += low; raised += low; hit = true; }

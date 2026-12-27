@@ -45,7 +45,7 @@ export interface Found { move: string; kind: Kind; what: string; most: number; a
 
 /** So much of the quickness of an arm counts in a blow */
 const BLOW = 0.35;
-const LIMITS = { knee: 152, elbow: 150, wrist: 78, neck: 95, thighUp: 130, thighBack: 40, across: 38, foot: 75 } as const;
+const LIMITS = { knee: 152, elbow: 150, wrist: 78, neck: 95, thighUp: 130, thighBack: 40, across: 38, foot: 75, kneeAway: 110 } as const;
 const qa = new Quaternion(), qb = new Quaternion(), DEG = 180 / Math.PI;
 
 type Seen = (kind: Kind, what: string, much: number) => void;
@@ -122,6 +122,14 @@ class Watch {
       const way = new Vector3().copy(DOWN).transformDirection(this.joint(NAMES.indexOf(`thigh_${x}`))).applyQuaternion(qa.setFromRotationMatrix(this.joint(0)).invert());
       const up = Math.atan2(-way.z, -way.y) * DEG;
       if (Math.hypot(way.y, way.z) > 0.5) { over('thigh forward', up, LIMITS.thighUp); over('thigh back', up < -120 ? 0 : -up, LIMITS.thighBack); }
+      // A knee that is bent never points behind the hip
+      if (this.bent(`thigh_${x}`, `calf_${x}`, DOWN) > 25) {
+        const hip = this.place(`thigh_${x}`, new Vector3()), leg = this.place(`foot_${x}`, new Vector3()).sub(hip).normalize(), knee = this.place(`calf_${x}`, new Vector3()).sub(hip);
+        knee.addScaledVector(leg, -knee.dot(leg));
+        const front = new Vector3(0, 0, -1).applyQuaternion(qa.setFromRotationMatrix(this.joint(0)));
+        front.addScaledVector(leg, -front.dot(leg));
+        if (front.length() > 0.4) over('knee backwards', front.angleTo(knee) * DEG, LIMITS.kneeAway);
+      }
       over('thigh across', Math.asin(Math.max(-1, Math.min(1, -way.x * s))) * DEG, LIMITS.across);
     }
     const neck = 2 * Math.acos(Math.min(1, Math.abs(qa.setFromRotationMatrix(this.joint(3)).dot(qb.setFromRotationMatrix(this.joint(5)))))) * DEG;
