@@ -20,8 +20,8 @@ for (const renderer of ['', 'old']) {
     await page.evaluate(async () => {
       const { game } = window.morituri, { width, height } = game.world!.arena;
       game.step(1);
-      (game as unknown as { events: object[] }).events.push({ type: 'death', who: 0, by: 1, kind: 'sword', angle: 0, x: width / 2, y: height * 0.36 });
-      for (let i = 0; i < 4; i++) { game.step(20); await new Promise((done) => requestAnimationFrame(done)); }
+      const death = { type: 'death', who: 0, by: 1, kind: 'sword', angle: 0, x: width / 2, y: height * 0.36 } as const;
+      for (let i = 0; i < 4; i++) { game.step(20, i ? [] : [death]); await new Promise((done) => requestAnimationFrame(done)); }
     });
     const [above, below] = await page.evaluate(async (file) => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${file}`)).blob()), c = new OffscreenCanvas(image.width, image.height).getContext('2d')!;

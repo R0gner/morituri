@@ -4,7 +4,7 @@
  */
 import { Local } from './net/local';
 import { pack, type Source } from './net/stage';
-import { numbers, type Grade, type Input, type Match, type MatchOptions, type Part, type Person, type World } from './sim';
+import { numbers, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Part, type Person, type World } from './sim';
 
 export { SCORE_TIME } from './net/stage';
 
@@ -65,11 +65,11 @@ export class Game {
     if (this.auto && !this.online && real) this.local.pass(real * this.speed * numbers.STEPS_PER_SECOND, () => this.sample());
     this.show(real, seconds > MISSED);
   }
-  /** So many steps by hand, and one picture of the end */
-  step(count = 1): void {
+  /** So many steps by hand, and one picture of the end. pretended: the picture and the sound are told that this has happened as well. */
+  step(count = 1, pretended: readonly GameEvent[] = []): void {
     this.auto = false;
     this.local.step(count, this.sample());
-    this.show(count * numbers.STEP, false);
+    this.show(count * numbers.STEP, false, pretended);
   }
   sample(): Record<string, number> { return Object.fromEntries(Array.from(this.options.read(), ([id, input]) => [id, pack(input)])); }
 
@@ -88,10 +88,10 @@ export class Game {
     if (match.winner) this.options.over?.(match);
   }
 
-  private show(seconds: number, missed: boolean): void {
+  private show(seconds: number, missed: boolean, pretended: readonly GameEvent[] = []): void {
     const events = this.source.happened(), shown = this.source.shown();
     if (!shown) return;
     const { world, before, blend, slow } = shown;
-    for (const part of this.options.parts) part.show({ world, before, blend, slow, seconds, events: missed ? [] : events });
+    for (const part of this.options.parts) part.show({ world, before, blend, slow, seconds, events: missed ? [] : [...events, ...pretended] });
   }
 }
