@@ -389,9 +389,17 @@ test('nobody looks at the phones: a controller on a phone is gone, whoever plays
     await expect(lobby.game().getByText('3', { exact: true })).toBeVisible();
     expect(await paused()).toBe(true);
     await expect.poll(paused).toBe(false);
-    // Unplugged
+    // Unplugged, or an empty battery: the phone is awake and says nothing about it
+    await lobby.wake('Cem');
+    await expect.poll(paused).toBe(false);
+    const list = await frame.evaluateHandle(() => navigator.getGamepads());
     await frame.evaluate(() => { Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true }); });
     await expect(gone).toHaveText('Cem: Controller weg');
+    expect(await paused()).toBe(true);
+    await list.evaluate((pads) => { Object.defineProperty(navigator, 'getGamepads', { value: () => pads, configurable: true }); });
+    await expect(gone).toBeHidden();
+    await expect(lobby.game().getByText('3', { exact: true })).toBeVisible();
+    await expect.poll(paused).toBe(false);
     lobby.check();
   } finally { await lobby.close(); }
 });

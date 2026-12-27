@@ -102,13 +102,18 @@ export class LobbyRoster implements Roster {
     const there = new Set(this.lobby.group.people.filter((p) => this.there(p)).map((p) => p.id));
     return this.people().filter((p) => !there.has(p.id));
   }
-  /** `here` is about their phone as well. Whoever plays with something else can have it in their pocket. */
+  /** Real controllers that this page has seen. A browser shows one only after something was pressed on it. */
+  private readonly known = new Set<string>();
+  /** `here` is about their phone. Whoever plays with something else can have it in their pocket, or awake next to an empty battery. */
   private there({ id, here }: Lobby['group']['people'][number]): boolean {
     const seat = this.lobby.seats.find((s) => s.person === id);
     if (!seat) return here;
     if (seat.input !== 'controller') return true;
     const device = deviceOf(seat);
-    return seat.pad === null ? here && !this.devices.gone(device) : here || this.devices.has(device);
+    if (seat.pad === null) return here && !this.devices.gone(device);
+    const has = this.devices.has(device);
+    if (has) this.known.add(device);
+    return has || (here && !this.known.has(device));
   }
   without(person: string): void { this.out.add(person); }
   /** Whoever the others went on without, and whose phone says something again. The lobby may never have noticed. false: nobody. */
