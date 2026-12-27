@@ -43,8 +43,8 @@ export class Whole {
   private lay = false;                             // came from the sand
 
   /** Before everything else. Whether something new begins. */
-  notice(f: Fighter, turn: number, seconds: number, on: Whole | undefined): void {
-    if (f.state !== this.was) this.enter(f, turn);
+  notice(f: Fighter, turn: number, seconds: number, on: Whole | undefined, thrown = false): void {
+    if (f.state !== this.was) this.enter(f, turn, thrown);
     if (f.punches > this.punches && f.state === 'pinned') this.jolt = 1;
     this.punches = f.punches;
     this.jolt = Math.max(0, this.jolt - seconds * 5);
@@ -61,7 +61,7 @@ export class Whole {
     if (f.state === 'getup') return turn + around(this.rode - turn) * (1 - smoothstep(f.time, 0, Math.min(f.lasts, 0.3)));
     return turn;
   }
-  private enter(f: Fighter, turn: number): void {
+  private enter(f: Fighter, turn: number, thrown: boolean): void {
     const lay = LIES.has(this.was), sat = this.was === 'pin';
     this.was = f.state;
     this.lay = lay;
@@ -72,19 +72,19 @@ export class Whole {
       this.dir += Math.PI;
     }
     if (!LIES.has(f.state)) return;
-    if (!lay) this.fall(f, turn);
+    if (!lay) this.fall(f, turn, thrown);
     if (lay && f.state === 'dead') this.death = this.face ? FALL_FACE : DIE_BELOW;
     this.headed = this.dir + (this.face ? 0 : Math.PI);
   }
-  /** Along the push, on the back or on the face, whatever is nearer */
-  private fall(f: Fighter, turn: number): void {
+  /** Along the push, on the back or on the face, whatever is nearer. With something thrown in them always so: whoever spins to the side would lie on it. */
+  private fall(f: Fighter, turn: number, thrown: boolean): void {
     if (f.state === 'missed') { this.face = true; this.dir = turn; return; }
     const c = Math.cos(turn), s = Math.sin(turn), right = f.vx * c - f.vy * s, fore = -f.vx * s - f.vy * c;
     this.face = fore > 0.01;
     this.dir = turn + (this.face ? Math.atan2(-right, fore) : Math.atan2(right, -fore || 0.001));
     this.death = this.face ? DIE_FACE : DIE_BACK;
     this.side = 1;
-    if (f.state !== 'dead' || Math.abs(right) < Math.abs(fore) * 1.4) return;
+    if (f.state !== 'dead' || thrown || Math.abs(right) < Math.abs(fore) * 1.4) return;
     this.death = DIE_SIDE;
     this.side = right > 0 ? 0 : 1;
     this.dir = turn;

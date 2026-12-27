@@ -130,6 +130,7 @@ export interface Thing {
   owner: number;                                    // who threw it, -1 nobody
   crossed: number;                                  // edges since the throw
   falls: number;                                    // seconds until it lies on the ground, harmless by then. 0: it flies
+  into: number;                                     // who has died of this throw: it is in them until somebody picks it up. -1: nobody
   passed: number[];                                 // who rolled below it: it does not steer to them until the next edge
 }
 
@@ -231,6 +232,8 @@ export interface Frame {
 ```
 
 **A hit is seen when the weapon is there.** The rules find out whom a strike meets in the first step of its active time, for the whole angle. The drawn weapon still has its way before it. So `landing.ts` holds back everything that belongs to the hit (blood, sound, shake, what falls out of the hands, the fall itself) for two steps, in the last kill for 0.06 s, which is half a second in slow motion: then the camera is down there. Until then `world` in the frame shows whoever is hit as they were. Meanwhile `src/view/fighter/aim.ts` brings the weapon to them, with a lunge, a turn and a lean. That would be a jump within two steps, so it begins in the windup: whom the blow will meet if both go on as they do is known up to 0.3 s before, and whoever strikes steps towards them. The rules know nothing of it, and nobody else may delay anything on their own, or picture and sound drift apart.
+
+**What is thrown and kills stays in the body.** The rules say in whom (`Thing.into`) and where the thing can be picked up, everything else is a matter of the picture (`src/view/things/stuck.ts`): it goes in where the real body is nearest to its way, hangs on that bone while the body falls, and tips to a slant above whoever lies there, with its handle towards the place of the rules. What does not kill reaches the skin and jumps off it (`bounced()` in `pose.ts`). `npm run moves -- --thrown` throws every weapon from eight sides, as the last kill and in the middle of a round, and lists how deep it is, how far it comes out behind, how long it is seen from above and how far it is from the place of the rules. `stuck.test.ts` holds that.
 
 Picture, sound, music and signs have the same form. Each folder exports it from its `index.ts`, `game.ts` puts them into one list:
 
