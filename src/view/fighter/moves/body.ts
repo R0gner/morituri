@@ -1,30 +1,11 @@
 /** What the whole body does, whatever is in the hands: rolling, falling, lying, getting up, sitting on somebody, dying, rising, winning. */
-import { free, hold, type Air, type Move, type Steps } from '../solve';
+import { free, hold, type Move, type Steps } from '../solve';
+import { air, stands } from './feet';
 import { EMPTY } from './fists';
 import { CHEST, HIP } from './stand';
 
 const GUARD = EMPTY.back, OTHER = free([-0.17, 0.44, 1.3], [-0.75, -0.2, -0.7], 25, 0);
-/** A foot that stands there all the time. For the time in the air it does not matter. */
-const stands = (right: number, forward: number, yaw = 0, heel = 0): Steps => ({ steps: [[0, 9, [right, forward]]], yaw: [[0, yaw]], heel: [[0, heel]] });
 const READY: readonly [Steps, Steps] = [stands(-0.15, 0.24, 4), stands(0.17, -0.2, -48)];
-/** In the air or lying from the first time to the last */
-const air = (much: Air['much'], ...places: Air['places']): Air => ({ much, places });
-
-/** Hands close to the chest, so that whatever they hold lies across the body and turns with it */
-const TUCKED = hold([0.3, 0.34, -0.22], [0.96, 0.1, 0.1], [-0.05, 0.95, -0.25], [0.7, -0.3, -0.7], { seen: 'chest', bend: 65 });
-/** Over the shoulder and up again. The right hand holds something, the left one does not, see whole.ts for the others. */
-export const ROLL: Move = {
-  length: 0.45, marks: [0, 0.45],
-  hip: [[0, [0, 0, 0.7], [-10, 20, 0]], [0.06, [0, 0.02, 0.52], [-8, 66, 0]], [0.13, [0, 0, 0.42], [-4, 130, 0]], [0.2, [0, -0.02, 0.3], [0, 194, 0]], [0.27, [0, -0.02, 0.3], [0, 262, 0]], [0.33, [0, 0, 0.36], [0, 316, 0]], [0.39, [0.01, 0.02, 0.5], [-10, 366, 0]], [0.45, [0.01, 0, 0.66], [-20, 374, 0]]],
-  chest: [[0, [-6, 30, 0]], [0.08, [-10, 58, 0]], [0.28, [-6, 62, 0]], [0.36, [-4, 44, 0]], [0.45, [-6, 24, 0]]],
-  head: [[0, [0, 20]], [0.1, [0, 44]], [0.28, [0, 40]], [0.4, [0, 4]]], gaze: [[0, 0.6], [0.07, 0], [0.31, 0], [0.4, 1]],
-  right: [[0, TUCKED]], left: [[0, free([-0.1, 0.36, -0.34], [-0.9, 0.1, -0.5], 30, 15, 'chest')]],
-  feet: [stands(-0.15, 0.24, 4), stands(0.17, -0.18, -30, 20)],
-  air: [air([[0, 0.3], [0.05, 1], [0.32, 1], [0.41, 0]], [0, -0.03, -0.22, -0.62, 30], [0.1, 0, 0.2, -0.5, 35], [0.2, 0.02, 0.34, -0.36, 20], [0.32, 0, 0.34, -0.42, 0]),
-    air([[0, 0.3], [0.04, 1], [0.34, 1], [0.43, 0]], [0, 0.03, -0.45, -0.6, 40], [0.1, 0.02, 0, -0.66, 45], [0.2, 0, 0.3, -0.42, 25], [0.34, 0, 0.16, -0.42, 10])],
-  sand: [[0, 0], [0.07, 1], [0.32, 1], [0.41, 0]],
-};
-
 // ---------------------------------------------------------------- on the back
 const BACK_ARM = free([0.6, -0.34, 0.08], [0.3, -0.6, 0.6], 0, 0), BACK_LEFT = free([-0.52, -0.08, 0.08], [-0.6, -0.4, 0.5], 0, 0);
 const LEG_FLAT = [0.06, 0.04, -0.83, -32] as const, LEG_BENT = [0.1, 0.24, -0.62, -20] as const;

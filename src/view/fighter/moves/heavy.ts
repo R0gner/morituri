@@ -43,7 +43,8 @@ const FLING: Move = {
 export const greatsword: WeaponMoves = { tilt: 34, swings: 0.05, second: { below: 0.21, elbow: [-0.8, 0.1, -0.7] }, carry: { back: SWORD, front: SWORD }, strikes: [SWEEP, RETURN], throw: FLING };
 
 // ---------------------------------------------------------------- halberd: the right foot in front, up over the head and down
-const POLE = hold([0.12, 0.46, 1.16], [0.08, 0.72, 0.69], [0.1, 0.65, -0.72], [0.8, -0.3, -0.6], { bend: 74 });
+/** Across in front of the body: its lower end goes past the left hip, not through it */
+const POLE = hold([0.06, 0.5, 1.2], [0.5, 0.64, 0.58], [-0.1, 0.65, -0.72], [0.8, -0.3, -0.6], { bend: 74 });
 const HEW: Move = {
   length: 1.45, marks: [0.455, 0.66], exact: true, tilt: 34,
   hip: [[0, ...HIP2], [0.2, [0.02, -0.1, 0.82], [2, 0, 2]], [0.37, [0.05, -0.14, 0.82], [-22, -5, 5]], [0.45, [0.02, 0.08, 0.76], [4, 8, 1]], [0.53, [-0.02, 0.2, 0.68], [38, 24, -4]], [0.66, [-0.03, 0.26, 0.64], [54, 31, -6]], [0.86, [-0.02, 0.24, 0.65], [50, 28, -5]], [1.14, [-0.02, 0.1, 0.77], [32, 12, 0]], [1.45, ...HIP2, 'rest']],

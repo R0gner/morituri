@@ -4,7 +4,8 @@ import { numbers, WEAPONS, type Fighter, type HandSide, type WeaponKind } from '
 import { ARM, HEAD, turned } from './bones';
 import { clipOf } from './clips';
 import { MOVES } from './moves';
-import { BELOW, BUTT, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_FACE, LEAP, PUNCH, RISING, ROLL, STAB, UP_BACK, UP_FACE } from './moves/body';
+import { BELOW, BUTT, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_FACE, LEAP, PUNCH, RISING, STAB, UP_BACK, UP_FACE } from './moves/body';
+import { rollOf } from './moves/roll';
 import { mainHand, winningOf, type Way } from './moves/winning';
 import { mirrorArm, newPose, sample, turnOf, type Pose } from './pose';
 import type { Move } from './solve';
@@ -97,11 +98,11 @@ export class Whole {
     }
   }
   private roll(out: Pose, f: Fighter, time: number): HandSide {
-    sample(out, clipOf(ROLL), time);
     const [left, right] = f.holds;
-    half.set(out);
-    if (left && left !== right) mirrorArm(out, half, 1);
-    if (!right) mirrorArm(out, half, 0);
+    sample(out, clipOf(rollOf(right, false)), time);
+    if (left && left === right && WEAPONS[left].hands === 2) return 1;
+    sample(half, clipOf(rollOf(left, !!right)), time);
+    mirrorArm(out, half, 1);
     return 1;
   }
   /** Out of breath, and they try to move */

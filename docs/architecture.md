@@ -268,4 +268,8 @@ It reads `Fighter` and changes nothing, and nothing in it knows about effects. E
 - **The rules decide the times.** `marks` say where in a movement the blow begins and ends, `clips.ts` stretches everything around that to `strikeOf(kind)`.
 - **Legs are worked out for every picture** (`legs.ts`): a foot on the sand stays where it is in the arena until it is lifted, in the rhythm of `walked`.
 - Whatever changes blends for 0.05 to 0.14 s from the pose that was there last.
+- **Nothing goes through anything.** `shapes.ts` has the body, the weapons and the shields as simple shapes. `room.ts` uses them for every picture: whatever a hand holds is pushed out of the trunk, the head, the legs and the sand, and the arm follows. A weapon that is in whoever it met only makes way for the sand.
+- **Nothing jumps**: no joint turns further than 34 degrees from one picture to the next, except in the blow of a strike, which has to be where the rules say (`calm` in `figure.ts`).
+- Whoever walks sideways or backwards takes flat steps and the hip turns along. A roll is one file, `moves/roll.ts`, with a place close to the chest for each weapon.
 - `#lab=walk-sword`, `#lab=strike-axe` and so on play the real rules. A new movement belongs in `lab.ts`.
+- `npm run moves` plays every movement with everything that can be held and lists what is wrong with it, worst first, with the time for `&t=`: limbs in limbs, weapons in bodies, sand, sliding feet, joints beyond what people can do, sudden turns and jumps. `-- --only roll --kind weapon,sand --most 20` makes it shorter. `moves.test.ts` holds all of it at what is reached: whoever repairs something lowers the numbers there.

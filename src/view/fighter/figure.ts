@@ -12,8 +12,9 @@ import { Legs, type Place } from './legs';
 import { makeBones, makeMesh } from './model';
 import { EMPTY, FISTS, MOVES } from './moves';
 import { mainHand } from './moves/winning';
-import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixArm, mixFeet, newPose, sample, spin, turnOf, type Clip, type Pose } from './pose';
+import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixArm, mixFeet, newPose, sample, spin, TURNS, turnOf, type Clip, type Pose } from './pose';
 import { Reel } from './reel';
+import { Room } from './room';
 import { solve, type Hand, type Move } from './solve';
 import { Swing } from './swing';
 import { Whole, type Wins } from './whole';
@@ -105,6 +106,16 @@ const HURT = new Set(['stagger', 'down', 'dead']);
 const STAYS = 0.06, ON = 0.19, BACK = 0.31;
 /** When the weapon is where the other one stands: a sweep in its middle, a thrust near its end. For two weapons that meet. */
 const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number => blow + (over - blow) * (kind && strikeOf(kind).arc > 0.8 && !WEAPONS[kind].shield ? 0.5 : 0.85);
+/** Walking sideways the hip turns so much of the way along, so that the legs go past each other. The back twists so far, in degrees. */
+const SIDEWAYS = 0.8, TWIST = 62;
+/** No joint turns quicker, radians per second. A blade that hits is still slower. */
+const QUICKEST = 34 * RAD * 60, KNEE = 24 * RAD * 60;
+/** Four numbers of a rotation, no further from the last one than that */
+function slower(p: Pose, last: Pose, i: number, most: number): void {
+  qa.fromArray(last, i);
+  qb.fromArray(p, i);
+  if (qa.angleTo(qb) > most) qa.rotateTowards(qb, most).toArray(p, i);
+}
 /** An empty hand of a winner: a fist where it is strong, otherwise relaxed */
 function palmsOf({ holds }: Fighter, { way }: Wins): [number, number] {
   const side = mainHand(holds), other = way === 'roar' || way === 'joy' ? 0 : 0.5;
@@ -136,6 +147,7 @@ export class Figure {
   private readonly walkPose = newPose();
   private readonly actPose = newPose();
   private readonly from = newPose();
+  private readonly last = newPose();
   private fade = 1;
   private fadeTime = 0.1;
   private shown = false;
@@ -152,6 +164,9 @@ export class Figure {
   private readonly at: Spot = { x: 0, z: 0, turn: 0, rise: 0 };
   private readonly reel = new Reel();
   private readonly palms = new Hands();
+  private readonly room = new Room();
+  private seconds = 0;
+  private readonly knees = [new Vector3(), new Vector3()];
   private wins: Wins | null = null;
   private gaze = 0;
   private readonly skirt = new Swing(0.055, 0.3, 260, 11);
@@ -174,6 +189,7 @@ export class Figure {
     at.turn = this.whole.turn;
     if (seconds > 0 || !this.shown) this.think(f, at, before, seconds, Math.max(0, f.time - (1 - blend) * numbers.STEP), scene);
     this.palms.next(f, this.shown ? seconds : 9, scene.wins ? palmsOf(f, scene.wins) : null);
+    this.seconds = this.shown ? seconds : 0;
     this.place(f, at);
     this.swing(seconds);
     this.shown = true;
@@ -190,7 +206,7 @@ export class Figure {
     this.time = f.time;
     this.breath += seconds;
     // The pose it comes from stays as it was in the arena while the body turns
-    if (this.fade < 1 && before !== spot.turn) spin(this.from, before - spot.turn);
+    if (before !== spot.turn) { if (this.fade < 1) spin(this.from, before - spot.turn); spin(this.last, before - spot.turn); }
     this.reel.next(seconds);
 
     const speed = this.walk(f, spot, seconds, scene.enemy ?? null), act = this.act(f, spot, time, scene);
@@ -201,8 +217,18 @@ export class Figure {
       const e = this.fade * (2 - this.fade);
       mix(this.pose, this.from, this.pose, e);
     }
+    if (seconds > 0 && this.shown && !(f.state === 'strike' && f.phase === 'active') && !this.meeting(f)) this.calm(seconds);
+    this.last.set(this.pose);
     // In a movement the feet belong to it. Afterwards they go on from where they are then.
     if (act && speed < 0.5) for (const side of SIDES) this.giveBack(side, spot);
+  }
+  /** The weapon hurries to whoever it meets, and nothing may hold it back */
+  private meeting(f: Fighter): boolean { return f.state === 'strike' && !!this.met && this.met.since < ON; }
+  /** Two poses far from each other may change from one picture to the next which way around is the shorter one: then a joint takes its time */
+  private calm(seconds: number): void {
+    const { pose, last } = this;
+    for (let i = TURNS + 4; i < FEET; i += 4) slower(pose, last, i, QUICKEST * seconds);
+    for (const side of SIDES) slower(pose, last, FEET + side * FOOT + 3, QUICKEST * seconds);
   }
   /** Where the chest is, in the arena */
   get chest(): Readonly<Vector3> { return this.places[CHEST]!; }
@@ -237,7 +263,7 @@ export class Figure {
     // Seen from the body: forward and to the right
     const c = Math.cos(spot.turn), s = Math.sin(spot.turn), right = f.vx * c - f.vy * s, fore = -f.vx * s - f.vy * c;
     const way = Math.atan2(right, fore) / RAD, back = Math.abs(way) > (this.hipYaw * way > 0 ? 75 : 105), along = back ? way - Math.sign(way) * 180 : way;
-    const hipWanted = MathUtils.lerp(STAND_HIP[0] * this.stance, -along * 0.62, w);
+    const hipWanted = MathUtils.lerp(STAND_HIP[0] * this.stance, -along * SIDEWAYS, w);
     this.hipYaw += (hipWanted - this.hipYaw) * quick;
     const kx = f.vx - this.slow.x, kz = f.vy - this.slow.z;
     this.slow.x += kx * (1 - Math.exp(-seconds * 9));
@@ -252,7 +278,7 @@ export class Figure {
     const pitch = MathUtils.lerp(5, 5 + fore * 1.2, w) + pushFore * 1.6, roll = right * 1.1 * w + pushRight * 1.6, hipYaw = this.hipYaw - 8 * beat * sign;
     put(p, 0, turned(hipYaw + 1.6 * shift, pitch, roll + 1.4 * shift, qa));
     // The chest looks where the eyes look, whatever the hip does
-    const chestYaw = MathUtils.lerp(-34 * this.stance, -13 * this.stance, w) + 9 * beat * sign - hipYaw, chestPitch = 13 - 3 * w + pushFore * 0.8 - breath * 2;
+    const chestYaw = clamp(MathUtils.lerp(-34 * this.stance, -13 * this.stance, w) + 9 * beat * sign - hipYaw, -TWIST, TWIST), chestPitch = 13 - 3 * w + pushFore * 0.8 - breath * 2;
     put(p, 1, turned(chestYaw * 0.28, chestPitch * 0.28, 0, qa));
     put(p, 2, turned(chestYaw * 0.34, chestPitch * 0.34, 0, qa));
     put(p, 3, turned(chestYaw * 0.38, chestPitch * 0.38, 0, qa));
@@ -301,7 +327,7 @@ export class Figure {
     p[i + 1] = foot.up + 0.015 + va.y;
     p[i + 2] = dx * s + dz * c + va.z;
     qa.toArray(p, i + 3);
-    p[i + 7] = (foot.up > 0.01 ? -0.3 : -1) * foot.heel * RAD;
+    p[i + 7] = (0.7 * clamp(foot.up / 0.08, 0, 1) - 1) * foot.heel * RAD;
     const knee = (yaw + this.hipYaw) / 2 * RAD, wide = (side ? 1 : -1) * 0.12;
     p[i + 8] = -Math.sin(knee) + wide;
     p[i + 9] = 0;
@@ -354,7 +380,7 @@ export class Figure {
       p[0]! *= 1 - speed * 0.7;
       p[2]! *= 1 - speed * 0.35;
     }
-    if (f.state !== 'roll' && f.state !== 'free' && !act.clip?.both && f.holds[other] && !isTwo(f.holds[other])) mixArm(p, p, this.walkPose, other, 0.85);
+    if (f.state !== 'roll' && f.state !== 'free' && !act.clip?.both && f.holds[other] && !isTwo(f.holds[other])) mixArm(p, p, this.walkPose, other, 1);
     if (f.state === 'strike' && this.met?.aim) apply(p, this.actPose, this.met.aim, Math.min(1, this.met.since / this.met.there) * (1 - smoothstep(this.met.since - this.met.there, STAYS, BACK)));
   }
 
@@ -374,6 +400,7 @@ export class Figure {
     for (let i = 0; i < LEG[0]; i++) deep = Math.max(deep, va.y + (i === HEAD ? 0.08 : 0.04) - places[i]!.y);
     if (deep > 0) for (let i = 0; i < LEG[0]; i++) places[i]!.y += deep;
     for (const side of SIDES) this.leg(side);
+    this.room.make(f, places, turns, [gripOf(f.holds[0], 0), gripOf(f.holds[1], 1)], va.y, this.seconds, this.meeting(f) ? (isTwo(f.holds[f.hand]) ? 1 : f.hand) : null);
     for (const side of SIDES) if (!f.holds[side]) this.rests(side, va.y);
     const { bones } = this.bones;
     for (let i = 0; i < SKIRT; i++) bones[i]!.matrixWorld.compose(places[i]!, turns[i]!, ONE);
@@ -420,18 +447,31 @@ export class Figure {
     const { x, z } = va;
     this.crest.copy(this.head).multiply(m4.set(1, x, 0, -x * ROOT, 0, 1, 0, 0, 0, z, 1, -z * ROOT, 0, 0, 0, 1));
   }
+  /** A knee goes around the leg no quicker than that, also when the leg is nearly straight or the body turns at once */
+  private kneeTo(side: HandSide, pole: Vector3, way: Vector3): void {
+    const was = this.knees[side]!;
+    if (was.lengthSq() && this.seconds > 0) {
+      was.addScaledVector(way, -was.dot(way)).normalize();
+      const turn = Math.atan2(vd.crossVectors(was, pole).dot(way), was.dot(pole)), most = KNEE * this.seconds;
+      if (was.lengthSq() > 0.5 && Math.abs(turn) > most) pole.copy(was).applyAxisAngle(way, Math.sign(turn) * most);
+    }
+    if (this.seconds > 0 || !was.lengthSq()) was.copy(pole);
+  }
   /** Hip and ankle are given, the knee follows. qa and va: how the body stands in the arena. */
   private leg(side: HandSide): void {
     const p = this.pose, { turns, places } = this, i = FEET + side * FOOT, j = LEG[side], hip = places[j]!.copy(OFFSETS[j]!).applyQuaternion(turns[0]!).add(places[0]!);
     const ankle = places[j + 2]!.set(p[i]!, p[i + 1]!, p[i + 2]!).applyQuaternion(qa).add(va), pole = vb.set(p[i + 8]!, p[i + 9]!, p[i + 10]!).applyQuaternion(qa);
-    // The ball of the foot never goes into the sand, whatever two poses are mixed
-    vc.copy(OFFSETS[j + 3]!).applyQuaternion(footTurn.fromArray(p, i + 3).premultiply(qa));
-    ankle.y = Math.max(ankle.y, va.y + 0.012 - Math.min(0, vc.y));
+    // The sole never goes into the sand, whatever two poses are mixed: heel, ball and toes
+    footTurn.fromArray(p, i + 3).premultiply(qa);
+    const ball = vd.copy(OFFSETS[j + 3]!).applyQuaternion(footTurn).y, heel = vc.copy(HEEL).applyQuaternion(footTurn).y;
+    const tip = ball + vc.copy(TIP).applyQuaternion(qb.setFromAxisAngle(X, -p[i + 7]!).premultiply(footTurn)).y;
+    ankle.y = Math.max(ankle.y, va.y + 0.012 - Math.min(0, ball), va.y - heel, va.y - tip);
     const way = vc.copy(ankle).sub(hip), far = clamp(way.length(), 0.1, (THIGH + CALF) * 0.9985);
     way.normalize();
     ankle.copy(hip).addScaledVector(way, far);
     const c = clamp((THIGH * THIGH + far * far - CALF * CALF) / (2 * THIGH * far), -1, 1);
     pole.addScaledVector(way, -pole.dot(way)).normalize();
+    this.kneeTo(side, pole, way);
     const wide = THIGH * Math.sqrt(1 - c * c), knee = places[j + 1]!.copy(hip).addScaledVector(way, THIGH * c);
     // A knee that would be in the sand turns around the line from hip to ankle, as little as it takes
     vd.crossVectors(way, pole);
@@ -452,6 +492,8 @@ export class Figure {
     places[j + 3]!.copy(OFFSETS[j + 3]!).applyQuaternion(turns[j + 2]!).add(ankle);
   }
 }
+/** From the ankle to the lower edge of the heel, from the ball to that of the toes */
+const HEEL = new Vector3(0, -0.083, 0.045), TIP = new Vector3(0, -0.012, -0.075);
 /** So high above the sand the joints of a finger lie */
 const ON_SAND = 0.012;
 /** So high above the middle of the helmet the crest begins */

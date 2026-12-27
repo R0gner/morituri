@@ -9,6 +9,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import type { HandSide } from '../../sim';
 import { ARM, at, CHEST, frame, gripAt, HEAD, LEG, NAMES, OFFSETS, PARENTS, PELVIS, RESTS, turned } from './bones';
 import { FEET, FOOT, newPose, turnOf, type Clip, type Pose } from './pose';
+import { BODY } from './shapes';
 import { Track, type Ease } from './track';
 
 export type Three = readonly [number, number, number];
@@ -200,10 +201,8 @@ function footOf({ steps, lift = 0.07, yaw, heel = [[0, 0]], up = [[0, 0]] }: Ste
 const numbers = (keys: readonly (readonly [number, number])[]): Track => new Track(keys.map((k) => k[0]), keys.map((k) => [k[1]]), keys.map(() => 'calm'));
 const threes = (keys: readonly Key<[Three]>[]): Track => new Track(keys.map((k) => k[0]), keys.map((k) => k[1] as Three), keys.map((k) => easeOf(k, 'calm')));
 
-/** How thick the body is around a joint: for lying on the sand */
-const THICK: Readonly<Record<string, number>> = { pelvis: 0.125, spine_01: 0.11, spine_02: 0.12, spine_03: 0.13, neck_01: 0.06, Head: 0.1, upperarm_l: 0.075, upperarm_r: 0.075, calf_l: 0.06, calf_r: 0.06 };
-const thick = NAMES.map((n) => THICK[n] ?? null);
-
+/** What of the body lies on the sand: trunk, head and shoulders */
+const LIES = BODY.filter(({ name }) => !/thigh|shin|foot|toes|lower|hand/.test(name)), lies = new Vector3();
 /** Works a movement out, so many pictures for each second */
 export function solve(move: Move, rate = 60): Clip {
   const tilt = move.tilt ?? TILT, T = move.length, { hip } = move;
@@ -257,7 +256,9 @@ export function solve(move: Move, rate = 60): Clip {
     }
     const flat = sand?.at(t)[0] ?? 0;
     if (flat > 0) {
-      const { places } = placesOf(p, turns), lowest = Math.min(...places.slice(0, LEG[0]).map((q, i) => (thick[i] === null ? 9 : q.y - thick[i]!)));
+      const { places, all } = placesOf(p, turns);
+      let lowest = Infinity;
+      for (const { joint, from, to, r } of LIES) for (const end of [from, to]) lowest = Math.min(lowest, lies.copy(end).applyQuaternion(all[joint]!).add(places[joint]!).y - r - 0.02);
       p.y -= lowest * flat;
     }
     const pose = newPose();

@@ -12,14 +12,16 @@ export interface Foot {
   yaw: number;                                      // radians, in the arena
   up: number;                                       // metres above the sand
   heel: number;                                     // degrees
-  fromX: number; fromZ: number; fromYaw: number; fromHeel: number; swings: boolean; since: number;
+  fromX: number; fromZ: number; fromYaw: number; fromHeel: number; fromUp: number; speed: number; swings: boolean; since: number;
 }
-const foot = (): Foot => ({ x: 0, z: 0, yaw: 0, up: 0, heel: 0, fromX: 0, fromZ: 0, fromYaw: 0, fromHeel: 0, swings: false, since: 0 });
+const foot = (): Foot => ({ x: 0, z: 0, yaw: 0, up: 0, heel: 0, fromX: 0, fromZ: 0, fromYaw: 0, fromHeel: 0, fromUp: 0, speed: 0, swings: false, since: 0 });
 
 /** Where the feet are while standing with the left foot in front: [right, forward, yaw in degrees], left and right */
 const STANCE = [[-0.15, 0.22, 6], [0.16, -0.19, -44]] as const;
 const RAD = MathUtils.DEG2RAD, { STRIDE } = numbers;
 const STEP_TIME = 0.15, WALKS = 0.6, REACH = 0.72;
+/** Metres: from the middle to each foot, how far a foot goes around the other leg. How quick a foot is at most, m/s, and how suddenly, m/s per second. */
+const WIDE = 0.09, AROUND = 0.05, QUICK = 11.5, SPEEDS_UP = 280;
 const smooth = (x: number): number => x * x * (3 - 2 * x);
 const around = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -27,6 +29,9 @@ export class Legs {
   readonly feet: [Foot, Foot] = [foot(), foot()];
   private x = 0;
   private z = 0;
+  private walks = false;
+  private dx = 0;
+  private dz = 0;
 
   /** Both feet where they belong at once */
   reset(at: Place, stance: number): void {
@@ -64,33 +69,49 @@ export class Legs {
   next(at: Place, vx: number, vz: number, walked: number, hip: number, stance: number, seconds: number): void {
     this.follow(at);
     const speed = Math.hypot(vx, vz);
-    if (speed > WALKS) this.walk(at, vx / speed, vz / speed, speed, walked / STRIDE, hip);
-    else this.stand(at, stance, seconds);
+    // What is in the air goes on from where it is now
+    if (speed > WALKS !== this.walks) for (const f of this.feet) if (f.swings) Object.assign(f, { swings: false, up: Math.max(f.up, 0.021) });
+    this.walks = speed > WALKS;
+    if (this.walks) this.walk(at, vx, vz, speed, walked / STRIDE, hip, seconds);
+    else { this.stand(at, stance, seconds); this.dx = this.dz = 0; }
   }
 
-  private walk(at: Place, dx: number, dz: number, speed: number, phase: number, hip: number): void {
-    const stands = speed > 3 ? 0.36 : 0.42, reach = stands * STRIDE;
+  /**
+   * Which way it goes turns within a moment, not at once: whoever turns back takes a short step first. A foot never goes quicker than
+   * QUICK, so it is always somewhere between where it was and where it belongs.
+   */
+  private walk(at: Place, vx: number, vz: number, speed: number, phase: number, hip: number, seconds: number): void {
+    // Only whoever runs forward pulls the feet up behind them. Sideways and back the steps are flat.
+    const runs = Math.max(0, -Math.sin(at.turn) * vx - Math.cos(at.turn) * vz) / 5, lifted = 12 + 46 * runs;
+    const soon = 1 - Math.exp(-seconds * 16);
+    this.dx += (vx / speed - this.dx) * soon;
+    this.dz += (vz / speed - this.dz) * soon;
+    const { dx, dz } = this, stands = speed > 3 ? 0.36 : 0.42, reach = stands * STRIDE;
     for (const side of [0, 1] as const) {
-      const f = this.feet[side], u = ((((phase - side) % 2) + 2) % 2) / 2, out = side ? 1 : -1;
-      const wide = 0.085 * out, landX = at.x + wide * Math.cos(hip) + dx * (reach * 0.95 + (1 - u) * 2 * STRIDE * (u < stands ? 0 : 1)), landZ = at.z - wide * Math.sin(hip) + dz * (reach * 0.95 + (1 - u) * 2 * STRIDE * (u < stands ? 0 : 1));
-      const yaw = hip - out * 5 * RAD, lost = Math.hypot(f.x - at.x, f.z - at.z) > REACH;
-      if (u < stands && !lost) {
-        if (f.swings) { f.x = landX - dx * u * 2 * STRIDE; f.z = landZ - dz * u * 2 * STRIDE; f.yaw = yaw; f.swings = false; }
-        f.up = 0;
+      const f = this.feet[side], u = ((((phase - side) % 2) + 2) % 2) / 2, out = side ? 1 : -1, wide = WIDE * out, yaw = hip - out * 5 * RAD;
+      // How far in front of the body it belongs: on the sand it stays behind, in the air it goes to where it will be needed
+      const on = u < stands, ahead = reach * 0.95 + (on ? -u : 1 - u) * 2 * STRIDE, landX = at.x + wide * Math.cos(hip) + dx * ahead, landZ = at.z - wide * Math.sin(hip) + dz * ahead;
+      if (on && !f.swings && f.up < 0.02 && Math.hypot(f.x - at.x, f.z - at.z) < REACH) {
+        f.up = f.speed = 0;
         const part = u / stands;
-        f.heel = part < 0.15 ? -12 * (1 - part / 0.15) : 46 * smooth(MathUtils.clamp((part - 0.45) / 0.55, 0, 1));
+        f.heel += ((part < 0.15 ? -12 * (1 - part / 0.15) : (18 + 28 * runs) * smooth(MathUtils.clamp((part - 0.45) / 0.55, 0, 1))) - f.heel) * (1 - Math.exp(-seconds * 45));
         continue;
       }
-      const v = u < stands ? 0.5 : (u - stands) / (1 - stands);
-      if (!f.swings) { f.swings = true; f.since = u < stands ? 0 : v; f.fromX = f.x; f.fromZ = f.z; f.fromYaw = f.yaw; f.fromHeel = f.heel; }
-      if (lost && u < stands) { f.fromX = f.x = at.x + (f.x - at.x) * 0.7; f.fromZ = f.z = at.z + (f.z - at.z) * 0.7; f.since = 0; f.up = 0.05; continue; }
-      const p = MathUtils.clamp((v - f.since) / (1 - f.since), 0, 1), e = smooth(p) * 0.6 + p * 0.4;
-      f.x = f.fromX + (landX - f.fromX) * e;
-      f.z = f.fromZ + (landZ - f.fromZ) * e;
+      const v = on ? 1 : (u - stands) / (1 - stands);
+      if (!f.swings) { f.swings = true; f.since = on ? 0 : v; f.fromX = f.x; f.fromZ = f.z; f.fromYaw = f.yaw; f.fromHeel = f.heel; f.fromUp = f.up; }
+      const p = on ? 1 : MathUtils.clamp((v - f.since) / Math.max(0.05, 1 - f.since), 0, 1), e = smooth(p) * 0.6 + p * 0.4;
+      // It goes around the leg that stands
+      const round = AROUND * out * Math.sin(Math.PI * p), most = Math.min(QUICK, f.speed + SPEEDS_UP * seconds) * seconds;
+      const wantX = f.fromX + (landX - f.fromX) * e + round * Math.cos(hip) - f.x, wantZ = f.fromZ + (landZ - f.fromZ) * e - round * Math.sin(hip) - f.z, far = Math.hypot(wantX, wantZ), part = far > most ? most / far : 1;
+      f.x += wantX * part;
+      f.z += wantZ * part;
+      if (seconds > 0) f.speed = (far * part) / seconds;
       f.yaw = f.fromYaw + around(yaw - f.fromYaw) * smooth(p);
-      // Behind the body the foot is pulled up high, in front of it it reaches for the sand with the heel
-      f.up = (0.09 + 0.045 * Math.min(speed, 4.5)) * Math.sin(Math.PI * p ** 0.8) ** 1.2;
-      f.heel = p < 0.35 ? f.fromHeel + (72 - f.fromHeel) * smooth(p / 0.35) : 72 + (-14 - 72) * smooth((p - 0.35) / 0.65);
+      // Late for the sand: it comes down when it is there
+      const high = (0.035 + 0.006 * Math.min(speed, 5) + 0.12 * runs) * Math.sin(Math.PI * p ** 0.8) ** 1.2, late = far > most ? Math.min(0.08, (far - most) * 0.5) : 0, drop = seconds * 2.6;
+      f.up = Math.max(high, late, f.fromUp * (1 - e), on ? f.up - drop : 0);
+      f.heel = p < 0.35 ? f.fromHeel + (lifted - f.fromHeel) * smooth(p / 0.35) : lifted + (-14 - lifted) * smooth((p - 0.35) / 0.65);
+      if (on && part === 1 && f.up < 0.004) { f.up = 0; f.swings = false; }
     }
   }
 
@@ -100,7 +121,7 @@ export class Legs {
       if (!f.swings) {
         const away = Math.hypot(x - f.x, z - f.z), turned = Math.abs(around(yaw - f.yaw));
         const must = f.up > 0.02 || away > 0.34 || turned > 1.2, wants = away > 0.09 || turned > 0.42;
-        if (must || (wants && !other.swings)) Object.assign(f, { swings: true, since: 0, fromX: f.x, fromZ: f.z, fromYaw: f.yaw, fromHeel: f.heel });
+        if (must || (wants && !other.swings)) Object.assign(f, { swings: true, since: 0, fromX: f.x, fromZ: f.z, fromYaw: f.yaw, fromHeel: f.heel, fromUp: f.up });
         else { f.up = 0; f.heel *= Math.max(0, 1 - seconds * 12); continue; }
       }
       if (f.since >= 1 || f.since < 0) f.since = 0;
@@ -109,7 +130,7 @@ export class Legs {
       f.x = f.fromX + (x - f.fromX) * e;
       f.z = f.fromZ + (z - f.fromZ) * e;
       f.yaw = f.fromYaw + around(yaw - f.fromYaw) * e;
-      f.up = 0.06 * Math.sin(Math.PI * p);
+      f.up = 0.06 * Math.sin(Math.PI * p) + f.fromUp * (1 - e);
       f.heel = f.fromHeel * (1 - p) + 22 * Math.sin(Math.PI * p);
       if (p >= 1) f.swings = false;
     }

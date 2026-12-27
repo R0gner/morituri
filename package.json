@@ -16,6 +16,7 @@
     "test:browser": "playwright test",
     "check": "tsc && vitest run",
     "balance": "node tools/balance.mjs",
+    "moves": "node tools/moves.mjs",
     "art": "node art/build.mjs"
   },
   "dependencies": {
