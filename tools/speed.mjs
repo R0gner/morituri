@@ -3,6 +3,7 @@
  *   npm run dev      and then      node tools/speed.mjs [http://localhost:5197] [webgpu,webgl,old] [1920x1080,2560x1440,3840x2160]
  * The three numbers: so quick are half, 95 of 100 and 99 of 100 pictures. 60 per second need less than 16.7 ms.
  * Behind them: how large the field was drawn in the end.
+ * BROWSER_CHANNEL=msedge takes another browser than Chrome, empty the one of Playwright.
  * It needs a real graphics chip and says which one it got. On a busy machine everything takes longer: the load stands behind it.
  */
 import { loadavg } from 'node:os';
@@ -13,7 +14,7 @@ const CHROME = ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', 
 
 for (const size of sizes.split(',')) for (const renderer of renderers.split(',')) {
   const [width, height] = size.split('x').map(Number);
-  const browser = await chromium.launch({ channel: 'chrome', args: CHROME });
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'chrome', args: CHROME });
   try {
     const tab = await browser.newPage({ viewport: { width, height } });
     await tab.goto(`${page}/?renderer=${renderer}#play=bots&people=8&arena=sands&seed=3`);

@@ -58,7 +58,7 @@ async function playing() {
 }
 await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
 const address = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'chrome' });
 await Promise.all([playing(), ...['', '#lab', '#play=bots&seed=1'].map(async (where) => {
   const page = await browser.newPage();
   await page.exposeFunction('forbidden', (what) => { wrong.add(`forbidden at ${where || 'the start'}: ${what}`); });

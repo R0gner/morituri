@@ -11,10 +11,10 @@ export default defineConfig({
   workers: process.env['CI'] ? 2 : 3,
   forbidOnly: !!process.env['CI'],
   outputDir: `test-results/${port}`,
-  // The Chrome that is installed. Without this line: npx playwright install chromium
+  // The Chrome that is installed. BROWSER_CHANNEL=msedge takes another one, empty the one of Playwright (npx playwright install chromium)
   // Drawn by the processor, and the graphics chip is not even opened: a test must never be able to take down the machine it runs on
   use: {
-    channel: 'chrome', baseURL: `http://localhost:${port}`, trace: 'retain-on-failure',
+    channel: process.env['BROWSER_CHANNEL'] ?? 'chrome', baseURL: `http://localhost:${port}`, trace: 'retain-on-failure',
     launchOptions: { args: ['--render-node-override=/dev/null', '--disable-accelerated-video-decode', '--disable-accelerated-video-encode'] },
   },
   webServer: {
