@@ -27,7 +27,7 @@ network, later ─────────────────────�
 | `src/labitem.ts` | the types for it | nothing, all may import it |
 | `src/main.ts` | the beginning: address, lobby, game or lab | everything |
 | `art/` | Blender scripts, one per model | |
-| `public/models/` | the finished `.glb` | |
+| `public/models/` | the finished `.glb`. Loaded with their hash, see `deploy/README.md`, so that nobody who plays gets those of the next version | |
 | `tests/unit/`, `tests/e2e/` | Vitest, Playwright | |
 
 A test checks the column on the right.

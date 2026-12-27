@@ -1,0 +1,62 @@
+# Every push to main goes to https://morituri.maxkroner.de by itself, once the tests of exactly this commit are green.
+# See deploy/README.md. test.yml runs for every push anyway, so this builds meanwhile and waits for it instead of repeating it.
+#
+# GitHub only builds. The home server has no open port and no runner for this: it looks for finished builds once a
+# minute, checks on its own which workflow made them and who started it, and fetches the files.
+name: Publish
+run-name: Publish ${{ github.sha }} (${{ github.triggering_actor }})
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+# Only the newest matters. A run that has begun is finished though, otherwise many quick pushes would never publish.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Small files are not written into the code: the headers do not allow to load such addresses
+      - run: npx vite build --assetsInlineLimit 0
+      - run: node deploy/release.mjs "$GITHUB_SHA" "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - run: node deploy/try.mjs
+      - name: Wait until the tests of this commit are green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 100); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
+              --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"') || state=
+            case "$state" in
+              "completed success "*) echo "$state"; exit 0 ;;
+              "completed cancelled "*) echo "::error::The tests were skipped because of a newer push, which gets published instead"; exit 1 ;;
+              "completed "*) echo "::error::Not published, the tests are not green: $state"; exit 1 ;;
+            esac
+            sleep 5
+          done
+          echo "::error::The tests did not end"; exit 1
+      # The home server waits for exactly this name
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.run_attempt }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+      - run: echo "The build is ready. It goes online at https://morituri.maxkroner.de by itself within about a minute." >> "$GITHUB_STEP_SUMMARY"
