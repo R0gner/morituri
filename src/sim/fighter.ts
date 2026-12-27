@@ -49,8 +49,8 @@ const THROW_BUTTON = ['throw0', 'throw1'] as const;
 export function press(f: Fighter, input: Input): void {
   const { early, before } = f;
   const wait = (button: Button, down: boolean, was: boolean): void => {
-    if (down && !was) early[button] = EARLY;
-    else if (early[button]) early[button] = Math.max(0, early[button] - STEP);
+    if (down && !was) { early[button] = EARLY; return; }
+    if (early[button]) early[button] = Math.max(0, early[button] - STEP);
   };
   wait('roll', input.roll, before.roll);
   wait('jump', input.jump, before.jump);
