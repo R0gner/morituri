@@ -11,7 +11,7 @@
  *
  * Nothing of this changes the rules, and online nothing of it goes back: it only sees what is shown, and an event once.
  */
-import { numbers, strikeOf, turnTo, wrapDeltaIn, type Arena, type Before, type Fighter, type Frame, type GameEvent, type Meeting, type Thing, type World } from './sim';
+import { midway, numbers, strikeOf, turnTo, wrapDeltaIn, type Arena, type Before, type Fighter, type Frame, type GameEvent, type Meeting, type Thing, type World } from './sim';
 
 /** Seconds of the rules until the weapon is there. The last kill is seen slowly: it comes when the camera is almost down there. */
 const LANDS = { there: 2 * numbers.STEP, last: 0.06 };
@@ -58,7 +58,7 @@ export class Landing {
 
   next(frame: Frame): Frame {
     const { world } = frame, time = frame.seconds * frame.slow, out: GameEvent[] = [], soon: GameEvent[] = [];
-    if (this.last.length !== world.fighters.length) { this.clear(); this.keep(world); }
+    if (this.last.length !== world.fighters.length) { this.clear(); this.keep(world, frame); }
     for (const l of this.late) { l.left -= time; l.since += time; }
     for (const m of this.met.values()) this.goOn(m, world, time);
     for (const f of world.fighters) this.meet(world, f, time);
@@ -71,13 +71,14 @@ export class Landing {
       if (l) soon.push(e);
     }
     const shown = this.behind(this.late.length ? this.asTheyWere(frame) : frame);
-    this.keep(world);
+    this.keep(world, frame);
     this.flying = new Map(world.things.filter(flies).map((t) => [t.id, between(world.arena, shown.before.things.get(t.id) ?? t, shown.world.things.find((o) => o.id === t.id) ?? t, frame.blend)]));
     return { ...shown, events: out, soon, meets: this.met };
   }
-  private keep(world: World): void {
+  /** As they were seen: whoever is held back goes on from there and does not jump to the step of the rules */
+  private keep(world: World, { before, blend }: Frame): void {
     const late = new Set(this.late.flatMap((l) => l.people.map((p) => p.was.id)));
-    this.last = world.fighters.map((f, i) => (late.has(f.id) ? this.last[i]! : { ...f, struck: f.struck.slice(), holds: [...f.holds] }));
+    this.last = world.fighters.map((f, i) => (late.has(f.id) ? this.last[i]! : { ...midway(world.arena, before.fighters[i], f, blend), time: Math.max(0, f.time - (1 - blend) * numbers.STEP), struck: f.struck.slice(), holds: [...f.holds] }));
     this.things = world.nextThing;
   }
 
@@ -178,12 +179,12 @@ export class Landing {
     const { world, before } = frame, fighters = world.fighters.slice(), places = before.fighters.slice(), hidden = new Set<number>();
     for (const { people, since, events, things } of this.late) {
       for (const { was, on } of people) {
-        const f: Fighter = { ...was, time: was.time + since };
+        const f: Fighter = { ...was, time: was.time + since + (1 - frame.blend) * numbers.STEP };
         if (on >= 0) f.struck = [...was.struck, on];
         // The last punch: begins now, and goes on when they have got up from whoever is dead
         if (was.state === 'pin') f.lasts = was.time + numbers.PIN.every;
         fighters[was.id] = f;
-        places[was.id] = { ...places[was.id]!, x: was.x, y: was.y, angle: was.angle };
+        places[was.id] = was;
       }
       for (const e of events) if (e.type === 'drop') for (const t of world.things) if (t.id >= things && t.kind === e.kind && !hidden.has(t.id)) { hidden.add(t.id); break; }
     }

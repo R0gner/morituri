@@ -5,7 +5,7 @@
  *   hatches.ts  boxes from below       closing.ts the open middle gets smaller
  */
 import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SkinnedMesh, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
-import { numbers, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
+import { midway, numbers, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
 import { Eye, shotAt, type Shot } from './camera';
@@ -218,7 +218,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   /** Where somebody is in this picture */
   function drawnAt(i: number, { world, before, blend }: Frame): { x: number; y: number; angle: number } { return effects.held(i, blended(arena!, before.fighters[i], world.fighters[i]!, blend)); }
   function fighter(sure: Fighter, i: number, frame: Frame, slowed: number): void {
-    const { world, blend, meets } = frame, won = triumph.shown(sure), f = won?.f ?? sure, at = won?.at ?? drawnAt(i, frame), time = won?.seconds ?? slowed, x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
+    const { world, before, blend, meets } = frame, won = triumph.shown(sure), f = won?.f ?? midway(arena!, before.fighters[i], sure, blend), at = won?.at ?? drawnAt(i, frame), time = won?.seconds ?? slowed, x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
     pen.at(arena!, at.x, at.y);
     let rise = hatches.heightAt(at.x, at.y);
     if (world.phase === 'rise') {

@@ -3,7 +3,7 @@
  * inputs of the people here and what the others did last. If an order says something else than was guessed, the guess is made anew from
  * the sure one. Own inputs count some ticks later, the same for how they are guessed and how they are sent, so most guesses are right.
  */
-import { numbers, remember, type Before, type GameEvent, type World } from '../sim';
+import { numbers, remember, turnTo, type Before, type GameEvent, type Going, type World } from '../sim';
 import { copyStage, read, sumOf } from './copy';
 import type { Member, ToDevice, ToServer, Wish } from './messages';
 import { createStage, NOTHING, slowOf, tick, type Order, type Shown, type Source, type Stage } from './stage';
@@ -63,7 +63,7 @@ export class Client implements Source {
   private clock = 0;
   private nextPing = 0;
   private trip = 0;
-  private readonly off = new Map<string, { x: number; y: number }>();
+  private readonly off = new Map<string, Off>();
   members: readonly Member[] = [];
   refused: string | null = null;
   /** There was a whole stage since the line was opened */
@@ -117,8 +117,8 @@ export class Client implements Source {
     }
     for (const [who, o] of this.off) {
       const left = 0.1 ** (seconds / SOFT);
-      o.x *= left; o.y *= left;
-      if (Math.abs(o.x) + Math.abs(o.y) < 0.002) this.off.delete(who);
+      for (const k of SOFTLY) o[k] *= left;
+      if (SOFTLY.every((k) => Math.abs(o[k]) < 0.002)) this.off.delete(who);
     }
     if (!this.ready) return;
     const until = Math.floor(this.now), slew = Math.sign(this.hurry) * Math.min(Math.abs(this.hurry), seconds * 6);
@@ -144,10 +144,10 @@ export class Client implements Source {
     const out: World = { ...world, ...(early ? { phase: sure.world.phase, winner: -1 } : {}), fighters: world.fighters.map((f, i) => {
       // Nobody is seen dying who then lives: they stand as they are until the server has said it
       const was = sure.world!.fighters[i]!, g = f.state === 'dead' && was.state !== 'dead' ? { ...was, x: f.x, y: f.y } : f, o = this.off.get(`f${f.id}`);
-      return o ? { ...g, x: g.x + o.x, y: g.y + o.y } : g;
+      return o ? moved(g, o) : g;
     }), things: world.things.map((thing) => { const o = this.off.get(`t${thing.id}`); return o ? { ...thing, x: thing.x + o.x, y: thing.y + o.y } : thing; }) };
     const before: Before = {
-      fighters: this.before.fighters.map((f, i) => { const o = this.off.get(`f${i}`); return o ? { ...f, x: f.x + o.x, y: f.y + o.y } : f; }),
+      fighters: this.before.fighters.map((f, i) => { const o = this.off.get(`f${i}`); return o ? moved(f, o) : f; }),
       things: new Map(Array.from(this.before.things, ([id, thing]) => { const o = this.off.get(`t${id}`); return [id, o ? { ...thing, x: thing.x + o.x, y: thing.y + o.y } : thing]; })),
     };
     return { stage, world: out, before, blend, slow };
@@ -217,8 +217,9 @@ export class Client implements Source {
       if (!before) continue;
       const o = this.off.get(who), dx = short(before.x - p.x, world.arena.width), dy = short(before.y - p.y, world.arena.height);
       if (who.startsWith('f')) most = Math.max(most, Math.sqrt(dx * dx + dy * dy));
-      const x = dx + (o?.x ?? 0), y = dy + (o?.y ?? 0);
-      if (x * x + y * y > FAR * FAR || (!x && !y)) this.off.delete(who); else this.off.set(who, { x, y });
+      const now: Off = { x: dx, y: dy, angle: turnTo(p.angle, before.angle), vx: before.vx - p.vx, vy: before.vy - p.vy, walked: before.walked - p.walked };
+      for (const k of SOFTLY) now[k] += o?.[k] ?? 0;
+      if (now.x * now.x + now.y * now.y > FAR * FAR || SOFTLY.every((k) => !now[k])) this.off.delete(who); else this.off.set(who, now);
     }
     this.counts.far.push(most);
   }
@@ -243,8 +244,12 @@ export class Client implements Source {
 }
 
 const short = (d: number, size: number): number => d - Math.round(d / size) * size;
-const placesOf = (world: World | null): Map<string, { x: number; y: number }> => new Map(world
-  ? [...world.fighters.map((f) => [`f${f.id}`, { x: f.x, y: f.y }] as const), ...world.things.map((o) => [`t${o.id}`, { x: o.x, y: o.y }] as const)] : []);
+/** What is let go softly: a body that turns, leans or steps in one jump is seen as clearly as one that is somewhere else */
+const SOFTLY = ['x', 'y', 'angle', 'vx', 'vy', 'walked'] as const;
+type Off = Going;
+const moved = <T extends Off>(f: T, o: Off): T => { const to = { ...f }; for (const k of SOFTLY) (to as Off)[k] += o[k]; return to; };
+const placesOf = (world: World | null): Map<string, Off> => new Map<string, Off>(world
+  ? [...world.fighters.map((f) => [`f${f.id}`, f] as const), ...world.things.map((o) => [`t${o.id}`, { x: o.x, y: o.y, angle: 0, vx: 0, vy: 0, walked: 0 }] as const)] : []);
 function same(a: Record<string, number>, b: Record<string, number>): boolean {
   for (const k in b) if ((a[k] ?? NOTHING) !== b[k]) return false;
   return true;

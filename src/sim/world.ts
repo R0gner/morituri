@@ -5,10 +5,10 @@ import { act, CAN, enter, keep, press } from './fighter';
 import { atan2, hypot } from './math';
 import { APART, RADIUS, RISE, SAFE, STEP } from './numbers';
 import { createRng, shuffled, whole } from './rng';
-import { outOfWalls, place, wrapDelta } from './space';
+import { outOfWalls, place, turnTo, wrapDelta, wrapDeltaIn } from './space';
 import { boxes, firstBoxes, landStones, spears } from './stands';
 import { moveThings } from './things';
-import type { Arena, Before, Fighter, Input, World } from './types';
+import type { Arena, Before, Fighter, Going, Input, World } from './types';
 
 export const emptyInput = (): Input => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false });
 const NOTHING: Input = emptyInput();
@@ -110,8 +110,18 @@ function apart(world: World): void {
   for (const f of fighters) outOfWalls(arena, f, RADIUS);
 }
 
+/** Somebody between two steps, 0: as before, 1: as now, the short way around the edge. Without their speed and their stride a body would
+ * lean and swing in jumps while it goes evenly, back and forth, on every screen with other pictures than 60 per second. */
+export function midway(arena: Arena, before: Going | undefined, now: Fighter, blend: number): Fighter {
+  if (!before || blend >= 1) return now;
+  const rest = 1 - blend, [dx, dy] = wrapDeltaIn(arena, now.x - before.x, now.y - before.y);
+  return {
+    ...now, x: now.x - dx * rest, y: now.y - dy * rest, angle: now.angle - turnTo(before.angle, now.angle) * rest,
+    vx: now.vx - (now.vx - before.vx) * rest, vy: now.vy - (now.vy - before.vy) * rest, walked: now.walked - (now.walked - before.walked) * rest,
+  };
+}
 /** Where everything is now, to be called before a step. */
 export const remember = (world: World): Before => ({
-  fighters: world.fighters.map(({ x, y, angle }) => ({ x, y, angle })),
+  fighters: world.fighters.map(({ x, y, angle, vx, vy, walked }) => ({ x, y, angle, vx, vy, walked })),
   things: new Map(world.things.map(({ id, x, y, angle, height }) => [id, { x, y, angle, height }])),
 });

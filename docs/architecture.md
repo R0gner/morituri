@@ -42,7 +42,7 @@ A test checks the column on the right.
 
 ## Time
 
-The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps. The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor.
+The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps: places, but also speed, stride and time (`midway`). Whatever is taken from a step as it is comes in jumps at 75, 144 or 165 pictures per second, and a head then goes back and forth; `tests/unit/view/steady.test.ts` looks for it. The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor.
 
 Everything random comes from `world.rng` (seeded). The same seed and the same inputs give the same round, bit by bit. A test plays the same round twice and compares.
 
@@ -197,6 +197,7 @@ createWorld(options: { arena: Arena; people: string[]; seed: number }): World
 stepWorld(world: World, inputs: readonly Input[]): void      // changes the world, no copy
 leave(world: World, person: string): void                    // dies in the next step, killed by nobody (by -1). Newcomers play from the next round on.
 remember(world: World): Before                               // where everything is, before a step, for blending
+midway(arena, before, now: Fighter, blend): Fighter          // somebody between two steps, as the picture needs them
 createBrain(grade: Grade, seed: number): Brain
 botInput(world: World, who: number, brain: Brain): Input     // may change the brain, never the world
 createMatch(options: MatchOptions): Match                    // rounds, who has how many, which arena next

@@ -188,9 +188,11 @@ export interface Match {
 /** Who somebody is, for the picture, the sound and the menus. The rules know only the id. */
 export interface Person { id: string; name: string; color: string; bot: boolean }
 
+/** Where everybody was, and how they went: all of it goes on evenly, so between two steps a picture blends it (`midway` in world.ts) */
+export type Going = Pick<Fighter, 'x' | 'y' | 'angle' | 'vx' | 'vy' | 'walked'>;
 /** Where everything was one step ago, for blending. Things by their id. */
 export interface Before {
-  fighters: { x: number; y: number; angle: number }[];
+  fighters: Going[];
   things: Map<number, { x: number; y: number; angle: number; height: number }>;
 }
 
