@@ -89,6 +89,34 @@ test('until then whoever is hit stands as they were, holds what they held, and n
   expect(waited).toBeGreaterThan(0);
 });
 
+test('something thrown in the last kill flies on until the camera is there, and is told once', () => {
+  for (const kind of ['spear', 'axe', 'greatsword'] as const) for (const others of [0, 1]) {
+    const world = fight(2 + others), landing = new Landing(), [f, o, third] = world.fighters, told: GameEvent[] = [], ways: number[] = [];
+    Object.assign(f!, { x: 30, y: 30, angle: 0, holds: WEAPONS[kind].hands === 2 ? [kind, kind] : [null, kind] });
+    Object.assign(o!, { x: kind === 'spear' ? 34 : 34.5, y: 30, angle: Math.PI });
+    if (third) third.x = 5;
+    let died = -1, seen = -1, last = -Infinity;
+    for (let i = 0; i < 200 && seen < 0; i++) {
+      const before = remember(world);
+      stepWorld(world, world.fighters.map((_, k) => ({ ...emptyInput(), lookX: k === 1 ? -1 : 1, throw: [false, !k && i === 5] })));
+      const over = world.phase === 'over', frame = landing.next({ world, before, blend: 1, slow: 1, seconds: numbers.STEP, events: world.events });
+      told.push(...frame.events);
+      if (o!.state === 'dead' && died < 0) died = i;
+      if (frame.events.some((e) => e.type === 'death')) seen = i;
+      const t = frame.world.things.find((q) => q.kind === kind);
+      if (t && over) ways.push(t.x);
+      if (t) { expect(t.x, `${kind} flies forward`).toBeGreaterThanOrEqual(last - 1e-6); last = t.x; }
+      if (died >= 0 && seen < 0) expect(frame.world.fighters[1]!.state).toBe('free');
+    }
+    if (died < 0) throw new Error(`${kind} did not kill`);
+    expect(told.filter((e) => e.type === 'hit' || e.type === 'death').map((e) => e.type)).toEqual(['hit', 'death']);
+    if (others) { expect(seen).toBe(died); continue; }
+    expect(seen - died).toBeGreaterThan(2);
+    expect((seen - died) * numbers.STEP).toBeLessThanOrEqual(0.08);
+    expect(ways[ways.length - 1]! - ways[0]!, kind).toBeGreaterThan(0.25);
+  }
+});
+
 test('online every hit comes exactly once, in the same picture in which one sees it, also when a guess was made anew', () => {
   const e = evening([{ delay: 0.06, jitter: 0.03, lost: 0 }, { delay: 0.03, jitter: 0.01, lost: 0 }], { seed: 4, fill: 6 });
   const names = (events: readonly GameEvent[]): string[] => events.filter((o) => ['hit', 'death', 'down', 'block', 'clash', 'punch'].includes(o.type)).map((o) => JSON.stringify(o)).sort();
