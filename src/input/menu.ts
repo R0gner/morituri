@@ -61,12 +61,15 @@ const KEYS: Readonly<Record<string, What>> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'color', KeyN: 'name', KeyP: 'pause',
 };
+const TYPING: readonly string[] = ['Enter', 'NumpadEnter', 'Escape', 'ArrowUp', 'ArrowDown', 'Tab'];
 /** Keys between two pictures, and none of them does what the browser would do with it */
 export class KeyWatch {
   private readonly pressed: What[] = [];
   constructor() {
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
+      // Whoever types a name means letters, and only these keys are for the menu
+      if ((e.target as Element | null)?.tagName === 'INPUT' && !TYPING.includes(e.code)) return;
       const what = KEYS[e.code];
       if (what || e.code === 'Tab') e.preventDefault();
       if (what && (!e.repeat || isWay(what))) this.pressed.push(what);

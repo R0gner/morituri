@@ -3,14 +3,14 @@ import { t } from '../i18n';
 import { LAYOUTS, WITH_MOUSE, type DeviceKind, type KeyLayout } from '../input';
 import { icon, make, svg } from './dom';
 
-export type Action = 'ok' | 'back' | 'pause' | 'color' | 'name' | 'move' | 'look' | 'handLeft' | 'handRight' | 'throwLeft' | 'throwRight' | 'roll' | 'jump' | 'names';
+export type Action = 'ok' | 'back' | 'pause' | 'color' | 'name' | 'move' | 'look' | 'handLeft' | 'handRight' | 'throwLeft' | 'throwRight' | 'roll' | 'jump' | 'names' | 'any';
 
 const picture = (box: string, inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${inside}</svg>`;
 const part = (on: boolean): string => (on ? 'fill="#ffd98a" stroke="#ffd98a"' : 'fill="none" stroke="#e9d3a6" stroke-opacity=".65"');
 
-/** The four buttons on the right, one of them lit */
+/** The four buttons on the right, one of them lit. null: whichever. */
 const DIAMOND = { down: [24, 38], right: [38, 24], left: [10, 24], up: [24, 10] } as const;
-const diamond = (lit: keyof typeof DIAMOND): string => picture('0 0 48 48', Object.entries(DIAMOND).map(([k, [x, y]]) => `<circle cx="${x}" cy="${y}" r="${k === lit ? 8.5 : 6}" stroke-width="2.5" ${part(k === lit)}/>`).join(''));
+const diamond = (lit: keyof typeof DIAMOND | null): string => picture('0 0 48 48', Object.entries(DIAMOND).map(([k, [x, y]]) => `<circle cx="${x}" cy="${y}" r="${k === lit || !lit ? 8.5 : 6}" stroke-width="2.5" ${part(k === lit || !lit)}/>`).join(''));
 /** A controller from behind: the triggers above, the shoulders below them */
 const BACK = {
   handLeft: 'M4 23V13q0-8 8-8h11v18z', handRight: 'M53 23V5h11q8 0 8 8v10z',
@@ -28,6 +28,7 @@ const mouse = (lit: 'left' | 'right' | null): string => picture('0 0 48 48', `<r
 
 const pad = (action: Action, nintendo: boolean): string | null => {
   switch (action) {
+    case 'any': return diamond(null);
     case 'ok': return diamond(nintendo ? 'right' : 'down');
     case 'back': return diamond(nintendo ? 'down' : 'right');
     case 'color': case 'names': return diamond('up');
@@ -60,6 +61,7 @@ function keys(action: Action, layout: KeyLayout | 'mouse'): HTMLElement[] {
     case 'move': return layout === 'keys-right' ? [svg(ARROWS, 'wide')] : [key(['up', 'left', 'down', 'right'].map((k) => nameOf(of[k as 'up'][0]!)).join(''))];
     case 'look': return [];
     case 'names': return [key('Tab')];
+    case 'any': return [key(nameOf('Space')), key(nameOf('Enter'))];
     case 'ok': case 'back': case 'pause': case 'color': case 'name': return [key(nameOf(MENU_KEYS[action]!))];
     default: return [key(nameOf(of[action][0]!))];
   }

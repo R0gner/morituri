@@ -1,6 +1,7 @@
 /**
  * All that has to be the same on every device: the match, the round, the bots and the inputs that are held. It goes on in ticks, sixty in
- * a real second, always. After the last kill a tick is only a part of a step of the rules, so slow motion is the same everywhere as well.
+ * a real second, always. After the last kill a tick is only a part of a step of the rules, and once only bots are left it is several, so
+ * slow motion and hurrying are the same everywhere as well.
  *
  * Plain data without functions. The same stage and the same orders give the same stage, on the server, on every device, and at one screen.
  */
@@ -88,14 +89,24 @@ export const withButtons = (packed: number, buttons: number): number => packed -
 
 /** The last blow is seen slowly, then time gets faster again, so that somebody has fallen before the round is over. Seconds, real ones. */
 const FALL = { from: 0.9, within: 0.4, slow: 0.55 };
-export function slowOf({ world, over }: Stage): number {
-  if (world?.phase !== 'over') return 1;
+/** Steps of the rules in a tick once only bots are left. A whole number, so that every picture goes equally far. */
+export const HURRY = 2;
+/** Somebody has played in this round, and only bots are alive: nobody wants to wait for them. A round of bots alone is there to be watched. */
+export function onlyBots({ world, inRound }: Stage): boolean {
+  if (world?.phase !== 'fight') return false;
+  const people = inRound.filter((p) => !p.bot);
+  return people.length > 0 && people.every((p) => world.fighters.find((f) => f.person === p.id)?.state === 'dead');
+}
+/** Steps of the rules in a tick: a part of one after the last kill, several while only bots are left */
+export function slowOf(stage: Stage): number {
+  const { world, over } = stage;
+  if (world?.phase !== 'over') return onlyBots(stage) ? HURRY : 1;
   const { slow } = numbers.LAST_KILL, faster = (over / numbers.STEPS_PER_SECOND - FALL.from) / FALL.within;
   return slow + (FALL.slow - slow) * Math.min(1, Math.max(0, faster));
 }
 
-/** One sixtieth of a real second. `before` is called when the rules are about to do a step, `tell` with everything that has happened. */
-export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => void, before?: (world: World) => void): void {
+/** One sixtieth of a real second. `before` is called when the rules are about to do a step, `first` if it is the first one of this tick, `tell` with everything that has happened. */
+export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => void, before?: (world: World, first: boolean) => void): void {
   stage.tick++;
   for (const act of order.acts ?? []) follow(stage, act);
   Object.assign(stage.inputs, order.inputs);
@@ -103,10 +114,13 @@ export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => vo
   const { world, match } = stage;
   if (!world || !match) return;
   stage.rest += slowOf(stage);
-  if (stage.rest >= 1 - ALMOST) {
+  for (let first = true; stage.rest >= 1 - ALMOST; first = false) {
+    // The last kill was in this tick: what is left of it is not hurried through
+    if (!first && world.phase === 'over') { stage.rest = 0; break; }
     stage.rest = Math.max(0, stage.rest - 1);
-    before?.(world);
-    stepWorld(world, world.fighters.map((f) => inputOf(stage, world, f.id, f.person)));
+    before?.(world, first);
+    const reckless = onlyBots(stage);
+    stepWorld(world, world.fighters.map((f) => inputOf(stage, world, f.id, f.person, reckless)));
     if (tell) world.events.forEach(tell);
   }
   if (world.phase !== 'over') return;
@@ -144,9 +158,9 @@ export function follow(stage: Stage, act: Act): void {
       if (act.on) stage.away.push(act.person);
   }
 }
-function inputOf(stage: Stage, world: World, who: number, person: string): Input {
+function inputOf(stage: Stage, world: World, who: number, person: string, reckless: boolean): Input {
   if (!stage.inRound.find((p) => p.id === person)?.bot && !stage.away.includes(person)) return unpack(stage.inputs[person] ?? NOTHING);
-  return botInput(world, who, stage.brains[person] ??= createBrain(stage.grade, stage.match!.options.seed + who));
+  return botInput(world, who, stage.brains[person] ??= createBrain(stage.grade, stage.match!.options.seed + who), reckless);
 }
 function nextRound(stage: Stage): void {
   const world = startRound(stage.match!);
