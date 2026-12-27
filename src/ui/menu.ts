@@ -78,6 +78,11 @@ export class Menu {
   /** The nearest in this direction. What lies beside it counts as further away. */
   private go(way: 'up' | 'down' | 'left' | 'right'): void {
     if (!this.chosen?.isConnected) { this.choose(this.all()[0] ?? null); return; }
+    // Rows whose value left and right change are gone through one after the other, however many stand side by side
+    if (way === 'up' || way === 'down') {
+      const all = this.all(), beside = all[(all.indexOf(this.chosen) + (way === 'up' ? -1 : 1) + all.length) % all.length]!;
+      if (turns.has(this.chosen) || (way === 'up' && turns.has(beside))) { this.choose(beside); return; }
+    }
     const a = this.chosen.getBoundingClientRect(), across = way === 'left' || way === 'right', sign = way === 'left' || way === 'up' ? -1 : 1;
     let best: HTMLElement | null = null, least = Infinity;
     for (const e of this.all()) {

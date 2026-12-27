@@ -1,0 +1,59 @@
+/** No text runs out of its box and nothing out of the window, in German, which is longer. */
+import { expect, test, type Page } from '@playwright/test';
+import { started } from './helpers';
+
+const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 780, height: 360 }];
+
+/** What is wider or higher than its box, or lies outside of the window, or over another thing that can be chosen */
+const wrong = (page: Page): Promise<string[]> => page.evaluate(() => {
+  const out: string[] = [], seen = Array.from(document.querySelectorAll<HTMLElement>('#signs *')).filter((e) => e.offsetParent && !e.closest('.ring, svg'));
+  for (const e of seen) {
+    const r = e.getBoundingClientRect(), what = `${e.className || e.tagName} "${(e.textContent ?? '').slice(0, 30)}"`;
+    if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`outside: ${what}`);
+    if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && e.childNodes.length && getComputedStyle(e).display !== 'inline') out.push(`too wide: ${what} ${e.scrollWidth} > ${e.clientWidth}`);
+  }
+  const go = seen.filter((e) => e.dataset['go'] || e.matches('h1, h2, .ranks, .deeds'));
+  for (const [i, a] of go.entries()) for (const b of go.slice(i + 1)) {
+    const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+    if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(`over each other: ${a.dataset['go'] ?? a.className} ${b.dataset['go'] ?? b.className}`);
+  }
+  return out;
+});
+
+for (const size of SIZES) {
+  test(`everything fits into ${size.width} x ${size.height}`, async ({ browser, baseURL }) => {
+    const phone = size.height < 500, context = await browser.newContext({ baseURL: baseURL!, viewport: size, hasTouch: phone, isMobile: phone }), page = await context.newPage();
+    await page.goto('/?draw=off&seed=4&language=de');
+    await started(page);
+    await page.evaluate(() => document.fonts.ready);
+    const found: Record<string, string[]> = {}, look = async (name: string): Promise<void> => { const w = await wrong(page); if (w.length) found[name] = w; };
+    const flow = (work: string): Promise<void> => page.evaluate((w) => {
+      const { flow: f, game } = window.morituri, ways = (f as unknown as { ways: Record<string, () => void> }).ways;
+      const todo: Record<string, () => void> = {
+        full() { const page_ = f.roster as unknown as { missing(): unknown[] }; page_.missing = () => []; for (const d of ['keys', 'pad-0', 'pad-1', 'pad-2', 'pad-3', 'pad-4', 'pad-5', 'touch']) f.join(d); },
+        fight() { f.fight(true); game.step(40); },
+        dead() { game.step(130); for (const p of ['p2', 'p5']) f.roster.without(p); (f as unknown as { changed(): void }).changed(); game.step(2); },
+        score() { for (let i = 0; i < 3000 && !document.querySelector('.score:not([hidden])'); i++) game.step(5); },
+        end() { for (let i = 0; i < 3000 && f.state !== 'end'; i++) game.step(60); },
+        pause() { f.fight(true); f.pause(); },
+        back() { f.menu.command('back'); },
+      };
+      (todo[w] ?? ways[w]!)();
+    }, work);
+    await look('empty');
+    await flow('full');
+    await look('full');
+    for (const screen of ['rules', 'settings', 'how']) { await flow(screen); await look(screen); await flow('back'); }
+    await page.evaluate(() => { (window.morituri.flow as unknown as { kind: string }).kind = 'nintendo'; });
+    await flow('how');
+    await look('how with a controller');
+    await flow('back');
+    for (const moment of ['fight', 'dead', 'score', 'end', 'pause']) { await flow(moment); await look(moment); }
+    expect(found).toEqual({});
+    if (phone) {
+      const small = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#signs button, #signs .choice, #signs .finger')).filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.className));
+      expect(small).toEqual([]);
+    }
+    await context.close();
+  });
+}

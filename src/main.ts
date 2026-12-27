@@ -1,6 +1,5 @@
 /** The beginning: the lobby first, everything else is loaded after that. */
 import { address } from './address';
-import type { FlowOptions } from './flow';
 import { setLanguage } from './i18n';
 import { findLobby, type Lobby } from './lobby';
 import type { Input, Part } from './sim';
@@ -10,7 +9,8 @@ const stage = document.getElementById('stage')!, signs = document.getElementById
 
 async function begin(): Promise<void> {
   const lobby = await findLobby(), wanted = address();
-  setLanguage(lobby?.start.shared ?? wanted.get('language') ?? navigator.language);
+  const { options } = await import('./ui/options');
+  setLanguage(lobby?.start.shared ?? wanted.get('language') ?? (options.language || navigator.language));
   if (wanted.has('lab')) { const { openLab } = await import('./lab'); await openLab(stage); return; }
   await play(lobby, wanted);
 }
@@ -20,12 +20,19 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const [{ Flow }, { Devices, KEYBOARD }] = await Promise.all([import('./flow'), import('./input')]);
   const parts: Part[] = [], held = new Map<string, Input>();
   // Tests switch the drawing off: the machines at GitHub have no graphics chip
-  const view = wanted.get('draw') === 'off' ? null : await (await import('./view')).createView(stage, wanted.get('renderer'));
+  const [picture, sound] = await Promise.all([wanted.get('draw') === 'off' ? null : import('./view'), import('./sound')]);
+  const view = picture && await picture.createView(stage, wanted.get('renderer'));
   if (view) parts.push(view);
-  parts.push((await import('./sound')).createSound());
+  parts.push(sound.createSound());
   const flow = new Flow({
-    place: signs, lobby, devices: new Devices(lobby), parts, held, spot: (view as Partial<Pick<FlowOptions, 'spot'>> | null)?.spot ?? null,
+    place: signs, lobby, devices: new Devices(lobby), parts, held, spot: view?.spot ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
+    tune({ blood, shake, quality, sounds, crowd }, behind) {
+      if (picture) Object.assign(picture.settings, { blood, shake, quality });
+      // Ears do not count in steps of the same size, and behind the menu the fight is only heard from far away
+      const loud = (n: number): number => (n / 10) ** 1.6 * (behind ? 0.25 : 1);
+      Object.assign(sound.soundSettings, { sounds: loud(sounds), crowd: loud(crowd) });
+    },
   });
   const { game } = flow;
   game.speed = Number(wanted.get('speed') ?? 1);
@@ -42,12 +49,12 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
     });
   }
   let last = performance.now();
-  const picture = (now: number): void => {
+  const next = (now: number): void => {
     flow.picture((now - last) / 1000);
     last = now;
-    requestAnimationFrame(picture);
+    requestAnimationFrame(next);
   };
-  requestAnimationFrame(picture);
+  requestAnimationFrame(next);
   lobby?.ready();
 }
 

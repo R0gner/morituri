@@ -12,7 +12,7 @@ export const de: Texts = {
     end: { wins: '{name} hat gesiegt', again: 'Nochmal', menu: 'Menü', kills: 'Meiste Siege im Kampf', thrown: 'Durch Würfe getötet', longest: 'Weitester Wurf', own: 'Eigene Klinge im Rücken', metres: '{n} m' },
     pause: { title: 'Pause', on: 'Weiter', end: 'Partie beenden', gone: '{name}: Controller weg', without: 'Weiter ohne {name}', put: 'Alle anderen können weiterspielen' },
     rules: {
-      title: 'Partie', goal: 'Sieg', first: 'Wer zuerst {n} hat', fixed: '{n} Runden', bots: 'Bots', none: 'Keine', fill: 'Bis {n} Kämpfer', grade: 'Stärke der Bots', easy: 'Leicht', middle: 'Mittel', hard: 'Schwer', arenas: 'Arenen', random: 'Alle, zufällig', blood: 'Blut',
+      title: 'Partie', goal: 'Sieg', first: 'Wer zuerst {n} hat', fixed: '{n} Runden', bots: 'Bots', none: 'Keine', fill: 'Bis {n} Kämpfer', grade: 'Stärke', easy: 'Leicht', middle: 'Mittel', hard: 'Schwer', arenas: 'Arenen', random: 'Alle, zufällig', blood: 'Blut',
     },
     settings: {
       title: 'Einstellungen', music: 'Musik', sounds: 'Geräusche', crowd: 'Publikum', blood: 'Blut', shake: 'Wackeln', quality: 'Bild', low: 'Einfach', middle: 'Gut', high: 'Beste', full: 'Vollbild', fullKey: 'F11 drücken', language: 'Sprache', on: 'An', off: 'Aus', back: 'Zurück', done: 'Fertig',

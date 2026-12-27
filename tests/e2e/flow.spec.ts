@@ -1,11 +1,13 @@
 /** From the page into the fight and back, with a controller alone, with the keyboard alone, and from the lobby. */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Frame, type Page } from '@playwright/test';
 import { openLobby } from 'couchgames-sdk/playwright';
 import { choose, controllers, started, until } from './helpers';
 
 const SHORT = { goal: { kind: 'first', rounds: 2 }, grade: 'hard' };
 /** On a Nintendo controller the right button says yes */
 const YES = 1, DOWN = 13;
+/** Seconds in which presses do not count, without waiting for the clock of a slow machine */
+const deaf = (page: Page | Frame, seconds: number): Promise<void> => page.evaluate((s) => { (window.morituri.flow as unknown as { deaf: number }).deaf = s; }, seconds);
 
 test('with a controller alone: join, a whole match, again, back to the menu', async ({ page }) => {
   await choose(page, SHORT);
@@ -18,16 +20,17 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
   await pads.press(0, YES);
   await pads.press(1, 0);
   await expect(page.locator('.place:not(.bot):not(.free)')).toHaveCount(2);
-  await page.waitForTimeout(500);
+  await deaf(page, 0);
   await pads.press(0, YES);
   await expect.poll(state).toBe('fight');
   expect(await page.evaluate(() => window.morituri.game.world!.fighters.length)).toBe(4);
   expect(await until(page, 'end')).toBe(true);
   await expect(page.getByRole('button', { name: 'Nochmal' })).toBeVisible();
   // Whoever is still pressing when it ends does not begin the next one
+  await deaf(page, 99);
   await pads.press(1, YES);
   expect(await state()).toBe('end');
-  await page.waitForTimeout(900);
+  await deaf(page, 0);
   await pads.press(1, YES);
   await expect.poll(state).toBe('fight');
   expect(await page.evaluate(() => window.morituri.game.match!.wins)).toEqual({});
@@ -41,7 +44,7 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
   expect(await page.evaluate(() => window.morituri.game.match!.people.includes('p2'))).toBe(false);
 
   await until(page, 'end');
-  await page.waitForTimeout(900);
+  await deaf(page, 0);
   await pads.press(0, 15);
   await pads.press(0, YES);
   await expect.poll(state).toBe('menu');
@@ -55,7 +58,7 @@ test('with the keyboard alone, and a second one at it', async ({ page }) => {
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Second at the keyboard' }).click();
   await expect(page.locator('.place:not(.bot):not(.free)')).toHaveCount(2);
-  await page.waitForTimeout(500);
+  await deaf(page, 0);
   await page.keyboard.press('Enter');
   await expect.poll(() => page.evaluate(() => window.morituri.flow.state)).toBe('fight');
   await page.keyboard.press('Escape');
@@ -79,7 +82,7 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
     expect(await until(frame, 'end')).toBe(true);
     await expect.poll(() => lobby.results.length).toBe(1);
     expect(Object.keys(lobby.results[0]!.points).sort()).toEqual(['Ada', 'Ben', 'Cem'].map((n) => lobby.idOf(n)).sort());
-    await lobby.page().waitForTimeout(900);
+    await deaf(frame, 0);
     await lobby.press('Ben', 'a');
     await expect.poll(state).toBe('fight');
     lobby.check();

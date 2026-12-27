@@ -12,7 +12,7 @@ export const en = {
     end: { wins: '{name} has won', again: 'Again', menu: 'Menu', kills: 'Most kills', thrown: 'Killed by throwing', longest: 'Longest throw', own: 'Own blade in the back', metres: '{n} m' },
     pause: { title: 'Pause', on: 'Go on', end: 'End the match', gone: '{name}: controller gone', without: 'Go on without {name}', put: 'Everybody else can go on' },
     rules: {
-      title: 'Match', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength of bots', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
+      title: 'Match', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },
     settings: {
       title: 'Settings', music: 'Music', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',

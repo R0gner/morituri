@@ -33,6 +33,7 @@ export class Signs implements Part {
 
   begin(world: World, people: readonly Person[]): void {
     this.score.hidden = true;
+    this.bar.classList.remove('away');
     this.say('', 0);
     this.chips = world.fighters.map((f) => this.chipOf(people.find((p) => p.id === f.person)!));
     this.bar.replaceChildren(...this.chips.map((c) => c.element));
@@ -62,6 +63,7 @@ export class Signs implements Part {
     this.score.replaceChildren(title, make('div.places', {}, ...rows.map(({ person, wins }) =>
       make(person === winner ? 'div.place.won' : 'div.place', {}, make('div.shield', {}, icon('shield', person.color), make('b', {}, String(wins))), make('div.name', {}, person.name)))));
     this.score.hidden = false;
+    this.bar.classList.add('away');
   }
 
   private say(text: string, seconds: number): void {
@@ -79,7 +81,7 @@ export class Signs implements Part {
     // What those who are out can do: aim, and throw
     const stones = kind && make('div.stones', {}, glyph(kind, 'move'), glyph(kind, 'handRight'), make('span', {}, t().ui.round.stones));
     const element = make('div.chip', {}, make('div.shield', {}, icon('shield', person.color), wins), make('span.name', {}, person.name), stones);
-    const head = make('div.head', {}, person.name);
+    const head = make('div.tag', {}, person.name);
     head.style.color = person.color;
     return { element, wins, head, dead: false };
   }

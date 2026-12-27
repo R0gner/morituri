@@ -1,11 +1,11 @@
 /** From the page into the fight and back: which menu is open, who plays, what happens when somebody comes, leaves or presses pause. */
 import { Game } from './game';
-import { t } from './i18n';
+import { setLanguage, t } from './i18n';
 import { isWay, KEYBOARD, TOUCH, type Command, type Devices, type DeviceKind } from './input';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, PageRoster, withBots } from './people';
 import { ARENAS, type Input, type Match, type Part, type Person, type World } from './sim';
-import { Deeds, endScreen, icon, isTouch, make, Menu, options, pauseScreen, Signs, startScreen, type Row, type Screen, type Ways } from './ui';
+import { choose, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, settingsScreen, Signs, startScreen, touchButtons, type Options, type Row, type Screen, type Ways } from './ui';
 
 /** Real seconds in which a press does not count, because it was meant for something else: the last blow, or the place that was just taken */
 const DEAF = { end: 0.8, join: 0.45 };
@@ -21,6 +21,8 @@ export interface FlowOptions {
   spot: ((x: number, y: number, height?: number) => { x: number; y: number }) | null;
   seed: number | null;
   arena: string | null;
+  /** Tells the picture and the sound what was chosen. behind: the fight is only something to look at behind the menu. */
+  tune(options: Options, behind: boolean): void;
   /** Held by tests */
   held: ReadonlyMap<string, Input>;
 }
@@ -33,6 +35,9 @@ export class Flow {
   readonly menu = new Menu();
   private readonly signs: Signs;
   private readonly corner: HTMLElement;
+  private readonly fingers: HTMLElement | null = null;
+  /** The browser wants a key or the mouse for it, a controller is not enough */
+  private noFull = false;
   private readonly deeds = new Deeds();
   private readonly page: PageRoster | null;
   private readonly ways: Ways;
@@ -61,7 +66,9 @@ export class Flow {
     });
     this.ways = {
       fight: () => this.fight(), toMenu: () => this.toMenu(), goOn: () => this.goOn(),
-      rules: () => undefined, settings: () => undefined, how: () => undefined,
+      rules: () => this.above((redraw, close) => rulesScreen(ARENAS.map((a) => a.id), redraw, close)),
+      settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, language: lobby ? null : () => this.otherLanguage(redraw), full: lobby || !document.fullscreenEnabled ? null : { on: !!document.fullscreenElement, forbidden: this.noFull, toggle: () => this.full(redraw) } })),
+      how: () => this.above((_, close) => howScreen(this.kind, close)),
       leave: lobby ? () => lobby.leave() : null,
       join: (touch) => this.join(touch ? TOUCH : KEYBOARD),
       second: () => { this.page?.split(); this.refresh(); },
@@ -70,8 +77,9 @@ export class Flow {
       out: (p) => { this.page?.leave(p); this.refresh(); },
     };
     this.corner = make('div.corner', {}, this.small('pause', t().ui.pause.title, () => { if (this.state === 'fight') this.pause(); }), lobby && this.small('leave', t().back, () => lobby.leave()));
-    place.append(this.signs.element, this.menu.element, this.corner);
-    if (isTouch()) document.body.classList.add('touch');
+    if (isTouch()) { document.body.classList.add('touch'); this.fingers = touchButtons(); }
+    place.append(this.signs.element, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner);
+    onOptions(() => this.tune());
     lobby?.on('group', () => this.changed());
     lobby?.on('pause', () => this.still());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight') this.pause(); });
@@ -88,6 +96,8 @@ export class Flow {
 
   fight(now = false): void {
     if ((this.deaf > 0 && !now) || !this.roster.people().length) return;
+    for (const p of this.roster.missing()) this.roster.without(p.id);
+    if (!this.roster.people().length) return;
     this.state = 'fight';
     this.deeds.clear();
     this.known.clear();
@@ -196,12 +206,36 @@ export class Flow {
   private close(): void { this.base = null; this.menu.show(null); this.options.devices.hush(); this.still(); }
   private still(): void {
     this.corner.hidden = this.menu.open;
+    if (this.fingers) this.fingers.hidden = this.menu.open || this.roster.personOf(TOUCH) === null;
+    this.tune();
     this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && this.menu.open);
+  }
+
+  private tune(): void { this.options.tune(options, this.state === 'menu'); }
+
+  /** A menu above the one that is open, drawn anew whenever something is chosen in it */
+  private above(draw: (redraw: () => void, close: () => void) => Screen): void {
+    let screen: Screen;
+    const close = (): void => { this.menu.pop(); this.refresh(); };
+    const redraw = (): void => { const next = draw(redraw, close); this.menu.replace(screen, next); screen = next; };
+    screen = draw(redraw, close);
+    this.menu.push(screen);
+  }
+  private otherLanguage(redraw: () => void): void {
+    const language = document.documentElement.lang === 'de' ? 'en' : 'de';
+    setLanguage(language);
+    choose({ language });
+    redraw();
+  }
+  private full(redraw: () => void): void {
+    this.noFull = false;
+    const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    done.catch(() => { this.noFull = true; }).finally(redraw);
   }
 
   private startScreen(): Screen {
     const people = this.roster.people(), { page } = this;
-    return startScreen({ people, bots: this.fighters().slice(people.length), fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind }, this.ways);
+    return startScreen({ people, bots: people.length ? this.fighters().slice(people.length) : [], fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind }, this.ways);
   }
   private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.ways); }
 
