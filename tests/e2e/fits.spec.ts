@@ -36,6 +36,8 @@ for (const size of SIZES) {
         score() { for (let i = 0; i < 3000 && !document.querySelector('.score:not([hidden])'); i++) game.step(5); },
         end() { for (let i = 0; i < 3000 && f.state !== 'end'; i++) game.step(60); },
         pause() { f.fight(true); f.pause(); },
+        lost() { (f.roster as unknown as { missing(): unknown[] }).missing = () => f.roster.people().slice(0, 1); f.picture(0); },
+        without() { ways['without']!(); },
         back() { f.menu.command('back'); },
       };
       (todo[w] ?? ways[w]!)();
@@ -54,7 +56,7 @@ for (const size of SIZES) {
     await flow('how');
     await look('how with a controller');
     await flow('back');
-    for (const moment of ['fight', 'dead', 'score', 'end', 'pause']) { await flow(moment); await look(moment); }
+    for (const moment of ['fight', 'dead', 'score', 'end', 'pause', 'lost', 'without']) { await flow(moment); await look(moment); }
     expect(found).toEqual({});
     if (phone) {
       const small = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#signs button, #signs .choice, #signs .finger')).filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.className));

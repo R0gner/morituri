@@ -11,7 +11,7 @@ export const en = {
     round: { wins: '{name} wins', nobody: 'Nobody wins', two: 'Two are left', stones: 'Stones', hands: 'Hands', throws: 'Throw', roll: 'Roll', next: 'Next round' },
     end: { wins: '{name} has won', again: 'Again', menu: 'Menu', kills: 'Most kills', thrown: 'Killed by throwing', longest: 'Longest throw', own: 'Own blade in the back', metres: '{n} m' },
     online: { waiting: 'Waiting for the server', lost: 'Connection lost, trying again', full: 'No room on the server, trying again', taken: 'This place is taken', version: 'There is a new version, please load the page again', away: 'Away' },
-    pause: { title: 'Pause', on: 'Go on', end: 'End the match', gone: '{name}: controller gone', without: 'Go on without {name}' },
+    pause: { title: 'Pause', on: 'Go on', end: 'End the match', gone: '{name}: controller gone', without: 'Go on without {name}', comes: 'It goes on by itself once the controller is back', sure: 'Without {name}?', dies: '{name} dies in this round', wait: 'Wait' },
     rules: {
       title: 'Match', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },

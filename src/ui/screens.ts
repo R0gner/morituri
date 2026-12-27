@@ -11,6 +11,8 @@ export interface Ways {
   fight(): void;
   toMenu(): void;
   goOn(): void;
+  /** Asks whether to go on without whoever has lost their controller */
+  without(): void;
   rules(): void;
   settings(): void;
   how(): void;
@@ -70,13 +72,24 @@ export function endScreen({ winner, rows, deeds, kind }: EndState, ways: Ways): 
   };
 }
 
-export function pauseScreen(missing: readonly Person[], kind: DeviceKind, ways: Ways): Screen {
-  const words = t().ui.pause, on = plate('on', missing.length ? fill(words.without, { name: missing.map((p) => p.name).join(', ') }) : words.on, ways.goOn, glyph(kind, 'ok'));
+const namesOf = (people: readonly Person[]): string => people.map((p) => p.name).join(', ');
+export function withoutScreen(missing: readonly Person[], yes: () => void, no: () => void): Screen {
+  const words = t().ui.pause, name = namesOf(missing), wait = plate('wait', words.wait, no);
   return {
-    first: on, back: ways.goOn, pause: ways.goOn,
+    first: wait, back: no,
+    element: make('section.pause', {}, make('h2', {}, fill(words.sure, { name })), make('p.gone', {}, fill(words.dies, { name })), make('div.column', {}, wait, plate('yes', fill(words.without, { name }), yes))),
+  };
+}
+export function pauseScreen(missing: readonly Person[], kind: DeviceKind, ways: Ways): Screen {
+  const words = t().ui.pause, on = missing.length ? plate('without', fill(words.without, { name: namesOf(missing) }), ways.without) : plate('on', words.on, ways.goOn, glyph(kind, 'ok'));
+  const how = plate('how', t().ui.start.how, ways.how);
+  return {
+    // Somebody dies if the others go on without them, so that is never what is chosen, and no button leads there by itself
+    ...(missing.length ? { first: how } : { first: on, back: ways.goOn, pause: ways.goOn }),
     element: make('section.pause', {},
       make('h2', {}, words.title),
       ...missing.map((p) => make('p.gone', {}, icon('shield', p.color), fill(words.gone, { name: p.name }))),
-      make('div.column', {}, on, plate('how', t().ui.start.how, ways.how), plate('settings', t().ui.start.settings, ways.settings), plate('menu', words.end, ways.toMenu), away(ways))),
+      missing.length ? make('p.more', {}, words.comes) : null,
+      make('div.column', {}, on, how, plate('settings', t().ui.start.settings, ways.settings), plate('menu', words.end, ways.toMenu), away(ways))),
   };
 }

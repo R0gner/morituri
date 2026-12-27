@@ -35,6 +35,7 @@ export function listenToKeys(): void {
   addEventListener('keyup', (e) => { held.delete(e.code); old.delete(e.code); });
   addEventListener('blur', () => { held.clear(); tapped.clear(); old.clear(); });
 }
+export const keysHeld = (): boolean => held.size > 0;
 export function hushKeys(): void {
   tapped.clear();
   for (const k of held) old.add(k);

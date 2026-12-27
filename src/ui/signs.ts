@@ -79,7 +79,8 @@ export class Signs implements Part {
     this.bar.classList.add('away');
   }
 
-  private say(text: string, seconds: number): void {
+  /** Large, above the fight */
+  say(text: string, seconds: number): void {
     if (text) this.banner.textContent = text;
     this.bannerFor = seconds;
     this.banner.classList.toggle('there', !!text);

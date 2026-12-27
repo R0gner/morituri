@@ -2,7 +2,8 @@
 import type { Pad } from 'couchgames-sdk';
 
 export type What = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'pause' | 'color' | 'name' | 'other';
-export interface Command { device: string; what: What }
+/** busy: the device has not been let alone yet since the menu opened, this press was meant for the fight */
+export interface Command { device: string; what: What; busy: boolean }
 export const isWay = (what: What): boolean => WAYS.includes(what);
 const WAYS: readonly What[] = ['up', 'down', 'left', 'right'];
 
@@ -33,6 +34,8 @@ export class PadWatch {
   private before: boolean[] | null = null;
   private way: What | null = null;
   private again = 0;
+  /** Something is pressed or tilted */
+  held = false;
 
   next(pad: Pad, nintendo: boolean, seconds: number): What[] {
     const out: What[] = [], now = Array.from({ length: BUTTONS }, (_, i) => (pad.buttons[i]?.value ?? 0) > PRESSED || !!pad.buttons[i]?.pressed);
@@ -44,6 +47,7 @@ export class PadWatch {
     this.again -= seconds;
     if (way && (way !== this.way || this.again <= 0)) { out.push(way); this.again = way === this.way ? NEXT : FIRST; }
     this.way = way;
+    this.held = way !== null || now.includes(true);
     return out;
   }
 }

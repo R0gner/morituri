@@ -5,13 +5,16 @@
 import { pads, type Lobby, type Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
 import { kindOfPad, readController, type PadKind } from './controller';
-import { hushKeys, isLayout, listenToKeys, readKeyboard, type KeyLayout } from './keyboard';
-import { KeyWatch, PadWatch, type Command } from './menu';
+import { hushKeys, isLayout, keysHeld, listenToKeys, readKeyboard, type KeyLayout } from './keyboard';
+import { KeyWatch, PadWatch, type Command, type What } from './menu';
 import { letGo, readFingers } from './touch';
 
 export { isWay, type Command, type What } from './menu';
 export { LAYOUTS, type KeyLayout } from './keyboard';
 export { fingers, letGo } from './touch';
+
+/** Seconds. Whoever fights presses roll all the time, which is OK in a menu: a device counts there only after nobody has touched it for so long. */
+const REST = 0.5;
 
 /** How its buttons are drawn and named */
 export type DeviceKind = KeyLayout | 'touch' | PadKind;
@@ -32,6 +35,8 @@ export class Devices {
   private readonly watches = new Map<string, PadWatch>();
   /** Buttons that were held when the fight went on: they count again after they were let go */
   private readonly hushed = new Set<string>();
+  /** Not at rest yet, and for how long nothing was pressed */
+  private readonly busy = new Map<string, number>();
   private readonly found: () => Found[];
 
   constructor(private readonly lobby: Lobby | null) {
@@ -53,13 +58,26 @@ export class Devices {
     return seat ? kindOfSeat(seat) : this.found().find((f) => f.device === device)?.kind ?? 'pad';
   }
 
+  /** A menu opens that nobody has asked for: what is pressed belongs to the fight, until a device has rested. besides: the one that wanted it. */
+  rest(besides?: string): void { for (const d of [KEYBOARD, ...this.found().map((f) => f.device)]) if (d !== besides) this.busy.set(d, 0); }
+  /** For tests */
+  rested(): void { this.busy.clear(); }
+
   /** For menus, once for every picture. The whole keyboard is one device here, however many play with it. */
   commands(seconds: number): Command[] {
-    const out: Command[] = this.keys.next().map((what) => ({ device: KEYBOARD, what }));
+    const out: Command[] = [], tell = (device: string, held: boolean, pressed: readonly What[]): void => {
+      const quiet = this.busy.get(device), busy = quiet !== undefined;
+      out.push(...pressed.map((what) => ({ device, what, busy })));
+      if (!busy) return;
+      const rested = held || pressed.length ? 0 : quiet + seconds;
+      if (rested >= REST) this.busy.delete(device); else this.busy.set(device, rested);
+    };
+    tell(KEYBOARD, keysHeld(), this.keys.next());
     for (const { device, pad, kind } of this.found()) {
       let watch = this.watches.get(device);
       if (!watch) this.watches.set(device, watch = new PadWatch());
-      out.push(...watch.next(pad, kind === 'nintendo', seconds).map((what) => ({ device, what })));
+      const pressed = watch.next(pad, kind === 'nintendo', seconds);
+      tell(device, watch.held, pressed);
     }
     return out;
   }

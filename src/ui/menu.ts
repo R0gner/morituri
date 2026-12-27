@@ -21,7 +21,11 @@ export class Menu {
   private screens: Screen[] = [];
   private chosen: HTMLElement | null = null;
 
+  /** Taps do not count now */
+  deaf = false;
+
   constructor() {
+    this.element.addEventListener('click', (e) => { if (this.deaf && e.isTrusted) e.stopPropagation(); }, true);
     this.element.addEventListener('pointerover', (e) => { const to = (e.target as HTMLElement).closest<HTMLElement>('[data-go]'); if (to && e.pointerType === 'mouse') this.choose(to); });
     // The keyboard goes its own way through the menu, the browser must not have one as well
     this.element.addEventListener('pointerup', () => { (document.activeElement as HTMLElement | null)?.blur(); });

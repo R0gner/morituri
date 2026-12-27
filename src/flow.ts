@@ -6,10 +6,12 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, settingsScreen, Signs, startScreen, touchButtons, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, Signs, startScreen, touchButtons, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
 
-/** Real seconds in which a press does not count, because it was meant for something else: the last blow, or the place that was just taken */
-const DEAF = { end: 0.8, join: 0.45 };
+/** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
+const DEAF = { end: 3, lost: 0.6, join: 0.45 };
+/** After somebody was lost it goes on in so many seconds */
+const COUNT = 3;
 /** The fight behind the menu */
 const BEHIND = 6;
 
@@ -54,6 +56,14 @@ export class Flow {
   private kind: DeviceKind = 'keys';
   private used = false;
   private deaf = 0;
+  /** Seconds in which only the fight does not begin */
+  private joined = 0;
+  /** The pause has opened by itself, and closes by itself once everybody is back */
+  private waits = false;
+  /** Whether to go on without somebody */
+  private question: Screen | null = null;
+  /** Seconds until it goes on */
+  private count = 0;
   /** Everybody of the match, also whoever has left */
   private readonly known = new Map<string, Person>();
   private away = '';
@@ -77,7 +87,7 @@ export class Flow {
       over: (m) => this.over(m),
     });
     this.ways = {
-      fight: () => this.fight(), toMenu: () => this.toMenu(), goOn: () => this.goOn(),
+      fight: () => this.fight(), toMenu: () => this.toMenu(), goOn: () => this.goOn(), without: () => this.askWithout(),
       rules: () => this.above((redraw, close) => rulesScreen(ARENAS.map((a) => a.id), redraw, close)),
       settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, credits: () => this.credits(), lab: options.lab, language: lobby ? null : () => this.otherLanguage(redraw), full: lobby || !document.fullscreenEnabled ? null : { on: !!document.fullscreenElement, forbidden: this.noFull, toggle: () => this.full(redraw) } })),
       how: () => this.above((_, close) => howScreen(this.kind, close)),
@@ -102,8 +112,12 @@ export class Flow {
   /** For every picture */
   picture(seconds: number): void {
     this.deaf -= seconds;
+    this.joined -= seconds;
+    this.menu.deaf = this.deaf > 0;
+    this.menu.element.classList.toggle('deaf', this.menu.deaf);
     for (const command of this.options.devices.commands(seconds)) this.command(command);
     this.look();
+    this.countDown(seconds);
     const { line } = this.options;
     line?.pass(seconds, () => this.game.sample());
     this.game.picture(seconds);
@@ -111,13 +125,13 @@ export class Flow {
   }
 
   fight(now = false): void {
-    if ((this.deaf > 0 && !now) || !this.roster.people().length) return;
+    if ((Math.max(this.deaf, this.joined) > 0 && !now) || !this.roster.people().length) return;
     for (const p of this.roster.missing()) this.roster.without(p.id);
     if (!this.roster.people().length) return;
     const { arena, seed, line } = this.options, on = ARENAS.map((a) => a.id).filter((id) => (arena ? id === arena : !options.without.includes(id)));
     const goal = { ...options.goal }, arenas = on.length ? on : ARENAS.map((a) => a.id);
     // Online it begins for all at the same time, once the server says so
-    if (line) { line.client.go({ goal, arenas, fill: options.fill, grade: options.grade }); return; }
+    if (line) { line.go({ goal, arenas, fill: options.fill, grade: options.grade }); return; }
     this.enter();
     this.game.start({ goal, arenas, seed: seed ?? Date.now() }, this.fighters(), options.grade);
     this.look();
@@ -159,20 +173,53 @@ export class Flow {
     this.signs.element.hidden = false;
     this.behind(people);
   }
-  pause(): void {
+  /** by: the device of whoever wanted it */
+  pause(by?: string): void {
     if (this.state !== 'fight' || this.menu.open) return;
     this.open(this.pauseScreen());
+    this.guard(0, by);
   }
-  private goOn(): void {
-    if (this.options.line) { this.close(); return; }
-    // Nobody waits for somebody who is gone. When their device is back they are in the next round.
+  /** This menu has opened in the middle of a fight, where everybody presses something */
+  private guard(seconds: number, besides?: string): void {
+    this.deaf = seconds;
+    this.options.devices.rest(besides);
+  }
+  private askWithout(): void {
+    const no = (): void => { this.question = null; this.menu.pop(); this.refresh(); };
+    const question = withoutScreen(this.roster.missing(), () => this.goWithout(), no);
+    this.question = question;
+    this.menu.push(question);
+  }
+  /** Nobody waits for somebody who is gone. When their device is back they are in the next round. */
+  private goWithout(): void {
     for (const p of this.roster.missing()) this.roster.without(p.id);
     this.close();
+    this.changed();
+    this.soon();
+  }
+  /** Not at once: everybody has to find their gladiator again */
+  private soon(): void {
+    if (this.state !== 'fight') return;
+    this.count = COUNT;
+    this.still();
+  }
+  private countDown(seconds: number): void {
+    if (this.count <= 0 || this.options.lobby?.paused) return;
+    this.count -= seconds;
+    // What is held now counts from the beginning, what was only tapped does not
+    this.read();
+    this.signs.say(this.count > 0 ? String(Math.ceil(this.count)) : '', 1);
+    if (this.count <= 0) this.still();
+  }
+  private goOn(): void {
+    this.close();
+    if (this.options.line) return;
     this.changed();
   }
   join(device: string): void {
     if (!this.page?.join(device)) return;
-    this.deaf = Math.max(this.deaf, DEAF.join);
+    // The same finger again would begin the fight
+    if (this.state === 'menu') this.joined = DEAF.join;
     this.kind = this.options.devices.kind(device);
     this.changed();
   }
@@ -181,14 +228,15 @@ export class Flow {
     const first = this.roster.people().map((p) => this.roster.deviceOf(p.id)).find((d) => d !== null);
     if (first && !this.used) this.kind = this.options.devices.kind(first);
   }
-  private command({ device, what }: Command): void {
+  private command({ device, what, busy }: Command): void {
     if (this.options.lobby?.paused) return;
     const { menu, page } = this, kind = this.options.devices.kind(device), other = kind !== this.kind;
     Object.assign(this, { kind, used: true });
     // The signs on the buttons are those of the device in the hand
     if (other) this.refresh();
     if (page && !page.personOf(device) && !isWay(what) && (device !== KEYBOARD || what === 'ok') && (this.state !== 'menu' || menu.top === this.base)) { this.join(device); return; }
-    if (!menu.open) { if (what === 'pause') this.pause(); return; }
+    if (!menu.open) { if (what === 'pause') this.pause(device); return; }
+    if (busy || this.deaf > 0) return;
     if (this.state === 'menu' && page && menu.top === this.base) {
       const person = page.personOf(device);
       if (person && what === 'color') { this.ways.recolor(person); return; }
@@ -232,8 +280,15 @@ export class Flow {
     if (now === this.away) return;
     const more = missing.some((p) => !this.away.split(',').includes(p.id));
     this.away = now;
-    if (this.state === 'fight' && more && !this.menu.open) this.pause();
-    else this.refresh();
+    if (this.question) { this.question = null; this.menu.pop(); }
+    if (this.state === 'fight' && more && !this.menu.open) {
+      this.pause();
+      this.waits = true;
+      this.guard(DEAF.lost);
+      return;
+    }
+    if (this.state === 'fight' && this.waits && !missing.length && this.menu.top === this.base) { this.close(); this.soon(); return; }
+    this.refresh();
   }
   /** Every picture: who is waited for, and who waits */
   private tellWaiting(): void {
@@ -255,13 +310,14 @@ export class Flow {
     this.base = next;
     this.menu.replace(old, next);
   }
-  private open(screen: Screen): void { this.base = screen; this.menu.show(screen); this.still(); }
-  private close(): void { this.base = null; this.menu.show(null); this.options.devices.hush(); this.still(); }
+  private open(screen: Screen): void { this.reset(); this.base = screen; this.menu.show(screen); this.still(); }
+  private reset(): void { this.waits = false; this.question = null; if (this.count > 0) this.signs.say('', 0); this.count = 0; }
+  private close(): void { this.reset(); this.base = null; this.menu.show(null); this.options.devices.hush(); this.still(); }
   private still(): void {
     this.corner.hidden = this.menu.open;
     if (this.fingers) this.fingers.hidden = this.menu.open || this.roster.personOf(TOUCH) === null;
     this.tune();
-    this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && this.menu.open && !this.game.online);
+    this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && (this.menu.open || this.count > 0) && !this.game.online);
   }
 
   private tune(): void { this.options.tune(options, this.state === 'menu'); }
@@ -309,7 +365,7 @@ export class Flow {
     if (this.state !== 'fight') return;
     this.state = 'end';
     this.signs.element.hidden = true;
-    this.deaf = DEAF.end;
+    this.guard(DEAF.end);
     const rows = this.rows(match).sort((a, b) => b.wins - a.wins);
     this.open(endScreen({ winner: this.known.get(match.winner!) ?? null, rows, deeds: this.deeds.lines(), kind: this.kind }, this.ways));
     this.tell(match);
