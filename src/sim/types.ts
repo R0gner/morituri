@@ -160,6 +160,7 @@ export interface Brain {
   error: number;                                    // metres by which they misjudge a distance now
   slip: number;                                     // radians by which they miss
   back: number;                                     // until this step they get out of reach after a strike
+  ready: number;                                    // from this step on somebody gentle dares to strike
   noticed: { thing: number; step: number }[];       // what flies, and when they saw it first
   answer: { to: string; how: Answer; at: number } | null; // what they do about something that comes at them, so many seconds before it is there
   via: Point | null; viaUntil: number;              // the corner they walk to now
