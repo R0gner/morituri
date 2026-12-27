@@ -38,6 +38,10 @@ class Played implements Moving {
   private world!: World;
   private before!: ReturnType<typeof remember>;
   private figures: Figure[] = [];
+  /** For the next time it begins: their bodies are made at the side and would be missing in the first picture */
+  private next: Figure[] = [];
+  /** Which second was drawn last. Only what has passed since then may move, as in the game, however many pictures there are. */
+  private drawn = 0;
   private readonly landing = new Landing();
 
   constructor(private readonly demo: Demo) {
@@ -56,8 +60,11 @@ class Played implements Moving {
     this.before = remember(this.world);
     this.landing.clear();
     this.things.begin(this.world, this.world.fighters.map((f, i) => ({ id: f.person, name: f.person, color: `#${COLORS[i]!.getHexString()}`, bot: false })));
-    for (const f of this.figures) this.object.remove(f.object);
-    this.figures = this.world.fighters.map((_, i) => createFighter(COLORS[i]!));
+    for (const f of this.figures) { this.object.remove(f.object); forget(f); }
+    const more = (): Figure[] => this.world.fighters.map((_, i) => createFighter(COLORS[i]!));
+    this.figures = this.next.length ? this.next : more();
+    this.next = more();
+    this.drawn = 0;
     for (const f of this.figures) this.object.add(f.object);
   }
   readonly at = (time: number): void => {
@@ -74,8 +81,10 @@ class Played implements Moving {
       this.draw(plays ? world.events : [], world.step < steps ? 1 : 1 - (steps - time / numbers.STEP));
     } while (this.world.step < steps);
   };
+  readonly close = (): void => { for (const f of [...this.figures, ...this.next]) forget(f); };
   private draw(events: readonly GameEvent[], blend: number): void {
-    const frame = this.landing.next({ world: this.world, before: this.before, blend: Math.min(1, Math.max(0, blend)), slow: 1, seconds: numbers.STEP, events }), { world, before, meets = new Map() } = frame, { pen } = this, mix = (a: number, b: number): number => a + (b - a) * blend;
+    const frame = this.landing.next({ world: this.world, before: this.before, blend: Math.min(1, Math.max(0, blend)), slow: 1, seconds: numbers.STEP, events }), { world, before, meets = new Map() } = frame, { pen } = this, now = Math.max(0, world.step - 1 + blend) * numbers.STEP, seconds = Math.max(0, now - this.drawn), mix = (a: number, b: number): number => a + (b - a) * blend;
+    this.drawn = Math.max(now, this.drawn);
     pen.begin();
     this.ground.begin();
     this.air.begin();
@@ -84,7 +93,7 @@ class Played implements Moving {
     pen.copies = [[0, 0]];
     world.fighters.forEach((f, i) => {
       const b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
-      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], enemy: enemyOf(world, i), meets: meetingOf(ARENA, meets, world, i, f) });
+      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, seconds, blend, { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], enemy: enemyOf(world, i), meets: meetingOf(ARENA, meets, world, i, f) });
       if (this.demo.follow) toMiddle(figure, mix(before.fighters[0]!.x, world.fighters[0]!.x) - 6, mix(before.fighters[0]!.y, world.fighters[0]!.y) - 6);
       if (this.demo.helmet) pen.draw(modelOf('helmet', () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, COLORS[i], figure.crest);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], COLORS[i]!); });
@@ -94,6 +103,7 @@ class Played implements Moving {
     this.air.end();
   }
 }
+const forget = ({ object }: Figure): void => object.traverse((o) => { const { geometry, skeleton } = o as SkinnedMesh; geometry?.dispose(); skeleton?.dispose(); });
 /** Only for looking at it. In the game the bones say where in the arena somebody is. */
 function toMiddle({ object, hands, head }: Figure, x: number, z: number): void {
   const mesh = object.children[0] as SkinnedMesh | undefined;
