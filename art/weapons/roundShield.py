@@ -35,7 +35,7 @@ board(b, outline,
       lambda u, v: (u, face(u, v) - THICK, v),
       lambda u, v: ('bone' if inside((u, v), star) else 'team', tone(u), lambda x, _, t: 0.3 if gap(x) else t),
       shapes=[star, ring], lines=[((x, -half(x)), (x, half(x))) for x in cuts],
-      back_lines=[((g, -half(g)), (g, half(g))) for g in PLANKS] + [(on(0.17, 60 * k + 30), on(0.17, (60 * k + 90) % 360)) for k in range(6)],
+      back_lines=[((g, -half(g)), (g, half(g))) for g in PLANKS] + [((p, z), (q, z)) for p, q in zip(PLANKS, PLANKS[1:]) for z in (-0.16, 0, 0.16)],
       back_look=lambda u, v: ('wood', 1.7 * tone(u) - 0.7))
 
 # --- the rim, a closed bronze ring, with a cut from a blade

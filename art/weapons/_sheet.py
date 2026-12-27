@@ -57,8 +57,8 @@ for o in gone:
 low = {n: -min((o.matrix_world @ v.co).z for v in o.data.vertices) for n, o in things.items()}
 row = [(n, turn(y=8, z=12, at=(-1.75 + 0.62 * k, 0, low.get(n, 0) - 0.02))) for k, n in enumerate(LONG)]
 row += [('roundShield', turn(x=-14, z=170, at=(-1.35, -1.0, 0.36))), ('largeShield', turn(x=-10, z=190, at=(-0.35, -0.95, 0.52)))]
-row += [(n, turn(z=200, at=(0.42 + 0.56 * k, -1.15, low.get(n, 0)))) for k, n in enumerate(ROUND)]
+row += [(n, turn(z=200, at=(0.30 + 0.47 * k, -1.15, low.get(n, 0)))) for k, n in enumerate(ROUND)]
 put(row)
 d = Vector((cos(rad(235)) * cos(rad(27)), sin(rad(235)) * cos(rad(27)), sin(rad(27))))
 bpy.data.objects['sun'].rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
-shoot('sheet-close.png', 1200, 20, (0.1, -5.6, 2.3), (0.1, 0, 0.92), 40, height=800)
+shoot('sheet-close.png', 1200, 20, (0.1, -5.8, 2.4), (0.1, 0, 0.98), 38, height=800)

@@ -95,10 +95,11 @@ class Builder:
                 self.f([a[k], a[m], c[m], c[k]], mat[g] if isinstance(mat, list) else mat, [t[k], t[m], t[m], t[k]])
 
     def slab(self, A, B, mat, tint=lambda i, j: 1.0, holes=(), hole=0.62, hole_tint=0.12,
-             strip=None):
+             strip=None, frame=0.85):
         """Two grids of points, front and back, closed all around. Where both are at the same
         place it is a sharp edge. holes: cells (i, j) with a round hole right through.
-        strip: (column, tint), one column of cells in another brightness, with a hard line."""
+        strip: (column, tint), one column of cells in another brightness, with a hard line.
+        frame: how bright a cell with a hole is."""
         R, C = len(A), len(A[0])
         ia = [[self.v(p) for p in row] for row in A]
         ib = [[ia[i][j] if (Vector(A[i][j]) - Vector(B[i][j])).length < 1e-6 else self.v(B[i][j])
@@ -126,8 +127,8 @@ class Builder:
                     for k in range(4):
                         q = c[k]
                         n = c[(k + 1) % 4]
-                        self.f([ids[q[0]][q[1]], rim[2 * k + 1], rim[2 * k]], mat, 0.85)
-                        self.f([ids[q[0]][q[1]], ids[n[0]][n[1]], rim[(2 * k + 2) % 8], rim[2 * k + 1]], mat, 0.85)
+                        self.f([ids[q[0]][q[1]], rim[2 * k + 1], rim[2 * k]], mat, frame)
+                        self.f([ids[q[0]][q[1]], ids[n[0]][n[1]], rim[(2 * k + 2) % 8], rim[2 * k + 1]], mat, frame)
                 for k in range(8):
                     m = (k + 1) % 8
                     self.f([rims[0][k], rims[0][m], rims[1][m], rims[1][k]], mat, hole_tint)
