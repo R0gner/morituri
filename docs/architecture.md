@@ -16,7 +16,7 @@ network, later ─────────────────────�
 | | what | may import |
 |---|---|---|
 | `src/sim/` | rules, arenas, bots. No DOM, no engine, no clock, no `Math.random()` | only itself |
-| `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera | `sim` (types, numbers), three.js |
+| `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera. `renderer.ts` is the only place that makes a renderer (`?renderer=old`: the `WebGLRenderer`), `labstage.ts` shows an object in the lab | `sim` (types, numbers), `address`, three.js |
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types) |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input` |
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
@@ -206,4 +206,4 @@ export interface Part {
 
 - `#lab`: every figure, weapon, movement and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests. `#lab=<id>&t=<seconds>` opens one and stops it there. Each folder has a `lab.ts` with a list of `LabItem` (`src/labitem.ts`).
 - `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster.
-- `window.morituri` in test builds: the world, the inputs, a step by hand. Browser tests use that, not the clock.
+- `window.morituri` in test builds: `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
