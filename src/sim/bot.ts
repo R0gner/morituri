@@ -59,7 +59,7 @@ const shieldHand = (f: Fighter): HandSide | undefined => HANDS.find((h) => f.hol
 /** How far somebody can strike now, to the middle of the other one */
 const range = (f: Fighter): number => Math.max(strikeOf(f.holds[0]).reach, strikeOf(f.holds[1]).reach) + RADIUS;
 /** Cannot do anything for a moment */
-const helpless = (o: Fighter): boolean => o.phase === 'recover' || ['stagger', 'down', 'getup', 'pin'].includes(o.state);
+const helpless = (o: Fighter): boolean => o.phase === 'recover' || ['stagger', 'down', 'missed', 'getup', 'pin'].includes(o.state);
 
 /** Once for every step. May change the brain, never the world. */
 export function botInput(world: World, who: number, brain: Brain): Input {
@@ -72,7 +72,7 @@ export function botInput(world: World, who: number, brain: Brain): Input {
     case 'dead': return fromAbove(world, f, foe, brain.grade === 'hard', input);
     case 'pin': return sitting(world, f, input);
     case 'down': return rollUp(world, f, brain, skill, input);
-    case 'pinned': case 'getup': case 'jump': case 'rising': return input;
+    case 'pinned': case 'getup': case 'jump': case 'missed': case 'rising': return input;
     default: break;
   }
   look(world, brain);
@@ -351,7 +351,11 @@ function attack(world: World, f: Fighter, foe: Fighter, way: Way, brain: Brain, 
   if (skill.gentle && (foe.state === 'down' || foe.state === 'getup') && foe.time < skill.gentle.spares * patience(world, skill.gentle)) return waits(way, 2.4, brain);
   if (known && lies(foe) && blade === undefined) {
     const quiet = !world.fighters.some((o) => o !== f && o !== foe && o.state !== 'dead' && armed(o) && between2(world, o, foe) < 2.5);
-    if (quiet && foe.state === 'down' && foe.time < DOWN - 0.2) { input.jump = far < JUMP.reach && !f.before.jump; return way; }
+    if (quiet && foe.state === 'down' && foe.time < DOWN - JUMP.time) {
+      const near = far < JUMP.far - JUMP.near + 0.2, aimed = Math.abs(turnTo(f.angle, atan2(way[1], way[0]))) < 0.25;
+      input.jump = !near && aimed && far < JUMP.far + JUMP.near - 0.3 && foe.time > 0.25 && !f.before.jump;
+      return near ? [-way[0], -way[1]] : way;
+    }
   }
 
   const uses = blade ?? shield ?? 1, kind = f.holds[uses], strike = strikeOf(kind), reach = strike.reach + RADIUS, theirs = range(foe);

@@ -131,9 +131,9 @@ test('whoever leaves dies without a killer, and what they held falls down', () =
 });
 
 test('whoever sits on somebody and leaves frees them, and leaving while the platforms rise works as well', () => {
-  const world = fight([{ x: 5 }, { x: 6 }, { x: 15 }]);
+  const world = fight([{ x: 5 }, { x: 5 + numbers.JUMP.far }, { x: 15 }]);
   Object.assign(world.fighters[1]!, { state: 'down', time: 0, lasts: 1 });
-  go(world, 0.3, { jump: true });
+  go(world, 0.4, { jump: true });
   leave(world, 'p0');
   go(world, 1 / 60);
   expect(states(world).slice(0, 2)).toEqual(['dead', 'getup']);

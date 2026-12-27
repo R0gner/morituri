@@ -196,7 +196,7 @@ const pushed = (degrees: number, speed: number, state: FighterState, lasts = 0):
 const SIDES = [['back', 180], ['face', 0], ['right', 90], ['left', -90]] as const;
 /** The first one jumps on the second one, who fell so */
 const pinned = (degrees: number, press: Demo['press'], holds?: Demo['holds']): Demo => ({
-  two: true, holds, press, begin({ fighters: [f, o] }) { f!.y = 7.1; o!.y = 6; const a = o!.angle + (degrees * Math.PI) / 180; Object.assign(o!, { state: 'down', lasts: numbers.DOWN, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2 }); },
+  two: true, holds, press, begin({ fighters: [f, o] }) { f!.y = 6 + numbers.JUMP.far; o!.y = 6; const a = o!.angle + (degrees * Math.PI) / 180; Object.assign(o!, { state: 'down', lasts: numbers.DOWN, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2 }); },
 });
 
 /** The first one strikes at 0.3 s, the second one stands so far in front of them */
