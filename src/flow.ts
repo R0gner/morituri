@@ -128,7 +128,12 @@ export class Flow {
     this.joined -= seconds;
     this.menu.deaf = this.deaf > 0;
     this.menu.element.classList.toggle('deaf', this.menu.deaf);
-    for (const command of this.options.devices.commands(seconds)) this.command(command);
+    const { menu } = this, fights = !menu.open;
+    for (const command of this.options.devices.commands(seconds)) {
+      this.command(command);
+      // Whatever else was pressed in the picture in which the pause opens belongs to the fight
+      if (fights && menu.open) break;
+    }
     this.holdOn(seconds);
     this.look();
     this.countDown(seconds);
@@ -217,7 +222,8 @@ export class Flow {
   pause(by?: string): void {
     if (this.state !== 'fight' || this.menu.open) return;
     this.open(this.pauseScreen());
-    this.guard(0, by);
+    // With two at one keyboard one of them still fights
+    this.guard(0, by === KEYBOARD && (this.page?.keyboards ?? 1) > 1 ? undefined : by);
   }
   /** To begin takes a moment, and shows how long still */
   private holdOn(seconds: number): void {

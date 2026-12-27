@@ -176,6 +176,14 @@ test.describe('while everybody rolls all the time', () => {
     expect((await mash(page, [0], 0.1, ROLL)).open).toBeLessThan(0.1);
     expect(await paused(page)).toBe(false);
   });
+  test('whoever rolls in the picture in which somebody else pauses does not close the pause', async ({ page }) => {
+    const menus = await page.evaluate(([roll, pause]) => {
+      const { flow } = window.morituri, { pads } = window as unknown as { pads: { buttons: object[] }[] };
+      pads[0]!.buttons[pause] = pads[1]!.buttons[roll] = pads[2]!.buttons[roll] = { pressed: true, value: 1 };
+      return [1, 2, 3].map(() => { flow.picture(1 / 60); return flow.menu.open; });
+    }, [ROLL, PAUSE] as const);
+    expect(menus).toEqual([true, true, true]);
+  });
   test('a button that is still held from the fight chooses nothing', async ({ page }) => {
     await page.evaluate(() => {
       const { pads } = window as unknown as { pads: { buttons: object[] }[] };
@@ -214,6 +222,10 @@ test('with the keyboard alone, and a second one at it', async ({ page }) => {
   await page.keyboard.up('Enter');
   await page.keyboard.press('Escape');
   await expect(page.getByText('Pause')).toBeVisible();
+  // Enter is how the second one rolls: it closes nothing before the keyboard has rested
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Pause')).toBeVisible();
+  await deaf(page, 0);
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await expect.poll(() => page.evaluate(() => window.morituri.flow.state)).toBe('menu');
