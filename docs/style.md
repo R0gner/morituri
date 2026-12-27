@@ -13,7 +13,7 @@ The look: simple, strong shapes with good light. Late afternoon in an arena, war
 - Origin of a shield: the grip. Its face looks along -Z, up is +Y.
 
 ## Shape
-- A weapon has 300 to 1500 triangles, a gladiator at most 10000, a column 800.
+- A weapon has 300 to 1500 triangles, a gladiator at most 14000 (the light one in the lab 7500), its file at most 400 KB, a column 800.
 - Bevel edges that catch light (5 to 15 mm). No loose or overlapping faces, no holes, normals outward. Weapons are closed shapes.
 - The silhouette from above tells which weapon it is. If two look alike at 80 pixels, change one.
 
@@ -30,5 +30,5 @@ The look: simple, strong shapes with good light. Late afternoon in an arena, war
 - The figure stays where the rules put it: movements do not move the root. Feet do not slide.
 
 ## Files
-- One Blender script for each model, `art/<kind>/<name>.py`, built without a window by `npm run art -- <name>` into `public/models/<name>.glb`. The script is the source, the `.glb` is committed as well, so that nobody needs Blender to play or to test.
+- One Blender script for each model, `art/<kind>/<name>.py`, built without a window by `npm run art -- <name>` into `public/models/<name>.glb`. The script is the source, the `.glb` is committed as well, so that nobody needs Blender to play or to test. `art/pack.mjs` makes each file smaller right after it is built (numbers in fewer bits, equal corners only once); a test looks that none was forgotten.
 - Every script also makes a preview: from above at the size of the game, and from close by.

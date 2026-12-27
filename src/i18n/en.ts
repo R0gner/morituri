@@ -4,7 +4,7 @@ export const en = {
   loading: 'The gates open',
   back: 'Other games',
   lab: {
-    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', path: 'Path and hits', helmet: 'Helmet', usual: 'as in the game', versions: { detail: 'more detail B', detailA: 'more detail A' } as Record<string, string>, color: 'Colour', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
+    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', path: 'Path and hits', helmet: 'Helmet', usual: 'as in the game', versions: { light: 'fewer triangles' } as Record<string, string>, color: 'Colour', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
     // What is in the hands, and what is done with it (src/labsort.ts)
     things: { body: 'Body', fists: 'Fists', sword: 'Sword', left: 'Sword on the left', swords: 'Two swords', axe: 'Axe', spear: 'Spear', stone: 'Stone', roundShield: 'Round shield', largeShield: 'Large shield', greatsword: 'Greatsword', halberd: 'Halberd', longSpear: 'Long spear', arena: 'Arena', sand: 'On the sand', ear: 'Sounds' },
     moves: {
@@ -45,7 +45,7 @@ export const en = {
     link: 'Speed', title: 'speed of this device', about: 'Eight gladiators fight for half a minute, always the same fight. Then it says how long a picture takes here, and you can copy that and send it to somebody. This page sends nothing itself.',
     once: 'Measure, half a minute', compare: 'Compare renderers and bodies, two to three minutes', leave: 'Back', measures: 'Measuring', copy: 'Copy all', copied: 'Copied', notCopied: 'The browser did not allow it. The text is marked: copy it by hand.',
     webgpu: 'WebGPU', webgl: 'WebGL 2, new renderer', old: 'WebGL 2, older renderer', asked: { '': 'As in the game', webgl: 'WebGL 2, new renderer', old: 'WebGL 2, older renderer' } as Record<string, string>,
-    usual: 'body as in the game', bodies: { detail: 'body with more detail B', detailA: 'body with more detail A' } as Record<string, string>,
+    usual: 'body as in the game', bodies: { light: 'body with fewer triangles' } as Record<string, string>,
     broken: 'broke off, no numbers', times: 'picture {picture} ms, of it the processor {processor} ms', counted: '{n} pictures in {seconds} s, {late} of them late, drawn {field}, picture quality in the end: {quality}', quality: { low: 'simple', middle: 'good', high: 'best' },
     legend: 'So quick are half, 95 of 100 and 99 of 100 pictures. A picture is never quicker than the screen shows the next one.',
     chip: 'Graphics chip', none: 'not here', browser: 'Browser', page: 'Page', screen: 'Screen', rate: '{n} pictures per second',
