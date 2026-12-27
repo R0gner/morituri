@@ -1,0 +1,88 @@
+/** Several devices and a server with a bad net between them: all have the same fight, and nobody is told something that is taken back. */
+import { expect, test } from 'vitest';
+import { read, sumOf, write } from '../../../src/net/copy';
+import { toServer } from '../../../src/net/messages';
+import { createStage, NOTHING, pack, tick, unpack } from '../../../src/net/stage';
+import { evening, report } from './evening';
+
+const line = (trip: number, jitter = 0.005, lost = 0) => ({ delay: trip / 2000, jitter, lost });
+const CASES = [
+  ['two, 20 ms', [line(20), line(20)]],
+  ['two, 60 ms', [line(60), line(60)]],
+  ['four, 20 to 120 ms', [line(20), line(60), line(120), line(80)]],
+  ['two, 60 ms, 5 % lost, 20 ms jitter', [line(60, 0.02, 0.05), line(60, 0.02, 0.05)]],
+] as const;
+
+test.each(CASES)('%s: the same stage everywhere, and nobody comes back to life', (name, lines) => {
+  const SECONDS = 40, e = evening(lines, { seed: 5 });
+  e.pass(1);
+  e.go();
+  e.pass(SECONDS);
+  expect(e.room.stage.round).toBeGreaterThan(1);
+  for (const p of e.players) {
+    const { sure } = p.client, told = report(p, SECONDS);
+    if (process.env['MEASURE']) console.log(name, JSON.stringify(told));
+    expect(sure.tick).toBeGreaterThan(e.room.stage.tick - 60);
+    expect(sumOf(sure)).toBe(e.sums.get(sure.tick));
+    expect([told.differed, told.revived]).toEqual([0, 0]);
+    // Every round that is over was told once
+    expect(p.events.filter((x) => x.type === 'roundOver').length).toBe(sure.round - (sure.world!.phase === 'over' ? 0 : 1));
+  }
+});
+
+test('whoever was cut off comes back into the same place, and meanwhile a bot fights for them', () => {
+  const e = evening([line(40), line(40)], { seed: 3 }), [, away] = e.players;
+  e.pass(1);
+  e.go();
+  e.pass(3);
+  away!.cut();
+  e.pass(11);
+  expect(e.room.stage.away).toEqual(['p10']);
+  expect(away!.client.waiting).toBe(true);
+  away!.join();
+  e.pass(2);
+  expect(e.room.stage.away).toEqual([]);
+  expect(away!.client.waiting).toBe(false);
+  expect(sumOf(away!.client.sure)).toBe(e.sums.get(away!.client.sure.tick));
+});
+
+test('whoever has another stage gets the whole one and goes on', () => {
+  const e = evening([line(40), line(40)], { seed: 3 }), { client } = e.players[0]!;
+  e.pass(1);
+  e.go();
+  e.pass(4);
+  client.sure.world!.fighters[0]!.x += 0.5;
+  e.pass(3);
+  expect(client.counts.differed).toBeGreaterThan(0);
+  expect(sumOf(client.sure)).toBe(e.sums.get(client.sure.tick));
+});
+
+test('an input is one number, and never longer than before', () => {
+  const input = { moveX: -0.6, moveY: 0.8, lookX: 1, lookY: -1, hand: [true, false] as [boolean, boolean], throw: [false, true] as [boolean, boolean], roll: true, jump: false };
+  expect(unpack(pack(input))).toEqual(input);
+  expect(pack(unpack(NOTHING))).toBe(NOTHING);
+  const { moveX, moveY } = unpack(pack({ ...input, moveX: Math.SQRT1_2, moveY: Math.SQRT1_2 }));
+  expect(moveX * moveX + moveY * moveY).toBeLessThanOrEqual(1);
+});
+
+test('a stage as a text is the same stage, also in the middle of the last kill', () => {
+  const stage = createStage(), people = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, color: '#000000', bot: true }));
+  tick(stage, { acts: [{ t: 'start', match: { goal: { kind: 'first', rounds: 9 }, arenas: ['gates', 'sands'], seed: 4 }, people, grade: 'hard' }] });
+  for (let i = 0; i < 6000; i++) {
+    tick(stage, {});
+    if (i % 500) continue;
+    const other = read(write(stage));
+    for (let k = 0; k < 120; k++) tick(other, {});
+    const same = read(write(stage));
+    for (let k = 0; k < 120; k++) tick(same, {});
+    expect(sumOf(other)).toBe(sumOf(same));
+  }
+  const back = read(write(stage));
+  for (let i = 0; i < 600; i++) { tick(stage, {}); tick(back, {}); }
+  expect(sumOf(back)).toBe(sumOf(stage));
+});
+
+test('what makes no sense is not understood', () => {
+  for (const text of ['', '{', 'null', '[]', '{"t":"in","at":1,"inputs":[["x"]]}', '{"t":"in","at":-1,"inputs":[]}', '{"t":"hi","version":1,"room":"r","seats":[{"id":"bot-1","key":"k","name":"n","color":"#000000"}]}',
+    '{"t":"go","wish":{"goal":{"kind":"first","rounds":1e9},"arenas":["sands"],"fill":0,"grade":"hard"}}', '{"t":"go","wish":{"goal":{"kind":"first","rounds":3},"arenas":["nowhere"],"fill":0,"grade":"hard"}}']) expect(toServer(text, ['sands']), text).toBeNull();
+});

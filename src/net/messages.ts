@@ -1,0 +1,73 @@
+/** What travels. Texts in JSON over a WebSocket: they arrive in order or not at all. */
+import type { Grade, MatchOptions, Person } from '../sim';
+import { isPacked, type Act } from './stage';
+
+export const VERSION = 1;
+export const MOST_PEOPLE = 8;
+
+/** Somebody who sits at a device. key: secret, whoever has it gets this place back. */
+export interface Seat { id: string; key: string; name: string; color: string }
+export interface Wish { goal: MatchOptions['goal']; arenas: string[]; fill: number; grade: Grade }
+/** here: their device is connected */
+export interface Member extends Omit<Person, 'bot'> { here: boolean }
+
+export type ToServer =
+  /** At the beginning, and whenever who sits here has changed */
+  | { t: 'hi'; version: number; room: string; seats: Seat[] }
+  /** Inputs of all who sit here, in the order of the seats: for tick `at`, and those after it */
+  | { t: 'in'; at: number; inputs: number[][] }
+  | { t: 'go'; wish: Wish }
+  /** The sum was another one: the whole stage, please */
+  | { t: 'whole' }
+  | { t: 'ping'; n: number };
+
+export type ToDevice =
+  /** Everything as it is after a tick. Orders go on from there. */
+  | { t: 'whole'; stage: string }
+  | { t: 'order'; tick: number; inputs?: Record<string, number>; acts?: Act[]; sum?: number }
+  /** Who is in the room */
+  | { t: 'room'; people: Member[] }
+  /** So many ticks before they were needed the inputs of this device came at least, lately. Below 0: too late. */
+  | { t: 'early'; ticks: number }
+  | { t: 'pong'; n: number }
+  | { t: 'no'; why: 'full' | 'taken' | 'version' };
+
+const isText = (v: unknown, most: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= most;
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isWhole = (v: unknown, from: number, to: number): v is number => Number.isInteger(v) && (v as number) >= from && (v as number) <= to;
+const list = <T>(v: unknown, most: number, check: (one: unknown) => T | null): T[] | null => {
+  if (!Array.isArray(v) || v.length > most) return null;
+  const out = v.map(check);
+  return out.some((one) => one === null) ? null : out as T[];
+};
+
+const seatOf = (v: unknown): Seat | null =>
+  (isObject(v) && isText(v['id'], 80) && !v['id'].startsWith('bot-') && v['id'] !== '__proto__' && isText(v['key'], 200) && isText(v['name'], 40) && typeof v['color'] === 'string' && /^#[\da-f]{6}$/i.test(v['color'])
+    ? { id: v['id'], key: v['key'], name: v['name'], color: v['color'] } : null);
+function wishOf(v: unknown, arenas: readonly string[]): Wish | null {
+  if (!isObject(v) || !isObject(v['goal'])) return null;
+  const { kind, rounds } = v['goal'], { fill, grade } = v, chosen = list(v['arenas'], 50, (a) => (arenas.includes(a as string) ? a as string : null));
+  if ((kind !== 'first' && kind !== 'fixed') || !isWhole(rounds, 1, 50) || !isWhole(fill, 0, MOST_PEOPLE) || !chosen?.length) return null;
+  if (grade !== 'easy' && grade !== 'middle' && grade !== 'hard') return null;
+  return { goal: { kind, rounds }, arenas: chosen, fill, grade };
+}
+/** What comes in is used only after it went through here. null: nothing of ours. */
+export function toServer(text: string, arenas: readonly string[]): ToServer | null {
+  let v: unknown;
+  try { v = JSON.parse(text); } catch { return null; }
+  if (!isObject(v)) return null;
+  switch (v['t']) {
+    case 'hi': {
+      const seats = list(v['seats'], MOST_PEOPLE, seatOf);
+      return seats && isWhole(v['version'], 0, 1e6) && isText(v['room'], 200) ? { t: 'hi', version: v['version'], room: v['room'], seats } : null;
+    }
+    case 'in': {
+      const inputs = list(v['inputs'], 60, (step) => list(step, MOST_PEOPLE, (one) => (isPacked(one) ? one : null)));
+      return inputs && isWhole(v['at'], 0, Number.MAX_SAFE_INTEGER) ? { t: 'in', at: v['at'], inputs } : null;
+    }
+    case 'go': { const wish = wishOf(v['wish'], arenas); return wish && { t: 'go', wish }; }
+    case 'whole': return { t: 'whole' };
+    case 'ping': return isWhole(v['n'], 0, Number.MAX_SAFE_INTEGER) ? { t: 'ping', n: v['n'] } : null;
+    default: return null;
+  }
+}

@@ -20,6 +20,7 @@ network, later ─────────────────────�
 | `src/audio.ts` | the one AudioContext of the page, and the limiter in front of the loudspeakers | nothing |
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input` |
+| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs), `client.ts` (guesses ahead and goes back), `pretend.ts` (a bad net for tests) | `sim` |
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
 | `src/input/` | devices to `Input` | `sim` (types), SDK |
 | `src/lobby.ts` | the only place that knows the Couchgames SDK | SDK |

@@ -1,0 +1,119 @@
+/**
+ * All that has to be the same on every device: the match, the round, the bots and the inputs that are held. It goes on in ticks, sixty in
+ * a real second, always. After the last kill a tick is only a part of a step of the rules, so slow motion is the same everywhere as well.
+ *
+ * Plain data without functions. The same stage and the same orders give the same stage, on the server, on every device, and at one screen.
+ */
+import { botInput, createBrain, createMatch, endRound, leave, numbers, startRound, stepWorld, type Brain, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Person, type World } from '../sim';
+
+/** Real seconds between two rounds, to see who has how many */
+export const SCORE_TIME = 2;
+/** So close before a step is due it is done: slow motion adds up fractions */
+const ALMOST = 1e-9;
+
+export type Act =
+  | { t: 'start'; match: Omit<MatchOptions, 'people'>; people: Person[]; grade: Grade }
+  /** Somebody has come or left. Newcomers play from the next round on, whoever has left dies at once. */
+  | { t: 'people'; people: Person[] }
+  /** Somebody has been away for long: a bot plays for them, until they are back */
+  | { t: 'away'; person: string; on: boolean };
+/** What is new in a tick. Whoever is not in `inputs` goes on doing what they did. */
+export interface Order { inputs?: Readonly<Record<string, number>>; acts?: readonly Act[] }
+
+export interface Stage {
+  tick: number;
+  /** Goes up with every round, also of another match */
+  round: number;
+  match: Match | null;
+  world: World | null;
+  /** Of this round. Once it is counted the match names the next one. */
+  arena: string;
+  /** Who plays from the next round on, and who is in this one, also when they have left since */
+  people: Person[];
+  inRound: Person[];
+  away: string[];
+  grade: Grade;
+  brains: Record<string, Brain>;
+  inputs: Record<string, number>;
+  /** The part of a step that is left over */
+  rest: number;
+  /** Ticks since the last kill */
+  over: number;
+  /** The round is over and counted */
+  counted: boolean;
+}
+
+export const createStage = (): Stage => ({
+  tick: 0, round: 0, match: null, world: null, arena: '', people: [], inRound: [], away: [], grade: 'middle', brains: {}, inputs: {}, rest: 0, over: 0, counted: false,
+});
+
+// An input in one number that JSON keeps: four directions with 11 bits each, below them six buttons
+const FINE = 1000, SIZE = 2048, BUTTONS = 64;
+/** Towards zero, so that a stick never gets longer than it was */
+const whole = (v: number): number => Math.trunc(Math.max(-1, Math.min(1, v)) * FINE) + FINE;
+export function pack({ moveX, moveY, lookX, lookY, hand, throw: throws, roll, jump }: Input): number {
+  const buttons = [hand[0], hand[1], throws[0], throws[1], roll, jump].reduce((sum, on, i) => sum + (on ? 1 << i : 0), 0);
+  return [moveX, moveY, lookX, lookY].reduce((sum, v) => sum * SIZE + whole(v), 0) * BUTTONS + buttons;
+}
+export const NOTHING = (((FINE * SIZE + FINE) * SIZE + FINE) * SIZE + FINE) * BUTTONS;
+export function unpack(packed: number): Input {
+  const buttons = packed % BUTTONS, on = (i: number): boolean => !!(buttons & (1 << i));
+  let rest = Math.floor(packed / BUTTONS);
+  const next = (): number => { const v = rest % SIZE; rest = Math.floor(rest / SIZE); return (v - FINE) / FINE; };
+  const lookY = next(), lookX = next(), moveY = next(), moveX = next();
+  return { moveX, moveY, lookX, lookY, hand: [on(0), on(1)], throw: [on(2), on(3)], roll: on(4), jump: on(5) };
+}
+/** Could it have come from pack()? For what the network brings. */
+export const isPacked = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < SIZE ** 4 * BUTTONS;
+export const buttonsOf = (packed: number): number => packed % BUTTONS;
+export const withButtons = (packed: number, buttons: number): number => packed - buttonsOf(packed) + (buttonsOf(packed) | buttons);
+
+export const slowOf = (stage: Stage): number => (stage.world?.phase === 'over' ? numbers.LAST_KILL.slow : 1);
+
+/** One sixtieth of a real second. `before` is called when the rules are about to do a step, `tell` with everything that has happened. */
+export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => void, before?: (world: World) => void): void {
+  stage.tick++;
+  for (const act of order.acts ?? []) follow(stage, act);
+  Object.assign(stage.inputs, order.inputs);
+  const { world, match } = stage;
+  if (!world || !match) return;
+  stage.rest += slowOf(stage);
+  if (stage.rest >= 1 - ALMOST) {
+    stage.rest = Math.max(0, stage.rest - 1);
+    before?.(world);
+    stepWorld(world, world.fighters.map((f) => inputOf(stage, world, f.id, f.person)));
+    if (tell) world.events.forEach(tell);
+  }
+  if (world.phase !== 'over') return;
+  stage.over++;
+  if (!stage.counted && stage.over >= numbers.LAST_KILL.time * numbers.STEPS_PER_SECOND) { stage.counted = true; endRound(match, world); }
+  if (!match.winner && stage.over >= (numbers.LAST_KILL.time + SCORE_TIME) * numbers.STEPS_PER_SECOND) nextRound(stage);
+}
+
+function follow(stage: Stage, act: Act): void {
+  switch (act.t) {
+    case 'start':
+      Object.assign(stage, { people: act.people, grade: act.grade, brains: {}, match: createMatch({ ...act.match, people: act.people.map((p) => p.id) }) });
+      nextRound(stage);
+      return;
+    case 'people': {
+      const { match, world } = stage;
+      stage.people = act.people;
+      if (!match || !world) return;
+      match.people = act.people.map((p) => p.id);
+      for (const p of stage.inRound) if (!p.bot && !match.people.includes(p.id) && !world.leaving.includes(p.id)) leave(world, p.id);
+      return;
+    }
+    default:
+      stage.away = stage.away.filter((p) => p !== act.person);
+      if (act.on) stage.away.push(act.person);
+  }
+}
+function inputOf(stage: Stage, world: World, who: number, person: string): Input {
+  if (!stage.inRound.find((p) => p.id === person)?.bot && !stage.away.includes(person)) return unpack(stage.inputs[person] ?? NOTHING);
+  return botInput(world, who, stage.brains[person] ??= createBrain(stage.grade, stage.match!.options.seed + who));
+}
+function nextRound(stage: Stage): void {
+  const world = startRound(stage.match!);
+  Object.assign(stage, { world, arena: world.arena.id, inRound: stage.people.slice(), rest: 0, over: 0, counted: false, round: stage.round + 1 });
+}
