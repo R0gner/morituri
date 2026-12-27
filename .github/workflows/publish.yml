@@ -42,7 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for _ in $(seq 100); do
+          for _ in $(seq 150); do
             state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
               --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"') || state=
             case "$state" in
