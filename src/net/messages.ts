@@ -33,7 +33,7 @@ export type ToDevice =
   /** So many ticks before they were needed the inputs of this device came at least, lately. Below 0: too late. */
   | { t: 'early'; ticks: number }
   | { t: 'pong'; n: number }
-  | { t: 'no'; why: 'full' | 'taken' | 'version' };
+  | { t: 'no'; why: 'full' | 'taken' | 'version' | 'broken' };
 
 const isText = (v: unknown, most: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= most;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

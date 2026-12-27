@@ -34,8 +34,10 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const view = picture && await picture.createView(stage, wanted.get('renderer'));
   if (view) parts.push(view);
   parts.push(sound.createSound(), music.createMusic(() => flow.state));
+  // Everybody on their own device. The lobby only offers it once public/couchgame.json says so.
+  const line = lobby?.start.mode === 'own' ? new (await import('./line')).Line(lobby) : null;
   const flow = new Flow({
-    place: signs, lobby, devices: new Devices(lobby), parts, held, spot: view?.spot ?? null,
+    place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: view?.spot ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
     credits: music.credits,
     // In the lobby a page that is gone for long looks broken
@@ -59,7 +61,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   if (TESTS) {
     Object.assign(window, {
       morituri: {
-        game, flow,
+        game, flow, line,
         /** Holds this for somebody until it is called with null */
         hold(person: string, input: Input | null) { if (input) held.set(person, input); else held.delete(person); },
       },

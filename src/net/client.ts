@@ -5,7 +5,7 @@
  */
 import { numbers, remember, type Before, type GameEvent, type World } from '../sim';
 import { copyStage, read, sumOf } from './copy';
-import type { Member, ToDevice, ToServer } from './messages';
+import type { Member, ToDevice, ToServer, Wish } from './messages';
 import { createStage, NOTHING, slowOf, tick, type Order, type Shown, type Source, type Stage } from './stage';
 
 const SECOND = numbers.STEPS_PER_SECOND;
@@ -77,6 +77,10 @@ export class Client implements Source {
   sits(people: readonly string[]): void { this.people = people.slice(); }
   /** The line was opened anew */
   opened(): void { this.ready = false; this.pings.clear(); }
+  /** A match, please. It begins with an order, for everybody. */
+  go(wish: Wish): void { this.send({ t: 'go', wish }); }
+  /** No match any more, for everybody */
+  stop(): void { this.send({ t: 'stop' }); }
   /** Nothing comes from the server any more, the fight stands still */
   get waiting(): boolean { return !this.ready || this.now >= this.sure.tick + MOST_GUESSED; }
   /** Seconds there and back */

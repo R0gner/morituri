@@ -19,6 +19,8 @@ interface Chip { element: HTMLElement; wins: HTMLElement; head: HTMLElement; dea
 
 export class Signs implements Part {
   readonly element = make('div.fight', { hidden: true });
+  /** Above menus as well */
+  readonly note = make('div.note', { hidden: true });
   private readonly bar = make('div.chips');
   private readonly heads = make('div.heads');
   private readonly banner = make('div.banner');
@@ -34,7 +36,6 @@ export class Signs implements Part {
 
   begin(world: World, people: readonly Person[]): void {
     this.score.hidden = true;
-    this.wait([]);
     this.bar.classList.remove('away');
     this.say('', 0);
     this.chips = world.fighters.map((f) => this.chipOf(people.find((p) => p.id === f.person)!));
@@ -59,10 +60,15 @@ export class Signs implements Part {
       chip.element.classList.toggle('dead', chip.dead);
     });
   }
-  /** Newcomers are told when they play */
-  wait(people: readonly Person[]): void {
-    this.waiting.replaceChildren(...people.map((p) => make('span', {}, icon('shield', p.color), p.name)), people.length ? `: ${t().ui.round.next}` : '');
+  /** Whoever does not fight, and why */
+  wait(people: readonly { person: Person; text: string }[]): void {
+    this.waiting.replaceChildren(...people.map(({ person, text }) => make('span', {}, icon('shield', person.color), `${person.name}: ${text}`)));
     this.waiting.hidden = !people.length;
+  }
+  /** '': nothing to say */
+  tell(text: string): void {
+    this.note.textContent = text;
+    this.note.hidden = !text;
   }
   /** After a round, on top of the last picture */
   tally(winner: Person | null, rows: readonly { person: Person; wins: number }[]): void {

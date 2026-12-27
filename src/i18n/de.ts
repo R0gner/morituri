@@ -10,6 +10,7 @@ export const de: Texts = {
     start: { join: 'Drück eine Taste', joinTouch: 'Tipp hier', more: 'Alle anderen: Taste drücken', fight: 'Kämpfen', rules: 'Partie', how: 'Steuerung', settings: 'Einstellungen', second: 'Zu zweit an der Tastatur', bot: 'Bot' },
     round: { wins: '{name} gewinnt', nobody: 'Niemand gewinnt', two: 'Noch zwei', stones: 'Steine', hands: 'Hände', throws: 'Werfen', roll: 'Rolle', next: 'Nächste Runde' },
     end: { wins: '{name} hat gesiegt', again: 'Nochmal', menu: 'Menü', kills: 'Meiste Siege im Kampf', thrown: 'Durch Würfe getötet', longest: 'Weitester Wurf', own: 'Eigene Klinge im Rücken', metres: '{n} m' },
+    online: { waiting: 'Warte auf den Server', lost: 'Verbindung weg, neuer Versuch', full: 'Kein Platz auf dem Server, neuer Versuch', taken: 'Dieser Platz ist vergeben', version: 'Es gibt eine neue Version, bitte die Seite neu laden', away: 'Nicht da' },
     pause: { title: 'Pause', on: 'Weiter', end: 'Partie beenden', gone: '{name}: Controller weg', without: 'Weiter ohne {name}' },
     rules: {
       title: 'Partie', goal: 'Sieg', first: 'Wer zuerst {n} hat', fixed: '{n} Runden', bots: 'Bots', none: 'Keine', fill: 'Bis {n} Kämpfer', grade: 'Stärke', easy: 'Leicht', middle: 'Mittel', hard: 'Schwer', arenas: 'Arenen', random: 'Alle, zufällig', blood: 'Blut',

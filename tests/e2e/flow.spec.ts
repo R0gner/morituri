@@ -1,7 +1,7 @@
 /** From the page into the fight and back, with a controller alone, with the keyboard alone, and from the lobby. */
 import { expect, test, type Frame, type Page } from '@playwright/test';
 import { openLobby } from 'couchgames-sdk/playwright';
-import { choose, controllers, started, until } from './helpers';
+import { choose, controllers, started, steps, until } from './helpers';
 
 const SHORT = { goal: { kind: 'first', rounds: 2 }, grade: 'hard' };
 /** On a Nintendo controller the right button says yes */
@@ -35,6 +35,8 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
   await expect.poll(state).toBe('fight');
   expect(await page.evaluate(() => window.morituri.game.match!.wins)).toEqual({});
 
+  // From here on by hand: on a slow machine the match would be over before the next question
+  await steps(page, 1);
   // The controller of somebody is gone: pause. Without them it goes on.
   await pads.plug(1, false);
   await expect(page.getByText('Verus: Controller weg')).toBeVisible();
@@ -73,6 +75,11 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
   try {
     const frame = await lobby.frame(), state = (): Promise<string> => frame.evaluate(() => window.morituri.flow.state);
     await expect(lobby.game().getByText('Ada')).toBeVisible();
+    // On the button stands what whoever is there has in the hand: a phone has words
+    const fight = lobby.game().getByRole('button', { name: 'Kämpfen' });
+    await expect(fight.locator('svg')).toHaveCount(1);
+    await lobby.press('Ben', 'y');
+    await expect(fight).toContainText('OK');
     await lobby.press('Ada', 'a');
     await expect.poll(state).toBe('fight');
     lobby.pause();

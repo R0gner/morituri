@@ -15,6 +15,7 @@ const MAY: Record<string, { folders: string[]; packages: RegExp[] }> = {
   i18n: { folders: [], packages: [] },
   input: { folders: ['sim'], packages: [SDK] },
   lobby: { folders: ['sim'], packages: [SDK] },
+  line: { folders: ['net', 'lobby'], packages: [] },
   labitem: { folders: [], packages: [] },
   audio: { folders: [], packages: [] },
 };

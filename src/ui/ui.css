@@ -87,6 +87,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 /* The names of buttons are wide: with many people there is no room for another word */
 .many .stones.words > span:last-child { display: none; }
 .waiting { position: absolute; left: 50%; bottom: calc(8 * var(--u)); transform: translateX(-50%); display: flex; gap: .4em; align-items: center; white-space: nowrap; padding: .25em .7em; background: rgba(20, 10, 4, .75); border-radius: .4em; }
+.note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); white-space: nowrap; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
 .waiting span { display: inline-flex; align-items: center; gap: .3em; }
 .touch .waiting { bottom: auto; top: calc(15 * var(--u)); }
 .lessons { position: absolute; left: 0; right: 0; bottom: calc(8 * var(--u)); display: flex; justify-content: center; gap: calc(2 * var(--u)); font-size: calc(2.8 * var(--u)); }

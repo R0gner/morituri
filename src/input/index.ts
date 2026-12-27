@@ -25,6 +25,8 @@ const real = (): Gamepad[] => {
 };
 const ofPage = (): Found[] => real().map((pad) => ({ device: `pad-${pad.index}`, pad: pad as Pad, kind: kindOfPad(pad.id) }));
 
+const kindOfSeat = ({ pad }: Lobby['seats'][number]): PadKind => (typeof pad === 'number' ? kindOfPad(real().find((p) => p.index === pad)?.id ?? '') : 'phone');
+
 export class Devices {
   private readonly keys = new KeyWatch();
   private readonly watches = new Map<string, PadWatch>();
@@ -32,22 +34,23 @@ export class Devices {
   private readonly hushed = new Set<string>();
   private readonly found: () => Found[];
 
-  constructor(lobby: Lobby | null) {
+  constructor(private readonly lobby: Lobby | null) {
     listenToKeys();
     if (!lobby) { this.found = ofPage; return; }
     const controllers = pads(lobby);
     this.found = () => lobby.seats.flatMap((seat) => {
       const pad = controllers.of(seat.person);
       if (!pad?.connected) return [];
-      const kind = typeof seat.pad === 'number' ? kindOfPad(real().find((p) => p.index === seat.pad)?.id ?? '') : 'phone';
-      return [{ device: `seat-${seat.person}`, pad, kind }];
+      return [{ device: `seat-${seat.person}`, pad, kind: kindOfSeat(seat) }];
     });
   }
 
   has(device: string): boolean { return isLayout(device) || device === TOUCH || this.found().some((f) => f.device === device); }
   kind(device: string): DeviceKind {
     if (isLayout(device) || device === TOUCH) return device as DeviceKind;
-    return this.found().find((f) => f.device === device)?.kind ?? 'pad';
+    // A phone says nothing before it is touched for the first time
+    const seat = this.lobby?.seats.find((s) => `seat-${s.person}` === device);
+    return seat ? kindOfSeat(seat) : this.found().find((f) => f.device === device)?.kind ?? 'pad';
   }
 
   /** For menus, once for every picture. The whole keyboard is one device here, however many play with it. */

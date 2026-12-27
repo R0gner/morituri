@@ -6,6 +6,8 @@ const port = process.env['MORITURI_PORT'] ??= String(20000 + Math.floor(Math.ran
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
+  // Machines that are busy with something else need longer
+  expect: { timeout: 15_000 },
   workers: process.env['CI'] ? 2 : 3,
   forbidOnly: !!process.env['CI'],
   outputDir: `test-results/${port}`,

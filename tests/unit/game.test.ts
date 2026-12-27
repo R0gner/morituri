@@ -35,7 +35,7 @@ test('whoever comes late plays from the next round on', () => {
   game.change([...people, { id: 'c', name: 'c', color: '#ffffff', bot: false }]);
   expect(game.world!.fighters).toHaveLength(2);
   game.world!.phase = 'over';
-  game.step(100);
+  game.step(200);
   expect(begins[1]).toEqual(['a', 'b', 'c']);
   expect(game.world!.fighters).toHaveLength(3);
 });

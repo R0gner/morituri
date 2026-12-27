@@ -7,10 +7,30 @@ import type { Person } from './sim';
 export const COLORS = ['#d8402f', '#2f6fd8', '#e5b52c', '#3da35a', '#9a4fd0', '#ef7f2d', '#35b8b8', '#e86aa6'];
 export const MOST = 8;
 
-/** Bots in the first colours and with the first names that nobody else has */
+/** For bots as well, when the lobby has given out colours that are close to ours */
+const MORE = ['#f2ede0', '#8fcbff', '#a6d93a', '#26262e'];
+/** So far apart are two colours that nobody takes for each other in the arena */
+const APART = 0.14;
+
+/** Light, and how red and how blue, as eyes see it (OKLab): the same distance looks equally far everywhere */
+function seen(color: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+export function apart(a: string, b: string): number { const [x, y] = [seen(a), seen(b)]; return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); }
+/** The first colour that is far from all these, or the farthest one */
+export function freeColor(taken: readonly string[]): string {
+  const all = [...COLORS, ...MORE].map((color) => ({ color, far: Math.min(...taken.map((o) => apart(color, o))) }));
+  return (all.find((c) => c.far >= APART) ?? all.reduce((a, b) => (b.far > a.far ? b : a))).color;
+}
+
+/** Bots in colours and with names that nobody else has */
 export function withBots(people: readonly Person[], count: number): Person[] {
-  const free = COLORS.filter((c) => !people.some((p) => p.color.toLowerCase() === c)), names = t().ui.names.filter((n) => !people.some((p) => p.name === n)).reverse();
-  return [...people, ...Array.from({ length: count }, (_, i): Person => ({ id: `bot-${i + 1}`, name: names[i % names.length]!, color: free[i % free.length]!, bot: true }))];
+  const colors = people.map((p) => p.color);
+  for (let i = 0; i < count; i++) colors.push(freeColor(colors));
+  const names = t().ui.names.filter((n) => !people.some((p) => p.name === n)).reverse();
+  return [...people, ...Array.from({ length: count }, (_, i): Person => ({ id: `bot-${i + 1}`, name: names[i % names.length]!, color: colors[people.length + i]!, bot: true }))];
 }
 
 export interface Roster {
@@ -26,6 +46,14 @@ export interface Roster {
   without(person: string): void;
 }
 
+/** As they are called in src/input */
+const deviceOf = ({ input, person }: Lobby['seats'][number]): string => {
+  switch (input) {
+    case 'keyboard': return 'keys';
+    case 'touch': return 'touch';
+    default: return `seat-${person}`;
+  }
+};
 export class LobbyRoster implements Roster {
   readonly fixed = true;
   private readonly out = new Set<string>();
@@ -36,16 +64,21 @@ export class LobbyRoster implements Roster {
   deviceOf(person: string): string | null {
     const seat = this.lobby.seats.find((s) => s.person === person);
     if (!seat) return null;
-    return seat.input === 'keyboard' ? 'keys' : `seat-${person}`;
+    return deviceOf(seat);
   }
   personOf(device: string): string | null {
-    return this.lobby.seats.find((s) => (s.input === 'keyboard' ? 'keys' : `seat-${s.person}`) === device)?.person ?? null;
+    return this.lobby.seats.find((s) => deviceOf(s) === device)?.person ?? null;
   }
   missing(): Person[] {
     const asleep = new Set(this.lobby.group.people.filter((p) => !p.here).map((p) => p.id));
     return this.people().filter((p) => asleep.has(p.id));
   }
   without(person: string): void { this.out.add(person); }
+}
+
+/** Everybody on their own device. The server knows who is away and lets a bot play for them. */
+export class OnlineRoster extends LobbyRoster {
+  override missing(): Person[] { return []; }
 }
 
 interface Place { person: Person; device: string; out: boolean }

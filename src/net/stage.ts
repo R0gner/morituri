@@ -83,7 +83,13 @@ export const isPacked = (v: unknown): v is number => Number.isInteger(v) && (v a
 export const buttonsOf = (packed: number): number => packed % BUTTONS;
 export const withButtons = (packed: number, buttons: number): number => packed - buttonsOf(packed) + (buttonsOf(packed) | buttons);
 
-export const slowOf = (stage: Stage): number => (stage.world?.phase === 'over' ? numbers.LAST_KILL.slow : 1);
+/** The last blow is seen slowly, then time gets faster again, so that somebody has fallen before the round is over. Seconds, real ones. */
+const FALL = { from: 0.9, within: 0.4, slow: 0.55 };
+export function slowOf({ world, over }: Stage): number {
+  if (world?.phase !== 'over') return 1;
+  const { slow } = numbers.LAST_KILL, faster = (over / numbers.STEPS_PER_SECOND - FALL.from) / FALL.within;
+  return slow + (FALL.slow - slow) * Math.min(1, Math.max(0, faster));
+}
 
 /** One sixtieth of a real second. `before` is called when the rules are about to do a step, `tell` with everything that has happened. */
 export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => void, before?: (world: World) => void): void {
