@@ -107,6 +107,11 @@ const EFFECTS: Record<Effect, (world: World, f: Fighter, blow: Blow) => void> = 
     if (f.state === 'getup') push(f, angle, PUSH.fist);           // nobody is kept on the ground for ever
     else knock(world, f, angle);
   },
+  stone(world, f, { angle }) {
+    if (f.state === 'getup') return;
+    letGo(world, f);
+    stagger(f, STAGGER.stone, angle, PUSH.block);
+  },
   push(world, f, { angle }) {
     if (f.state === 'getup') { push(f, angle, PUSH.fist); return; }
     f.fists = f.fistsFor > 0 ? f.fists + 1 : 1;

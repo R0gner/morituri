@@ -1,5 +1,6 @@
 /** One round: the order in which a step happens, its beginning and its end. */
 import { die, strikeAll, type After } from './blows';
+import { closing } from './edge';
 import { act, CAN, enter, keep, press } from './fighter';
 import { atan2, hypot } from './math';
 import { APART, RADIUS, RISE, STEP } from './numbers';
@@ -22,11 +23,11 @@ export function createWorld({ arena, people, seed }: { arena: Arena; people: str
     return {
       id, person, x, y, vx: 0, vy: 0, angle: atan2(arena.height / 2 - y, arena.width / 2 - x), state: 'rising', time: 0, lasts: 0, phase: null,
       hand: 1, combo: 0, row: 0, struck: [], holds: [null, null], low: false, other: -1, punches: 0, fists: 0, fistsFor: 0, rollAgain: 0, walked: 0,
-      before: emptyInput(), early: { roll: 0, jump: 0, throw0: 0, throw1: 0, hand0: 0, hand1: 0 }, held: [9, 9], fresh: [false, false], mark: null,
+      before: emptyInput(), early: { roll: 0, jump: 0, throw0: 0, throw1: 0, hand0: 0, hand1: 0 }, held: [9, 9], fresh: [false, false], spared: 0, mark: null,
     };
   });
   return {
-    step: 0, arena, phase: 'rise', time: 0, fighters, things: [], boxes: [], stones: [], leaving: [], winner: -1, events: [], nextThing: 0, nextBox: 0, nextSpear: 0, rng,
+    step: 0, arena, phase: 'rise', time: 0, fighters, things: [], boxes: [], stones: [], leaving: [], winner: -1, events: [], nextThing: 0, nextBox: 0, nextSpear: 0, quiet: 0, edge: 0, rng,
   };
 }
 
@@ -54,7 +55,9 @@ export function stepWorld(world: World, inputs: readonly Input[]): void {
   moveThings(world, after);
   landStones(world, after);
   for (const happens of after) happens();
-  if (world.phase === 'fight') judge(world, alive);
+  if (world.phase !== 'fight') return;
+  closing(world);
+  judge(world, alive);
 }
 
 /** Somebody has gone in the middle of a round. Whoever comes plays from the next one on. */

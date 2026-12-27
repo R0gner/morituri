@@ -53,6 +53,7 @@ export interface Fighter {
   early: Record<Button, number>;                    // seconds left in which something pressed still counts
   held: [number, number];                           // seconds since each hand button was pressed, also after it was let go
   fresh: [boolean, boolean];                        // that press came after a rest: only then it can catch or block perfectly
+  spared: number;                                   // seconds until a stone from the stands can hit again
   mark: Mark | null;                                // only the dead: where their next stone comes down
 }
 
@@ -92,6 +93,8 @@ export interface World {
   nextThing: number;                                // the id of the next thing
   nextBox: number;                                  // seconds of the fight at which the next box is thought about
   nextSpear: number;                                // the same for the next spear from the stands
+  quiet: number;                                    // seconds since the last two have met. Only counts while two are left.
+  edge: number;                                     // this share of the width and the height is closed, half of it on each side: openGround(world). 0: nothing
   rng: Rng;
 }
 
@@ -160,7 +163,7 @@ export interface Brain {
   answer: { to: string; how: Answer; at: number } | null; // what they do about something that comes at them, so many seconds before it is there
   via: Point | null; viaUntil: number;              // the corner they walk to now
 }
-export type Answer = 'roll' | 'raise' | 'catch' | 'strike' | 'punch' | 'nothing';
+export type Answer = 'roll' | 'raise' | 'catch' | 'strike' | 'punch' | 'walk' | 'nothing';
 
 export interface MatchOptions {
   people: string[];
@@ -189,6 +192,8 @@ export interface Before {
   things: Map<number, { x: number; y: number; angle: number; height: number }>;
 }
 
+/** Whom a strike has met, how long ago in seconds of the rules, and after how many the weapon is seen there. src/landing.ts knows more. */
+export interface Meeting { who: number; since: number; there: number }
 /** What the picture, the sound and the signs get for every picture. Nobody changes anything in it. */
 export interface Frame {
   world: World;
@@ -197,6 +202,8 @@ export interface Frame {
   slow: number;                                     // 1: real time, 0.12: after the last kill
   seconds: number;                                  // real time since the last picture
   events: readonly GameEvent[];                     // of all steps since the last picture, often none, sometimes of several
+  soon?: readonly GameEvent[];                      // has just happened in the rules and comes in `events` when the weapon is seen there
+  meets?: ReadonlyMap<number, Meeting>;             // by who strikes
 }
 
 /** The picture, the sound, the music and the signs all have this form. game.ts calls them. */

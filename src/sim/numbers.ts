@@ -42,7 +42,7 @@ export const PUNCHES = { count: 3, within: 1.5 };
 /** A strike that would be there so many seconds later still meets the one of the other: whoever is a hair quicker has not won yet */
 export const CLASH = 0.08;
 /** How long somebody staggers after what */
-export const STAGGER = { fist: 0.15, clash: 0.2, blocked: 0.3, torn: 0.4, perfect: 0.6, off: 0.3 };
+export const STAGGER = { fist: 0.15, clash: 0.2, blocked: 0.3, torn: 0.4, perfect: 0.6, off: 0.3, stone: 0.35 };
 /** m/s with which somebody is pushed by what */
 export const PUSH = { fist: 4, clash: 3, block: 2, down: 5, dead: 4 };
 
@@ -83,7 +83,11 @@ export const RISE = 2.5;
 /** first: blades, shields, something heavy. heavy: the share of heavy things later. ahead: a later box stands there so long before it opens. */
 export const BOXES = { first: [3, 9, 14], every: 8, heavy: 0.35, ahead: 2 };
 /** From the stands: how long the shadow is there, and how long until the next one */
-export const STONE = { shadow: 0.8, again: 5, first: 2, radius: { stone: 0.35, spear: 0.2 } };
+export const STONE = { shadow: 0.8, first: 2, radius: { stone: 0.35, spear: 0.2 } };
+/** The dead throw one so often: four people or fewer, and with every one more sooner. Whoever was hit by one is spared for a while, so that the dead decide little. */
+export const AGAIN = { four: 5, sooner: 0.5, spared: 4 };
+/** Only two are left and nobody has met the other for so many seconds (after), and not before the first boxes are open: the edge closes. every: seconds between two spears, most: this share of both sides is closed after so many seconds (time). */
+export const CLOSING = { after: 12, notBefore: 14, every: 0.8, time: 20, most: 0.6, beyond: 0.9 };
 /** How fast the mark of the dead moves, m/s */
 export const MARK = 9;
 export const SPEARS_AFTER = 60;

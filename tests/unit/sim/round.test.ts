@@ -44,7 +44,7 @@ test('few people get places far from each other', () => {
   }
 });
 
-test('the dead move a mark that all can see and throw stones: 0.8 s of shadow, then whoever stands there goes down', () => {
+test('the dead move a mark that all can see and throw stones: 0.8 s of shadow, then whoever stands there staggers', () => {
   const world = oneOut();
   go(world, 1, null, { moveX: -1 });
   expect(world.fighters[1]!.mark!.x).toBeCloseTo(1, 0);
@@ -56,11 +56,46 @@ test('the dead move a mark that all can see and throw stones: 0.8 s of shadow, t
   const events = go(world, 0.2);
   expect(all(events, 'stoneLands')).toHaveLength(1);
   expect(all(events, 'hit')).toMatchObject([{ who: 0, by: 1, kind: 'stone', kills: false }]);
-  expect(states(world)[0]).toBe('down');
+  expect(states(world)[0]).toBe('stagger');
+  go(world, numbers.STAGGER.stone);
+  expect(states(world)[0]).toBe('free');
   expect(world.things).toMatchObject([{ kind: 'stone', mode: 'ground' }]);
-  expect(all(tap(world, 3.5, null, RIGHT), 'stoneThrown')).toHaveLength(0);
+  expect(all(tap(world, 3.2, null, RIGHT), 'stoneThrown')).toHaveLength(0);
   go(world, 0.6);
   expect(all(tap(world, 0.1, null, RIGHT), 'stoneThrown')).toHaveLength(1);
+});
+
+test('whoever is hit by a stone keeps what they hold, cannot strike for a moment, and is spared by the next ones', () => {
+  const world = fight([{ x: 5, right: 'sword', left: 'roundShield' }, { x: 10, y: 2 }, { x: 15 }]), stone = (): void => { world.stones.push({ x: 5, y: 5, from: 1, landsIn: 1 / 60, kind: 'stone' }); };
+  Object.assign(world.fighters[1]!, { state: 'dead' });
+  stone();
+  expect(all(go(world, 1 / 60), 'hit')).toHaveLength(1);
+  expect(all(tap(world, numbers.STAGGER.stone - 0.05, RIGHT), 'swing')).toHaveLength(0);
+  expect(world.fighters[0]!.holds).toEqual(['roundShield', 'sword']);
+  go(world, 1);
+  Object.assign(world.fighters[0]!, { x: 5, y: 5 });
+  stone();
+  expect(all(go(world, 0.1), 'hit')).toHaveLength(0);
+  go(world, numbers.AGAIN.spared);
+  Object.assign(world.fighters[0]!, { x: 5, y: 5 });
+  stone();
+  expect(all(go(world, 0.1), 'hit')).toHaveLength(1);
+});
+
+test('a stone frees nobody from the ground and holds nobody there', () => {
+  const world = fight([{ x: 5 }, { x: 10, y: 2 }, { x: 15 }]);
+  Object.assign(world.fighters[1]!, { state: 'dead' });
+  Object.assign(world.fighters[0]!, { state: 'down', time: 0, lasts: 1 });
+  world.stones.push({ x: 5, y: 5, from: 1, landsIn: 0.1, kind: 'stone' });
+  expect(all(go(world, 0.5), 'hit')).toHaveLength(0);
+  expect(states(world)[0]).toBe('down');
+});
+
+test.each([[3, 5], [4, 5], [6, 4], [8, 3]])('with %i people the dead throw every %i s', (people, seconds) => {
+  const world = fight(Array.from({ length: people }, (_, i) => ({ x: 1 + i * 2 })));
+  Object.assign(world.fighters[0]!, { state: 'dead', mark: { x: 1, y: 1, again: 0 } });
+  tap(world, 0.1, RIGHT);
+  expect(world.fighters[0]!.mark!.again).toBeCloseTo(seconds - 0.1, 1);
 });
 
 test('a stone can be dodged by walking', () => {
@@ -70,7 +105,7 @@ test('a stone can be dodged by walking', () => {
 });
 
 test('after 60 s spears come from the stands, more and more, and they kill', () => {
-  const world = fight([{ x: 5 }, { x: 15 }]);
+  const world = fight([{ x: 5 }, { x: 10 }, { x: 15 }]);
   world.nextSpear = numbers.SPEARS_AFTER;
   expect(all(go(world, 59.9), 'stoneThrown')).toHaveLength(0);
   const events = go(world, 60);

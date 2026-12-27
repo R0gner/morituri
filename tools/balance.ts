@@ -22,9 +22,12 @@ const SET_NAMES = Object.keys(SETS) as SetName[];
 
 export interface Job { id: number; from: number; count: number; seed: number; arenas: string[]; people: number; grades: Grade[]; sets: [SetName, SetName] | null }
 type Count = Record<string, number>;
-export interface Result { id: number; people: number; name: string; seconds: number[]; nobody: number; kills: Count; events: Count; picked: Count; held: Count; victims: Count; heldWon: Count; expected: Count; won: Count; played: Count; sets: [SetName, SetName] | null }
+export interface Result { id: number; people: number; name: string; seconds: number[]; waits: number[]; nobody: number; kills: Count; events: Count; picked: Count; held: Count; victims: Count; heldWon: Count; expected: Count; won: Count; played: Count; sets: [SetName, SetName] | null }
 
 const PIECE = 20;
+/** A stone from the stands has decided a round if the last one to die still suffered from it, or had only been free for so many seconds */
+const DECIDES = 0.5;
+const SUFFERS: readonly string[] = ['stagger', 'down', 'getup', 'pinned'];
 export function jobsOf({ rounds, people, grades, seed, arenas, duels, only }: Options): Job[] {
   const jobs: Job[] = [], add = (count: number, more: Pick<Job, 'people' | 'grades' | 'sets'>): void => {
     for (let from = 0; from < count; from += PIECE) jobs.push({ id: jobs.length, from, count: Math.min(PIECE, count - from), seed, arenas, ...more });
@@ -43,7 +46,7 @@ const add = (count: Count, what: string, much = 1): void => { count[what] = (cou
 
 export function playJob(job: Job): Result {
   const { id, people, grades, sets } = job, result: Result = {
-    id, people, name: grades.join(' : '), seconds: [], nobody: 0, kills: {}, events: {}, picked: {}, held: {}, victims: {}, heldWon: {}, expected: {}, won: {}, played: {}, sets,
+    id, people, name: grades.join(' : '), seconds: [], waits: [], nobody: 0, kills: {}, events: {}, picked: {}, held: {}, victims: {}, heldWon: {}, expected: {}, won: {}, played: {}, sets,
   };
   for (let i = job.from; i < job.from + job.count; i++) playRound(job, i, result);
   return result;
@@ -54,16 +57,28 @@ function playRound({ people, grades, sets, arenas, seed }: Job, i: number, out: 
   const world = createWorld({ arena, people: Array.from({ length: people }, (_, k) => `${k}`), seed: rng.state }), turn = i % 2;
   const gradeOf = (k: number): Grade => grades[(k + turn) % grades.length]!, setOf = (k: number): SetName => sets![(k + turn) % 2]!;
   const brains = world.fighters.map((f): Brain => createBrain(gradeOf(f.id), rng.state + f.id * 31 + 1)), had = world.fighters.map(() => new Set<WeaponKind>());
+  const stoned = world.fighters.map(() => -Infinity);
+  let first = -1, last = -1, closed = false;
   if (sets) equip(world, setOf);
   while (world.phase !== 'over' && world.step < 18000) {
     const were = world.fighters.map(conditionOf);
     stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)));
-    for (const e of world.events) if (e.type === 'death' && e.by >= 0) add(out.victims, were[e.who]!);
+    for (const f of world.fighters) if (stoned[f.id] === world.step - 1 && SUFFERS.includes(f.state)) stoned[f.id] = world.step;
+    if (world.edge && !closed) { closed = true; add(out.events, 'the edge closes'); }
+    for (const e of world.events) {
+      if (e.type === 'hit' && e.kind === 'stone' && world.fighters[e.by]?.state === 'dead') { stoned[e.who] = world.step; add(out.events, 'stones from the stands that hit'); }
+      if (e.type !== 'death') continue;
+      if (e.by >= 0) add(out.victims, were[e.who]!);
+      if (first < 0) first = world.step;
+      last = e.who;
+    }
     if (sets && world.phase === 'fight') { world.boxes = []; world.nextBox = Infinity; }
     count(world, had, out);
   }
   const { winner } = world;
   out.seconds.push((world.step * 1) / 60 - 2.5);
+  out.waits.push((world.step - first) / 60);
+  if (last >= 0 && world.step - stoned[last]! < DECIDES * 60) add(out.events, 'last kill after a stone from the stands');
   if (winner < 0) out.nobody++;
   for (const f of world.fighters) {
     for (const kind of had[f.id]!) { add(out.held, kind); add(out.expected, kind, 1 / people); if (f.id === winner) add(out.heldWon, kind); }
@@ -106,6 +121,7 @@ function count(world: World, had: Set<WeaponKind>[], out: Result): void {
     case 'roll': add(out.events, 'rolls'); break;
     case 'jump': add(out.events, 'jumps on'); break;
     case 'down': add(out.events, 'knocked down'); break;
+    case 'stoneThrown': if (e.from >= 0) add(out.events, 'stones from the stands'); break;
     case 'edge': add(out.events, 'edges'); break;
     default: break;
   }
@@ -125,9 +141,9 @@ export function report({ people, grades, only }: Options, results: Result[]): st
   if (only) return duels(results);
   const free = results.filter((r) => !r.sets && !r.name.includes(':')), out: string[] = [];
   const at = (list: number[], share: number): string => list[Math.floor(share * (list.length - 1))]!.toFixed(0);
-  out.push('Seconds of a round', table(['people, grade', 'rounds', '10 %', 'median', '90 %', 'longest', 'nobody won'], people.flatMap((p) => grades.map((g) => {
-    const these = free.filter((r) => r.people === p && r.name === g), s = these.flatMap((r) => r.seconds).sort((a, b) => a - b);
-    return [`${p}, ${g}`, `${s.length}`, at(s, 0.1), at(s, 0.5), at(s, 0.9), at(s, 1), `${these.reduce((n, r) => n + r.nobody, 0)}`];
+  out.push('Seconds of a round', table(['people, grade', 'rounds', '10 %', 'median', '90 %', 'longest', 'nobody won', 'first out waits', '95 %'], people.flatMap((p) => grades.map((g) => {
+    const these = free.filter((r) => r.people === p && r.name === g), w = these.flatMap((r) => r.waits).sort((a, b) => a - b), s = these.flatMap((r) => r.seconds).sort((a, b) => a - b);
+    return [`${p}, ${g}`, `${s.length}`, at(s, 0.1), at(s, 0.5), at(s, 0.9), at(s, 1), `${these.reduce((n, r) => n + r.nobody, 0)}`, at(w, 0.5), at(w, 0.95)];
   }))));
   const groups = people.map((p) => free.filter((r) => r.people === p)), killed = groups.map((g) => merge(g.map((r) => r.kills))), names = Object.entries(merge(killed)).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   out.push('What kills, share', table(['', ...people.map((p) => `${p} people`)], names.map((n) => [n, ...killed.map((k) => percent((k[n] ?? 0) / sum(k)))])));

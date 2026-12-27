@@ -4,9 +4,10 @@
  * once, with mistakes, like a person whose finger has already moved.
  */
 import { lies } from './blows';
+import { isOpen } from './edge';
 import { HANDS, strikeOf } from './fighter';
 import { atan2, cos, hypot, sin } from './math';
-import { CATCH, DOWN, FLIGHT, JUMP, PERFECT, PICKUP_REACH, PIN, RADIUS, REST, ROLL_UP, STEP, STEPS_PER_SECOND, TURNS } from './numbers';
+import { CATCH, DOWN, FLIGHT, JUMP, PERFECT, PICKUP_REACH, PIN, RADIUS, REST, ROLL_UP, STEP, STEPS_PER_SECOND, STONE, TURNS } from './numbers';
 import { firstOnTheWay } from './paths';
 import { between, createRng, random } from './rng';
 import { firstWall, sees, turnTo, wrapDelta } from './space';
@@ -55,7 +56,7 @@ export function botInput(world: World, who: number, brain: Brain): Input {
   const foe = world.fighters[brain.foe];
   if (!foe) return input;
   switch (f.state) {
-    case 'dead': return fromAbove(world, f, foe, input);
+    case 'dead': return fromAbove(world, f, foe, brain.grade === 'hard', input);
     case 'pin': return sitting(world, f, input);
     case 'down': return rollUp(world, f, brain, skill, input);
     case 'pinned': case 'getup': case 'jump': case 'rising': return input;
@@ -63,8 +64,8 @@ export function botInput(world: World, who: number, brain: Brain): Input {
   }
   look(world, brain);
   if (f.state === 'strike') brain.back = world.step + Math.round((brain.bold ? 0.25 : 0.5) * STEPS_PER_SECOND);
-  if (thingComes(world, f, brain, skill, input) || strikeComes(world, f, brain, skill, input)) return input;
-  const [x, y] = goal(world, f, foe, brain, skill, input);
+  if (thingComes(world, f, brain, skill, input) || strikeComes(world, f, brain, skill, input) || shadowAbove(world, f, brain, skill, input)) return input;
+  const [x, y] = world.edge && !isOpen(world, f, 0.8) ? inwards(world, f, brain, input) : goal(world, f, foe, brain, skill, input);
   walk(world, f, brain, input, x, y);
   return input;
 }
@@ -139,6 +140,24 @@ function answersToThing(f: Fighter, t: Thing, { fine }: Skill): [Answer, number,
   return out;
 }
 
+/** Out of the shadow of what comes from the stands. Whoever is busy with a strike has no eyes for it. */
+function shadowAbove(world: World, f: Fighter, brain: Brain, skill: Skill, input: Input): boolean {
+  if (f.state === 'strike' || f.state === 'throw') return false;
+  for (const s of world.stones) {
+    if (STONE.shadow - s.landsIn < skill.delay) continue;
+    const [x, y] = toward(world, s, f), far = hypot(x, y);
+    if (far > STONE.radius[s.kind] + RADIUS + 0.15) continue;
+    const { how } = decide(brain, skill, `u${s.from}.${world.step + Math.round(s.landsIn * STEPS_PER_SECOND)}`, [['walk', 1, 0]]);
+    if (how === 'nothing') continue;
+    const [ax, ay] = far ? [x / far, y / far] : [1, 0];
+    walk(world, f, brain, input, ax, ay);
+    const foe = toward(world, f, world.fighters[brain.foe]!);
+    [input.lookX, input.lookY] = foe;
+    return true;
+  }
+  return false;
+}
+
 function strikeComes(world: World, f: Fighter, brain: Brain, skill: Skill, input: Input): boolean {
   if (f.state === 'strike' || f.state === 'throw') return false;
   for (const o of world.fighters) {
@@ -182,14 +201,16 @@ const ANSWERS: Record<Answer, (world: World, f: Fighter, brain: Brain, input: In
   catch(_, f, _brain, input) { const hand = HANDS.find((h) => !f.holds[h]); if (hand !== undefined) press(f, input, hand); },
   strike(_, f, _brain, input) { const hand = bladeHand(f); if (hand !== undefined) press(f, input, hand); },
   punch(_, f, _brain, input) { const hand = HANDS.find((h) => !f.holds[h]); if (hand !== undefined) press(f, input, hand); },
+  walk: () => {},
   nothing: () => {},
 };
 
-function fromAbove(world: World, f: Fighter, foe: Fighter, input: Input): Input {
+/** Whoever throws well aims at where somebody will be, and waits until the mark is there */
+function fromAbove(world: World, f: Fighter, foe: Fighter, well: boolean, input: Input): Input {
   if (!f.mark) return input;
-  const way = toward(world, f.mark, { x: foe.x + foe.vx * 0.6, y: foe.y + foe.vy * 0.6 }), far = length(way);
+  const ahead = well ? STONE.shadow : 0.6, way = toward(world, f.mark, { x: foe.x + foe.vx * ahead, y: foe.y + foe.vy * ahead }), far = length(way);
   if (far > 0.3) { input.moveX = way[0] / far; input.moveY = way[1] / far; }
-  input.hand[0] = far < 0.8 && !f.mark.again && !f.before.hand[0];
+  input.hand[0] = far < (well ? 0.35 : 0.8) && !f.mark.again && !f.before.hand[0];
   return input;
 }
 /** Out of the reach of whoever stands there. Not every time at the first moment. */
@@ -225,6 +246,12 @@ function goal(world: World, f: Fighter, foe: Fighter, brain: Brain, skill: Skill
   if (!sees(world.arena, f, foe)) { const to = onTheWay(world, f, brain, foe); [input.lookX, input.lookY] = to; return to; }
   const [x, y] = attack(world, f, foe, way, brain, skill, input);
   return [x + fled[0], y + fled[1]];
+}
+/** The edge closes: to the middle, before anything else */
+function inwards(world: World, f: Fighter, brain: Brain, input: Input): Way {
+  const way = onTheWay(world, f, brain, { x: world.arena.width / 2, y: world.arena.height / 2 });
+  [input.lookX, input.lookY] = way;
+  return way;
 }
 function onTheWay(world: World, f: Fighter, brain: Brain, to: Point): Way {
   if (!world.arena.walls.length && !world.arena.columns.length) return toward(world, f, to);

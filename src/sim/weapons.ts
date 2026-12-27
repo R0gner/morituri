@@ -5,7 +5,7 @@ import type { WeaponKind } from './types';
 const DEG = Math.PI / 180;
 
 /** What a hit does: push, knock down, or kill */
-export type Effect = 'push' | 'down' | 'kill';
+export type Effect = 'push' | 'down' | 'kill' | 'stone';
 
 /** A strike, a punch or a bash. Reach from the middle of the gladiator, arc the whole angle in front. */
 export interface Strike { windup: number; active: number; recover: number; reach: number; arc: number; effect: Effect }

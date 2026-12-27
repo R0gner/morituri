@@ -106,6 +106,7 @@ export interface Fighter {
   early: Record<Button, number>;                    // seconds left in which something pressed still counts
   held: [number, number];                           // seconds since each hand button was pressed, also after it was let go
   fresh: [boolean, boolean];                        // that press came after a rest: only then it can catch or block perfectly
+  spared: number;                                   // seconds until a stone from the stands can hit again
   mark: Mark | null;                                // only the dead: where their next stone comes down
 }
 
@@ -145,6 +146,8 @@ export interface World {
   nextThing: number;                                // the id of the next thing
   nextBox: number;                                  // seconds of the fight at which the next box is thought about
   nextSpear: number;                                // the same for the next spear from the stands
+  quiet: number;                                    // seconds since the last two have met. Only counts while two are left.
+  edge: number;                                     // this share of the width and the height is closed, half of it on each side: openGround(world). 0: nothing
   rng: Rng;
 }
 ```

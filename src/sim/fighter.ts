@@ -74,6 +74,7 @@ export function act(world: World, f: Fighter, input: Input): void {
   f.time += STEP;
   f.rollAgain = Math.max(0, f.rollAgain - STEP);
   f.fistsFor = Math.max(0, f.fistsFor - STEP);
+  f.spared = Math.max(0, f.spared - STEP);
   if (f.state !== 'strike') f.row = Math.max(0, f.row - STEP);
   WHILE[f.state](world, f, input);
   if (CAN[f.state].act) choose(world, f, input);
