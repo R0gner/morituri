@@ -39,7 +39,7 @@ export class Devices {
     this.found = () => lobby.seats.flatMap((seat) => {
       const pad = controllers.of(seat.person);
       if (!pad?.connected) return [];
-      const kind = typeof seat.pad === 'number' ? kindOfPad(real().find((p) => p.index === seat.pad)?.id ?? '') : 'pad';
+      const kind = typeof seat.pad === 'number' ? kindOfPad(real().find((p) => p.index === seat.pad)?.id ?? '') : 'phone';
       return [{ device: `seat-${seat.person}`, pad, kind }];
     });
   }

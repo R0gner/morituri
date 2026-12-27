@@ -21,6 +21,8 @@ export const en = {
       title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', jump: 'Jump on', jumpOn: 'who is down',
       one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', close: 'Got it',
     },
+    // The buttons of a phone that is a controller, called as in public/couchgame.json
+    phone: { ok: 'OK', back: 'Back', pause: 'Menu', handLeft: 'Left hand', handRight: 'Right hand', jump: 'Jump on', roll: 'Roll', throwLeft: 'Throw left', throwRight: 'Throw right' } as Record<string, string>,
     arenas: { sands: 'Sands', gates: 'Four Gates', columns: 'Columns', passage: 'Passage', pit: 'Pit', cross: 'Cross' } as Record<string, string>,
     keys: { Space: 'Space', Enter: 'Enter', Escape: 'Esc', Backspace: 'Back', Comma: ',' } as Record<string, string>,
   },

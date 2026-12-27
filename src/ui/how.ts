@@ -37,7 +37,9 @@ export function howScreen(kind: DeviceKind, close: () => void): Screen {
     const sign = glyph(kind, a);
     // What a device does not have is not explained
     if (!sign.childElementCount) return null;
-    return make('div.item', {}, sign, make('div', {}, make('span', {}, name[a] ?? ''), small[a] ? make('small', {}, small[a]) : null));
+    // The buttons of a phone say it themselves
+    const said = kind === 'phone' && a !== 'move';
+    return make('div.item', {}, sign, make('div', {}, said ? null : make('span', {}, name[a] ?? ''), small[a] ? make('small', {}, small[a]) : null));
   };
   const done = plate('done', words.close, close);
   return {

@@ -86,7 +86,7 @@ export class Signs implements Part {
   private chipOf(person: Person): Chip {
     const wins = make('b', {}, String(this.options.winsOf(person.id))), kind = this.options.kindOf(person.id);
     // What those who are out can do: aim, and throw
-    const stones = kind && make('div.stones', {}, glyph(kind, 'move'), glyph(kind, 'handRight'), make('span', {}, t().ui.round.stones));
+    const stones = kind && make(kind === 'phone' ? 'div.stones.words' : 'div.stones', {}, glyph(kind, 'move'), glyph(kind, 'handRight'), make('span', {}, t().ui.round.stones));
     const element = make('div.chip', {}, make('div.shield', {}, icon('shield', person.color), wins), make('span.name', {}, person.name), stones);
     const head = make('div.tag', {}, person.name);
     head.style.color = person.color;
@@ -102,7 +102,9 @@ export class Signs implements Part {
       if (kind !== 'touch') kinds.add(kind);
     }
     const words = t().ui.round;
+    // The buttons of a phone say it themselves
+    const said = (kind: DeviceKind, word: string): string => (kind === 'phone' ? '' : word);
     return Array.from(kinds).slice(0, 2).map((kind) => make('div.lesson', {},
-      make('span', {}, glyph(kind, 'handLeft'), glyph(kind, 'handRight'), words.hands), make('span', {}, glyph(kind, 'throwLeft'), glyph(kind, 'throwRight'), words.throws), make('span', {}, glyph(kind, 'roll'), words.roll)));
+      make('span', {}, glyph(kind, 'handLeft'), glyph(kind, 'handRight'), said(kind, words.hands)), make('span', {}, glyph(kind, 'throwLeft'), glyph(kind, 'throwRight'), said(kind, words.throws)), make('span', {}, glyph(kind, 'roll'), said(kind, words.roll))));
   }
 }

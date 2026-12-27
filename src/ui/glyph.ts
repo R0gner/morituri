@@ -18,6 +18,7 @@ const BACK = {
 } as const;
 const behind = (lit: keyof typeof BACK): string => picture('0 0 76 48', Object.entries(BACK).map(([k, d]) => `<path d="${d}" stroke-width="2.5" stroke-linejoin="round" ${part(k === lit)}/>`).join(''));
 const stick = (right: boolean): string => picture('0 0 76 48', `<circle cx="20" cy="24" r="15" stroke-width="2.5" ${part(!right)}/><circle cx="56" cy="24" r="15" stroke-width="2.5" ${part(right)}/><circle cx="${right ? 56 : 20}" cy="24" r="7" fill="#6d4418"/>`);
+const LEFT_STICK = stick(false).replace('0 0 76 48', '0 0 38 48');
 const MENU = picture('0 0 48 48', `<rect x="5" y="15" width="38" height="18" rx="9" stroke-width="2.5" ${part(false)}/><circle cx="33" cy="24" r="6" stroke-width="2" ${part(true)}/>`);
 const ARROWS = picture('0 0 76 48', [[27, 1, 'M38 8l5 7H33z'], [2, 25, 'M9 36l7-5v10z'], [27, 25, 'M38 41l5-7H33z'], [52, 25, 'M67 36l-7-5v10z']].map(([x, y, d]) => `<rect x="${x}" y="${y}" width="22" height="21" rx="4" stroke-width="2.5" ${part(false)}/><path d="${d}" fill="#ffd98a"/>`).join(''));
 
@@ -59,7 +60,9 @@ const FINGERS: Partial<Record<Action, string>> = { handLeft: 'fist', handRight: 
 export function glyph(kind: DeviceKind, action: Action): HTMLElement {
   const inside = (): HTMLElement[] => {
     switch (kind) {
-      case 'touch': return action === 'move' ? [svg(stick(false).replace('0 0 76 48', '0 0 40 48'))] : FINGERS[action] ? [icon(FINGERS[action], undefined)] : [];
+      case 'touch': return action === 'move' ? [svg(LEFT_STICK)] : FINGERS[action] ? [icon(FINGERS[action], undefined)] : [];
+      // Its buttons have words on them
+      case 'phone': return action === 'move' ? [svg(LEFT_STICK)] : t().ui.phone[action] ? [key(t().ui.phone[action]!)] : [];
       case 'pad': case 'nintendo': return [svg(pad(action, kind === 'nintendo')!, ['move', 'look', 'handLeft', 'handRight', 'throwLeft', 'throwRight'].includes(action) ? 'wide' : '')];
       default: return keys(action, kind);
     }

@@ -5,7 +5,8 @@
 import type { Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
 
-export type PadKind = 'nintendo' | 'pad';
+/** phone: the lobby draws it, with the names of its buttons from public/couchgame.json */
+export type PadKind = 'nintendo' | 'pad' | 'phone';
 /** Chrome says "Pro Controller (STANDARD GAMEPAD Vendor: 057e ...)", Firefox "057e-2009-Pro Controller", Safari only the name */
 export const kindOfPad = (id: string): PadKind => (/057e|nintendo|joy-?con|\bswitch\b|^pro controller/i.test(id) ? 'nintendo' : 'pad');
 
