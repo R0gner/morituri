@@ -1,6 +1,6 @@
 /** One round: the order in which a step happens, its beginning and its end. */
 import { strikeAll, type After } from './blows';
-import { act, CAN, enter, press } from './fighter';
+import { act, CAN, enter, keep, press } from './fighter';
 import { APART, RADIUS, RISE, STEP } from './numbers';
 import { createRng, shuffled, whole } from './rng';
 import { outOfWalls, place, wrapDelta } from './space';
@@ -9,7 +9,6 @@ import { moveThings } from './things';
 import type { Arena, Before, Fighter, Input, World } from './types';
 
 export const emptyInput = (): Input => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false });
-const copyInput = (i: Input): Input => ({ ...i, hand: [i.hand[0], i.hand[1]], throw: [i.throw[0], i.throw[1]] });
 const NOTHING: Input = emptyInput();
 
 export function createWorld({ arena, people, seed }: { arena: Arena; people: string[]; seed: number }): World {
@@ -41,7 +40,7 @@ export function stepWorld(world: World, inputs: readonly Input[]): void {
     const f = world.fighters[(i + world.step) % count]!, input = inputs[f.id] ?? NOTHING;
     press(f, input);
     act(world, f, input);
-    f.before = copyInput(input);
+    keep(f.before, input);
   }
   apart(world);
   const after: After = [];
@@ -80,9 +79,12 @@ function judge(world: World, before: number): void {
 /** Nobody stands in somebody else, and nobody in a wall */
 function apart(world: World): void {
   const { arena, fighters } = world;
-  for (const a of fighters) for (const b of fighters) {
-    if (b.id <= a.id || !CAN[a.state].stands || !CAN[b.state].stands) continue;
-    const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), far = Math.hypot(dx, dy), much = Math.min(APART, RADIUS - far / 2);
+  for (let i = 0; i < fighters.length; i++) for (let j = i + 1; j < fighters.length; j++) {
+    const a = fighters[i]!, b = fighters[j]!;
+    if (!CAN[a.state].stands || !CAN[b.state].stands) continue;
+    const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y);
+    if (Math.abs(dx) >= RADIUS * 2 || Math.abs(dy) >= RADIUS * 2) continue;
+    const far = Math.hypot(dx, dy), much = Math.min(APART, RADIUS - far / 2);
     if (much <= 0) continue;
     const nx = far ? dx / far : 1, ny = far ? dy / far : 0;
     place(arena, a, a.x - nx * much, a.y - ny * much);

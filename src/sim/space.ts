@@ -23,16 +23,21 @@ export function place(arena: Arena, body: Body, x: number, y: number): void {
   body.y = wrap(y, arena.height);
 }
 
+/** Touching is not standing in it, whatever the last digits say */
+const HAIR = 1e-9;
 /** Moves a circle out of all walls and columns. More than once, because out of one wall can be into the next. */
 export function outOfWalls(arena: Arena, body: Body, radius: number): void {
   for (let i = 0; i < 6; i++) if (!pushedOut(arena, body, radius)) return;
+  // Deep in walls that push it from one into the other, for example on both sides of an edge: towards the middle until it is free
+  const dx = arena.width / 2 - body.x, dy = arena.height / 2 - body.y, far = Math.hypot(dx, dy) || 1;
+  for (let gone = 0; gone < far && pushedOut(arena, body, radius); gone += 0.2) place(arena, body, body.x + (dx / far) * 0.2, body.y + (dy / far) * 0.2);
 }
 function pushedOut(arena: Arena, body: Body, radius: number): boolean {
   let moved = false;
   for (const { x, y, width, height } of arena.walls) {
     const [dx, dy] = wrapDeltaIn(arena, body.x - x - width / 2, body.y - y - height / 2);
     const ox = Math.abs(dx) - width / 2, oy = Math.abs(dy) - height / 2;
-    if (ox >= radius || oy >= radius) continue;
+    if (ox >= radius - HAIR || oy >= radius - HAIR) continue;
     if (ox <= 0 || oy <= 0) {                       // beside a side, or in the wall: out the nearest way
       const alongX = ox > oy;
       const nx = alongX ? Math.sign(dx) || 1 : 0, ny = alongX ? 0 : Math.sign(dy) || 1, much = radius - Math.max(ox, oy);
@@ -41,13 +46,13 @@ function pushedOut(arena: Arena, body: Body, radius: number): boolean {
       continue;
     }
     const far = Math.hypot(ox, oy);                 // at a corner
-    if (far >= radius) continue;
+    if (far >= radius - HAIR) continue;
     place(arena, body, body.x + (Math.sign(dx) * ox * (radius - far)) / far, body.y + (Math.sign(dy) * oy * (radius - far)) / far);
     moved = true;
   }
   for (const c of arena.columns) {
     const [dx, dy] = wrapDeltaIn(arena, body.x - c.x, body.y - c.y), far = Math.hypot(dx, dy), least = c.radius + radius;
-    if (far >= least) continue;
+    if (far >= least - HAIR) continue;
     place(arena, body, body.x + (far ? dx / far : 1) * (least - far), body.y + (far ? dy / far : 0) * (least - far));
     moved = true;
   }

@@ -1,6 +1,6 @@
 /** On the ground: jumping on somebody who is down, sitting on them, getting off. `other` is the one below or above. */
 import { die } from './blows';
-import { enter, HANDS } from './fighter';
+import { enter, HAND_BUTTON, HANDS } from './fighter';
 import { GETUP, JUMP, PIN, STAGGER, STEP } from './numbers';
 import { place, sees, wrapDelta } from './space';
 import type { Fighter, HandSide, Input, World } from './types';
@@ -65,7 +65,7 @@ export function onTop(world: World, f: Fighter, input: Input): void {
 }
 /** The hand that is pressed, or held. Both: one after the other. */
 function punching(f: Fighter, input: Input): HandSide | null {
-  const pressed = HANDS.filter((hand) => input.hand[hand] || f.early[`hand${hand}`]);
+  const pressed = HANDS.filter((hand) => input.hand[hand] || f.early[HAND_BUTTON[hand]]);
   return pressed.length === 2 ? (f.hand ? 0 : 1) : pressed[0] ?? null;
 }
 

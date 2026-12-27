@@ -141,7 +141,16 @@ export interface Rng { state: number }
 
 /** How well a bot plays, and what it remembers. The bot may add what it needs, as plain data. */
 export type Grade = 'easy' | 'middle' | 'hard';
-export interface Brain { grade: Grade; rng: Rng }
+export interface Brain {
+  grade: Grade; rng: Rng;
+  foe: number;                                      // whom they are after, -1 nobody
+  until: number;                                    // the step in which they think again
+  side: number;                                     // -1..1: how they walk around somebody
+  bold: boolean;                                    // they go for them, else they keep away and wait
+  throws: boolean;                                  // they want to throw what they have
+  seen: number;                                     // the last thing they have decided about while it flew at them
+  dodge: boolean;                                   // what they decided
+}
 
 export interface MatchOptions {
   people: string[];

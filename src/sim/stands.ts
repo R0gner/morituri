@@ -8,16 +8,16 @@ import { layDown, newThing } from './things';
 import type { Fighter, Input, Point, Stone, WeaponKind, World } from './types';
 import { IN_BOXES, WEAPONS } from './weapons';
 
-/** The boxes of the beginning. What lies opposite is the same, so nobody has it better: first blades, then shields, then something heavy in the middle. */
+/** The boxes of the beginning. What lies opposite is the same, so nobody has it better: first shields, then blades, then something heavy in the middle. */
 export function firstBoxes(world: World): void {
-  const [middle, ...around] = world.arena.boxes, { rng } = world, any = [...IN_BOXES.blades, ...IN_BOXES.shields];
-  const [blades, shields, heavy] = BOXES.first as [number, number, number];
+  const [middle, ...around] = world.arena.boxes, { rng } = world;
+  const [shields, blades, heavy] = BOXES.first as [number, number, number];
   const put = (places: Point[], first: readonly WeaponKind[], opensIn: number): void => {
-    const half = Math.ceil(places.length / 2), kinds = Array.from({ length: half }, (_, i) => pick(rng, i % 2 ? any : first));
+    const half = Math.ceil(places.length / 2), kinds = Array.from({ length: half }, () => pick(rng, first));
     places.forEach(({ x, y }, i) => world.boxes.push({ x, y, inside: kinds[i % half]!, opensIn }));
   };
-  put(around.filter((_, i) => i % 2 === 0), IN_BOXES.blades, blades);
-  put(around.filter((_, i) => i % 2 === 1), IN_BOXES.shields, shields);
+  put(around.filter((_, i) => i % 2 === 0), IN_BOXES.shields, shields);
+  put(around.filter((_, i) => i % 2 === 1), IN_BOXES.blades, blades);
   if (middle) put([middle], IN_BOXES.heavy, heavy);
   world.nextBox = heavy + BOXES.every;
   world.nextSpear = SPEARS_AFTER;

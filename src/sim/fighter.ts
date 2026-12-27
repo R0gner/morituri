@@ -41,23 +41,31 @@ export const HANDS: readonly HandSide[] = [0, 1];
 /** Whether this hand holds a shield */
 export const shieldIn = (f: Fighter, hand: HandSide): boolean => !!f.holds[hand] && !!WEAPONS[f.holds[hand]!].shield;
 
-const BUTTONS: readonly { button: Button; down: (i: Input) => boolean }[] = [
-  { button: 'roll', down: (i) => i.roll },
-  { button: 'jump', down: (i) => i.jump },
-  { button: 'throw0', down: (i) => i.throw[0] },
-  { button: 'throw1', down: (i) => i.throw[1] },
-  { button: 'hand0', down: (i) => i.hand[0] },
-  { button: 'hand1', down: (i) => i.hand[1] },
-];
+/** The buttons of the two hands in Fighter.early */
+export const HAND_BUTTON = ['hand0', 'hand1'] as const;
+const THROW_BUTTON = ['throw0', 'throw1'] as const;
 
 /** What is new in this step counts for a moment longer */
 export function press(f: Fighter, input: Input): void {
-  for (const { button, down } of BUTTONS) f.early[button] = down(input) && !down(f.before) ? EARLY : Math.max(0, f.early[button] - STEP);
+  const { early, before } = f;
+  const wait = (button: Button, down: boolean, was: boolean): void => {
+    if (down && !was) early[button] = EARLY;
+    else if (early[button]) early[button] = Math.max(0, early[button] - STEP);
+  };
+  wait('roll', input.roll, before.roll);
+  wait('jump', input.jump, before.jump);
   for (const hand of HANDS) {
-    if (!input.hand[hand] || f.before.hand[hand]) { f.held[hand] += STEP; continue; }
+    wait(THROW_BUTTON[hand], input.throw[hand], before.throw[hand]);
+    wait(HAND_BUTTON[hand], input.hand[hand], before.hand[hand]);
+    if (!input.hand[hand] || before.hand[hand]) { f.held[hand] += STEP; continue; }
     f.fresh[hand] = f.held[hand] >= REST;
     f.held[hand] = 0;
   }
+}
+/** What was pressed in this step, for the next one */
+export function keep(before: Input, { moveX, moveY, lookX, lookY, hand, throw: throws, roll, jump }: Input): void {
+  before.moveX = moveX; before.moveY = moveY; before.lookX = lookX; before.lookY = lookY; before.roll = roll; before.jump = jump;
+  for (const side of HANDS) { before.hand[side] = hand[side]; before.throw[side] = throws[side]; }
 }
 
 /** One step of one gladiator */
@@ -124,10 +132,10 @@ function whileThrowing(world: World, f: Fighter): void {
 function choose(world: World, f: Fighter, input: Input): void {
   if (f.early.roll && !f.rollAgain) { beginRoll(world, f, input); return; }
   if (f.early.jump && jumpOn(world, f)) return;
-  for (const hand of HANDS) if (f.early[`throw${hand}`] && f.holds[hand]) { beginThrow(f, hand); return; }
+  for (const hand of HANDS) if (f.early[THROW_BUTTON[hand]] && f.holds[hand]) { beginThrow(f, hand); return; }
   for (const hand of HANDS) {
-    if (!f.early[`hand${hand}`]) continue;
-    f.early[`hand${hand}`] = 0;
+    if (!f.early[HAND_BUTTON[hand]]) continue;
+    f.early[HAND_BUTTON[hand]] = 0;
     if (useHand(world, f, hand, input)) return;
   }
   if (f.state === 'raise') return;
@@ -136,7 +144,10 @@ function choose(world: World, f: Fighter, input: Input): void {
 
 /** Whether something has begun by it */
 function useHand(world: World, f: Fighter, hand: HandSide, input: Input): boolean {
-  if (!f.holds[hand] && pickUp(world, f, hand)) return false;
+  if (!f.holds[hand] && pickUp(world, f, hand)) {
+    if (f.state === 'raise' && !shieldIn(f, f.hand)) enter(f, 'free');      // it needs both hands, the shield is gone
+    return false;
+  }
   const raises = shieldIn(f, hand) && f.state !== 'raise';
   if (raises && input.hand[hand]) { raise(f, hand); return true; }
   beginStrike(f, hand);
@@ -155,7 +166,7 @@ function beginStrike(f: Fighter, hand: HandSide): void {
   f.struck = [];
 }
 function beginThrow(f: Fighter, hand: HandSide): void {
-  f.early[`throw${hand}`] = 0;
+  f.early[THROW_BUTTON[hand]] = 0;
   enter(f, 'throw');
   f.hand = hand;
   f.phase = 'windup';
@@ -172,7 +183,7 @@ function beginRoll(world: World, f: Fighter, input: Input): void {
 
 /** How fast these feet go now. 0: they do not. */
 function speedOf(f: Fighter): number {
-  const walk = Math.min(WALK, ...f.holds.map((kind) => (kind ? WEAPONS[kind].walk : WALK)));
+  const [left, right] = f.holds, walk = Math.min(left ? WEAPONS[left].walk : WALK, right ? WEAPONS[right].walk : WALK);
   switch (f.state) {
     case 'free': return walk;
     case 'strike': return walk * SLOWED.strike;

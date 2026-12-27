@@ -32,6 +32,8 @@ jobs:
       - run: npm ci
       - run: npm run types
       - run: npm test
+        env:
+          ROUNDS: all                               # 1000 rounds with random inputs, 200 with bots
       - run: npx vite build
 
   browser:

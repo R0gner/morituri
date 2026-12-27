@@ -162,6 +162,16 @@ test('whoever holds something for both hands is slower', () => {
   expect(WEAPONS.halberd.walk).toBe(4);
 });
 
+test('whoever leans on a wall or a corner stands still there', () => {
+  const world = fight([{ x: 5 }, { x: 15, y: 8 }], { walls: [{ x: 7, y: 0, width: 0.5, height: 10 }, { x: 0, y: 6, width: 7, height: 0.5 }] });
+  go(world, 1, { moveX: 1, moveY: 1 });
+  for (let i = 0; i < 60; i++) {
+    go(world, 1 / 60, { moveX: 1, moveY: 1 });
+    expect(world.fighters[0]!.x).toBeCloseTo(6.6, 6);
+    expect(world.fighters[0]!.y).toBeCloseTo(5.6, 6);
+  }
+});
+
 test('a wall and a column stop feet, an open edge does not', () => {
   const world = fight([{ x: 5, y: 5 }, { x: 5, y: 8 }, { x: 19, y: 2 }], {
     walls: [{ x: 7, y: 4, width: 0.5, height: 2 }], columns: [{ x: 8, y: 8, radius: 1 }],

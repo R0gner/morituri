@@ -61,7 +61,7 @@ Leaves the hand after 0.10 s, then 0.22 s until one can do something else. From 
 
 ## A round
 1. 2.5 s: the platforms rise, bare fists, nobody can hit yet.
-2. Boxes open after 3, 7 and 12 s, then one every 8 s as long as fewer things lie around than people are alive. The places are symmetrical, and what lies opposite is the same: first blades, then shields, then something heavy in the middle. Later boxes stand there for 2 s before they open, a third of them with something heavy in the middle. Stones do not count as things.
+2. Boxes open after 3, 7 and 12 s, then one every 8 s as long as fewer things lie around than people are alive. The places are symmetrical, and what lies opposite is the same: first shields, then blades, then something heavy in the middle. Later boxes stand there for 2 s before they open, a third of them with something heavy in the middle. Stones do not count as things.
 3. **Out:** those who are dead choose a place with a mark that all can see and throw a stone from the stands, 0.8 s of shadow before it lands, knocks down, one every 5 s, the first one 2 s after the death. The stone stays there and can be used. A roll does not help against what comes from above, walking away does.
 4. After 60 s spears come from the stands too, more and more, each with a shadow of 0.8 s before: every 2.5 s at first, eight a second after two minutes, near somebody or where they are going. They kill. No more than 24 things lie around, the oldest stones go first.
 5. One is left: the time slows down to 0.12, the camera rides to the last hit, 2.6 s, then who has how many. If the last two die in the same step nobody gets the round.
