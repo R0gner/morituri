@@ -30,8 +30,11 @@ test('the same for everybody, and never the same twice in a row, whatever is hel
   }
 });
 
-test('no hand and no foot goes into the sand, and nothing jumps from one picture to the next', () => {
-  for (const held of HELD) for (const way of [...waysWith(held, true), 'joy' as const]) {
+// One test for each way: all of them together are a hundred thousand pictures
+test.each(['sky', 'clang', 'boot', 'roar', 'joy'] as const)('%s: no hand and no foot goes into the sand, and nothing jumps from one picture to the next', (way) => {
+  const all = HELD.filter((held) => way === 'joy' || waysWith(held, true).includes(way));
+  expect(all.length).toBeGreaterThan(0);
+  for (const held of all) {
     const world = createWorld({ arena: arenaOf('sands', 2), people: ['a'], seed: 1 }), f = world.fighters[0]!, figure = new Figure(new Color());
     Object.assign(f, { state: 'free', holds: held });
     const main = held[1] && WEAPONS[held[1]].hands === 2 ? held[1] : held[0], { move } = winningOf(way, main, held[1]);

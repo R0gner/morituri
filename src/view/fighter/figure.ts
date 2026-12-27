@@ -77,7 +77,7 @@ export function actOf(kind: WeaponKind | null, throws: boolean, combo: number, h
   return act;
 }
 
-const footTurn = new Quaternion(), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion(), qd = new Quaternion(), qe = new Quaternion(), va = new Vector3(), vb = new Vector3(), vc = new Vector3(), vd = new Vector3(), m4 = new Matrix4(), ONE = new Vector3(1, 1, 1);
+const footTurn = new Quaternion(), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion(), qd = new Quaternion(), qe = new Quaternion(), va = new Vector3(), vb = new Vector3(), vc = new Vector3(), vd = new Vector3(), ve = new Vector3(), m4 = new Matrix4(), ONE = new Vector3(1, 1, 1);
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 const BACK_OF_FOOT = SIDES.map((s) => RESTS[LEG[s] + 2]!.clone().sub(RESTS[LEG[s] + 3]!)), THIGH = OFFSETS[LEG[0] + 1]!.length(), CALF = OFFSETS[LEG[0] + 2]!.length();
 /** The knee bends backwards: around this axis in the rest */
@@ -526,15 +526,17 @@ export class Figure {
     ankle.copy(hip).addScaledVector(way, far);
     const c = clamp((THIGH * THIGH + far * far - CALF * CALF) / (2 * THIGH * far), -1, 1);
     pole.addScaledVector(way, -pole.dot(way)).normalize();
+    ve.copy(pole);
     this.kneeTo(side, pole, way);
     const wide = THIGH * Math.sqrt(1 - c * c), knee = places[j + 1]!.copy(hip).addScaledVector(way, THIGH * c);
     // A knee that would be in the sand turns around the line from hip to ankle, as little as it takes
     vd.crossVectors(way, pole);
     const up = Math.hypot(pole.y, vd.y), need = (va.y + 0.05 - knee.y) / Math.max(1e-6, wide * up);
     if (pole.y < need * up) {
-      // There are two ways out of it, and it stays with the one it has taken
-      const top = Math.atan2(vd.y, pole.y), out = Math.acos(clamp(need, -1, 1)), was = this.knees[side]!, now = Math.atan2(vd.dot(was), pole.dot(was));
-      const a = Math.cos(top - out - now) > Math.cos(top + out - now) ? top - out : top + out;
+      // There are two ways out of it: rather the one the pose wants, else the one it has taken. From one to the other it goes over the top.
+      const top = Math.atan2(vd.y, pole.y), out = Math.acos(clamp(need, -1, 1)), was = this.knees[side]!, around = (to: Vector3): number => { const a = Math.atan2(vd.dot(to), pole.dot(to)) - top; return Math.atan2(Math.sin(a), Math.cos(a)); };
+      const now = clamp(around(was), -out, out), best = around(ve) * 3 + now > 0 ? out : -out, most = this.seconds > 0 && was.lengthSq() ? KNEE * this.seconds : 9;
+      const a = top + now + clamp(best - now, -most, most);
       pole.multiplyScalar(Math.cos(a)).addScaledVector(vd, Math.sin(a));
     }
     if (this.seconds > 0 || !this.knees[side]!.lengthSq()) this.knees[side]!.copy(pole);

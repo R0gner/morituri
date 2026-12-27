@@ -58,7 +58,7 @@ class Watch {
   private place(name: string, out: Vector3): Vector3 { return out.setFromMatrixPosition(this.joint(NAMES.indexOf(name))); }
 
   /** blow: a weapon goes through its blow or has just hit. It is quick then and stops at once, as it should: only much more of that is wrong. */
-  look(holds: readonly [WeaponKind | null, WeaponKind | null], state: string, speed: { far: number; way: number }, blow: boolean, all: Seen, dt: number): void {
+  look(holds: readonly [WeaponKind | null, WeaponKind | null], state: string, time: number, speed: { far: number; way: number }, blow: boolean, all: Seen, dt: number): void {
     const seen: Seen = (kind, name, much) => all(kind, name, blow && (kind === 'turn' || kind === 'jump') && /arm|hand|elbow|Head/.test(name) ? much * BLOW : much);
     for (const s of BODY) { const m = this.joint(s.joint); s.a.copy(s.from).applyMatrix4(m); s.b.copy(s.to).applyMatrix4(m); }
     for (const [i, k, soft] of PAIRS) {
@@ -67,6 +67,8 @@ class Watch {
     }
     for (const s of BODY) { const deep = s.r - Math.min(s.a.y, s.b.y); if (deep > 0) seen('sand', s.name, deep); }
     this.weapons(holds, seen);
+    // Whoever is dead lies on the sand, and not on an arm above it
+    if (state === 'dead' && time > 0.8) seen('joint', 'hip above the sand', (this.place('pelvis', p1).y - 0.25) * 100);
     if (state !== 'dead' && state !== 'down') this.feet(state, seen, dt);
     this.joints(seen);
     this.turns(seen);
@@ -193,7 +195,7 @@ export function look({ id, length, what }: Named, every = 1): Found[] {
     if (f.state === 'pin') sat = now;
     const blow = now - struck < 0.12 || (f.state === 'throw' && f.time < 0.3) || f.state === 'pin' || now - sat < 0.17;
     const right = -f.vx * Math.sin(f.angle) + f.vy * Math.cos(f.angle), fore = f.vx * Math.cos(f.angle) + f.vy * Math.sin(f.angle);
-    watch.look(f.holds, f.state, { far: Math.hypot(f.vx, f.vy), way: Math.atan2(right, fore) * DEG }, blow, (kind, name, much) => {
+    watch.look(f.holds, f.state, f.time, { far: Math.hypot(f.vx, f.vy), way: Math.atan2(right, fore) * DEG }, blow, (kind, name, much) => {
       const over = much - FINE[kind];
       if (over <= 0) return;
       const key = `${kind} ${name}`, there = found.get(key) ?? { move: id, kind, what: name, most: 0, at: 0, long: 0, bad: 0 };
