@@ -83,6 +83,10 @@ export const STAB: Move = { ...PUNCH, right: [[0, HIGH], [0.05, LOW], [0.14, LOW
 /** A long pole upright, its lower end comes down */
 const LIFTED = hold([0.12, 0.42, 1.62], [0.04, -0.12, 0.99], [0, 0.99, 0.12], [0.9, -0.3, -0.2], { bend: 70 }), DOWN_ON = hold([0.06, 0.52, 1.22], [0.02, -0.16, 0.98], [0, 0.98, 0.16], [0.9, -0.3, -0.2], { bend: 70 });
 export const BUTT: Move = { ...PUNCH, right: [[0, LIFTED], [0.05, DOWN_ON], [0.14, DOWN_ON], [0.26, LIFTED], [0.35, LIFTED]] };
+/** With a blade or a pole in the hand it goes straight up from where it is held, to where the blow waits */
+const LEFT_BACK: Move['left'] = [[0, free([-0.3, 0.06, 0.96], [-0.8, -0.6, 0])], [0.1, free([-0.4, 0.36, 1.4], [-0.9, -0.2, -0.3])], [0.25, HOLDS_DOWN]];
+export const LEAP_STAB: Move = { ...LEAP, left: LEFT_BACK, right: [[0, hold([0.32, 0.3, 1.12], [0.1, 0.8, 0.6], [0, 0.6, -0.8], [0.9, -0.4, 0], { bend: 70 })], [0.12, hold([0.36, 0.26, 1.5], [0.1, 0.75, 0.3], [0, 0.4, -0.9], [0.9, -0.4, 0], { bend: 70 })], [0.25, HIGH]] };
+export const LEAP_BUTT: Move = { ...LEAP, right: [[0, hold([0.1, 0.46, 1.2], [0.42, 0.5, 0.75], [-0.1, 0.8, -0.55], [0.9, -0.3, -0.4], { bend: 70 })], [0.12, hold([0.13, 0.46, 1.6], [0.16, 0.12, 0.98], [0, 0.98, -0.1], [0.9, -0.3, -0.3], { bend: 70 })], [0.25, LIFTED]] };
 /** Below: arms in front of the face, turning from side to side. Begins again from the front. */
 const shield = (side: 1 | -1, x: number, y: number): ReturnType<typeof free> => free([side * 0.1 + x, -0.52 + y, 0.4], [side * 0.8, 0.5, 0.2], 40, 0);
 export const BELOW: Move = {

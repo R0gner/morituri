@@ -44,10 +44,10 @@ export const FIST: Strike = strike(0.10, 0.08, 0.20, 0.95, 60, 'push');
 export const WEAPONS: Readonly<Record<WeaponKind, Weapon>> = {
   sword: { ...ONE, strike: strike(0.18, 0.10, 0.22, 1.7, 120, 'kill'), throw: turning(14) },
   spear: { ...ONE, strike: strike(0.28, 0.08, 0.44, 1.9, 20, 'kill'), throw: point(13) },
-  axe: { ...ONE, strike: strike(0.20, 0.12, 0.22, 1.7, 120, 'kill'), throw: turning(15), tearsShield: true },
+  axe: { ...ONE, strike: strike(0.24, 0.12, 0.26, 1.8, 120, 'kill'), throw: turning(15), tearsShield: true },
   roundShield: { ...ONE, strike: strike(0.12, 0.10, 0.30, 0.95, 70, 'down'), throw: disc(13), shield: { arc: 120 * DEG, walk: 2.2 } },
   largeShield: { ...ONE, strike: strike(0.18, 0.10, 0.34, 0.95, 80, 'down'), throw: disc(9), shield: { arc: 170 * DEG, walk: 1.8 }, walk: 4.0 },
-  greatsword: { ...TWO, strike: strike(0.34, 0.16, 0.42, 2.2, 200, 'kill'), throw: turning(11, 0.26), breaksBlock: true },
+  greatsword: { ...TWO, strike: strike(0.38, 0.16, 0.42, 2.3, 200, 'kill'), throw: turning(11, 0.26), breaksBlock: true },
   halberd: { ...TWO, strike: strike(0.34, 0.12, 0.48, 2.3, 90, 'kill'), throw: turning(11, 0.26), breaksBlock: true },
   longSpear: { ...TWO, strike: strike(0.38, 0.08, 0.58, 2.3, 15, 'kill'), throw: point(12, 0.30) },
   stone: { ...ONE, strike: strike(0.16, 0.08, 0.26, 0.95, 60, 'down'), throw: { windup: 0.14, speed: 15, way: 'disc', spin: 6, effect: 'down' } },

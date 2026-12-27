@@ -4,7 +4,7 @@
  * with the hip, the front foot and a turn of the body, within what looks natural.
  */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import { strikeOf, WEAPONS, wrapDeltaIn, type Arena, type HandSide, type Meeting, type WeaponKind, type World } from '../../sim';
+import { numbers, strikeOf, WEAPONS, wrapDeltaIn, type Arena, type HandSide, type Meeting, type WeaponKind, type World } from '../../sim';
 import { turned } from './bones';
 import { FEET, FOOT, newPose, sample, TURNS, type Clip, type Pose } from './pose';
 import { handIn, HITS } from './touch';
@@ -12,10 +12,28 @@ import { handIn, HITS } from './touch';
 /** Whom a strike meets, seen from whoever strikes, in the axes of the arena */
 export interface Meets { who: number; since: number; there: number; x: number; z: number; how: 'stands' | 'lies' | 'shield' | 'clash' }
 export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, world: World, by: number, at: { x: number; y: number }): Meets | null {
-  const m = meets.get(by), o = m && world.fighters[m.who];
+  const m = meets.get(by) ?? foreseen(arena, world, by), o = m && world.fighters[m.who];
   if (!m || !o) return null;
   const [x, z] = wrapDeltaIn(arena, o.x - at.x, o.y - at.y), lies = o.state === 'down' || o.state === 'pinned' || o.state === 'dead';
   return { who: m.who, since: m.since, there: m.there, x, z, how: meets.get(m.who)?.who === by && o.state === 'strike' ? 'clash' : o.state === 'raise' ? 'shield' : lies ? 'lies' : 'stands' };
+}
+
+const LIES = new Set(['down', 'pinned']);
+/** So long before the blow somebody looks for whom it will meet, in seconds, and steps towards them */
+const LOOKS = 0.3;
+/** Whom the strike will meet if both go on as they do: then since is negative */
+function foreseen(arena: Arena, world: World, by: number): Meeting | null {
+  const f = world.fighters[by]!, { windup, reach, arc, effect } = strikeOf(f.holds[f.hand]), left = windup - f.time;
+  if (f.state !== 'strike' || f.phase !== 'windup' || left > LOOKS) return null;
+  let who = -1, least = reach + numbers.RADIUS;
+  for (const o of world.fighters) {
+    if (o === f || o.state === 'dead' || o.state === 'roll' || (effect !== 'kill' && LIES.has(o.state))) continue;
+    const [x, y] = wrapDeltaIn(arena, o.x - f.x, o.y - f.y), dx = x + (o.vx - f.vx) * left, dy = y + (o.vy - f.vy) * left, far = Math.hypot(dx, dy);
+    if (far > least || Math.abs(turnTo((Math.atan2(dy, dx) - f.angle) / RAD)) > arc / 2 / RAD + 10) continue;
+    least = far;
+    who = o.id;
+  }
+  return who < 0 ? null : { who, since: -Math.max(left, 0.001), there: 2 * numbers.STEP };
 }
 
 /** clip: when it is there. yaw: to the left, tilt: down to them, both in degrees. right, fore, drop: of the hip. */
@@ -33,20 +51,23 @@ const USES: Readonly<Record<WeaponKind | 'fist', { points: readonly (readonly [n
 })();
 const HEIGHTS = { stands: [0.8, 1.5], shield: [0.9, 1.4], lies: [0.12, 0.26], clash: [1, 1.5] } as const;
 /** The hip goes so far at most, back and forward */
-const STEP = { back: 0.42, fore: 0.7 };
-const RAD = Math.PI / 180, pose = newPose(), grip = new Matrix4(), at = new Vector3(), clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
+const STEP = { back: 0.42, fore: 0.8 };
+const RAD = Math.PI / 180, pose = newPose(), grip = new Matrix4(), at = new Vector3(), end = new Vector3(), clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
 
-/** right, fore: where they are, seen from the body. */
-export function aimAt(clip: Clip, kind: WeaponKind | null, hand: HandSide, holds: Matrix4, right: number, fore: number, how: Meets['how']): Aim {
-  const { points, deep } = USES[kind ?? 'fist'], { arc } = strikeOf(kind), sweeps = arc > 0.8 && !!kind && !WEAPONS[kind].shield && kind !== 'stone', [blow, over] = clip.marks, start = blow;
+/** right, fore: where they are, seen from the body. from: the movement is there already. before: what it was aimed at so far, to stay close to that. */
+export function aimAt(clip: Clip, kind: WeaponKind | null, hand: HandSide, holds: Matrix4, right: number, fore: number, how: Meets['how'], from = 0, before: Aim | null = null): Aim {
+  const { points, deep } = USES[kind ?? 'fist'], { arc } = strikeOf(kind), sweeps = arc > 0.8 && !!kind && !WEAPONS[kind].shield && kind !== 'stone', [blow, over] = clip.marks, start = Math.min(over, Math.max(blow, from));
   // Only somebody who is very near is met by the handle
   const [low, high] = HEIGHTS[how], far = Math.hypot(right, fore) || 0.01, ux = right / far, uz = -fore / far, way = Math.atan2(-ux, -uz) / RAD, goal = far + (how === 'shield' ? -0.42 : deep);
+  // The point of a blade does not end in the sand
+  const tip = HITS[kind ?? 'fist'][HITS[kind ?? 'fist'].length > 5 ? 4 : HITS[kind ?? 'fist'].length - 1]!;
   const most = sweeps ? 30 : (arc / 2) / RAD + 28;
   let best: Aim | null = null, least = Infinity;
   for (let i = 0; i <= 20; i++) {
     const t = start + ((over - start) * i) / 20;
     sample(pose, clip, t, hand);
     grip.copy(handIn(pose, hand)).multiply(holds);
+    end.set(...tip).applyMatrix4(grip);
     for (let n = 0; n < points.length; n++) {
       const point = points[n]!;
       at.set(...point).applyMatrix4(grip);
@@ -54,10 +75,11 @@ export function aimAt(clip: Clip, kind: WeaponKind | null, hand: HandSide, holds
       const x = at.x * c + at.z * s, z = at.z * c - at.x * s, hx = pose[0]! * c + pose[2]! * s, hz = pose[2]! * c - pose[0]! * s;
       // Seen along the way to them and across it. The hip is what the body leans down from.
       const along = (x - hx) * ux + (z - hz) * uz, side = x * -uz + z * ux, hip = hx * ux + hz * uz, up = at.y - pose[1]!;
+      const endAlong = (end.x * c + end.z * s - hx) * ux + (end.z * c - end.x * s - hz) * uz;
       for (let tilt = -20; tilt <= (how === 'lies' ? 65 : 20); tilt += 5) {
         const tc = Math.cos(tilt * RAD), ts = Math.sin(tilt * RAD), drop = Math.max(0, tilt) * 0.0055, y = pose[1]! - drop + up * tc - along * ts, is = hip + along * tc + up * ts;
-        const missing = goal - is, step = clamp(missing, -STEP.back, STEP.fore), across = clamp(-side, -0.25, 0.25), high2 = Math.max(0, low - y, y - high);
-        const misses = Math.hypot(missing - step, -side - across, high2), costs = misses * 6 + Math.abs(step) + Math.abs(across) * 1.5 + Math.abs(tilt) * 0.008 + (n >= 5 || (n && points[0]![0]) ? 0.25 : 0) + Math.abs(yaw) * 0.004;
+        const missing = goal - is, step = clamp(missing, -STEP.back, STEP.fore), across = clamp(-side, -0.25, 0.25), high2 = Math.max(0, low - y, y - high), sand = Math.max(0, 0.04 - (pose[1]! - drop + (end.y - pose[1]!) * tc - endAlong * ts));
+        const misses = Math.hypot(missing - step, -side - across, high2), costs = misses * 6 + sand * 6 + Math.abs(step) + Math.abs(across) * 1.5 + Math.abs(tilt) * 0.008 + (n >= 5 || (n && points[0]![0]) ? 0.25 : 0) + Math.abs(yaw) * 0.004 + (before ? Math.abs(t - before.clip) * 2 + Math.abs(yaw - before.yaw) * 0.005 + Math.abs(tilt - before.tilt) * 0.005 : 0);
         if (costs >= least) continue;
         least = costs;
         best = { clip: t, yaw, tilt, way, right: ux * step - uz * across, fore: -(uz * step + ux * across), drop, misses };
@@ -65,6 +87,11 @@ export function aimAt(clip: Clip, kind: WeaponKind | null, hand: HandSide, holds
     }
   }
   return best!;
+}
+/** Between two of them */
+export function between(a: Aim, b: Aim, part: number): Aim {
+  const mix = (x: number, y: number): number => x + (y - x) * part;
+  return { clip: b.clip, yaw: mix(a.yaw, b.yaw), tilt: mix(a.tilt, b.tilt), way: a.way + turnTo(b.way - a.way) * part, right: mix(a.right, b.right), fore: mix(a.fore, b.fore), drop: mix(a.drop, b.drop), misses: b.misses };
 }
 const turnTo = (a: number): number => ((((a + 180) % 360) + 360) % 360) - 180;
 

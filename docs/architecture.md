@@ -227,7 +227,7 @@ export interface Frame {
 }
 ```
 
-**A hit is seen when the weapon is there.** The rules find out whom a strike meets in the first step of its active time, for the whole angle. The drawn weapon still has its way before it. So `landing.ts` holds back everything that belongs to the hit (blood, sound, shake, what falls out of the hands, the fall itself) for two steps, in the last kill for 0.06 s, which is half a second in slow motion: then the camera is down there. Until then `world` in the frame shows whoever is hit as they were. Meanwhile `src/view/fighter/aim.ts` brings the weapon to them, with a lunge, a turn and a lean. The rules know nothing of it, and nobody else may delay anything on their own, or picture and sound drift apart.
+**A hit is seen when the weapon is there.** The rules find out whom a strike meets in the first step of its active time, for the whole angle. The drawn weapon still has its way before it. So `landing.ts` holds back everything that belongs to the hit (blood, sound, shake, what falls out of the hands, the fall itself) for two steps, in the last kill for 0.06 s, which is half a second in slow motion: then the camera is down there. Until then `world` in the frame shows whoever is hit as they were. Meanwhile `src/view/fighter/aim.ts` brings the weapon to them, with a lunge, a turn and a lean. That would be a jump within two steps, so it begins in the windup: whom the blow will meet if both go on as they do is known up to 0.3 s before, and whoever strikes steps towards them. The rules know nothing of it, and nobody else may delay anything on their own, or picture and sound drift apart.
 
 Picture, sound, music and signs have the same form. Each folder exports it from its `index.ts`, `game.ts` puts them into one list:
 

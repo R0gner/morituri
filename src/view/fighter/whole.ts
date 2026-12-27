@@ -4,7 +4,7 @@ import { numbers, WEAPONS, type Fighter, type HandSide, type WeaponKind } from '
 import { ARM, HEAD, turned } from './bones';
 import { clipOf } from './clips';
 import { MOVES } from './moves';
-import { BELOW, BUTT, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_FACE, LEAP, PUNCH, RISING, STAB, UP_BACK, UP_FACE } from './moves/body';
+import { BELOW, BUTT, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_FACE, LEAP, LEAP_BUTT, LEAP_STAB, PUNCH, RISING, STAB, UP_BACK, UP_FACE } from './moves/body';
 import { rollOf } from './moves/roll';
 import { mainHand, winningOf, type Way } from './moves/winning';
 import { mirrorArm, newPose, sample, turnOf, type Pose } from './pose';
@@ -96,7 +96,7 @@ export class Whole {
       case 'pinned': return this.below(out, time);
       case 'dead': return play(out, this.death, this.death === FALL_FACE ? 1 : time, this.side);
       case 'getup': return this.sat ? this.finish(out, f, time) : play(out, this.face ? UP_FACE : UP_BACK, (time / f.lasts) * UP_BACK.length);
-      case 'jump': return play(out, LEAP, (time / f.lasts) * LEAP.length, f.hand);
+      case 'jump': return play(out, leapOf(f), (time / f.lasts) * LEAP.length, f.hand);
       case 'pin': return this.punch(out, f, time);
       case 'rising': return play(out, RISING, time);
       case 'free': return wins ? this.win(out, f, wins) : null;
@@ -149,7 +149,7 @@ const both = new Map<string, Move>();
 function withBoth(move: Move, kind: WeaponKind | null): Move {
   const second = kind && MOVES[kind].second;
   if (!second) return move;
-  const key = `${[STAB, BUTT].indexOf(move)} ${kind}`, there = both.get(key);
+  const key = `${[STAB, BUTT, LEAP_STAB, LEAP_BUTT].indexOf(move)} ${kind}`, there = both.get(key);
   if (there) return there;
   const made: Move = { ...move, left: undefined, tilt: MOVES[kind].tilt, second: { below: second.below, elbow: [[0, [-0.8, -0.3, -0.4]]] } };
   both.set(key, made);
@@ -160,6 +160,11 @@ function blowOf(f: Fighter): Move {
   if (!kind || WEAPONS[kind].strike.effect !== 'kill') return PUNCH;
   // Whatever is on a long pole is too long for that: the other end
   return withBoth(WEAPONS[kind].hands === 2 && MOVES[kind].leads ? BUTT : STAB, kind);
+}
+function leapOf(f: Fighter): Move {
+  const kind = f.holds[f.hand];
+  if (!kind || WEAPONS[kind].strike.effect !== 'kill') return LEAP;
+  return withBoth(WEAPONS[kind].hands === 2 && MOVES[kind].leads ? LEAP_BUTT : LEAP_STAB, kind);
 }
 /** holds: what is in the hand that does it, and in the other one */
 function play(out: Pose, move: Move, time: number, hand: HandSide = 1, holds: readonly [WeaponKind | null, WeaponKind | null] | null = null, again = Infinity): HandSide {
