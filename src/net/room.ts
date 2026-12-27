@@ -36,6 +36,9 @@ export class Room {
 
   constructor(private readonly options: RoomOptions) {}
 
+  /** Somebody has a place here, or had one */
+  used = false;
+  has(device: Device): boolean { return this.devices.has(device); }
   /** Nobody is connected any more */
   get empty(): boolean { return !this.devices.size; }
   /** So many people are in a match that is not over */
@@ -131,6 +134,7 @@ export class Room {
     // The inputs of a device come in the order of its seats
     const rest = this.places.filter((p) => !mine.includes(p));
     this.places.splice(0, this.places.length, ...rest, ...mine);
+    if (mine.length) this.used = true;
     if (!this.devices.has(device)) this.devices.set(device, { early: Infinity, asked: true });
     this.changed();
   }

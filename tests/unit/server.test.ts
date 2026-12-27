@@ -1,8 +1,10 @@
 /** The server, with real sockets: who may come in, what happens to nonsense, and who counts as playing. */
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import { placeOf } from '../../server/address';
 import { startServer, type Running } from '../../server/server';
 import type { ToDevice, ToServer, Wish } from '../../src/net/messages';
+import type { Room } from '../../src/net/room';
 
 const PAGE = 'https://game.example';
 let server: Running;
@@ -81,4 +83,24 @@ test('whoever is not in the newest list of the lobby has left, an older list cha
   expect(a.people().sort()).toEqual(['a', 'b']);
   a.hi('a', { revision: 3, people: ['a'] });
   await until(() => a.people().join() === 'a');
+});
+
+test('a room that breaks takes no other one with it, whatever breaks it', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const a = await open(), b = await open(), c = await open();
+  for (const [i, d] of [a, b, c].entries()) d.say({ t: 'hi', version: 'v1', room: `r${i}`, seats: [{ id: 'a', key: 'k', name: 'a', color: '#d8372f' }], group: { revision: 1, people: ['a'] } });
+  await until(() => [a, b, c].every((d) => d.people().length === 1));
+  const { rooms } = server.rooms as unknown as { rooms: Map<string, { room: Room }> }, broken = (): never => { throw new Error('broken'); };
+  rooms.get('r0')!.room.step = broken;
+  rooms.get('r1')!.room.receive = broken;
+  b.say({ t: 'whole' });
+  await until(() => [a, b].every((d) => d.got.some((m) => m.t === 'no' && m.why === 'broken')));
+  const { length } = c.got;
+  await until(() => c.got.length > length + 5);
+  expect([server.rooms.count, log.mock.calls.length, c.closed]).toEqual([1, 2, false]);
+  log.mockRestore();
+});
+
+test.each([['203.0.113.7', '203.0.113.7'], ['::ffff:203.0.113.7', '203.0.113.7'], ['2001:db8:1:2:aaaa::1', '2001:db8:1:2'], ['2001:DB8:1:2::9', '2001:db8:1:2'], ['2001:db8::1', '2001:db8:0:0'], ['192.168.1.4', null], ['172.18.0.1', null], ['172.32.0.1', '172.32.0.1'], ['fd00::1', null], ['nonsense', null], ['', null]])('the address %s counts as %s', (address, place) => {
+  expect(placeOf(address)).toBe(place);
 });
