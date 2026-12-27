@@ -2,7 +2,7 @@ import { Bone, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshStan
 import { describe, expect, test } from 'vitest';
 import { ARENAS, arenaOf, type Arena } from '../../../src/sim';
 import { isOpen, openParts } from '../../../src/view/arenas/edges';
-import { Eye, MARGIN, RIDE, sideFor } from '../../../src/view/camera';
+import { Eye, MARGIN, RIDE, shotAt } from '../../../src/view/camera';
 import { shape } from '../../../src/view/models';
 import { copiesOf } from '../../../src/view/pen';
 import { settings, Watch } from '../../../src/view/settings';
@@ -30,7 +30,7 @@ describe('the camera', () => {
     eye.fit(sands, 1920, 1080);
     eye.next(0, false);
     const above = eye.camera.position.clone();
-    eye.ride({ x: 9, z: -4, round: 2.5 });
+    eye.ride({ x: 9, z: -4, round: 2.5, turn: 0.42, far: 5.5 });
     let farthest = 0, turned = 0;
     // In very small steps: a movement gets as small as they are, a cut does not
     for (let i = 0; i < 3000; i++) {
@@ -47,9 +47,11 @@ describe('the camera', () => {
     expect(eye.camera.position.distanceTo(above)).toBeCloseTo(0);
   });
   test('does not stand in a wall for the last kill', () => {
-    const round = sideFor(sands, 0, -sands.height / 2 + 0.6);
+    const { round } = shotAt(sands, 0, -sands.height / 2 + 0.6);
     // The two are at the upper edge: it looks from below
     expect(Math.cos(round)).toBeGreaterThan(0);
+    // Two who stand one above the other are seen from the side
+    expect(Math.abs(Math.sin(shotAt(sands, 0, 0, Math.PI / 2).round))).toBeGreaterThan(0.8);
   });
 });
 

@@ -7,12 +7,13 @@ export const settings: { blood: boolean; shake: boolean; quality: Quality } = {
   quality: 'high',                                  // the best that is tried, it lowers itself from there
 };
 
-export interface Grade { pixels: number; most: number; shadows: number; particles: number; crowd: number }
-/** pixels: of the picture for one of the screen, at most. most: pixels of the whole picture, in millions. */
+export interface Grade { pixels: number; most: number; shadows: number; every: number; particles: number; crowd: number; tiers: number }
+/** every: so many pictures share one drawing of the shadows. On the best each has its own, they would jerk behind somebody who rolls.
+ * tiers: rows of stands. pixels: of the picture for one of the screen, at most. most: pixels of the whole picture, in millions. */
 export const GRADES: Readonly<Record<Quality, Grade>> = {
-  low: { pixels: 1, most: 1, shadows: 1024, particles: 0.35, crowd: 0.5 },
-  middle: { pixels: 1, most: 2.1, shadows: 2048, particles: 0.7, crowd: 1 },
-  high: { pixels: 2, most: 4.2, shadows: 2048, particles: 1, crowd: 1 },
+  low: { pixels: 1, most: 1, shadows: 1024, every: 2, particles: 0.35, crowd: 0.5, tiers: 2 },
+  middle: { pixels: 1, most: 2.1, shadows: 2048, every: 2, particles: 0.7, crowd: 1, tiers: 3 },
+  high: { pixels: 2, most: 2.5, shadows: 2048, every: 1, particles: 1, crowd: 1, tiers: 3 },
 };
 const ORDER: readonly Quality[] = ['low', 'middle', 'high'];
 const SLOW = 0.020, FOR = 2;

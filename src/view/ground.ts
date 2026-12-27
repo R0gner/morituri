@@ -124,6 +124,8 @@ export class Ground {
     this.base.visible = this.fresh;
     const { autoClear } = renderer, r = renderer as { setRenderTarget(t: RenderTarget | null): void; render(s: Scene, c: OrthographicCamera): void; autoClear: boolean };
     r.autoClear = this.fresh;
+    // The new renderer keeps such a picture with its first row on top, the old one at the bottom
+    if (!('isWebGLRenderer' in renderer)) this.target.texture.repeat.y = -1;
     r.setRenderTarget(this.target);
     r.render(this.scene, this.camera);
     r.setRenderTarget(null);

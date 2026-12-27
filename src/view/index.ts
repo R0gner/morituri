@@ -4,10 +4,10 @@
  *   ground.ts   sand, blood            arenas/    walls, stands, moods               pen.ts      draws solid things, edges
  */
 import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SkinnedMesh, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
-import { numbers, WEAPONS, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
+import { numbers, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
-import { Eye, sideFor } from './camera';
+import { Eye, shotAt, type Shot } from './camera';
 import { Effects, lid } from './effects';
 import { createFighter, loadFighters, type Figure } from './fighter';
 import { Ground } from './ground';
@@ -66,7 +66,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
   scene.add(sun, sun.target, nothing);
 
   let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [];
-  let size = '', last: { who: number; by: number } | null = null, overFor = 0;
+  let size = '', last: { who: number; by: number; angle: number } | null = null, overFor = 0, pictures = 0;
   const drawn = { calls: 0, triangles: 0 };
   const focus = { x: 0, z: 0 }, matrix = new Matrix4(), spot = new Vector3();
 
@@ -89,11 +89,13 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
     clear(solids);
     if (stands) clear(stands.group);
     solids = solidsOf(arena!);
-    stands = new Stands(arena!, GRADES[quality].crowd, moodOf(arena!.id).cloth);
+    stands = new Stands(arena!, GRADES[quality], moodOf(arena!.id).cloth);
     scene.add(solids, stands.group);
   };
   const grade = (next: Quality): void => {
+    const other = GRADES[next].tiers !== GRADES[quality].tiers;
     quality = next;
+    if (other) build();
     sun.size(GRADES[quality].shadows);
     fit();
   };
@@ -135,10 +137,10 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       const next = watch.next(seconds);
       if (next !== quality) grade(next);
 
-      for (const e of events) if (e.type === 'death') { last = { who: e.who, by: e.by }; stands!.cheer(world.phase === 'over' ? 3 : 1.2); }
+      for (const e of events) if (e.type === 'death') { last = { who: e.who, by: e.by, angle: e.angle }; stands!.cheer(world.phase === 'over' ? 3 : 1.2); }
       if (world.phase === 'over') {
         overFor += seconds;
-        if (overFor === seconds && last) eye.ride(shotOf(world, last.who, last.by));
+        if (overFor === seconds && last) eye.ride(shotOf(world, last));
         // Back up in time, so that the next round begins from above
         if (overFor > numbers.LAST_KILL.time - 0.6) eye.back();
       }
@@ -150,6 +152,8 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
         sun.cover(focus.x * near, focus.z * near, wide + (13 - wide) * near, high + (13 - high) * near);
       } else sun.whole(arena);
 
+      if (k > 0 || ++pictures % GRADES[quality].every === 0) sun.fresh();
+
       const time = seconds * slow;
       pen.begin();
       effects.first(frame, eye.camera, GRADES[quality].particles);
@@ -159,6 +163,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       effects.burn(stands!.fires);
       effects.last(pen);
       pen.end();
+      stands!.bars.visible = k > 0;
       stands!.next(seconds, quality === 'low');
       if (warm === 'cold' && figures.every(({ figure }) => figure.ready)) void make();
       if (warm !== 'ready') return;
@@ -202,16 +207,17 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
     pen.draw(crate(), matrix.makeRotationY(rattle).setPosition(px, 0, pz));
     pen.draw(lid(), matrix.makeRotationY(-rattle).setPosition(px, 0.62 + Math.abs(rattle) * 0.6, pz));
   }
-  function shotOf(world: World, who: number, by: number): { x: number; z: number; round: number } {
+  /** Whoever is hit is in the middle and falls away from the blow: on one side then stands who did it, or the weapon comes in. Across the hit. */
+  function shotOf(world: World, { who, by, angle }: { who: number; by: number; angle: number }): Shot {
     const a = world.fighters[who]!, b = world.fighters[by], cx = arena!.width / 2, cy = arena!.height / 2;
-    const dx = b ? b.x - a.x : 9, dy = b ? b.y - a.y : 9, near = Math.hypot(dx, dy) < 4.5;
-    focus.x = a.x + (near ? dx / 2 : 0) - cx;
-    focus.z = a.y + (near ? dy / 2 : 0) - cy;
-    return { ...focus, round: sideFor(arena!, focus.x, focus.z) };
+    const [dx, dy] = b && b !== a ? wrapDeltaIn(arena!, b.x - a.x, b.y - a.y) : [9, 9], near = Math.hypot(dx, dy) < 4;
+    focus.x = a.x - cx + (near ? dx * 0.15 : -Math.cos(angle) * 0.2);
+    focus.z = a.y - cy + (near ? dy * 0.15 : -Math.sin(angle) * 0.2);
+    return shotAt(arena!, focus.x, focus.z, near ? Math.atan2(dy, dx) : angle);
   }
 }
 
 /** Gives the memory of the instances back. Shapes and materials belong to the models. */
 function clear(group: Object3D): void {
-  for (const o of group.children) if ((o as InstancedMesh).isInstancedMesh) (o as InstancedMesh).dispose();
+  group.traverse((o) => { if ((o as InstancedMesh).isInstancedMesh) (o as InstancedMesh).dispose(); });
 }

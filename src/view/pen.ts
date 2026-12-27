@@ -94,6 +94,7 @@ export function still(slot: Slot, matrices: readonly Matrix4[], { colors, shadow
     const mesh = new InstancedMesh(geometry!, material, matrices.length);
     matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
     if (material === materials.team) matrices.forEach((_, i) => mesh.setColorAt(i, colors?.[i] ?? WHITE));
+    mesh.matrixAutoUpdate = false;
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;

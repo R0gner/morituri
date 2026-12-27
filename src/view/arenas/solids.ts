@@ -4,6 +4,7 @@ import type { Arena, Rect } from '../../sim';
 import { modelOf, ownShape, shape, type Model } from '../models';
 import { dice } from '../noise';
 import { still } from '../pen';
+import type { Grade } from '../settings';
 import { isOpen as wideOpen, openParts } from './edges';
 
 const UP = new Vector3(0, 1, 0);
@@ -16,6 +17,7 @@ const wall = () => modelOf('arena/wall', () => shape([box(2, 1.5, 0.5), 'stone',
 const gate = () => modelOf('arena/gate', () => shape([box(0.85, 2.6, 0.8).translate(-1.92, 0, 0), 'stone'], [box(0.85, 2.6, 0.8).translate(1.92, 0, 0), 'stone']));
 const column = () => modelOf('arena/column', () => shape([new CylinderGeometry(0.36, 0.4, 3, 16).translate(0, 1.5, 0), 'stone'], [box(0.9, 0.2, 0.9), 'stone', 0.9], [box(0.9, 0.2, 0.9, 2.9), 'stone', 1.1]));
 const broken = () => modelOf('arena/columnBroken', () => shape([new CylinderGeometry(0.38, 0.42, 0.9, 12).translate(0, 0.45, 0), 'stone']));
+const portcullis = () => modelOf('arena/portcullis', () => shape(...[-1.2, -0.6, 0, 0.6, 1.2].map((x) => [box(0.07, 2.1, 0.07).translate(x, 0, 0), 'iron'] as const)));
 const banner = () => modelOf('arena/banner', () => shape([box(0.08, 3.2, 0.08), 'wood'], [box(0.8, 1.6, 0.04, 2), 'team']));
 const torch = () => modelOf('arena/torch', () => shape([box(0.4, 1.6, 0.4), 'stone']));
 const block = () => ownShape('block', () => shape([box(1, 1, 1), 'stone', 0.9]));
@@ -79,7 +81,7 @@ const CLOTHES = ['#8d7a5c', '#a99372', '#6f5a41', '#7c4230', '#5e6250', '#8f6a3a
 /** Every tier is so deep and so much higher. The first one stands right behind the walls, only where there are any. The second one goes
  *  all around. Beyond an open edge it stands so much farther away that even a wide screen shows nothing but sand there. */
 const FARTHER = 3.4;
-const DEPTH = 2.4, RISE = 1.35, TIERS = 3, FRONT = TOP - 0.05, LINTEL = 2;
+const DEPTH = 2.4, RISE = 1.35, FRONT = TOP - 0.05, LINTEL = 2;
 const SEATS = [[0.75, 0], [-0.05, 0.45], [-0.85, 0.9]] as const;
 
 interface Life { at: Matrix4; beat: number }
@@ -87,15 +89,19 @@ interface Life { at: Matrix4; beat: number }
 /** Rows of stone around the arena, with people on them who never sit quite still and jump up when somebody falls */
 export class Stands {
   readonly group = new Group();
+  /** Bars in the openings below the seats. From above nobody sees them, so they are only there for the last kill. */
+  readonly bars = new Group();
   /** Where fire burns */
   readonly fires: Vector3[] = [];
   private crowd: { mesh: InstancedMesh; homes: Life[] }[] = [];
   private flags: { mesh: InstancedMesh; homes: Life[] }[] = [];
   private excited = 0;
   private time = 0;
+  private waited = 0;
+  private pictures = 0;
 
-  constructor(arena: Arena, share: number, cloth: Color) {
-    const { group } = this, roll = dice(77), rows: Matrix4[] = [], blocks: Matrix4[] = [], front: Matrix4[] = [], flags: Matrix4[] = [], people: Matrix4[][] = [[], [], []], colors: Color[][] = [[], [], []];
+  constructor(arena: Arena, { crowd: share, tiers }: Pick<Grade, 'crowd' | 'tiers'>, cloth: Color) {
+    const { group } = this, roll = dice(77), rows: Matrix4[] = [], blocks: Matrix4[] = [], front: Matrix4[] = [], flags: Matrix4[] = [], bars: Matrix4[] = [], people: Matrix4[][] = [[], [], []], colors: Color[][] = [[], [], []];
     const w = arena.width / 2, h = arena.height / 2, open = openParts(arena);
     const seat = (x: number, y: number, z: number, turn: number): void => {
       if (roll() > 0.86 * share) return;
@@ -111,7 +117,7 @@ export class Stands {
         const [x, z] = place(along, -gap), onX = Math.abs(cos) > 0.5;
         return open.some((p) => (p.along === 'x') === onX && p.low === ((onX ? z : x) < 0) && (onX ? x + w : z + h) > p.from && (onX ? x + w : z + h) < p.to);
       };
-      for (let tier = 0; tier < TIERS; tier++) {
+      for (let tier = 0; tier < tiers; tier++) {
         const half = long + (tier ? next : 0) + tier * DEPTH, y = FRONT + tier * RISE, n = tier ? Math.ceil((half * 2) / 4) : Math.round(half), each = (half * 2) / n, middle = tier * DEPTH + DEPTH / 2;
         for (let i = 0; i < n; i++) {
           const along = (i + 0.5) * each - half;
@@ -123,6 +129,8 @@ export class Stands {
           if (tier !== 1) continue;
           // Blocks in front, on pillars, and dark in between
           for (const part of [-0.25, 0.25]) { const [bx, bz] = place(along + part * each, DEPTH + 0.13); front.push(put(bx, LINTEL, bz, turn, each / 4, (y - LINTEL) / 1.6, 0.5)); }
+          const [gx, gz] = place(along, DEPTH + 0.28);
+          bars.push(put(gx, 0, gz, turn, (each - 0.5) / 3, LINTEL / 2.1, 1));
           const [px, pz] = place(along - each / 2, DEPTH + 0.12);
           front.push(put(px, 0, pz, turn, 0.3, LINTEL / 1.6 + 0.01, 0.6));
         }
@@ -139,7 +147,8 @@ export class Stands {
       for (const [deep, up] of SEATS) for (let x = r.x + 1; x < r.x + r.width - 0.8; x += 0.62) seat(x - w, TOP - 0.13 + up, mz + Math.cos(turn) * (deep * part - 0.1), turn);
     }
     const flat = { shadow: false };
-    group.add(...still(block(), blocks, flat), ...still(wall(), front, flat), ...still(steps(), rows, flat));
+    group.add(...still(block(), blocks, flat), ...still(wall(), front, flat), ...still(steps(), rows, flat), this.bars);
+    this.bars.add(...still(portcullis(), bars, flat));
     const alive = (home: readonly Matrix4[]): Life[] => home.map((at) => ({ at, beat: roll() * 6.28 }));
     people.forEach((matrices, i) => {
       const homes = alive(matrices);
@@ -160,7 +169,12 @@ export class Stands {
 
   cheer(much: number): void { this.excited = Math.max(this.excited, much); }
   /** calm: only when somebody falls, to save time */
-  next(seconds: number, calm: boolean): void {
+  next(passed: number, calm: boolean): void {
+    // Every third picture is enough for people far away, and each time all of them are written and sent anew
+    this.waited += passed;
+    if (++this.pictures % 3) return;
+    const seconds = this.waited;
+    this.waited = 0;
     this.time += seconds;
     const { time } = this, wild = Math.min(1, this.excited);
     this.excited = Math.max(0, this.excited - seconds * 0.6);

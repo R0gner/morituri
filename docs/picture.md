@@ -32,7 +32,7 @@ pen.draw(slotOf('roundShield'), matrix, color);     // the part made of `team` t
 
 ## The last kill
 
-`Eye` in `camera.ts` has one formula from above to close by, and one number between 0 and 1 that goes there and back. So there is no cut, whatever happens in between. It looks from the side on which no wall or column stands in between, and is above again before the next round begins.
+`Eye` in `camera.ts` has one formula from above to close by, and one number between 0 and 1 that goes there and back. So there is no cut, whatever happens in between. `shotAt()` tries 24 sides, both ways round and two distances. Best is what looks across the line of the hit, so that both of them and the blade are seen, with no wall or column in between for as long as it circles. Whoever is hit is in the middle: a thrown weapon comes in from the side. It is above again before the next round begins.
 
 ## The first picture and the loop
 
@@ -44,7 +44,9 @@ The new renderer has a loop of its own. `view.loop(picture)` puts ours into it, 
 
 `WebGPURenderer` with WebGPU, the same with WebGL 2 (`?renderer=webgl`), and the old `WebGLRenderer` (`?renderer=old`) draw the same picture with one difference: the old one mixes what is half transparent after the colours have been made for the screen, so dust and glow look a little duller there.
 
-Do not `dispose()` the picture of the shadows to change its size, only set `mapSize`: with WebGPU all shadows are gone otherwise.
+A picture from a `RenderTarget` is upside down in the new renderer compared with the old one: the ground turns its texture around (`repeat.y`), and `picture.spec.ts` checks it with blood in the upper half.
+
+The shadows are only drawn when somebody says `sun.fresh()`: for every picture on the best quality and in the last kill, otherwise for every second one. Do not `dispose()` the picture of the shadows to change its size, only set `mapSize`: with WebGPU all shadows are gone otherwise.
 
 ## Speed
 

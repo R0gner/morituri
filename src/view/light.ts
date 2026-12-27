@@ -9,6 +9,7 @@ export class Sun extends DirectionalLight {
   constructor() {
     super();
     this.castShadow = true;
+    this.shadow.autoUpdate = false;
     this.shadow.bias = -0.0006;
     this.shadow.normalBias = 0.02;
     this.shadow.intensity = 0.82;
@@ -31,7 +32,9 @@ export class Sun extends DirectionalLight {
     this.target.updateMatrixWorld();
   }
   /** Both renderers see the new size and change their picture of the shadows themselves */
-  size(pixels: number): void { this.shadow.mapSize.set(pixels, pixels); }
+  size(pixels: number): void { this.shadow.mapSize.set(pixels, pixels); this.fresh(); }
+  /** The shadows are drawn anew with the next picture. Nobody else does it. */
+  fresh(): void { this.shadow.needsUpdate = true; }
   whole(arena: Arena): void { this.cover(0, 0, arena.width + 3, arena.height + 3); }
 }
 

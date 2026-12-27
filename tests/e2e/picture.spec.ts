@@ -16,6 +16,25 @@ for (const renderer of ['', 'old']) {
     await expect(page.locator('#stage canvas').first()).toHaveCSS('opacity', '1', { timeout: 40_000 });
     // Sand, stands and four colours: a picture with one colour only is a small file
     expect((await page.screenshot()).length).toBeGreaterThan(8_000);
+    // What is painted on the sand lies where it happened and not mirrored: blood in the upper half, none in the lower one
+    await page.evaluate(async () => {
+      const { game } = window.morituri, { width, height } = game.world!.arena;
+      game.step(1);
+      (game as unknown as { events: object[] }).events.push({ type: 'death', who: 0, by: 1, kind: 'sword', angle: 0, x: width / 2, y: height * 0.36 });
+      for (let i = 0; i < 4; i++) { game.step(20); await new Promise((done) => requestAnimationFrame(done)); }
+    });
+    const [above, below] = await page.evaluate(async (file) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${file}`)).blob()), c = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      c.drawImage(image, 0, 0);
+      return [0.36, 0.64].map((y) => {
+        const { data } = c.getImageData(image.width / 2 - 5, image.height * y - 10, 40, 20);
+        let red = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i]! > 2.5 * data[i + 1]!) red++;
+        return red / (data.length / 4);
+      });
+    }, (await page.screenshot()).toString('base64'));
+    expect(above).toBeGreaterThan(0.3);
+    expect(below).toBeLessThan(0.05);
     await page.goto('about:blank');
     await page.goto(`/?renderer=${renderer}#lab=placeholder&t=0.5`);
     await expect(page.locator('.lab-views canvas')).toHaveCount(2);
