@@ -21,7 +21,7 @@ Whoever leaves in the middle of a round dies, killed by nobody. Whoever comes pl
 ## A gladiator
 A circle of 0.4 m. Runs 4.8 m/s with empty hands and 4.4 with a weapon, so that one can run from a blade and has to be hit by a throw. With a weapon held with both hands 4.0, with a raised shield 2.2. Two hands, left and right, each empty or with something in it. Weapons for both hands take both.
 
-States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `throw`, `roll`, `stagger`, `down`, `getup`, `pin` (sits on somebody), `pinned`, `dead`. What can be done in which state is one table.
+States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `throw`, `roll`, `stagger`, `down`, `getup`, `jump`, `missed` (lies there after a jump onto nobody), `pin` (sits on somebody), `pinned`, `dead`. What can be done in which state is one table.
 
 Feet are at full speed within 0.08 s. Turning takes a sixth of a second for half a turn, behind a shield a third. While striking one is 60 % slower, while throwing 40 %, and from the active time on one cannot turn any more. During a roll one goes through others.
 
@@ -33,7 +33,7 @@ A button pressed up to 0.12 s too early still counts, picking up longer. A strik
 - **Picking up** reaches 1.5 m, and up to 1.9 m in the direction one runs, or looks if one stands. The nearest thing first, one ahead before one behind. What still falls can be taken as well, only not what flies. While the other hand holds something, a thing for both hands is only taken if nothing else is in reach, and that hand drops what it holds. A press waits 0.4 s for something to come into reach, or for a roll to be over. If something is meant that is not in reach yet (up to 0.5 m beyond, or one runs towards it, or a box opens in that time) there is no punch into the air, unless somebody is within 1.7 m. A ring on the ground shows what the hand would take, with one dot or two for the hands it needs.
 - **Throw** throws what is in that hand, from an empty hand nothing.
 - **Roll:** 0.45 s, 2.6 m, low for the first 0.32 s, then 0.4 s until the next one. Low means: what flies passes above.
-- **Jump on:** somebody who is down, within 1.4 m.
+- **Jump on:** throws oneself forward onto the ground, 1.6 m in the direction one looks, whoever lies there or not. While sitting on somebody the same button gets up.
 
 ## Weapons
 | | hands | windup / active / recover (s) | reach (m) | arc (deg) | hit | throw (m/s) | before a throw (s) |
@@ -71,8 +71,8 @@ Leaves the hand after the time in the table, for all to see, then 0.22 s until o
 - **Answers:** roll. Or a strike or bash whose active time meets it, within its reach and arc: knocked away, hard. A bare fist does not. Or the hand button of an empty hand within 0.08 s before it arrives, from the front (140 deg): caught. Something for both hands needs both hands empty. Or raise a shield within 0.10 s before it arrives: sent back to where it came from, 25 % faster, and now it belongs to whoever sent it. **A shield that was up already** saves the life, but is torn out of the hand, with a stagger of 0.4 s. Catching and the perfect block only work if the button was left alone for 0.4 s before: hammering does not help.
 
 ## On the ground
-- `down` lasts 1.2 s, then `getup` 0.4 s. **After 0.45 s the roll button rolls away**, low as always, and one is up again. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above. Fists, shields and stones do nothing to somebody who is down, and only push whoever is getting up: nobody is kept on the ground for ever.
-- **Jumping on** takes 0.2 s. Then the one below cannot do anything, the one above strikes with the hand buttons, one punch every 0.35 s, six kill. With a blade in that hand one blow is enough. Getting off takes 0.5 s (roll button), and so does getting up after the kill. If the other one is up again or taken by the time one lands, one staggers 0.3 s. Whoever sits on somebody covers them: only the one above can be hit. Whoever hits them frees the one below, and the same strike does not hit that one. After 6 s without a kill both are apart by themselves.
+- `down` lasts 2.6 s, then `getup` 0.4 s. **After 1.4 s the roll button rolls away**, low as always, and one is up again. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above. Fists, shields and stones do nothing to somebody who is down, and only push whoever is getting up: nobody is kept on the ground for ever.
+- **Jumping on** takes a third of a second, always 1.6 m straight ahead, and nothing steers it. Whoever is on the ground within 0.9 m of the landing place is met, the nearest one first: somebody who is down, who has missed, or who is just getting up. **Missed**, also onto somebody who stands or is taken already: one lies there for 0.7 s like somebody who is down, keeps what one holds, and gets up in 0.4 s. Met: one slides onto them, then the one below cannot do anything, the one above strikes with the hand buttons, one punch every 0.35 s, six kill. With a blade in that hand one blow is enough. Getting off takes 0.5 s, with the jump button or the roll button at any time after the first 0.25 s, and so does getting up after the kill. Whoever sits on somebody covers them: only the one above can be hit. Whoever hits them frees the one below, and the same strike does not hit that one. After 6 s without a kill both are apart by themselves.
 
 ## A round
 1. 2.5 s: the platforms rise, bare fists, nobody can hit yet.

@@ -83,7 +83,7 @@ export type Button = 'roll' | 'jump' | 'throw0' | 'throw1' | 'hand0' | 'hand1';
 
 export type FighterState =
   | 'rising' | 'free' | 'strike' | 'raise' | 'throw' | 'roll' | 'stagger'
-  | 'down' | 'getup' | 'jump' | 'pin' | 'pinned' | 'dead';
+  | 'down' | 'getup' | 'jump' | 'missed' | 'pin' | 'pinned' | 'dead';   // jump: throws themselves forward, missed: lies there on the belly after it
 
 export type StrikePhase = 'windup' | 'active' | 'recover';
 
@@ -183,7 +183,8 @@ export type GameEvent = { x: number; y: number } & (
   | { type: 'drop'; who: number; kind: WeaponKind }
   | { type: 'roll'; who: number }
   | { type: 'down'; who: number }
-  | { type: 'jump'; who: number; on: number }
+  | { type: 'jump'; who: number }                                        // forward onto the ground, wherever that ends
+  | { type: 'lands'; who: number; on: number }                           // after it: on whom, -1 missed
   | { type: 'punch'; who: number; on: number; left: number }             // while sitting on somebody
   | { type: 'death'; who: number; by: number; kind: WeaponKind | 'fist' | 'stone'; angle: number }
   | { type: 'box'; kind: WeaponKind }
