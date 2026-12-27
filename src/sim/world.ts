@@ -2,8 +2,8 @@
 import { die, strikeAll, type After } from './blows';
 import { closing } from './edge';
 import { act, CAN, enter, keep, press } from './fighter';
-import { atan2, hypot } from './math';
-import { APART, RADIUS, RISE, SAFE, STEP } from './numbers';
+import { atan2, cos, hypot, sin } from './math';
+import { APART, APART_UP, RADIUS, RISE, SAFE, STEP } from './numbers';
 import { createRng, shuffled, whole } from './rng';
 import { outOfWalls, place, turnTo, wrapDelta, wrapDeltaIn } from './space';
 import { boxes, firstBoxes, landStones, spears } from './stands';
@@ -93,6 +93,12 @@ function judge(world: World, before: number): void {
   world.events.push({ type: 'roundOver', winner: world.winner, x, y });
 }
 
+/** Nearer than that they are on one spot, and there is no line between them */
+const SPOT = 1e-6;
+/** Then whoever got off steps back from whom they look at. That takes longer than getting up, so `lasts` says who it was. The way from a to b. */
+function fromEachOther(a: Fighter, b: Fighter): [number, number] {
+  return b.lasts > a.lasts ? [-cos(b.angle), -sin(b.angle)] : [cos(a.angle), sin(a.angle)];
+}
 /** Nobody stands in somebody else, and nobody in a wall */
 function apart(world: World): void {
   const { arena, fighters } = world;
@@ -101,9 +107,9 @@ function apart(world: World): void {
     if (!CAN[a.state].stands || !CAN[b.state].stands) continue;
     const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y);
     if (Math.abs(dx) >= RADIUS * 2 || Math.abs(dy) >= RADIUS * 2) continue;
-    const far = hypot(dx, dy), much = Math.min(APART, RADIUS - far / 2);
+    const far = hypot(dx, dy), up = a.state === 'getup' && b.state === 'getup', much = Math.min(up ? APART_UP : APART, RADIUS - far / 2);
     if (much <= 0) continue;
-    const nx = far ? dx / far : 1, ny = far ? dy / far : 0;
+    const [nx, ny] = far > SPOT ? [dx / far, dy / far] : fromEachOther(a, b);
     place(arena, a, a.x - nx * much, a.y - ny * much);
     place(arena, b, b.x + nx * much, b.y + ny * much);
   }

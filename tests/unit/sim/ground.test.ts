@@ -47,6 +47,45 @@ test('a blade kills on the ground as well, a punch does nothing there, and what 
   expect(all(tap(thrown, 0.5, THROW_RIGHT), 'hit')).toHaveLength(0);
 });
 
+/** Both get up, step by step: how far each goes in one step at most, until the first one is free */
+function getOff(world: World): { most: number; ends: number } {
+  const [f, o] = world.fighters, far = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
+  go(world, 0.3);
+  tap(world, 1 / 60, JUMP);
+  expect(states(world).slice(0, 2)).toEqual(['getup', 'getup']);
+  let most = 0, was = [{ ...f! }, { ...o! }];
+  while (o!.state === 'getup') {
+    go(world, 1 / 60);
+    most = Math.max(most, far(f!, was[0]!), far(o!, was[1]!));
+    was = [{ ...f! }, { ...o! }];
+  }
+  return { most, ends: far(f!, o!) };
+}
+test('two who get up from each other move apart evenly, both as far, whichever way they look', () => {
+  for (const angle of [0, 1, -2]) {
+    const world = pinned(), [f, o] = world.fighters;
+    f!.angle = angle;
+    Object.assign(f!, { x: o!.x, y: o!.y });
+    const x = o!.x, y = o!.y, { most, ends } = getOff(world);
+    expect(ends).toBeCloseTo(numbers.RADIUS * 2, 6);
+    expect(most).toBeLessThan(0.05);
+    // Whoever got off steps back
+    expect([f!.x - x, f!.y - y]).toEqual([expect.closeTo(-Math.cos(angle) * numbers.RADIUS, 4), expect.closeTo(-Math.sin(angle) * numbers.RADIUS, 4)]);
+    expect([o!.x - x, o!.y - y]).toEqual([expect.closeTo(Math.cos(angle) * numbers.RADIUS, 4), expect.closeTo(Math.sin(angle) * numbers.RADIUS, 4)]);
+  }
+});
+test('with a wall behind one of them the other one goes the whole way, and nobody ends in the wall or in somebody else', () => {
+  const world = pinned([{ x: LIES + 1.1, y: 5.3 }]), [f, o, third] = world.fighters;
+  world.arena = { ...world.arena, walls: [{ x: o!.x - 1.5, y: 0, width: 1.1 - 0.02, height: 10 }] };
+  expect(getOff(world).most).toBeLessThan(0.13);
+  // The third one stands in the way and has to make room as well
+  go(world, 0.1);
+  expect(Math.hypot(f!.x - o!.x, f!.y - o!.y)).toBeGreaterThan(numbers.RADIUS * 2 - 0.02);
+  const wall = world.arena.walls[0]!, right = wall.x + wall.width;
+  for (const who of [f!, o!, third!]) expect(who.x - right).toBeGreaterThan(numbers.RADIUS - 1e-6);
+  for (const who of [f!, o!]) expect(Math.hypot(who.x - third!.x, who.y - third!.y)).toBeGreaterThan(numbers.RADIUS * 2 - 0.02);
+});
+
 test('nobody is kept on the ground: whoever is getting up can be pushed, but not knocked down again', () => {
   const world = fight([{ x: 5, left: 'roundShield' }, { x: 6 }]);
   Object.assign(world.fighters[1]!, { state: 'getup', time: 0, lasts: 0.4 });

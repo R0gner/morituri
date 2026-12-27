@@ -6,15 +6,18 @@ import { KINDS, line, look, worst, type Found, type Kind } from '../../../tools/
 vi.mock('../../../src/view/fighter/model', async (original) => ({ ...(await original<object>()), makeMesh: () => new Promise(() => {}) }));
 
 /** The worst single one, and all together as `bad` counts them. Whoever repairs something makes these smaller, never larger. */
-// slides: 6 before the jump became a throw forward. The old movement only stands in for it, the new ones (#49) bring this back down.
-const MOST: Readonly<Record<Kind, readonly [number, number]>> = { limb: [0.146, 102], weapon: [0.121, 37], sand: [0.0665, 3], slides: [3.28, 7.5], joint: [65.1, 106], turn: [52.8, 301], jump: [15.7, 541], cloth: [0.141, 219] };
+const MOST: Readonly<Record<Kind, readonly [number, number]>> = { limb: [0.146, 100], weapon: [0.121, 35], sand: [0.0665, 2], slides: [1.7, 2.1], joint: [65.1, 102], turn: [52.8, 291], jump: [15.7, 523], cloth: [0.141, 211] };
+
+/** All together for those who throw themselves forward and miss, with everything in their hands. The sums above are without them. */
+const MISSED: Readonly<Record<Kind, number>> = { limb: 0.2, weapon: 1.5, sand: 0.2, slides: 3.4, joint: 3.2, turn: 23, jump: 36, cloth: 7.1 };
 
 test('no movement of the lab is worse than it was', () => {
-  const found: Found[] = DEMOS.flatMap((move) => look(move));
+  const found: Found[] = DEMOS.flatMap((move) => look(move)), sum = (all: Found[]): number => all.reduce((n, f) => n + f.bad, 0);
   for (const kind of KINDS) {
-    const all = worst(found.filter((f) => f.kind === kind)), [most, together] = MOST[kind], list = all.slice(0, 5).map(line).join('\n');
+    const all = worst(found.filter((f) => f.kind === kind)), [most, together] = MOST[kind], list = all.slice(0, 5).map(line).join('\n'), missed = (f: Found): boolean => f.move.startsWith('miss');
     expect(all.filter((f) => f.most > most).map(line).join('\n'), kind).toBe('');
     // thrown-sword throws just like throw-sword and is there for whoever is hit (stuck.test.ts): it does not count twice
-    expect(all.filter((f) => !f.move.startsWith('thrown-')).reduce((n, f) => n + f.bad, 0), `${kind}, all together. The worst:\n${list}`).toBeLessThanOrEqual(together);
+    expect(sum(all.filter((f) => !f.move.startsWith('thrown-') && !missed(f))), `${kind}, all together. The worst:\n${list}`).toBeLessThanOrEqual(together);
+    expect(sum(all.filter(missed)), `${kind}, all that miss together`).toBeLessThanOrEqual(MISSED[kind]);
   }
 }, 60_000);

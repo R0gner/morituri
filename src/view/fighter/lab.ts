@@ -238,12 +238,15 @@ export const DEMOS: readonly Named[] = [
   demo('roll-up', 2, { follow: true, press: (t) => ({ moveX: t < 1.3 ? 1 : 0, lookY: -1, roll: t > 0.8 && t < 0.85 }), each: pushed(180, numbers.PUSH.down, 'down', numbers.DOWN) }),
   ...SIDES.flatMap(([name, degrees]) => [
     demo(`stagger-${name}`, 1.2, { holds: ['roundShield', 'sword'], press: () => ({ lookY: -1 }), each: pushed(degrees, numbers.PUSH.clash, 'stagger', numbers.STAGGER.torn) }),
-    demo(`fall-${name}`, 2.4, { follow: true, press: () => ({ lookY: -1 }), each: pushed(degrees, numbers.PUSH.down, 'down', numbers.DOWN) }),
+    demo(`fall-${name}`, 3.6, { follow: true, press: () => ({ lookY: -1 }), each: pushed(degrees, numbers.PUSH.down, 'down', numbers.DOWN) }),
     demo(`die-${name}`, 2, { follow: true, each: pushed(degrees, numbers.PUSH.dead, 'dead') }),
   ]),
   demo('pin-back', 4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [t > 1, t > 1] }))),
   demo('pin-face', 3, pinned(0, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1 && t < 1.8], roll: t > 2.2 && t < 2.25 }))),
   ...(['sword', 'greatsword', 'halberd'] as const).map((kind) => demo(`pin-${kind}`, 2.4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1.2] }), [WHOLE.has(kind) ? kind : null, kind]))),
+  // Nobody there: thrown forward, lying there, up again
+  demo('miss', 2, { press: (t) => ({ jump: t > 0.4 && t < 0.45 }) }),
+  ...(['sword', 'axe', 'spear', 'roundShield', 'largeShield', 'greatsword', 'halberd', 'longSpear'] as const).map((kind) => demo(`miss-${kind}`, 2, { holds: [WHOLE.has(kind) || kind === 'sword' ? kind : null, kind], press: (t) => ({ jump: t > 0.4 && t < 0.45 }) })),
   ...REACHED,
   ...KILLERS.map((kind) => thrownAt(kind)),
   // Two against each other: what meets, and how it is felt

@@ -122,7 +122,10 @@ function palmsOf({ holds }: Fighter, { way }: Wins): [number, number] {
 /** How long the last pose goes over into what comes now */
 function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean, wins: boolean, thrown: boolean): number {
   if (over || (f.state === 'free' && wins)) return 0.25;
-  if (killed || (last === 'pin' && f.state !== 'pin')) return 0.3;
+  if (killed) return 0.16;
+  if (last === 'pin' && f.state !== 'pin') return f.state === 'getup' ? 0.12 : 0.3;
+  if (last === 'jump') return 0.05;
+  if (f.state === 'jump') return 0.08;
   if (f.state === 'roll') return 0.16;
   // Slowly enough to see how it turns the body
   if (f.state === 'dead' && thrown) return 0.24;

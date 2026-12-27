@@ -24,6 +24,8 @@ export const GRIP = { feet: 60, slide: 20 };
 export const STRIDE = 1.1;
 /** How far two who stand in each other are moved apart in one step, each */
 export const APART = 0.12;
+/** The same for two who get up from each other: as slowly as they get up, and in time even if only one of them has room */
+export const APART_UP = 0.034;
 
 export const ROLL = { time: 0.45, far: 2.6, low: 0.32, again: 0.4 };
 /** Pressed so much too early still counts: strike, roll, throw */
