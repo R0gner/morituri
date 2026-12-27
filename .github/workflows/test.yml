@@ -1,17 +1,19 @@
 # Types, unit tests and build in one job, browser tests next to it.
-# Every push gets a run, also to main. publish.yml may call this instead of repeating it.
+# Once for every commit of a pull request, and once for every merge into main: publish.yml waits for that run.
+# A branch without a pull request: "Run workflow" under Actions.
 name: Test
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
 
-# Several agents push to the same branch: a run that has begun goes on to its end, otherwise none ever gets there. Of those that wait only the newest stays.
+# In a pull request a new commit ends the run before. On main a run that has begun goes on to its end, otherwise many quick
+# merges would never publish. Of those that wait only the newest stays.
 concurrency:
   group: test-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

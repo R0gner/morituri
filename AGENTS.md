@@ -3,18 +3,20 @@
 Read `docs/architecture.md` first, then what belongs to your package: `docs/rules.md`, `docs/style.md`.
 
 ## How something gets into `main`
-- Nobody can force-push to `main` or delete it. That is a rule on GitHub without exceptions, also for the owner.
-- **The agents in the shared checkout at home** use the owner's account and push small commits straight to `main`, as the next part says.
-- **Everybody else, and their agents:** a branch of your own and a pull request. You may merge it yourself, nobody has to approve it, but only **once its tests are green**. GitHub does not check that by itself, so look. Every merge goes online by itself, see `deploy/README.md`.
+One way for everybody, whichever account they use. GitHub refuses a push to `main`.
+1. A short branch from the newest `origin/main`, one for each topic.
+2. Push it and open a pull request. Its tests run by themselves, again after every push.
+3. **Look that they are green.** GitHub does not check that before a merge.
+4. Merge it yourself, nobody has to approve it: `gh pr merge <number> --merge --match-head-commit <full sha>`. Then nothing gets in that was not tested.
 
-## Several agents in one checkout
-For the shared checkout at home. Up to five work here at the same time, all on `main`. So:
-- **Only your own folders** (table below). If you need something in a folder of somebody else, ask, or make the smallest possible change and say so in the commit message.
-- **Small commits of only your own files:** new files with `git add <paths>` first, then `git commit -m "..." -- <paths>`, then `git push`.
-- **Never** `git add -A` or `git add .`, `commit -a`, `stash`, `reset`, `checkout`, `restore`, `rebase`, `clean`, no other branches, and never touch uncommitted changes of others.
-- If the types or tests are broken in a file of somebody else, wait a moment and look again. Do not repair it for them.
-- If `git push` is refused, somebody has pushed from elsewhere: `git pull --no-rebase --no-edit`, then push again.
-- A dependency more or less changes `package.json` for all: commit it at once, together with the lockfile. Only versions that are at least 7 days old, npm looks after that here.
+Every merge goes online by itself, see `deploy/README.md`. So `main` has to work at all times.
+
+## Several agents at the same time
+- **Each has a checkout and a branch of its own:** `git worktree add -b <branch> <folder> origin/main`, then `npm ci` there. Take the worktree away once the branch is merged.
+- **Only your own folders** (table below), then branches do not get in each other's way. If you need something in a folder of somebody else, ask, or make the smallest possible change and say so in the commit message.
+- Leave checkouts and branches of others alone. If you find changes in yours that you did not make, do not touch them and commit only your own files: `git add <paths>`, never `git add -A`.
+- If `main` has moved on and there is a conflict: `git fetch`, `git merge origin/main`, solve it, test again.
+- A dependency more or less changes `package.json` for all: a small pull request of its own, together with the lockfile. Only versions that are at least 7 days old, npm looks after that here.
 
 | Issue | Folders |
 |---|---|
@@ -53,6 +55,6 @@ Tests lie in `tests/unit/<folder>/` and belong to whoever has the folder. `src/i
 - `npm run balance -- --rounds 2000`: bots play, tables of how long rounds take and which weapon wins (`--no-duels`, `--only-duels`, `--people 4`, `--grades hard`, `--arenas pit`). `--beginner`: how often somebody on their first evening (`tools/beginner.ts`) wins against three bots of each grade, easy is made for one round in three, middle for one in eight. Whoever changes a number of the rules looks at it before and after.
 - `#lab`: things one by one. `#play=bots&arena=sands&seed=1&speed=1`: a round of bots at once.
 - **Before every commit:** `npm run check` (types and unit tests, a few seconds).
-- `npm run test:browser` only for the spec you work on, for example `npm run test:browser -- walk`. All of them run on GitHub after every push. It takes its own port, so several can run at once.
+- `npm run test:browser` only for the spec you work on, for example `npm run test:browser -- walk`. All of them run on GitHub for every pull request and after every merge. It takes its own port, so several can run at once.
 - Browser tests on GitHub have no graphics chip: few of them, and with `?draw=off` unless the picture is what is tested. They use `window.morituri` instead of the clock.
 - The machine is shared: `nice` for long things, at most 4 workers.

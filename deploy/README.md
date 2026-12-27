@@ -1,6 +1,6 @@
 # How Morituri gets online
 
-Every push to `main` goes to https://morituri.maxkroner.de by itself once its tests are green, a few minutes later (`.github/workflows/publish.yml`). Of many quick pushes only the newest counts. Which commit is online says https://morituri.maxkroner.de/version.json.
+Every merge into `main` goes to https://morituri.maxkroner.de by itself once its tests are green, a few minutes later (`.github/workflows/publish.yml`). Of many quick merges only the newest counts. Which commit is online says https://morituri.maxkroner.de/version.json.
 
 GitHub only builds. The home server looks for finished builds, checks who made them and fetches the files. No key of the server is on GitHub.
 
@@ -9,9 +9,7 @@ GitHub only builds. The home server looks for finished builds, checks who made t
 Two rules on GitHub (Settings, Rules):
 
 - **main keeps its history:** nobody can force-push to `main` or delete it, without exceptions.
-- **main through pull requests:** everybody except the owner's account needs a pull request. They may merge it themselves, without an approval, once its tests are green. GitHub does not refuse a merge while they run or after they have failed, so look first. If they are red on `main`, nothing is published until a later push is green.
-
-The agents in the shared checkout at home use the owner's account and go on pushing small commits to `main`.
+- **main through pull requests:** whatever changes `main` needs a pull request, whoever it is from, without exceptions. Everybody merges their own, without an approval, once its tests are green. GitHub does not refuse a merge while they run or after they have failed, so look first. If they are red on `main`, nothing is published until a later merge is green.
 
 ## Never into a running game
 

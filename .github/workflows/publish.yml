@@ -1,5 +1,5 @@
-# Every push to main goes to https://morituri.maxkroner.de by itself, once the tests of exactly this commit are green.
-# See deploy/README.md. test.yml runs for every push anyway, so this builds meanwhile and waits for it instead of repeating it.
+# Every merge into main goes to https://morituri.maxkroner.de by itself, once the tests of exactly this commit are green.
+# See deploy/README.md. test.yml runs for every merge anyway, so this builds meanwhile and waits for it instead of repeating it.
 #
 # GitHub only builds. The home server has no open port and no runner for this: it looks for finished builds once a
 # minute, checks on its own which workflow made them and who started it, and fetches the files.
@@ -14,7 +14,7 @@ permissions:
   contents: read
   actions: read
 
-# Only the newest matters. A run that has begun is finished though, otherwise many quick pushes would never publish.
+# Only the newest matters. A run that has begun is finished though, otherwise many quick merges would never publish.
 concurrency:
   group: publish
   cancel-in-progress: false
@@ -47,7 +47,7 @@ jobs:
               --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"') || state=
             case "$state" in
               "completed success "*) echo "$state"; exit 0 ;;
-              "completed cancelled "*) echo "::error::The tests were skipped because of a newer push, which gets published instead"; exit 1 ;;
+              "completed cancelled "*) echo "::error::The tests were skipped because of a newer merge, which gets published instead"; exit 1 ;;
               "completed "*) echo "::error::Not published, the tests are not green: $state"; exit 1 ;;
             esac
             sleep 5
