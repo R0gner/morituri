@@ -74,14 +74,14 @@ export const FALL = { time: 0.35, wall: 0.3, body: 0.15, struck: 9, hand: 1.6 };
 
 export const DOWN = 1.2;
 /** Whoever is down can roll away after so many seconds, and is up with it */
-export const ROLL_UP = 0.5;
+export const ROLL_UP = 0.45;
 export const GETUP = 0.4;
 export const JUMP = { reach: 1.4, time: 0.2, off: 0.5 };
 export const PIN = { every: 0.35, kills: 6, longest: 6 };
 
 export const RISE = 2.5;
 /** first: blades, shields, something heavy. heavy: the share of heavy things later. ahead: a later box stands there so long before it opens. */
-export const BOXES = { first: [3, 8, 13], every: 8, heavy: 0.35, ahead: 2 };
+export const BOXES = { first: [3, 9, 14], every: 8, heavy: 0.35, ahead: 2 };
 /** From the stands: how long the shadow is there, and how long until the next one */
 export const STONE = { shadow: 0.8, again: 5, first: 2, radius: { stone: 0.35, spear: 0.2 } };
 /** How fast the mark of the dead moves, m/s */

@@ -15,10 +15,10 @@ const oneOut = (): World => {
   return world;
 };
 
-test('boxes open after 3, 8 and 13 s: shields, blades, something heavy in the middle', () => {
+test('boxes open after 3, 9 and 14 s: shields, blades, something heavy in the middle', () => {
   const world = round(4), kinds = (seconds: number): string[] => all(go(world, seconds), 'box').map((e) => e.kind);
   expect(kinds(2.9)).toEqual([]);
-  const first = kinds(0.2), second = kinds(5), third = kinds(5);
+  const first = kinds(0.2), second = kinds(6), third = kinds(5);
   expect(['roundShield', 'largeShield']).toContain(first[0]);
   expect(first[0]).toBe(first[1]);                  // the same for both sides
   expect(['sword', 'spear', 'axe']).toContain(second[0]);
@@ -29,7 +29,7 @@ test('boxes open after 3, 8 and 13 s: shields, blades, something heavy in the mi
 
 test('later there are more only as long as fewer blades lie around than people are alive', () => {
   const world = round(4);
-  go(world, 14);
+  go(world, 15);
   expect(world.things).toHaveLength(5);
   for (let i = 0; i < 4; i++) lay(world, 'sword', 1 + i);
   expect(all(go(world, 20), 'box')).toHaveLength(0);
