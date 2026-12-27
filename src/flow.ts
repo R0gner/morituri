@@ -180,6 +180,7 @@ export class Flow {
     if (this.state === 'fight' && this.game.match) {
       const next = this.fighters();
       if (next.map((p) => p.id).join() !== this.game.match.people.join()) this.game.change(next);
+      this.signs.wait(next.filter((p) => !p.bot && !this.game.world!.fighters.some((f) => f.person === p.id)));
     }
     this.refresh();
   }

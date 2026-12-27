@@ -24,15 +24,17 @@ export class Signs implements Part {
   private readonly banner = make('div.banner');
   private readonly score = make('div.score', { hidden: true });
   private readonly lessons = make('div.lessons');
+  private readonly waiting = make('div.waiting', { hidden: true });
   private chips: Chip[] = [];
   private bannerFor = 0;
   /** People who have seen their buttons */
   private readonly taught = new Set<string>();
 
-  constructor(private readonly options: SignsOptions) { this.element.append(this.heads, this.lessons, this.bar, this.banner, this.score); }
+  constructor(private readonly options: SignsOptions) { this.element.append(this.heads, this.lessons, this.bar, this.banner, this.waiting, this.score); }
 
   begin(world: World, people: readonly Person[]): void {
     this.score.hidden = true;
+    this.wait([]);
     this.bar.classList.remove('away');
     this.say('', 0);
     this.chips = world.fighters.map((f) => this.chipOf(people.find((p) => p.id === f.person)!));
@@ -56,6 +58,11 @@ export class Signs implements Part {
       chip.dead = f.state === 'dead';
       chip.element.classList.toggle('dead', chip.dead);
     });
+  }
+  /** Newcomers are told when they play */
+  wait(people: readonly Person[]): void {
+    this.waiting.replaceChildren(...people.map((p) => make('span', {}, icon('shield', p.color), p.name)), people.length ? `: ${t().ui.round.next}` : '');
+    this.waiting.hidden = !people.length;
   }
   /** After a round, on top of the last picture */
   tally(winner: Person | null, rows: readonly { person: Person; wins: number }[]): void {

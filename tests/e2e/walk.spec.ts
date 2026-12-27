@@ -50,6 +50,7 @@ test('from the lobby, with a controller, a phone and the keyboard', async ({ bro
     const dora = lobby.idOf('Dora');
     await expect.poll(() => frame.evaluate((id) => window.morituri.game.match!.people.includes(id), dora)).toBe(true);
     expect(await frame.evaluate((id) => window.morituri.game.world!.fighters.some((f) => f.person === id), dora)).toBe(false);
+    await expect(lobby.game().getByText('Dora: Nächste Runde')).toBeVisible();
     lobby.leave('Cem');
     await expect.poll(() => frame.evaluate((id) => window.morituri.game.match!.people.includes(id), ids[1]!)).toBe(false);
     await steps(frame, 2);

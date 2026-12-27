@@ -8,9 +8,9 @@ export const en = {
     // Names of gladiators for whoever has none, at most seven letters
     names: ['Flamma', 'Verus', 'Crixus', 'Priscus', 'Titus', 'Tetra', 'Carpo', 'Hilarus', 'Ferox', 'Amazon', 'Attilia', 'Petra', 'Castor', 'Pollux', 'Hermes', 'Rutuba'],
     start: { join: 'Press a button', joinTouch: 'Tap here', more: 'Everybody else: press a button', fight: 'Fight', rules: 'Match', how: 'How to play', settings: 'Settings', second: 'Second at the keyboard', bot: 'Bot' },
-    round: { wins: '{name} wins', nobody: 'Nobody wins', two: 'Two are left', stones: 'Stones', hands: 'Hands', throws: 'Throw', roll: 'Roll', next: 'Next round', bots: 'Bots' },
+    round: { wins: '{name} wins', nobody: 'Nobody wins', two: 'Two are left', stones: 'Stones', hands: 'Hands', throws: 'Throw', roll: 'Roll', next: 'Next round' },
     end: { wins: '{name} has won', again: 'Again', menu: 'Menu', kills: 'Most kills', thrown: 'Killed by throwing', longest: 'Longest throw', own: 'Own blade in the back', metres: '{n} m' },
-    pause: { title: 'Pause', on: 'Go on', end: 'End the match', gone: '{name}: controller gone', without: 'Go on without {name}', put: 'Everybody else can go on' },
+    pause: { title: 'Pause', on: 'Go on', end: 'End the match', gone: '{name}: controller gone', without: 'Go on without {name}' },
     rules: {
       title: 'Match', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },
