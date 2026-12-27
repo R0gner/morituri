@@ -39,7 +39,7 @@ Whoever is there is lifted (`heightAt()`), beside the box over 0.4 m as if over 
 
 ## Settings
 
-`settings` from `src/view` is a plain object, the menus write into it at any time: `blood` (false: dust), `shake`, `quality`. The quality is the best that is tried. When pictures take longer than 20 ms for two seconds it goes one grade down, and up again only when somebody chooses it. Four pictures of 0.1 s in a row mean that there is no graphics chip: at once to the lowest. `view.now` says where it is.
+`settings` from `src/view` is a plain object, the menus write into it at any time: `blood` (false: dust), `shake`, `quality`. The quality is the best that is tried. When pictures take longer than 20 ms for two seconds it goes one grade down, and up again only when somebody chooses it. When all grades together gain less than a tenth it was not the drawing: many televisions show 4K only 30 times per second. Then it goes back to the best and stays there. Four pictures of 0.1 s in a row mean that there is no graphics chip: at once to the lowest. `view.now` says where it is.
 
 `view.spot(x, y, height)` says where a place is on the screen, for names and signs.
 
@@ -70,6 +70,16 @@ The shadows are only drawn when somebody says `sun.fresh()`: for every picture o
 | WebGPU | 4.0 / 5.9 / 7.0 | 3.7 / 5.5 / 6.4 |
 | WebGL 2, new renderer | 5.7 / 10.3 / 15.1 | 5.0 / 8.9 / 12.8 |
 | WebGL 2, old renderer | 3.7 / 6.2 / 9.0 | 3.3 / 5.3 / 8.5 |
+
+**Large screens.** The field is never drawn with more than 2.5 million pixels (`most` in `GRADES`, 2108 x 1185 at 16:9), however large the page is. Names and signs are text of the page and stay sharp. The same measurement on the same day at three sizes, with a load of 17 to 24 on 16 threads:
+
+| page | field | WebGPU | WebGL 2, new renderer |
+|---|---|---|---|
+| 1920 x 1080 | 1920 x 1080 | 6.6 / 10.7 / 15.3 | 8.2 / 15.5 / 20.1 |
+| 2560 x 1440 | 2108 x 1185 | 8.9 / 14.0 / 19.4 | 7.7 / 12.7 / 19.6 |
+| 3840 x 2160 | 2108 x 1185 | 8.2 / 14.0 / 21.1 | 9.9 / 19.8 / 26.0 |
+
+What the limit is good for, 4K with WebGPU, one after the other at a load of 18: 5.6 / 9.0 / 15.3 with it, 7.3 / 11.1 / 13.6 with 2564 x 1442, 9.9 / 18.3 / 31.1 with all pixels. Waiting for a screen of 60 Hz, eight bots at 4K got 60 pictures per second, 5 of 358 came late with WebGPU and 12 of 362 with WebGL 2. How busy the processor is matters more than the size of the page: at a load of 28 to 37 all of them were half as slow again up to twice as slow. All of this without a window, so what a real television adds is not in it.
 
 Nearly all of it is the processor, not the graphics chip, and most of that is three.js itself. About 65 objects are drawn, however much lies around. The crowd moves with every third picture. Not measured: phones.
 

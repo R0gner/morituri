@@ -90,6 +90,26 @@ test('the quality goes down by itself when pictures take too long, and up only w
   expect(watch.next(1 / 60)).toBe('high');
 });
 
+test('a screen that shows only 30 pictures per second keeps the best quality', () => {
+  const watch = new Watch(), seen = new Set<string>(), wait = (seconds: number, each: number): string => {
+    let now = '';
+    for (let t = 0; t < seconds; t += each) seen.add(now = watch.next(each));
+    return now;
+  };
+  // It tries all grades once, then it knows
+  expect(wait(10, 1 / 30)).toBe('high');
+  expect(seen).toEqual(new Set(['high', 'middle', 'low']));
+  seen.clear();
+  wait(30, 1 / 30);
+  expect(seen).toEqual(new Set(['high']));
+  // Whoever gains by it stays down, also later
+  for (const w of [watch, new Watch()]) {
+    let grade = 'high';
+    for (let i = 0; i < 900; i++) grade = w.next({ high: 0.045, middle: 0.036, low: 0.024 }[grade]!);
+    expect(grade).toBe('low');
+  }
+});
+
 test('an object with bones has a twin on the other side, in the same pose', () => {
   const geometry = new BufferGeometry(), bone = new Bone(), object = new Object3D(), scene = new Scene();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, 1, 0]), 3));
