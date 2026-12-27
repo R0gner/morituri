@@ -213,6 +213,8 @@ export interface Frame {
 
 /** The picture, the sound, the music and the signs all have this form. game.ts calls them. */
 export interface Part {
+  /** For src/report.ts. What draws is called `picture`. */
+  readonly name?: string;
   begin(world: World, people: readonly Person[]): void;      // a new round
   show(frame: Frame): void;
 }

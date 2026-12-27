@@ -27,7 +27,8 @@ export interface Measured {
 }
 /** measured: null if it did not come to an end */
 export interface Result { run: Run; measured: Measured | null }
-export interface Device { chip: string; gpu: string; soft: boolean; browser: string; page: string; day: string }
+/** faults: what src/report.ts has kept */
+export interface Device { faults: string; chip: string; gpu: string; soft: boolean; browser: string; page: string; day: string }
 
 const PARTS = [0.5, 0.95, 0.99] as const;
 export function threeOf(list: readonly number[]): Three {
@@ -72,14 +73,14 @@ export function told(device: Device, results: readonly Result[], words: Words): 
     `Morituri, ${words.title}, ${device.day}`,
     ...(bad.length ? ['', ...bad] : []),
     '',
-    ...results.flatMap((r) => linesOf(r, words)),
-    '',
-    words.legend,
-    '',
+    ...(results.length ? [...results.flatMap((r) => linesOf(r, words)), '', words.legend, ''] : []),
     `${words.chip}: ${device.chip}`,
     `WebGPU: ${device.gpu || words.none}`,
     `${words.browser}: ${device.browser}`,
     `${words.page}: ${device.page}`,
     ...(screen ? [`${words.screen}: ${fill(words.rate, { n: Math.round(1000 / screen) })}`] : []),
+    '',
+    `${words.faults}: ${device.faults ? '' : words.noFaults}`.trim(),
+    ...(device.faults ? [device.faults] : []),
   ].join('\n');
 }

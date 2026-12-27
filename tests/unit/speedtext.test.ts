@@ -3,7 +3,7 @@ import { LANGUAGES } from '../../src/i18n';
 import { allRuns, isSoft, isTwice, threeOf, told, type Device, type Measured, type Result } from '../../src/speedtext';
 
 const words = LANGUAGES['en']!.speed;
-const device: Device = { chip: 'A chip', gpu: '', soft: false, browser: 'A browser', page: '915 x 412, x 3', day: '2026-12-27' };
+const device: Device = { faults: '', chip: 'A chip', gpu: '', soft: false, browser: 'A browser', page: '915 x 412, x 3', day: '2026-12-27' };
 const good: Measured = { way: 'webgl', which: '', picture: [16.7, 17, 33.4], processor: [4, 5, 6], pictures: 1800, seconds: 30, late: 3, screen: 16.7, chosen: 'high', quality: 'high', field: '915 x 412', away: false, lost: false };
 const of = (measured: Measured | null, renderer = '', body: string | null = null): Result => ({ run: { renderer, body }, measured });
 
@@ -29,6 +29,11 @@ test('the text has everything that is asked for, and a warning only when there i
   const text = told(device, [of(good), of(null, 'old')], words);
   for (const part of ['16.7 / 17.0 / 33.4', '4.0 / 5.0 / 6.0', 'A chip', 'A browser', '915 x 412, x 3', '60 pictures per second', words.webgl, words.broken]) expect(text).toContain(part);
   expect(text).not.toContain('NOTE');
+  expect(text).toContain(`${words.faults}: ${words.noFaults}`);
+  // Without a measurement as well, for a device on which no round begins
+  const faults = told({ ...device, faults: '2026-12-27T16:00\n  4.1 s: stopped' }, [], words);
+  expect(faults).toContain('4.1 s: stopped');
+  expect(faults).not.toContain(words.legend);
   expect(told({ ...device, soft: true }, [of(good)], words)).toContain(words.soft);
   expect(told(device, [of({ ...good, picture: [33.3, 40, 50], quality: 'low', lost: true, away: true })], words).match(/NOTE/g)).toHaveLength(4);
 });

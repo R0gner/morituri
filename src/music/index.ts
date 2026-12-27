@@ -44,6 +44,7 @@ export function createMusic(scene: () => Scene = () => 'fight'): Part {
   };
 
   return {
+    name: 'music',
     begin() { follow.begin(); },
     show(frame) {
       const at = scene(), mood = follow.next(frame, at);

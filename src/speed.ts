@@ -8,13 +8,14 @@ import { Game } from './game';
 import { t } from './i18n';
 import { Devices, isWay } from './input';
 import { withBots } from './people';
+import { reported } from './report';
 import { allRuns, isSoft, isTwice, threeOf, told, type Device, type Measured, type Result, type Run } from './speedtext';
 import { options } from './ui/options';
 import { createView, settings } from './view';
 import { take, versions } from './view/versions';
 
 /** Seconds: the first pictures after the shaders are not counted. How long the idle screen is looked at, in pictures. */
-const SECONDS = 30, SETTLES = 2, IDLE = 60, STORED = 'morituri-speed';
+const SECONDS = 30, GIVES_UP = 180, SETTLES = 2, IDLE = 60, STORED = 'morituri-speed';
 interface Plan { runs: Run[]; done: Result[] }
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -82,13 +83,14 @@ export async function openSpeed(stage: HTMLElement, signs: HTMLElement): Promise
   const finish = async (done: readonly Result[]): Promise<void> => {
     const text = told(await deviceOf(), done, words), says = make('p', { role: 'status' }), pre = make('pre', { textContent: text });
     const copy = button(words.copy, () => { void copied(text, pre).then((there) => { says.textContent = there ? words.copied : words.notCopied; }); });
-    show(make('main', {}, make('nav', {}, copy, ...starts()), says, pre));
+    // Before the first measurement: what it is, and what is known without one
+    show(make('main', {}, ...(done.length ? [] : [make('h1', { textContent: words.title }), make('p', { textContent: words.about })]), make('nav', {}, ...(done.length ? [copy, ...starts()] : [...starts(), copy])), says, pre));
   };
 
   const there = planned();
   if (there.runs.length) { await go(there); return; }
   if (there.done.length) { await finish(there.done); return; }
-  show(make('main', {}, make('h1', { textContent: words.title }), make('p', { textContent: words.about }), make('nav', {}, ...starts())));
+  await finish([]);
 }
 
 async function copied(text: string, shown: HTMLElement): Promise<boolean> {
@@ -103,7 +105,7 @@ async function deviceOf(): Promise<Device> {
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   const adapter = await (navigator.gpu as GPU | undefined)?.requestAdapter().catch(() => null), { vendor = '', architecture = '', description = '' } = adapter?.info ?? {};
   return {
-    chip, gpu: adapter ? [vendor, architecture, description].filter(Boolean).join(' ') || '?' : '', soft: isSoft(chip), browser: navigator.userAgent,
+    faults: reported(), chip, gpu: adapter ? [vendor, architecture, description].filter(Boolean).join(' ') || '?' : '', soft: isSoft(chip), browser: navigator.userAgent,
     page: `${innerWidth} x ${innerHeight}, x ${devicePixelRatio}`, day: new Date().toISOString().slice(0, 10),
   };
 }
@@ -123,7 +125,9 @@ async function measure(place: HTMLElement, { renderer, body }: Run, left: (secon
   // Its shaders need a fight that is shown, and then the fight begins anew: the same one, however long that took
   let last = performance.now(), told = -1, counts = false, since = 0;
   const between: number[] = [], processor: number[] = [];
-  await new Promise<void>((done) => {
+  await new Promise<void>((done, fails) => {
+    // If its shaders never get done the next one has its turn
+    setTimeout(() => { if (!counts) { view.loop(null); fails(new Error(`Not ready after ${GIVES_UP} s`)); } }, GIVES_UP * 1000);
     void view.ready.then(() => { begin(); counts = true; since = performance.now(); });
     view.loop((now) => {
       const passed = now - last, from = performance.now(), gone = (from - since) / 1000 - SETTLES;

@@ -21,13 +21,13 @@ export const en = {
     round: { wins: '{name} wins', nobody: 'Nobody wins', two: 'Two are left', stones: 'Stones', walk: 'walk', pick: 'pick up', strike: 'strike', shield: 'hold the shield', throws: 'throw', roll: 'roll', jump: 'jump on', next: 'Next round' },
     end: { wins: '{name} has won', again: 'Again', menu: 'Menu', kills: 'Most kills', thrown: 'Killed by throwing', longest: 'Longest throw', own: 'Own blade in the back', metres: '{n} m' },
     online: { waiting: 'Waiting for the server', lost: 'Connection lost, trying again', full: 'No room on the server, trying again', taken: 'This place is taken', version: 'There is a new version, please load the page again', moved: 'You are playing on another page', here: 'Play here', away: 'Away' },
-    picture: { lost: 'The picture comes back in a moment', waits: 'After a fault the browser gives us no picture for a while. It comes back by itself, in about two minutes.', failed: 'Still no picture, we keep trying. If it does not come, close the browser and open it again.', goesOn: 'The match goes on, and you keep your place.', stands: 'The fight waits.' },
+    picture: { makes: 'The picture is still being prepared. On some devices that takes a minute the first time.', lost: 'The picture comes back in a moment', waits: 'After a fault the browser gives us no picture for a while. It comes back by itself, in about two minutes.', failed: 'Still no picture, we keep trying. If it does not come, close the browser and open it again.', goesOn: 'The match goes on, and you keep your place.', stands: 'The fight waits.' },
     pause: { title: 'Pause', on: 'Go on', end: 'End the match', gone: '{name}: controller gone', without: 'Go on without {name}', comes: 'It goes on by itself once the controller is back', sure: 'Without {name}?', dies: '{name} dies in this round', wait: 'Wait' },
     rules: {
       title: 'Rules', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', fewer: 'One bot fewer', moreBots: 'One bot more', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },
     settings: {
-      title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', figures: 'Figure lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', fps: 'FPS', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
+      title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', figures: 'Figure lab', faults: 'Speed and faults', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', fps: 'FPS', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
     },
     home: { title: 'The whole screen', share: 'Tap Share in the browser, then “Add to Home Screen”.', add: 'Opened from there, Morituri has the whole screen.' },
     upright: { hold: 'Please hold it sideways', fill: 'Sideways in full screen' },
@@ -43,7 +43,7 @@ export const en = {
   // #lab=speed. What is copied there is sent to somebody by hand, so it says everything in words
   speed: {
     link: 'Speed', title: 'speed of this device', about: 'Eight gladiators fight for half a minute, always the same fight. Then it says how long a picture takes here, and you can copy that and send it to somebody. This page sends nothing itself.',
-    once: 'Measure, half a minute', compare: 'Compare renderers and bodies, two to three minutes', leave: 'Back', measures: 'Measuring', copy: 'Copy all', copied: 'Copied', notCopied: 'The browser did not allow it. The text is marked: copy it by hand.',
+    once: 'Measure, half a minute', compare: 'Compare renderers and bodies, two to three minutes', leave: 'Back', measures: 'Measuring', copy: 'Copy all', faults: 'What has gone wrong here', noFaults: 'nothing so far', copied: 'Copied', notCopied: 'The browser did not allow it. The text is marked: copy it by hand.',
     webgpu: 'WebGPU', webgl: 'WebGL 2, new renderer', old: 'WebGL 2, older renderer', asked: { '': 'As in the game', webgl: 'WebGL 2, new renderer', old: 'WebGL 2, older renderer' } as Record<string, string>,
     usual: 'body as in the game', bodies: { light: 'body with fewer triangles' } as Record<string, string>,
     broken: 'broke off, no numbers', times: 'picture {picture} ms, of it the processor {processor} ms', counted: '{n} pictures in {seconds} s, {late} of them late, drawn {field}, picture quality in the end: {quality}', quality: { low: 'simple', middle: 'good', high: 'best' },

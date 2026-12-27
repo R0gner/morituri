@@ -16,7 +16,7 @@ the network ──────────────────────�
 | | what | may import |
 |---|---|---|
 | `src/sim/` | rules, arenas, bots. No DOM, no engine, no clock, no `Math.random()` | only itself |
-| `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera. `renderer.ts` is the only place that makes a renderer (`?renderer=old`: the `WebGLRenderer`), `labstage.ts` shows an object in the lab | `sim` (types, numbers), `landing` (only the lab), `address`, three.js |
+| `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera. `renderer.ts` is the only place that makes a renderer (`?renderer=old`: the `WebGLRenderer`), `labstage.ts` shows an object in the lab | `sim` (types, numbers), `landing` (only the lab), `address`, `report`, three.js |
 | `src/audio.ts` | the one AudioContext of the page, and the limiter in front of the loudspeakers | nothing |
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input` |
@@ -34,6 +34,7 @@ the network ──────────────────────�
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
 | `src/speed.ts`, `src/speedtext.ts` | `#lab=speed`: how quickly this device draws, as a text to be copied | everything |
+| `src/report.ts` | what has gone wrong on this device, and where a page stopped that hung. Kept on the device for the last three pages, shown by `#lab=speed` | nothing, all may import it |
 | `src/labitem.ts` | the types for it | nothing, all may import it |
 | `src/main.ts` | the beginning: address, lobby, game or lab | everything |
 | `art/` | Blender scripts, one per model | |

@@ -4,6 +4,7 @@
  */
 import { ACESFilmicToneMapping, PCFShadowMap, SkinnedMesh, WebGPURenderer, type BufferAttribute, type Object3D } from 'three/webgpu';
 import type { WebGLRenderer } from 'three';
+import { made } from '../report';
 import type { Trouble, Way } from './lasting';
 
 export type AnyRenderer = WebGPURenderer | WebGLRenderer;
@@ -54,18 +55,28 @@ async function make(canvas: HTMLCanvasElement, which: string): Promise<AnyRender
   }
   const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL: which === 'webgl' });
   await renderer.init();
-  avoidBrokenBoneUbo(renderer);
+  timed(renderer);
+  withoutBlocks(renderer);
   return renderer;
 }
 
-/** On Adreno with Mesa Freedreno (OpenGL ES 3.2), indexing mat4[] bone matrices in a UBO corrupts skinned meshes
- * across tile bands (mixing pose, T-pose, and black blocks). Lowering the limit makes three.js use a bone texture. */
-function avoidBrokenBoneUbo(renderer: WebGPURenderer): void {
-  const backend = (renderer as unknown as {
-    backend?: { isWebGLBackend?: boolean; gl?: WebGL2RenderingContext; capabilities?: { maxUniformBlockSize?: number | null } };
-  }).backend;
-  if (!backend?.isWebGLBackend || !backend.gl || !backend.capabilities) return;
-  const info = backend.gl.getExtension('WEBGL_debug_renderer_info');
-  const name = String(info ? backend.gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : backend.gl.getParameter(backend.gl.RENDERER));
-  if (/Adreno|Freedreno/i.test(name) && /OpenGL ES/i.test(name)) backend.capabilities.maxUniformBlockSize = 1024;
+/** Bones go through a small picture, as the older renderer has always done it, and not through a block of 56 matrices that is read with a
+ * changing index. Mesa on Adreno mixes up the poses in such a block (#45), and the compiler of Direct3D may take very long for one. Places of
+ * instances go through attributes for the same reason, so that one shader does for any number of them. */
+function withoutBlocks(renderer: WebGPURenderer): void {
+  const { backend } = renderer as unknown as { backend: { isWebGLBackend?: boolean; capabilities: { maxUniformBlockSize?: number | null } } };
+  if (backend.isWebGLBackend) backend.capabilities.maxUniformBlockSize = 0;
+}
+
+interface Drawn { object: Object3D; material: { type: string } }
+interface Maker { createRenderPipeline(drawn: Drawn, promises: Promise<unknown>[] | null): void }
+/** How long each shader takes, for src/report.ts: Direct3D may need a hundred times as long as others */
+function timed(renderer: WebGPURenderer): void {
+  const backend = renderer.backend as unknown as Maker, own = backend.createRenderPipeline;
+  backend.createRenderPipeline = function (drawn, promises) {
+    const from = performance.now(), before = promises?.length ?? 0, tell = (): void => made(`${drawn.object.type} ${drawn.material.type}`, performance.now() - from);
+    own.call(this, drawn, promises);
+    const later = promises?.[before];
+    if (later) void later.then(tell, tell); else tell();
+  };
 }

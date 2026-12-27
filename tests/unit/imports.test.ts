@@ -7,7 +7,7 @@ const THREE = /^three($|\/)/, SDK = /^couchgames-sdk$/;
 /** Folders in src/ and packages, besides the folder itself */
 const MAY: Record<string, { folders: string[]; packages: RegExp[] }> = {
   sim: { folders: [], packages: [] },
-  view: { folders: ['sim', 'landing', 'labitem', 'address'], packages: [THREE] },
+  view: { folders: ['sim', 'landing', 'labitem', 'address', 'report'], packages: [THREE] },
   sound: { folders: ['sim', 'labitem', 'i18n', 'audio'], packages: [] },
   music: { folders: ['sim', 'labitem', 'i18n', 'audio'], packages: [] },
   ui: { folders: ['sim', 'labitem', 'i18n', 'input'], packages: [] },
@@ -21,6 +21,7 @@ const MAY: Record<string, { folders: string[]; packages: RegExp[] }> = {
   kept: { folders: ['sim'], packages: [] },
   labitem: { folders: [], packages: [] },
   audio: { folders: [], packages: [] },
+  report: { folders: [], packages: [] },
 };
 /** The folder in src/, or the name of a file that lies directly in it */
 const partOf = (path: string): string => path.split('/')[1]!.replace(/\.ts$/, '');

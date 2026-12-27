@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Frame, World } from '../../../src/sim';
 import type { View } from '../../../src/view';
+import { made as shaderMade } from '../../../src/report';
 import { lasting, type Health, type Instead, type Trouble } from '../../../src/view/lasting';
 
 interface Made { which: string; trouble: Trouble; began: number; shown: Frame[]; closed: boolean; breaks: boolean }
@@ -37,6 +38,8 @@ const open = async (which = ''): Promise<{ view: Awaited<ReturnType<typeof lasti
   const view = await lasting(make, instead, which), told: Health[] = [];
   view.turned = (state) => told.push(state);
   view.begin(world, []);
+  await soon();
+  told.length = 0;
   return { view, told };
 };
 
@@ -149,4 +152,47 @@ test('somebody still gets their pictures while there is no renderer', async () =
   await vi.advanceTimersByTimeAsync(200);
   expect(pictures).toBeGreaterThan(5);
   expect(view.spot(1, 1).x).toBeLessThan(0);
+});
+
+/** Its shaders get done, or never do */
+const slowly = (done: (which: string) => Promise<void>) => (which: string, trouble: Trouble): Promise<View> => make(which, trouble).then((v) => ({ ...v, ready: done(which) }));
+
+test('the fight waits until the picture is made, and shaders that never get done are left for the older renderer', async () => {
+  const view = await lasting(slowly((which) => (which === 'old' ? Promise.resolve() : new Promise(() => {}))), instead), told: Health[] = [];
+  view.turned = (state) => told.push(state);
+  view.begin(world, []);
+  await vi.advanceTimersByTimeAsync(40_000);
+  expect([view.state, view.which, told]).toEqual(['makes', '', []]);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect([view.state, view.which, told]).toEqual(['fine', 'old', ['lost', 'fine']]);
+});
+
+test('a slow device that gets one shader after the other done is left alone, and so is a renderer that somebody chose', async () => {
+  const never = slowly(() => new Promise(() => {})), slow = await lasting(never, instead), wanted = await lasting(never, instead, 'webgl', null, true);
+  for (let i = 0; i < 10; i++) { shaderMade('a shader', 30_000); await vi.advanceTimersByTimeAsync(30_000); }
+  expect([slow.which, slow.state]).toEqual(['', 'makes']);
+  await vi.advanceTimersByTimeAsync(100_000);
+  expect([slow.which, wanted.which, wanted.state]).toEqual(['old', 'webgl', 'makes']);
+});
+
+test('if none of them gets done it waits for the last one, however long that takes', async () => {
+  let done = (): void => {};
+  const view = await lasting(slowly((which) => new Promise((ready) => { if (which === 'old') done = ready; })), instead);
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect([made.length, view.which, view.state]).toEqual([2, 'old', 'lost']);
+  done();
+  await soon();
+  expect(view.state).toBe('fine');
+});
+
+test('no pictures although the page goes on: another renderer, but not while somebody looks at something else', async () => {
+  const page = { hidden: false, focus: false, hasFocus: () => page.focus };
+  vi.stubGlobal('document', page);
+  const { view } = await open();
+  view.loop(() => {});
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(view.which).toBe('');
+  page.focus = true;
+  await vi.advanceTimersByTimeAsync(35_000);
+  expect(view.which).toBe('old');
 });

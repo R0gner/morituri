@@ -2,6 +2,7 @@
 import { address } from './address';
 import { setLanguage } from './i18n';
 import { loadAgain, lostToday, pictureLost, takeKept } from './kept';
+import { beginReport } from './report';
 import { findLobby, type Lobby } from './lobby';
 import type { Input, Part } from './sim';
 import type { Way } from './view';
@@ -10,6 +11,9 @@ const TESTS = import.meta.env.DEV || import.meta.env.MODE === 'test';
 const stage = document.getElementById('stage')!, signs = document.getElementById('signs')!;
 
 async function begin(): Promise<void> {
+  // It hung while it drew: from now on in another way, as after a lost chip
+  const hung = beginReport();
+  if (hung) pictureLost(hung);
   const lobby = await findLobby(), wanted = address();
   const { options } = await import('./ui/options');
   setLanguage(lobby?.start.shared ?? wanted.get('language') ?? (options.language || navigator.language));

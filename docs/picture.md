@@ -75,6 +75,17 @@ Shaders are made at the side as soon as a round is shown for the first time, beh
 
 The new renderer has a loop of its own. `view.loop(picture)` puts ours into it, so that there are not two `requestAnimationFrame` next to each other.
 
+## Until there is a picture
+
+Shaders are made by the driver, and Direct3D may need very long for what others do in a moment (#46). So nothing waits without a word:
+
+- The shaders are made ahead (`compileAsync`), then two pictures are drawn that nobody sees, because shadows and what is painted get theirs only there. Until then a round does not begin (`makes` in `lasting.ts`), and after 3 s it says that the picture is being prepared.
+- When for 45 s, in which somebody saw the page, not one more shader got done, the next renderer is tried, once each. A device that is only slow gets one after the other done and is left alone. If there is no renderer left it waits for as long as it takes. A page that goes on for 30 s without a picture counts as lost as well, but only while it has the focus: some desktops draw nothing for a covered window. Whoever chose with `?renderer=` keeps it in both cases.
+- A page that hangs cannot do any of that. For the first 240 pictures of a round it is written down what comes next (`src/report.ts`). The next page finds it, and if it was the drawing it begins with another renderer, for twelve hours, as after a lost chip. If its pictures were slower than 250 ms anyway, somebody may only have lost patience: there it counts from the second time on.
+- `#lab=speed`, also behind "Speed and faults" in the settings, has a text to copy with errors, the ways that were tried, and the slowest shaders. The older renderer does not say how long each took.
+
+In WebGL 2 bones go through a small picture and places of instances through attributes, not through blocks of matrices (`withoutBlocks()` in `renderer.ts`): Mesa on Adreno mixes them up (#45). WebGPU keeps its blocks.
+
 ## When the graphics device gets lost
 
 The driver starts anew, the computer slept, another program took it down: everything on the chip is gone. `lasting.ts` stands between the game and the view and makes a new one (`device.lost`, `webglcontextlost`, or ten pictures in a row with an error):

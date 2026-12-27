@@ -5,6 +5,7 @@
 import { Landing } from './landing';
 import { Local } from './net/local';
 import { pack, type Source } from './net/stage';
+import { closely, doing } from './report';
 import { numbers, wonBy, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Part, type Person, type World } from './sim';
 
 export { SCORE_TIME } from './net/stage';
@@ -70,6 +71,7 @@ export class Game {
   /** Real time goes on, for every picture */
   picture(seconds: number): void {
     const real = this.paused ? 0 : Math.min(LONGEST_PICTURE, seconds);
+    doing('no picture: rules');
     if (this.auto && !this.online && real) this.local.pass(real * this.speed * numbers.STEPS_PER_SECOND, () => this.sample());
     this.show(real, seconds > MISSED);
   }
@@ -87,6 +89,7 @@ export class Game {
     if (!match || !world) return;
     if (round !== this.round) {
       this.round = round;
+      closely();
       this.counted = false;
       this.landing.clear();
       for (const part of this.options.parts) part.begin(world, inRound);
@@ -103,6 +106,10 @@ export class Game {
     const { world, before, blend, slow, stage: { match, round, counted } } = shown;
     const end = world.phase === 'over' && match ? { end: { seed: match.options.seed + round * 7919, match: counted ? !!match.winner : wonBy(match, world) } } : {};
     const frame = this.landing.next({ world, before, blend, slow, seconds, events: missed ? [] : [...events, ...pretended], ...end });
-    for (const part of this.options.parts) part.show(frame);
+    for (const part of this.options.parts) {
+      doing(part.name === 'picture' ? part.name : `no picture: ${part.name ?? 'signs'}`);
+      part.show(frame);
+    }
+    doing(null);
   }
 }

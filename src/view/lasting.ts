@@ -4,11 +4,12 @@
  * two minutes, and Chrome refuses every 3D picture of this address until they are over. Nothing on the page can shorten that, not even
  * loading it again, so it is tried again and again until there is one (docs/picture.md).
  */
+import { drawsWith, madeSoFar, note } from '../report';
 import type { Frame, GameEvent, Person, World } from '../sim';
 import type { View } from './index';
 
-/** lost: is being made anew, nothing is seen. waits: the browser refuses it for now. failed: longer than any browser refuses it. It is still tried in both. */
-export type Health = 'fine' | 'lost' | 'waits' | 'failed';
+/** makes: its shaders are made, nothing is seen yet. lost: is being made anew, nothing is seen. waits: the browser refuses it for now. failed: longer than any browser refuses it. It is still tried in both. */
+export type Health = 'fine' | 'makes' | 'lost' | 'waits' | 'failed';
 /** What a view tells about its device. lost: it is gone. wrong: it did not like something, once. */
 export interface Trouble { lost(): void; wrong(): void }
 /** What the browser draws with below the renderer */
@@ -27,21 +28,39 @@ export interface LastingView extends Omit<View, 'close'> {
 }
 
 /** Seconds: a second loss of the same one within the first is one too many, a device that is not there after the second does not come, and shaders
- * that are not ready after the third are made with the picture */
-const AGAIN = 60, STARTS = 12, WARMS = 30;
+ * of which not one more got done within the third are left for another way of drawing, if there is one that has not been tried */
+const AGAIN = 60, STARTS = 12, WARMS = 45;
+/** Seconds without a single picture while somebody looks at the page and the page itself goes on */
+const STANDS = 30;
 /** Seconds: it is tried again every so often, for this long, and after that every so often. Chrome refuses for 120. */
 const TRIES = 10, REFUSED = 150, LATER = 30;
 /** So many pictures with an error, one after the other, are no picture any more */
 const ERRORS = 10;
 
-/** before: what this device has lost earlier today, on another page */
-export async function lasting(make: Make, instead: Instead, which = '', before: Way | null = null): Promise<LastingView> {
+/** Whether it comes before nothing has got done for so many seconds, seconds in which somebody sees the page: in the background nothing is drawn.
+ * A slow device gets one after the other done and is left alone. */
+const inTime = (what: Promise<unknown>, seconds: number): Promise<boolean> => new Promise((done) => {
+  let left = seconds, made = madeSoFar();
+  const watch = setInterval(() => {
+    if (made !== madeSoFar()) { made = madeSoFar(); left = seconds; }
+    if (globalThis.document?.hidden || --left > 0) return;
+    clearInterval(watch);
+    done(false);
+  }, 1000);
+  void what.then(() => { clearInterval(watch); done(true); });
+});
+
+/** before: what this device has lost earlier today, on another page. chosen: somebody wants this one, so only a chip that is really lost changes it. */
+export async function lasting(make: Make, instead: Instead, which = '', before: Way | null = null, chosen = false): Promise<LastingView> {
   const first = which;
   let lost = before;
   let view: View | null = null, state: Health = 'fine', wrong = false, bad = 0, back = -Infinity;
-  let loop: ((now: number) => void) | null = null, own = 0;
+  let loop: ((now: number) => void) | null = null, own = 0, pictures = 0, stands = 0;
+  /** Ways whose shaders did not get done */
+  const slow = new Set<string>();
   let round: { world: World; people: readonly Person[]; deaths: GameEvent[] } | null = null, retell = false;
 
+  const counted = (now: number): void => { pictures++; loop?.(now); };
   /** Until there is a renderer with its own loop */
   const alone = (now: number): void => { own = requestAnimationFrame(alone); loop?.(now); };
   const turn = (next: Health): void => { state = next; out.turned(next); };
@@ -51,7 +70,7 @@ export async function lasting(make: Make, instead: Instead, which = '', before: 
     let made: View | null = null, over = false, gone = (): void => {};
     const fails = new Promise<null>((done) => { gone = () => { over = true; done(null); }; setTimeout(() => { if (!made) gone(); }, STARTS * 1000); });
     const trouble: Trouble = { lost() { if (made && made === view) lose(); else gone(); }, wrong() { if (made && made === view) wrong = true; } };
-    const tried = make(which, trouble).then((v) => (made = v), (e: unknown) => { console.warn('No picture:', e); return null; });
+    const tried = make(which, trouble).then((v) => (made = v), (e: unknown) => { console.warn(`No picture (${which || 'usual'}):`, e); return null; });
     await Promise.race([tried, fails]);
     // Too late, or lost before anybody had it
     if (over) void tried.then((v) => v?.close());
@@ -69,7 +88,8 @@ export async function lasting(make: Make, instead: Instead, which = '', before: 
       try { if (round) { view.begin(round.world, round.people); retell = true; } } catch (e) { console.error(e); made.close(); view = null; continue; }
       cancelAnimationFrame(own);
       own = 0;
-      view.loop(loop);
+      view.loop(loop && counted);
+      drawsWith(view.way);
       // Lost while its shaders are made counts as well
       if (state !== 'fine') back = performance.now();
       return true;
@@ -80,7 +100,15 @@ export async function lasting(make: Make, instead: Instead, which = '', before: 
   const comes = async (): Promise<void> => {
     const now = view;
     if (!now) return;
-    await Promise.race([now.ready, new Promise((done) => setTimeout(done, WARMS * 1000))]);
+    if (!chosen && !await inTime(now.ready, WARMS)) {
+      slow.add(which);
+      const next = await instead(now.way);
+      if (view !== now) return;
+      note(`${now.way}${which && ` (${which})`}: no shader got done for ${WARMS} s`);
+      if (next !== which && !slow.has(next)) { lose(); return; }
+    }
+    // Wanted, or there is no other one: however long it takes
+    await now.ready;
     if (view !== now) return;
     back = performance.now();
     turn('fine');
@@ -101,6 +129,7 @@ export async function lasting(make: Make, instead: Instead, which = '', before: 
     const old = view, again = performance.now() - back < AGAIN * 1000;
     view = null;
     lost = old.way;
+    note(`${old.way}${which && ` (${which})`} is given up`);
     old.close();
     if (loop && !own) own = requestAnimationFrame(alone);
     turn('lost');
@@ -118,7 +147,7 @@ export async function lasting(make: Make, instead: Instead, which = '', before: 
     get now() { return view?.now ?? { quality: 'low', calls: 0, triangles: 0, textures: 0, shapes: 0 }; },
     loop(picture) {
       loop = picture;
-      if (view) { view.loop(picture); return; }
+      if (view) { view.loop(picture && counted); return; }
       cancelAnimationFrame(own);
       own = picture ? requestAnimationFrame(alone) : 0;
     },
@@ -145,6 +174,15 @@ export async function lasting(make: Make, instead: Instead, which = '', before: 
       if (bad >= ERRORS) lose();
     },
   };
-  if (!await build(which === 'old' ? ['old'] : [which, 'old'])) void wait();
+  // The page goes on but its pictures do not: the driver has stopped somewhere
+  setInterval(() => {
+    stands = !chosen && view && loop && !pictures && globalThis.document?.hasFocus?.() && !document.hidden ? stands + 1 : 0;
+    pictures = 0;
+    if (stands < STANDS) return;
+    stands = 0;
+    note(`No picture for ${STANDS} s`);
+    lose();
+  }, 1000);
+  if (await build(which === 'old' ? ['old'] : [which, 'old'])) { state = 'makes'; void comes(); } else void wait();
   return out;
 }

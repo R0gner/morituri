@@ -11,6 +11,7 @@ test('it measures, says what it has found, and copies it', async ({ page, baseUR
   await page.goto('/?language=en&renderer=old#lab=speed&seconds=2');
   const small = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll('.speed button')].filter((b) => { const { width, height, right } = b.getBoundingClientRect(); return width < 44 || height < 44 || right > innerWidth; }).map((b) => b.textContent ?? ''));
   await expect(page.getByRole('button', { name: 'Measure, half a minute' })).toBeVisible();
+  await expect(page.locator('.speed pre')).toContainText('What has gone wrong here');
   expect(await small()).toEqual([]);
   // The keyboard goes the way of a controller
   await expect(page.getByRole('button', { name: 'Measure, half a minute' })).toBeFocused();

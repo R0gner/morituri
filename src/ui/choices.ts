@@ -54,7 +54,7 @@ export function rulesScreen(arenas: readonly string[], redraw: () => void, close
 /** forbidden: the browser has refused it */
 export interface Full { on: boolean; forbidden: boolean; toggle(): void }
 export const fullState = ({ on, forbidden }: Full): string => { const words = t().ui.settings; return forbidden ? words.fullKey : on ? words.on : words.off; };
-export interface SettingsWays { credits(): void; /** null: not here, the lab is a page of its own */ lab: ((what: 'sounds' | 'strike-spear') => void) | null; redraw(): void; close(): void; /** null: that is up to the lobby */ language: (() => void) | null; full: Full | null }
+export interface SettingsWays { credits(): void; /** null: not here, the lab is a page of its own */ lab: ((what: 'sounds' | 'strike-spear' | 'speed') => void) | null; redraw(): void; close(): void; /** null: that is up to the lobby */ language: (() => void) | null; full: Full | null }
 export function settingsScreen({ redraw, close, language, full, credits, lab }: SettingsWays): Screen {
   const words = t().ui.settings;
   const loud = (key: 'music' | 'sounds' | 'crowd'): HTMLElement => {
@@ -71,7 +71,7 @@ export function settingsScreen({ redraw, close, language, full, credits, lab }: 
         oneOf('quality', words.quality, ['low', 'middle', 'high'], (q) => words[q], redraw), onOff('blood', words.blood, redraw), onOff('shake', words.shake, redraw), onOff('fps', words.fps, redraw),
         full && row('full', words.full, fullState(full), full.toggle),
         language && row('language', words.language, document.documentElement.lang === 'de' ? 'Deutsch' : 'English', language)),
-      make('div.row', {}, plate('done', words.done, close), plate('credits', words.credits, credits), lab && plate('lab', words.lab, () => lab('sounds')), lab && plate('figures', words.figures, () => lab('strike-spear')))),
+      make('div.row', {}, plate('done', words.done, close), plate('credits', words.credits, credits), lab && plate('lab', words.lab, () => lab('sounds')), lab && plate('figures', words.figures, () => lab('strike-spear')), lab && plate('faults', words.faults, () => lab('speed')))),
   };
 }
 

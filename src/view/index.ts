@@ -17,6 +17,7 @@ import { Hatches } from './hatches';
 import { lasting, type LastingView, type Trouble, type Way } from './lasting';
 import { skyOf, Sun } from './light';
 import { arrived, modelOf, shape } from './models';
+import { closely, doing, drawsWith, note, noteShaders } from '../report';
 import { clothOf } from './colors';
 import { marks } from './marks';
 import { Pen } from './pen';
@@ -51,28 +52,41 @@ const platform = () => modelOf('arena/platform', () => shape([new BoxGeometry(1,
 const HELMETS = ['helmet', 'helmetFins', 'helmetLow'];
 const helmet = (i: number) => modelOf(HELMETS[i % HELMETS.length]!, () => shape([new SphereGeometry(0.17, 12, 8), 'bronze']));
 
+/** So many pictures are drawn before the first one is seen. Seconds: so long it waits for the figures. */
+const HIDDEN = 2, PATIENCE = 15;
 /** Shields are painted a little brighter than cloth, so that they say from afar whose they are */
 const PAINT = new Color();
 
 /** Draws into this element, as large as it is, and begins anew by itself when the graphics device gets lost. lost: what this device has lost today. */
 export const createView = async (place: HTMLElement, which: string | undefined, lost: Way | null): Promise<LastingView> =>
-  lasting((now, trouble) => createOnce(place, now, trouble), instead, which ?? (lost ? await instead(lost) : ''), lost);
+  lasting((now, trouble) => createOnce(place, now, trouble), instead, which ?? (lost ? await instead(lost) : ''), lost, which !== undefined);
 
 async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
   const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), triumph = new Triumph();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
-  let warm: 'waits' | 'cold' | 'makes' | 'ready' = 'waits', done = (): void => {};
+  let warm: 'waits' | 'cold' | 'makes' | 'hidden' | 'ready' = 'waits', hidden = 0, coldFor = 0, done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
   void loadFighters().catch(() => {}).then(() => { warm = 'cold'; });
   canvas.style.opacity = '0';
   canvas.style.transition = 'opacity 0.5s';
   const make = async (): Promise<void> => {
+    const from = performance.now();
     warm = 'makes';
+    drawsWith(wayOf(renderer));
+    closely();
+    doing('shaders');
     readable(renderer, scene);
-    try { await ground!.prepare(renderer); await renderer.compileAsync(scene, eye.camera); } catch { /* then they are made with the first picture */ }
+    try { await ground!.prepare(renderer); await renderer.compileAsync(scene, eye.camera); } catch (e) { note(`Shaders: ${String(e)}`); /* then they are made with the first picture */ }
+    noteShaders('Made ahead');
+    note(`${wayOf(renderer)}${which && ` (${which})`}: shaders after ${Math.round(performance.now() - from)} ms`);
+    warm = 'hidden';
+  };
+  // Shadows and what is painted get their shaders only when they are drawn. That happens before anybody sees it as well.
+  const shows = (): void => {
     warm = 'ready';
+    noteShaders('With the first pictures');
     canvas.style.opacity = '1';
     done();
   };
@@ -119,6 +133,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   };
 
   return {
+    name: 'picture',
     ready,
     way: wayOf(renderer),
     loop(picture) { void renderer.setAnimationLoop(picture); },
@@ -211,13 +226,15 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       pen.end();
       stands!.bars.visible = k > 0;
       stands!.next(seconds, quality === 'low');
-      if (warm === 'cold' && figures.every(({ figure }) => figure.ready)) void make();
-      if (warm !== 'ready') return;
+      // A model that never arrives is no reason to show nothing at all
+      if (warm === 'cold' && (figures.every(({ figure }) => figure.ready) || (coldFor += seconds) > PATIENCE)) void make();
+      if (warm !== 'ready' && warm !== 'hidden') return;
       ground.paint(renderer);
       void renderer.render(scene, eye.camera);
       const { render } = renderer.info;
       drawn.calls = (render as { drawCalls?: number }).drawCalls ?? render.calls;
       drawn.triangles = render.triangles;
+      if (warm === 'hidden' && ++hidden >= HIDDEN) shows();
     },
   };
 

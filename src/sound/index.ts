@@ -98,6 +98,7 @@ export function createSound(): SoundPart {
   }
 
   return {
+    name: 'sound',
     unlock,
 
     state(): AudioContextState | 'unavailable' {

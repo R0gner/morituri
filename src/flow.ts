@@ -16,6 +16,8 @@ import type { Health } from './view';
 const DEAF = { end: 3, lost: 0.6, join: 0.45 };
 /** Seconds: whoever has just joined does not begin the fight yet, and to begin it the button is held */
 const NEW = 1.5, HOLD = 0.6;
+/** Seconds until it is said that the picture is still being made */
+const PREPARES = 3;
 /** After somebody was lost it goes on in so many seconds */
 const COUNT = 3;
 /** Metres from the middle of a gladiator to the end of the arms */
@@ -41,7 +43,7 @@ export interface FlowOptions {
   /** Whoever made the music */
   credits: readonly Credit[];
   /** Opens the sounds or the figures of #lab */
-  lab: ((what: 'sounds' | 'strike-spear') => void) | null;
+  lab: ((what: 'sounds' | 'strike-spear' | 'speed') => void) | null;
   /** The picture has not come back for longer than any browser refuses it: loads the page again and goes on there. false: that was of no use. */
   anew(kept: Kept): boolean;
   /** Held by tests */
@@ -93,6 +95,8 @@ export class Flow {
   private readonly known = new Map<string, Person>();
   /** Whether anything is seen */
   private drawn: Health = 'fine';
+  /** Seconds since then. Making the picture is only worth a word when it takes long. */
+  private drawnFor = 0;
   private away = '';
   private told = '';
   private waited = '';
@@ -174,6 +178,7 @@ export class Flow {
     line?.pass(seconds, () => this.game.sample());
     this.game.picture(seconds);
     this.lookElsewhere();
+    this.drawnFor += seconds;
     this.tellWaiting();
     this.seeThrough();
     this.point();
@@ -245,8 +250,10 @@ export class Flow {
   /** The graphics device was lost, or is there again. At one screen the fight waits for it, online it goes on. */
   drawing(now: Health): void {
     this.drawn = now;
+    this.drawnFor = 0;
     if (now === 'failed' && this.options.anew(this.keep())) return;
-    if (now === 'fine' && this.state === 'fight' && !this.menu.open && !this.game.online) this.soon(); else this.still();
+    // A round that has not begun yet begins at once
+    if (now === 'fine' && this.state === 'fight' && !this.menu.open && !this.game.online && (this.game.world?.step ?? 0) > 1) this.soon(); else this.still();
   }
   /** What another page needs to go on here */
   private keep(): Kept {
@@ -434,12 +441,12 @@ export class Flow {
     const { game, options: { line } } = this, words = t().ui.online, fights = this.state === 'fight';
     const next = !fights ? [] : game.people.filter((p) => !p.bot && !game.world?.fighters.some((f) => f.person === p.id)).map((person) => ({ person, text: t().ui.round.next }));
     const gone = !fights || !line ? [] : game.people.filter((p) => !p.bot && !line.client.members.some((m) => m.id === p.id && m.here)).map((person) => ({ person, text: words.away }));
-    const news = [...gone, ...next.filter((n) => !gone.some((g) => g.person.id === n.person.id))], state = line?.state ?? 'fine', { drawn } = this, now = JSON.stringify([news, state, drawn, this.state, awaited, document.documentElement.lang]);
+    const news = [...gone, ...next.filter((n) => !gone.some((g) => g.person.id === n.person.id))], state = line?.state ?? 'fine', { drawn } = this, now = JSON.stringify([news, state, drawn, this.drawnFor < PREPARES, this.state, awaited, document.documentElement.lang]);
     if (now === this.told) return;
     this.told = now;
     this.signs.wait(news);
     // On the start screen the button says it
-    const others = this.state === 'end' ? awaited : '', picture = drawn === 'fine' ? others : this.noPicture(drawn);
+    const others = this.state === 'end' ? awaited : '', picture = drawn === 'fine' || (drawn === 'makes' && this.drawnFor < PREPARES) ? others : this.noPicture(drawn);
     this.signs.tell(state === 'fine' || state === 'moved' ? picture : words[state]);
   }
   /** Nobody can do anything about it, so it says that it comes by itself, and what happens to the fight meanwhile */
