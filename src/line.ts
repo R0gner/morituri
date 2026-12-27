@@ -1,7 +1,7 @@
 /** The line to the server, for as long as the page is open. If it breaks it is opened anew, and everybody gets their place back. */
 import type { Lobby } from './lobby';
 import { Client } from './net/client';
-import type { Seat, ToDevice, ToServer, Wish } from './net/messages';
+import type { No, Seat, ToDevice, ToServer, Wish } from './net/messages';
 
 declare const __RULES__: string;
 /** Seconds: the server says something 60 times in each of them */
@@ -10,7 +10,9 @@ const SILENT = 4, AGAIN = [0.3, 1, 2, 4] as const;
 const NOTICE = 0.5;
 const LOADED = 'morituri-loaded-for';
 
-export type LineState = 'fine' | 'waiting' | 'lost' | 'full' | 'taken' | 'version';
+export type LineState = 'fine' | 'waiting' | 'lost' | Exclude<No, 'broken'>;
+/** Trying again by itself would not help, or would take the place away from another page */
+const FINAL: readonly (LineState | null)[] = ['version', 'taken', 'moved'];
 
 export class Line {
   readonly client = new Client((message) => this.send(message));
@@ -42,6 +44,12 @@ export class Line {
     if (this.client.ready) this.client.go(wish); else this.wish = wish;
   }
 
+  /** Here and not on the other page */
+  again(): void {
+    this.refused = null;
+    this.next = this.tries = 0;
+  }
+
   /** For every picture. sample: what the people here do now. */
   pass(seconds: number, sample: () => Readonly<Record<string, number>>): void {
     const { client } = this, open = this.socket?.readyState === WebSocket.OPEN;
@@ -50,7 +58,7 @@ export class Line {
     // A page that was in the background for long has not heard anything because it slept
     this.silent += Math.min(seconds, 0.5);
     if (this.socket && this.silent > SILENT) this.drop();
-    if (!this.socket && this.refused !== 'version' && this.refused !== 'taken') {
+    if (!this.socket && !FINAL.includes(this.refused)) {
       this.next -= seconds;
       if (this.next <= 0) this.open();
     }
@@ -85,7 +93,7 @@ export class Line {
     this.client.go(this.wish);
     this.wish = null;
   }
-  private no(why: 'full' | 'taken' | 'version' | 'broken'): void {
+  private no(why: No): void {
     this.refused = why === 'broken' ? null : why;
     this.drop();
     if (why !== 'version') return;

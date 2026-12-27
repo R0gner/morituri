@@ -24,6 +24,9 @@ export type ToServer =
   | { t: 'whole' }
   | { t: 'ping'; n: number };
 
+/** moved: the same people sit at another page now */
+export type No = 'full' | 'taken' | 'moved' | 'version' | 'broken';
+
 export type ToDevice =
   /** Everything as it is after a tick. Orders go on from there. */
   | { t: 'whole'; stage: string }
@@ -33,7 +36,7 @@ export type ToDevice =
   /** So many ticks before they were needed the inputs of this device came at least, lately. Below 0: too late. */
   | { t: 'early'; ticks: number }
   | { t: 'pong'; n: number }
-  | { t: 'no'; why: 'full' | 'taken' | 'version' | 'broken' };
+  | { t: 'no'; why: No };
 
 const isText = (v: unknown, most: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= most;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -44,7 +47,7 @@ const list = <T>(v: unknown, most: number, check: (one: unknown) => T | null): T
   return out.some((one) => one === null) ? null : out as T[];
 };
 
-const isId = (v: unknown): v is string => isText(v, 80) && !v.startsWith('bot-') && v !== '__proto__';
+const isId = (v: unknown): v is string => isText(v, 80) && !v.startsWith('bot-') && !(v in Object.prototype);
 function groupOf(v: unknown): Group | null {
   if (!isObject(v) || !isWhole(v['revision'], 0, Number.MAX_SAFE_INTEGER)) return null;
   const people = list(v['people'], 50, (one) => (isId(one) ? one : null));
@@ -68,7 +71,7 @@ export function toServer(text: string, arenas: readonly string[]): ToServer | nu
   switch (v['t']) {
     case 'hi': {
       const seats = list(v['seats'], MOST_PEOPLE, seatOf), group = groupOf(v['group']);
-      return seats && group && isText(v['version'], 80) && isText(v['room'], 200) ? { t: 'hi', version: v['version'], room: v['room'], seats, group } : null;
+      return seats && new Set(seats.map((s) => s.id)).size === seats.length && group && isText(v['version'], 80) && isText(v['room'], 200) ? { t: 'hi', version: v['version'], room: v['room'], seats, group } : null;
     }
     case 'in': {
       const inputs = list(v['inputs'], 60, (step) => list(step, MOST_PEOPLE, (one) => (isPacked(one) ? one : null)));

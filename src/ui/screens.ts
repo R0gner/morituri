@@ -88,6 +88,11 @@ export function withoutScreen(missing: readonly Person[], yes: () => void, no: (
     element: make('section.pause', {}, make('h2', {}, fill(words.sure, { name })), make('p.gone', {}, fill(words.dies, { name })), make('div.column', {}, wait, plate('yes', fill(words.without, { name }), yes))),
   };
 }
+/** The same people have opened the game a second time */
+export function movedScreen(here: () => void): Screen {
+  const words = t().ui.online, play = plate('here', words.here, here);
+  return { first: play, element: make('section.pause', {}, make('h2', {}, words.moved), make('div.column', {}, play)) };
+}
 export function pauseScreen(missing: readonly Person[], kind: DeviceKind, ways: Ways): Screen {
   const words = t().ui.pause, on = missing.length ? plate('without', fill(words.without, { name: namesOf(missing) }), ways.without) : plate('on', words.on, ways.goOn, glyph(kind, 'ok'));
   const how = plate('how', t().ui.start.how, ways.how);

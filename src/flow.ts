@@ -7,7 +7,7 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -79,6 +79,7 @@ export class Flow {
   /** The pause has opened by itself, and closes by itself once everybody is back */
   private waits = false;
   /** Whether to go on without somebody */
+  private moved: Screen | null = null;
   private question: Screen | null = null;
   /** Seconds until it goes on */
   private count = 0;
@@ -155,6 +156,7 @@ export class Flow {
     const { line } = this.options;
     line?.pass(seconds, () => this.game.sample());
     this.game.picture(seconds);
+    this.lookElsewhere();
     this.tellWaiting();
     this.seeThrough();
   }
@@ -387,6 +389,19 @@ export class Flow {
     if (this.state === 'fight' && this.waits && !missing.length && this.menu.top === this.base) { this.close(); this.soon(); return; }
     this.refresh();
   }
+  /** Every picture: do the same people play on another page now? This one stands still until they want it back. */
+  private lookElsewhere(): void {
+    const { menu, options: { line } } = this;
+    if (line?.state === 'moved') {
+      if (menu.has(this.moved)) return;
+      menu.push(this.moved = movedScreen(() => line.again()));
+      return;
+    }
+    if (!this.moved) return;
+    menu.remove(this.moved);
+    this.moved = null;
+    this.still();
+  }
   /** Every picture: who is waited for, and who waits */
   private tellWaiting(): void {
     const awaited = this.awaited.length ? waitsFor(this.awaited) : '';
@@ -400,7 +415,7 @@ export class Flow {
     this.signs.wait(news);
     // On the start screen the button says it
     const others = this.state === 'end' ? awaited : '', picture = drawn === 'fine' ? others : t().ui.picture[drawn];
-    this.signs.tell(state === 'fine' ? picture : words[state]);
+    this.signs.tell(state === 'fine' || state === 'moved' ? picture : words[state]);
   }
   /** The menu below all others, drawn anew */
   private refresh(): void {

@@ -54,6 +54,13 @@ export class Menu {
   /** Instead of all that are open */
   show(screen: Screen | null): void { this.screens = screen ? [screen] : []; this.draw(); }
   push(screen: Screen): void { this.screens.push(screen); this.draw(); }
+  has(screen: Screen | null): boolean { return !!screen && this.screens.includes(screen); }
+  /** Wherever it is in the stack */
+  remove(screen: Screen): void {
+    if (!this.has(screen)) return;
+    this.screens = this.screens.filter((s) => s !== screen);
+    this.draw();
+  }
   pop(): void { this.screens.pop(); this.draw(); }
   /** The same screen with something else in it. What was chosen stays chosen, by its data-go, unless the first one is new. */
   replace(old: Screen, screen: Screen): void {

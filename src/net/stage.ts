@@ -99,6 +99,7 @@ export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => vo
   stage.tick++;
   for (const act of order.acts ?? []) follow(stage, act);
   Object.assign(stage.inputs, order.inputs);
+  forget(stage);
   const { world, match } = stage;
   if (!world || !match) return;
   stage.rest += slowOf(stage);
@@ -112,6 +113,14 @@ export function tick(stage: Stage, order: Order, tell?: (event: GameEvent) => vo
   stage.over++;
   if (!stage.counted && stage.over >= numbers.LAST_KILL.time * numbers.STEPS_PER_SECOND) { stage.counted = true; endRound(match, world); }
   if (!match.winner && stage.over >= (numbers.LAST_KILL.time + SCORE_TIME) * numbers.STEPS_PER_SECOND) nextRound(stage);
+}
+
+/** Somebody of this match, or still in this round */
+export const isIn = ({ people, inRound }: Stage, person: string): boolean => people.some((p) => p.id === person) || inRound.some((p) => p.id === person);
+/** Nothing stays of those who are gone, or the stage would grow with everybody who ever came by */
+function forget(stage: Stage): void {
+  for (const of of [stage.inputs, stage.brains]) for (const person in of) if (!isIn(stage, person)) delete of[person];
+  if (stage.away.some((p) => !isIn(stage, p))) stage.away = stage.away.filter((p) => isIn(stage, p));
 }
 
 export function follow(stage: Stage, act: Act): void {

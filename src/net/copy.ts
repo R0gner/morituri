@@ -13,15 +13,17 @@ function copy<T>(value: T): T {
 }
 export const copyStage = (stage: Stage): Stage => copy(stage);
 
-/** JSON forgets that a zero was below zero, but an arc tangent does not */
-const BELOW = '-0';
+/** JSON forgets that a zero was below zero, but an arc tangent does not: this stands for it. Texts that begin like it get another one in front. */
+const BELOW = '\u0001';
 export const write = (stage: Stage): string => JSON.stringify(stage, (key, v: unknown) => {
   if (key === 'events') return [];
   if (key === 'arena' && typeof v === 'object') return null;
+  if (typeof v === 'string' && v.startsWith(BELOW)) return BELOW + v;
   return Object.is(v, -0) ? BELOW : v;
 });
+const back = (v: unknown): unknown => (typeof v !== 'string' || !v.startsWith(BELOW) ? v : v === BELOW ? -0 : v.slice(BELOW.length));
 export function read(text: string): Stage {
-  const stage = JSON.parse(text, (_, v: unknown) => (v === BELOW ? -0 : v)) as Stage, { world } = stage;
+  const stage = JSON.parse(text, (_, v: unknown) => back(v)) as Stage, { world } = stage;
   if (world) world.arena = arenaOf(stage.arena, world.fighters.length);
   return stage;
 }

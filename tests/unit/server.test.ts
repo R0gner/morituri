@@ -5,6 +5,7 @@ import { placeOf } from '../../server/address';
 import { startServer, type Running } from '../../server/server';
 import type { ToDevice, ToServer, Wish } from '../../src/net/messages';
 import type { Room } from '../../src/net/room';
+import { NOTHING } from '../../src/net/stage';
 
 const PAGE = 'https://game.example';
 let server: Running;
@@ -56,6 +57,9 @@ test('two in a match count as playing, until it is stopped or they are gone', as
   await until(() => a.people().length === 2);
   expect(await health()).toEqual({ ok: true, build: 'b1', playing: 0 });
   a.say({ t: 'go', wish: WISH });
+  // Whoever has begun it is there, of the other one nobody has heard yet
+  await until(() => server.rooms.playing === 1);
+  b.say({ t: 'in', at: 1, inputs: [[NOTHING + 16]] });
   await until(() => server.rooms.playing === 2);
   b.ws.terminate();
   await until(() => server.rooms.playing === 1);
@@ -103,4 +107,16 @@ test('a room that breaks takes no other one with it, whatever breaks it', async 
 
 test.each([['203.0.113.7', '203.0.113.7'], ['::ffff:203.0.113.7', '203.0.113.7'], ['2001:db8:1:2:aaaa::1', '2001:db8:1:2'], ['2001:DB8:1:2::9', '2001:db8:1:2'], ['2001:db8::1', '2001:db8:0:0'], ['192.168.1.4', null], ['172.18.0.1', null], ['172.32.0.1', '172.32.0.1'], ['fd00::1', null], ['nonsense', null], ['', null]])('the address %s counts as %s', (address, place) => {
   expect(placeOf(address)).toBe(place);
+});
+
+test('whoever changes seats all the time disturbs nobody, and what they said last counts', async () => {
+  const a = await open(), b = await open();
+  a.hi('a'); b.hi('b');
+  await until(() => a.people().length === 2);
+  const before = a.got.filter((m) => m.t === 'room').length;
+  for (let i = 0; i < 200; i++) b.hi(`b${i}`);
+  await until(() => a.people().includes('b199'));
+  expect(a.people()).toEqual(['a', 'b199']);
+  expect(a.got.filter((m) => m.t === 'room').length - before).toBeLessThan(12);
+  expect(b.closed).toBe(false);
 });

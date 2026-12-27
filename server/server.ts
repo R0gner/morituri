@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { toServer, type ToDevice } from '../src/net/messages';
+import { toServer, type ToDevice, type ToServer } from '../src/net/messages';
 import { ARENAS } from '../src/sim';
 import { addressOf } from './address';
 import { pageOf } from './page';
@@ -12,6 +12,8 @@ import { Rooms, type Visitor } from './rooms';
 const LONGEST = 16 * 1024;
 /** A device sends about 60 in a second, more after a pause */
 const MOST_MESSAGES = 400;
+/** Who sits there changes this often in a second at most. Of more than that only the newest counts, a moment later. */
+const MOST_HI = 8;
 /** So many bytes wait for a device that does not take them: it is let go and comes back for the whole stage */
 const MOST_WAITING = 512 * 1024;
 const MOST_DEVICES = 200, MOST_ROOMS = 30;
@@ -71,7 +73,7 @@ export async function startServer({ at, build, version, origins, page }: ServerO
     timer = wait === null ? null : setTimeout(go, wait);
   };
   function talk(ws: WebSocket, address: string | null): void {
-    let many = 0, answered = true, outside = 0;
+    let many = 0, his = 0, answered = true, outside = 0, later: Hi | null = null, sits = '';
     const device: Visitor = {
       address,
       send(message) {
@@ -80,8 +82,14 @@ export async function startServer({ at, build, version, origins, page }: ServerO
         ws.send(textOf(message));
       },
     };
+    const take = (message: ToServer): void => {
+      if (message.t === 'hi') { later = null; sits = seatsOf(message); }
+      if (!rooms.receive(device, message)) { ws.close(1008); return; }
+      if (!timer) go();
+    };
     const second = setInterval(() => {
-      many = 0;
+      many = his = 0;
+      if (later) take(later);
       outside = rooms.has(device) ? 0 : outside + 1;
       if (outside >= OUTSIDE) ws.terminate();
     }, 1000), alive = setInterval(() => {
@@ -92,8 +100,11 @@ export async function startServer({ at, build, version, origins, page }: ServerO
     ws.on('pong', () => { answered = true; });
     ws.on('message', (data, binary) => {
       const message = binary || ++many > MOST_MESSAGES ? null : toServer(String(data), arenas);
-      if (!message || !rooms.receive(device, message)) { ws.close(1008); return; }
-      if (!timer) go();
+      if (!message) { ws.close(1008); return; }
+      if (message.t === 'hi' && ++his > MOST_HI) { later = message; return; }
+      // Whose inputs these are is only said by the one that waits
+      if (message.t === 'in' && later && seatsOf(later) !== sits) return;
+      take(message);
     });
     ws.on('error', () => ws.terminate());
     ws.on('close', () => { clearInterval(second); clearInterval(alive); rooms.close(device); });
@@ -111,6 +122,8 @@ export async function startServer({ at, build, version, origins, page }: ServerO
     },
   };
 }
+type Hi = Extract<ToServer, { t: 'hi' }>;
+const seatsOf = ({ seats }: Hi): string => JSON.stringify(seats.map((s) => s.id));
 const arenas = ARENAS.map((a) => a.id);
 /** With a word if there is still somebody to hear it. Not for ever: the other side may never hang up. */
 function refuse(socket: Duplex, why: string): void {
