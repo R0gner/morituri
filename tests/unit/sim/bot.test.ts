@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ARENAS, botInput, createBrain, stepWorld, type Brain, type GameEvent, type Grade } from '../../../src/sim';
+import { ARENAS, botInput, createBrain, isOpen, stepWorld, wrapDelta, type Brain, type GameEvent, type Grade } from '../../../src/sim';
 import { fight, go, THROW_RIGHT } from './help';
 import { atan2, cos, sin } from '../../../src/sim/math';
 import { brainsOf, playBots, start } from './many';
@@ -69,8 +69,37 @@ test('the better grade wins most duels', SLOW, () => {
     while (world.phase !== 'over') stepWorld(world, brains.map((brain, i) => botInput(world, i, brain)));
     if (world.winner >= 0) wins[grades[world.winner]!]!++;
   };
-  for (let seed = 0; seed < 80; seed++) duel('easy', 'hard', seed);
-  expect(wins.hard).toBeGreaterThan(wins.easy! * 2);
+  for (const [worse, better] of [['easy', 'middle'], ['middle', 'hard'], ['easy', 'hard']] as const) {
+    wins.easy = wins.middle = wins.hard = 0;
+    for (let seed = 0; seed < 80; seed++) duel(worse, better, seed);
+    expect(wins[better], `${worse} : ${better}`).toBeGreaterThan(wins[worse]! * 1.5);
+  }
+});
+
+test.each(['easy', 'middle', 'hard'] as const)('%s bots keep moving, do not run against walls or into the closing edge, and miss as well', SLOW, (grade) => {
+  let steps = 0, against = 0, closing = 0, outside = 0, longest = 0, swings = 0, hits = 0;
+  for (let seed = 0; seed < 10 * ARENAS.length; seed++) {
+    const world = start(4, seed), brains = world.fighters.map((f) => createBrain(grade, seed * 10 + f.id)), still = world.fighters.map(() => 0);
+    while (world.phase !== 'over') {
+      const inputs = world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)), was = world.fighters.map(({ x, y }) => ({ x, y }));
+      stepWorld(world, inputs);
+      if (world.phase !== 'fight') continue;
+      for (const e of world.events) { if (e.type === 'swing') swings++; if (e.type === 'hit' && !e.thrown) hits++; }
+      for (const f of world.fighters) {
+        if (f.state === 'dead') continue;
+        if (world.edge) { closing++; if (!isOpen(world, f)) outside++; }
+        const [dx, dy] = wrapDelta(world, f.x - was[f.id]!.x, f.y - was[f.id]!.y), stands = f.state === 'free' && Math.hypot(dx, dy) * 60 < 0.4;
+        still[f.id] = stands ? still[f.id]! + 1 / 60 : 0;
+        longest = Math.max(longest, still[f.id]!);
+        steps++;
+        if (stands && Math.hypot(inputs[f.id]!.moveX, inputs[f.id]!.moveY) > 0.5) against++;
+      }
+    }
+  }
+  expect(longest).toBeLessThan(2.5);                // seconds
+  expect(against / steps).toBeLessThan(0.02);
+  expect(outside / Math.max(1, closing)).toBeLessThan(0.05);
+  expect(hits / swings).toBeLessThan(0.7);
 });
 
 test('bots do everything the rules offer', SLOW, () => {

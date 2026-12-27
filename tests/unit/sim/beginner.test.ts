@@ -4,7 +4,7 @@ import { ARENAS, botInput, createBrain, stepWorld, type Grade } from '../../../s
 import { beginnerInput, createBeginner } from '../../../tools/beginner';
 import { start } from './many';
 
-const ROUNDS = 20 * ARENAS.length;
+const ROUNDS = 40 * ARENAS.length;
 function evening(grade: Grade): { wins: number; seconds: number; hunted: number } {
   const lasted: number[] = [];
   let wins = 0, hunted = 0, steps = 0;
@@ -24,7 +24,7 @@ function evening(grade: Grade): { wins: number; seconds: number; hunted: number 
 
 test('a beginner wins about one in three rounds against three easy bots, and does not wait for long', { timeout: 120_000 }, () => {
   const { wins, seconds, hunted } = evening('easy');
-  expect(wins).toBeGreaterThan(0.22);
+  expect(wins).toBeGreaterThan(0.27);
   expect(wins).toBeLessThan(0.45);
   expect(seconds).toBeLessThan(33);
   expect(hunted).toBeLessThan(0.05);                // never all of them after the same one
@@ -32,8 +32,8 @@ test('a beginner wins about one in three rounds against three easy bots, and doe
 
 test('middle is the step in between, and against hard bots a beginner hardly ever wins', { timeout: 120_000 }, () => {
   const { wins } = evening('middle');
-  expect(wins).toBeGreaterThan(0.04);
-  expect(wins).toBeLessThan(0.22);
+  expect(wins).toBeGreaterThan(0.08);
+  expect(wins).toBeLessThan(0.2);
   expect(evening('hard').wins).toBeLessThan(0.05);
 });
 
