@@ -4,10 +4,10 @@ import { air, stands } from './feet';
 import { EMPTY } from './fists';
 import { CHEST, HIP } from './stand';
 
-const GUARD = EMPTY.back, OTHER = free([-0.17, 0.44, 1.3], [-0.75, -0.2, -0.7], 25, 0);
+export const GUARD = EMPTY.back, OTHER = free([-0.17, 0.44, 1.3], [-0.75, -0.2, -0.7], 25, 0);
 const READY: readonly [Steps, Steps] = [stands(-0.15, 0.24, 4), stands(0.17, -0.2, -48)];
 // ---------------------------------------------------------------- on the back
-const BACK_ARM = free([0.6, -0.34, 0.08], [0.3, -0.6, 0.6], 0, 0), BACK_LEFT = free([-0.52, -0.08, 0.08], [-0.6, -0.4, 0.5], 0, 0);
+export const BACK_ARM = free([0.6, -0.34, 0.08], [0.3, -0.6, 0.6], 0, 0), BACK_LEFT = free([-0.52, -0.08, 0.08], [-0.6, -0.4, 0.5], 0, 0);
 const LEG_FLAT = [0.06, 0.04, -0.83, -32] as const, LEG_BENT = [0.1, 0.24, -0.62, -20] as const;
 /** The feet are swept away, the back lands, the legs come after it */
 export const FALL_BACK: Move = {
@@ -33,7 +33,7 @@ export const UP_BACK: Move = {
 };
 
 // ---------------------------------------------------------------- on the face
-const FACE_ARM = free([0.42, 0.72, 0.07], [0.9, 0.2, 0.1], 60, 0), FACE_LEFT = free([-0.5, 0.36, 0.07], [-0.8, -0.3, 0.3], 60, 0);
+export const FACE_ARM = free([0.42, 0.72, 0.07], [0.9, 0.2, 0.1], 60, 0), FACE_LEFT = free([-0.5, 0.36, 0.07], [-0.8, -0.3, 0.3], 60, 0);
 const TOES = [0.05, -0.05, -0.83, 58] as const;
 /** Hit from behind: over the feet, the hands do not come in time */
 export const FALL_FACE: Move = {
@@ -54,21 +54,14 @@ export const UP_FACE: Move = {
   right: [[0, FACE_ARM], [0.1, free([0.3, 0.5, 0.08], [0.8, -0.5, 0.4], 40)], [0.2, free([0.3, 0.56, 0.12], [0.8, -0.5, 0.2], 30)], [0.3, free([0.34, 0.38, 0.8], [0.8, -0.5, -0.2], 20)], [0.4, GUARD]],
   left: [[0, FACE_LEFT], [0.1, free([-0.3, 0.46, 0.08], [-0.8, -0.5, 0.4], 40)], [0.2, free([-0.3, 0.5, 0.16], [-0.8, -0.5, 0.2], 30)], [0.3, free([-0.24, 0.5, 0.9], [-0.8, -0.4, -0.3], 20)], [0.4, OTHER]],
   feet: READY,
-  air: [air([[0, 1], [0.08, 1], [0.18, 0]], [0, -0.06, -0.05, -0.83, 58], [0.1, -0.06, 0.1, -0.6, 40]), air([[0, 1], [0.05, 1], [0.16, 0]], [0, ...TOES])],
+  air: [air([[0, 1], [0.08, 1], [0.2, 0]], [0, -0.06, -0.05, -0.83, 58], [0.12, -0.06, 0.12, -0.6, 25]), air([[0, 1], [0.1, 1], [0.24, 0]], [0, ...TOES], [0.14, 0.08, 0.05, -0.62, 20])],
   sand: [[0, 1], [0.08, 0]],
 };
 
 // ---------------------------------------------------------------- somebody sits on somebody
-const HIT = free([0.02, 0.74, 0.3], [0.8, 0, 0.3], 70, 0), UP_HIGH = free([0.36, -0.02, 1.3], [0.9, -0.5, 0], 20, 0), HOLDS_DOWN = free([-0.16, 0.6, 0.34], [-0.9, -0.1, 0.2], 40, 10);
-const KNEES: readonly [Steps, Steps] = [stands(-0.27, -0.3, 6, 74), stands(0.27, -0.3, -6, 74)];
-/** Off both feet and down on them with the knees */
-export const LEAP: Move = {
-  length: 0.25, marks: [0, 0.25],
-  hip: [[0, [0, -0.02, 0.66], [-10, 26, 0]], [0.08, [0, 0.06, 0.96], [0, 24, 0]], [0.16, [0, 0.08, 0.84], [0, 14, 0]], [0.25, [0, 0.08, 0.42], [0, 14, 0]]],
-  chest: [[0, [-4, 26, 0]], [0.1, [-6, 8, 0]], [0.25, [-10, 30, 0]]], head: [[0, [0, 14]], [0.25, [0, 38]]],
-  right: [[0, free([0.4, -0.16, 0.9], [0.6, -0.8, 0])], [0.1, free([0.44, 0.1, 1.72], [0.9, -0.3, 0])], [0.25, UP_HIGH]], left: [[0, free([-0.4, -0.1, 0.9], [-0.6, -0.8, 0])], [0.1, free([-0.4, 0.36, 1.4], [-0.9, -0.2, -0.3])], [0.25, HOLDS_DOWN]],
-  feet: KNEES, air: [air([[0, 0.4], [0.05, 1], [0.17, 1], [0.24, 0]], [0, -0.06, -0.2, -0.7, 50], [0.1, -0.12, -0.1, -0.56, 50], [0.2, -0.16, -0.2, -0.4, 70]), air([[0, 0.4], [0.05, 1], [0.17, 1], [0.24, 0]], [0, 0.06, -0.2, -0.7, 50], [0.1, 0.12, -0.1, -0.56, 50], [0.2, 0.16, -0.2, -0.4, 70])],
-};
+const HIT = free([0.02, 0.74, 0.3], [0.8, 0, 0.3], 70, 0), UP_HIGH = free([0.36, -0.02, 1.3], [0.9, -0.5, 0], 20, 0);
+export const HOLDS_DOWN = free([-0.16, 0.6, 0.34], [-0.9, -0.1, 0.2], 40, 10);
+export const KNEES: readonly [Steps, Steps] = [stands(-0.27, -0.3, 6, 74), stands(0.27, -0.3, -6, 74)];
 /** One punch: it lands at the beginning, then the fist goes up again and waits */
 export const PUNCH: Move = {
   length: 0.35, marks: [0, 0.06],
@@ -78,15 +71,11 @@ export const PUNCH: Move = {
   feet: KNEES,
 };
 /** The same with a blade, straight down */
-const HIGH = hold([0.24, 0.16, 1.42], [0.05, 0.42, -0.9], [0, 0.9, 0.42], [0.9, -0.4, 0.1], { bend: 70 }), LOW = hold([0.08, 0.36, 0.82], [0, 0.3, -0.95], [0, 0.95, 0.3], [0.9, -0.3, 0.2], { bend: 70 });
+export const HIGH = hold([0.24, 0.16, 1.42], [0.05, 0.42, -0.9], [0, 0.9, 0.42], [0.9, -0.4, 0.1], { bend: 70 }), LOW = hold([0.08, 0.4, 0.86], [0, 0.3, -0.95], [0, 0.95, 0.3], [0.9, -0.3, 0.2], { bend: 70 });
 export const STAB: Move = { ...PUNCH, right: [[0, HIGH], [0.05, LOW], [0.14, LOW], [0.26, HIGH], [0.35, HIGH]] };
 /** A long pole upright, its lower end comes down */
-const LIFTED = hold([0.12, 0.42, 1.62], [0.04, -0.12, 0.99], [0, 0.99, 0.12], [0.9, -0.3, -0.2], { bend: 70 }), DOWN_ON = hold([0.06, 0.52, 1.22], [0.02, -0.16, 0.98], [0, 0.98, 0.16], [0.9, -0.3, -0.2], { bend: 70 });
+export const LIFTED = hold([0.12, 0.42, 1.62], [0.04, -0.12, 0.99], [0, 0.99, 0.12], [0.9, -0.3, -0.2], { bend: 70 }), DOWN_ON = hold([0.06, 0.52, 1.22], [0.02, -0.16, 0.98], [0, 0.98, 0.16], [0.9, -0.3, -0.2], { bend: 70 });
 export const BUTT: Move = { ...PUNCH, right: [[0, LIFTED], [0.05, DOWN_ON], [0.14, DOWN_ON], [0.26, LIFTED], [0.35, LIFTED]] };
-/** With a blade or a pole in the hand it goes straight up from where it is held, to where the blow waits */
-const LEFT_BACK: Move['left'] = [[0, free([-0.3, 0.06, 0.96], [-0.8, -0.6, 0])], [0.1, free([-0.4, 0.36, 1.4], [-0.9, -0.2, -0.3])], [0.25, HOLDS_DOWN]];
-export const LEAP_STAB: Move = { ...LEAP, left: LEFT_BACK, right: [[0, hold([0.32, 0.3, 1.12], [0.1, 0.8, 0.6], [0, 0.6, -0.8], [0.9, -0.4, 0], { bend: 70 })], [0.12, hold([0.36, 0.26, 1.5], [0.1, 0.75, 0.3], [0, 0.4, -0.9], [0.9, -0.4, 0], { bend: 70 })], [0.25, HIGH]] };
-export const LEAP_BUTT: Move = { ...LEAP, right: [[0, hold([0.1, 0.46, 1.2], [0.42, 0.5, 0.75], [-0.1, 0.8, -0.55], [0.9, -0.3, -0.4], { bend: 70 })], [0.12, hold([0.13, 0.46, 1.6], [0.16, 0.12, 0.98], [0, 0.98, -0.1], [0.9, -0.3, -0.3], { bend: 70 })], [0.25, LIFTED]] };
 /** Below: arms in front of the face, turning from side to side. Begins again from the front. */
 const shield = (side: 1 | -1, x: number, y: number): ReturnType<typeof free> => free([side * 0.1 + x, -0.52 + y, 0.4], [side * 0.8, 0.5, 0.2], 40, 0);
 export const BELOW: Move = {

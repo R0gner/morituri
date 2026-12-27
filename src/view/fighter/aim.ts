@@ -50,8 +50,8 @@ const USES: Readonly<Record<WeaponKind | 'fist', { points: readonly (readonly [n
   };
 })();
 const HEIGHTS = { stands: [0.8, 1.5], shield: [0.9, 1.4], lies: [0.12, 0.26], clash: [1, 1.5] } as const;
-/** The hip goes so far at most, back and forward */
-const STEP = { back: 0.42, fore: 0.8 };
+/** The hip goes so far at most, back and forward. lies: back from whoever lies at their feet, or a long weapon only passes above them. */
+const STEP = { back: 0.42, lies: 0.75, fore: 0.8 };
 const RAD = Math.PI / 180, pose = newPose(), grip = new Matrix4(), at = new Vector3(), end = new Vector3(), clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
 
 /** right, fore: where they are, seen from the body. from: the movement is there already. before: what it was aimed at so far, to stay close to that. */
@@ -78,7 +78,7 @@ export function aimAt(clip: Clip, kind: WeaponKind | null, hand: HandSide, holds
       const endAlong = (end.x * c + end.z * s - hx) * ux + (end.z * c - end.x * s - hz) * uz;
       for (let tilt = -20; tilt <= (how === 'lies' ? 65 : 20); tilt += 5) {
         const tc = Math.cos(tilt * RAD), ts = Math.sin(tilt * RAD), drop = Math.max(0, tilt) * 0.0055, y = pose[1]! - drop + up * tc - along * ts, is = hip + along * tc + up * ts;
-        const missing = goal - is, step = clamp(missing, -STEP.back, STEP.fore), across = clamp(-side, -0.25, 0.25), high2 = Math.max(0, low - y, y - high), sand = Math.max(0, 0.04 - (pose[1]! - drop + (end.y - pose[1]!) * tc - endAlong * ts));
+        const missing = goal - is, step = clamp(missing, how === 'lies' ? -STEP.lies : -STEP.back, STEP.fore), across = clamp(-side, -0.25, 0.25), high2 = Math.max(0, low - y, y - high), sand = Math.max(0, 0.04 - (pose[1]! - drop + (end.y - pose[1]!) * tc - endAlong * ts));
         const misses = Math.hypot(missing - step, -side - across, high2), costs = misses * 6 + sand * 6 + Math.abs(step) + Math.abs(across) * 1.5 + Math.abs(tilt) * 0.008 + (n >= 5 || (n && points[0]![0]) ? 0.25 : 0) + Math.abs(yaw) * 0.004 + (before ? Math.abs(t - before.clip) * 2 + Math.abs(yaw - before.yaw) * 0.005 + Math.abs(tilt - before.tilt) * 0.005 : 0);
         if (costs >= least) continue;
         least = costs;
