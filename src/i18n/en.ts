@@ -132,4 +132,10 @@ export const en = {
       crowdCheer: 'Crowd: Winner cheer',
     },
   },
+  music: {
+    group: 'music',
+    kinds: { own: 'Composed by code', library: 'From a library' },
+    moods: { menu: 'Menu', calm: 'Before the fight', fight: 'Fight', last: 'Two are left', silent: 'Last kill', victory: 'Victory' },
+    round: 'A whole round, 40 s', stop: 'Stop', loading: 'Loading', volume: 'Volume', pieces: 'Pieces from the library, shortened and evened out in loudness',
+  },
 };

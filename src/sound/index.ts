@@ -3,6 +3,7 @@
  * Implements `Part` (`begin`, `show`), starts automatically on the first key, touch, click,
  * or gamepad button, and degrades silently whenever Web Audio is unavailable or blocked.
  */
+import { audioContext } from '../audio';
 import type { Frame, Part, Person, World } from '../sim';
 import { CrowdAudio } from './crowd';
 import { mapEvent } from './events';
@@ -50,12 +51,9 @@ export function createSound(): SoundPart {
   const ensureEngine = (): boolean => {
     if (disposed) return false;
     if (ctx) return true;
-    const Ctor = typeof globalThis !== 'undefined'
-      ? (globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
-      : undefined;
-    if (!Ctor) return false;
+    ctx = audioContext();
+    if (!ctx) return false;
     try {
-      ctx = new Ctor();
       mixer = new Mixer(ctx);
       flight = new FlightAudio(ctx, mixer.sfxBus);
       crowd = new CrowdAudio(ctx, mixer.crowdBus);

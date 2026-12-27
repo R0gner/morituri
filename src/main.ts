@@ -20,18 +20,19 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const [{ Flow }, { Devices, KEYBOARD }] = await Promise.all([import('./flow'), import('./input')]);
   const parts: Part[] = [], held = new Map<string, Input>();
   // Tests switch the drawing off: the machines at GitHub have no graphics chip
-  const [picture, sound] = await Promise.all([wanted.get('draw') === 'off' ? null : import('./view'), import('./sound')]);
+  const [picture, sound, music] = await Promise.all([wanted.get('draw') === 'off' ? null : import('./view'), import('./sound'), import('./music')]);
   const view = picture && await picture.createView(stage, wanted.get('renderer'));
   if (view) parts.push(view);
-  parts.push(sound.createSound());
+  parts.push(sound.createSound(), music.createMusic(() => flow.state));
   const flow = new Flow({
     place: signs, lobby, devices: new Devices(lobby), parts, held, spot: view?.spot ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
-    tune({ blood, shake, quality, sounds, crowd }, behind) {
+    tune({ blood, shake, quality, music: volume, sounds, crowd }, behind) {
       if (picture) Object.assign(picture.settings, { blood, shake, quality });
       // Ears do not count in steps of the same size, and behind the menu the fight is only heard from far away
       const loud = (n: number): number => (n / 10) ** 1.6 * (behind ? 0.25 : 1);
       Object.assign(sound.soundSettings, { sounds: loud(sounds), crowd: loud(crowd) });
+      music.musicSettings.volume = (volume / 10) ** 1.6;
     },
   });
   const { game } = flow;

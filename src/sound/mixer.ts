@@ -2,6 +2,7 @@
  * Voice pool, stereo panning, 4-variation offline cache, soft limiter, and slow-motion pitch/speed control.
  * Enforces a hard cap of 24 concurrent voices where the highest-priority sounds always win.
  */
+import { speakers } from '../audio';
 import { LEVELS, RECIPES, VARIATIONS, renderRecipe, type Level, type RecipeId, type RecipeParams, type RenderedTake } from './recipes';
 import { soundSettings, soundVariants, type SoundVariant } from './settings';
 import { softCeilingCurve } from './synth';
@@ -138,7 +139,7 @@ export class Mixer {
 
     this.sfxBus.connect(this.masterGain);
     this.crowdBus.connect(this.masterGain);
-    this.masterGain.connect(shaper).connect(comp).connect(ceiling).connect(ctx.destination);
+    this.masterGain.connect(shaper).connect(comp).connect(ceiling).connect(speakers(ctx));
 
     this.syncSettings();
   }

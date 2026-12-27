@@ -132,4 +132,10 @@ export const de: Texts = {
       crowdCheer: 'Publikum: Siegesjubel',
     },
   },
+  music: {
+    group: 'Musik',
+    kinds: { own: 'Vom Code komponiert', library: 'Aus einer Bibliothek' },
+    moods: { menu: 'Menü', calm: 'Vor dem Kampf', fight: 'Kampf', last: 'Zwei übrig', silent: 'Letzter Treffer', victory: 'Sieg' },
+    round: 'Eine ganze Runde, 40 s', stop: 'Stopp', loading: 'Lädt', volume: 'Lautstärke', pieces: 'Stücke aus der Bibliothek, gekürzt und in der Lautstärke angeglichen',
+  },
 };
