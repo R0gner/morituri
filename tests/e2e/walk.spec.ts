@@ -14,7 +14,10 @@ test('alone at the keyboard, without a lobby', async ({ page }) => {
   await steps(page, 30);
   const after = await placeOf(page, 'keyboard');
   const { width } = await page.evaluate(() => window.morituri.game.world!.arena);
-  expect((after.x - before.x + width) % width).toBeCloseTo(2.25);
+  // To the right. How far exactly is up to the rules and their unit tests.
+  const far = (after.x - before.x + width) % width;
+  expect(far).toBeGreaterThan(1.8);
+  expect(far).toBeLessThan(3);
   expect(after.y).toBeCloseTo(before.y);
 });
 
@@ -33,7 +36,11 @@ test('from the lobby, with a controller, a phone and the keyboard', async ({ bro
     await steps(frame, 20);
     const after = await Promise.all(ids.map((id) => placeOf(frame, id)));
     const { height } = await frame.evaluate(() => window.morituri.game.world!.arena);
-    for (const [i, b] of before.entries()) expect((after[i]!.y - b.y + height) % height).toBeCloseTo(1.5);
+    for (const [i, b] of before.entries()) {
+      const far = (after[i]!.y - b.y + height) % height;
+      expect(far).toBeGreaterThan(1.1);
+      expect(far).toBeLessThan(2);
+    }
 
     expect(await lobby.join({ name: 'Dora', input: 'controller' })).toBe(true);
     await expect.poll(() => frame.evaluate(() => window.morituri.game.world!.fighters.length)).toBe(4);
