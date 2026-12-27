@@ -27,7 +27,7 @@ export class Local implements Source {
     const inputs = sample();
     while (this.rest >= 1 - ALMOST) { this.rest = Math.max(0, this.rest - 1); this.one(inputs); }
   }
-  /** So many steps of the rules, however long they take */
+  /** So many steps of the rules, however long they take. While only bots are left they come in twos. */
   step(count: number, inputs: Readonly<Record<string, number>>): void {
     for (let i = 0; i < count && this.sure.world; i++) for (let done = false; !done;) done = this.one(inputs);
     this.rest = 0;
@@ -36,14 +36,14 @@ export class Local implements Source {
   happened(): GameEvent[] { return this.events.splice(0); }
   shown(): Shown | null {
     const { sure, before } = this, slow = slowOf(sure);
-    return sure.world && { stage: sure, world: sure.world, before, blend: this.byHand ? 1 : Math.min(1, sure.rest + this.rest * slow), slow };
+    return sure.world && { stage: sure, world: sure.world, before, blend: this.byHand ? 1 : Math.min(1, sure.rest + this.rest * Math.min(1, slow)), slow };
   }
 
   /** Whether the rules have done a step in it */
   private one(inputs: Readonly<Record<string, number>>): boolean {
     const { round } = this.sure;
     let done = false;
-    tick(this.sure, { inputs }, (e) => this.events.push(e), (world) => { this.before = remember(world); done = true; });
+    tick(this.sure, { inputs }, (e) => this.events.push(e), (world, first) => { if (first) this.before = remember(world); done = true; });
     this.after(round);
     return done;
   }
