@@ -12,7 +12,8 @@ export default defineConfig({
   // The Chrome that is installed. Without this line: npx playwright install chromium
   use: { channel: 'chrome', baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
   webServer: {
-    command: `npx vite build --mode test --logLevel warn --outDir dist-test/${port} && npx vite preview --port ${port} --strictPort --outDir dist-test/${port}`,
+    // --bypass-lock: Vite allows one preview for each project, here every run has its own port and folder
+    command: `npx vite build --mode test --logLevel warn --outDir dist-test/${port} && npx vite preview --port ${port} --strictPort --bypass-lock --outDir dist-test/${port}`,
     url: `http://localhost:${port}`,
   },
   globalTeardown: './tests/e2e/teardown.ts',

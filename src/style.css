@@ -4,9 +4,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1c130c; col
 #stage canvas { display: block; width: 100%; height: 100%; }
 #signs { pointer-events: none; }
 #signs > * { pointer-events: auto; }
-button { font: inherit; color: inherit; background: #4a3119; border: 1px solid #a5793d; border-radius: 4px; padding: 8px 16px; min-height: 44px; }
-button:focus-visible { outline: 3px solid #f0c060; }
-.way-back { position: absolute; top: 12px; left: 12px; }
 
 .lab { position: absolute; inset: 0; display: grid; grid-template: 1fr auto / 240px 1fr; background: #1c130c; }
 .lab nav { grid-row: 1 / 3; overflow: auto; padding: 16px; border-right: 1px solid #5a3f22; }
@@ -19,3 +16,5 @@ button:focus-visible { outline: 3px solid #f0c060; }
 .lab output { width: 5em; text-align: right; font-variant-numeric: tabular-nums; }
 .lab-views { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; position: absolute; inset: 0; }
 .lab-views canvas { width: 100%; height: 100%; min-width: 0; min-height: 0; display: block; }
+.lab button { font: inherit; color: inherit; background: #4a3119; border: 1px solid #a5793d; border-radius: 4px; padding: 8px 16px; min-height: 44px; }
+.lab button:focus-visible { outline: 3px solid #f0c060; }

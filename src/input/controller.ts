@@ -5,6 +5,10 @@
 import type { Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
 
+export type PadKind = 'nintendo' | 'pad';
+/** Chrome says "Pro Controller (STANDARD GAMEPAD Vendor: 057e ...)", Firefox "057e-2009-Pro Controller", Safari only the name */
+export const kindOfPad = (id: string): PadKind => (/057e|nintendo|joy-?con|\bswitch\b|^pro controller/i.test(id) ? 'nintendo' : 'pad');
+
 const DEAD = 0.2, HALF = 0.35;
 const LOWER = 0, RIGHT = 1, LEFT = 2, LB = 4, RB = 5, LT = 6, RT = 7, CROSS_UP = 12, CROSS_DOWN = 13, CROSS_LEFT = 14, CROSS_RIGHT = 15;
 

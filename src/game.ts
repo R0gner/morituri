@@ -1,10 +1,12 @@
 /** Puts it together: the loop, the rounds of a match, who plays. Knows no device, no menu and no picture, it is given all of them. */
-import { botInput, createBrain, createMatch, endRound, numbers, remember, startRound, stepWorld, type Before, type Brain, type GameEvent, type Input, type Match, type MatchOptions, type Part, type Person, type World } from './sim';
+import { botInput, createBrain, createMatch, endRound, leave, numbers, remember, startRound, stepWorld, type Before, type Brain, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Part, type Person, type World } from './sim';
 
 /** After a pause of the browser not everything at once */
 const LONGEST_PICTURE = 0.1;
 /** So close before a step is due it is done: a screen with 60 pictures per second gets exactly one for each */
 const ALMOST = 1e-6;
+/** Real seconds between two rounds, to see who has how many */
+export const SCORE_TIME = 2;
 
 export interface GameOptions {
   parts: readonly Part[];
@@ -12,7 +14,7 @@ export interface GameOptions {
   read(): ReadonlyMap<string, Input>;
   /** Somebody has won the match. The last picture stays until start() is called again. */
   over?(match: Match): void;
-  /** A round is over and counted */
+  /** A round is over and counted. The next one begins after SCORE_TIME. */
   roundOver?(match: Match): void;
 }
 
@@ -25,6 +27,10 @@ export class Game {
   /** false: only step() goes on, for tests */
   auto = true;
   private people: Person[] = [];
+  /** Those of this round, also when they have left since */
+  private inRound: readonly Person[] = [];
+  private grade: Grade = 'middle';
+  private counted = false;
   private brains = new Map<string, Brain>();
   private before: Before = { fighters: [], things: new Map() };
   private events: GameEvent[] = [];
@@ -33,20 +39,21 @@ export class Game {
 
   constructor(private readonly options: GameOptions) {}
 
-  start(match: Omit<MatchOptions, 'people'>, people: readonly Person[]): void {
+  start(match: Omit<MatchOptions, 'people'>, people: readonly Person[], grade: Grade = 'middle'): void {
     this.people = people.slice();
+    this.grade = grade;
     this.match = createMatch({ ...match, people: people.map((p) => p.id) });
     this.brains = new Map();
     this.nextRound();
   }
   stop(): void { this.match = this.world = null; }
 
-  /** Somebody has come or left. They play from the next round on; now: a new round begins at once. */
-  change(people: readonly Person[], now = false): void {
+  /** Somebody has come or left. Newcomers play from the next round on, whoever has left dies at once. Bots who make room fight on to the end of the round. */
+  change(people: readonly Person[]): void {
     this.people = people.slice();
     if (!this.match) return;
     this.match.people = people.map((p) => p.id);
-    if (now && people.length) this.nextRound();
+    for (const p of this.inRound) if (!p.bot && !this.match.people.includes(p.id) && !this.world!.leaving.includes(p.id)) leave(this.world!, p.id);
   }
 
   /** Real time goes on, for every picture */
@@ -82,12 +89,13 @@ export class Game {
     if (world.phase !== 'over') return;
     // In real seconds, a step takes longer now
     this.overFor += numbers.STEP / this.slow();
-    if (this.overFor >= numbers.LAST_KILL.time) this.finishRound(world);
+    if (this.overFor >= numbers.LAST_KILL.time) this.count(world);
+    if (this.overFor >= numbers.LAST_KILL.time + SCORE_TIME && !this.match!.winner) this.nextRound();
   }
   private inputOf(world: World, who: number, person: string, inputs: ReadonlyMap<string, Input>): Input {
-    if (!this.people.find((p) => p.id === person)?.bot) return inputs.get(person) ?? NOTHING;
+    if (!this.inRound.find((p) => p.id === person)?.bot) return inputs.get(person) ?? NOTHING;
     let brain = this.brains.get(person);
-    if (!brain) this.brains.set(person, brain = createBrain('middle', this.match!.options.seed + who));
+    if (!brain) this.brains.set(person, brain = createBrain(this.grade, this.match!.options.seed + who));
     return botInput(world, who, brain);
   }
 
@@ -100,13 +108,13 @@ export class Game {
   }
   private slow(): number { return this.world?.phase === 'over' ? numbers.LAST_KILL.slow : 1; }
 
-  private finishRound(world: World): void {
+  private count(world: World): void {
     const match = this.match!;
-    if (match.winner) return;
+    if (this.counted) return;
+    this.counted = true;
     endRound(match, world);
     this.options.roundOver?.(match);
     if (match.winner) this.options.over?.(match);
-    else this.nextRound();
   }
   private nextRound(): void {
     const world = startRound(this.match!);
@@ -114,7 +122,9 @@ export class Game {
     this.before = remember(world);
     this.events = [];
     this.rest = this.overFor = 0;
-    for (const part of this.options.parts) part.begin(world, this.people);
+    this.counted = false;
+    this.inRound = this.people.slice();
+    for (const part of this.options.parts) part.begin(world, this.inRound);
   }
 }
 

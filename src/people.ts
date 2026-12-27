@@ -1,13 +1,107 @@
-/** People who do not come from the lobby, and bots. */
+/** Who is there: from the lobby, or whoever has pressed something on this page. And bots. */
 import { t } from './i18n';
+import type { Lobby } from './lobby';
+import { peopleOf } from './lobby';
 import type { Person } from './sim';
 
-const COLORS = ['#d8402f', '#2f6fd8', '#e5b52c', '#3da35a', '#9a4fd0', '#ef7f2d', '#35b8b8', '#e86aa6'];
+export const COLORS = ['#d8402f', '#2f6fd8', '#e5b52c', '#3da35a', '#9a4fd0', '#ef7f2d', '#35b8b8', '#e86aa6'];
+export const MOST = 8;
 
-export const isBot = (id: string): boolean => id.startsWith('bot-');
-/** Bots in the first colours that nobody else has */
+/** Bots in the first colours and with the first names that nobody else has */
 export function withBots(people: readonly Person[], count: number): Person[] {
-  const free = COLORS.filter((c) => !people.some((p) => p.color.toLowerCase() === c));
-  return [...people, ...Array.from({ length: count }, (_, i): Person => ({ id: `bot-${i + 1}`, name: `${t().bot} ${i + 1}`, color: free[i % free.length]!, bot: true }))];
+  const free = COLORS.filter((c) => !people.some((p) => p.color.toLowerCase() === c)), names = t().ui.names.filter((n) => !people.some((p) => p.name === n)).reverse();
+  return [...people, ...Array.from({ length: count }, (_, i): Person => ({ id: `bot-${i + 1}`, name: names[i % names.length]!, color: free[i % free.length]!, bot: true }))];
 }
-export const somebody = (id: string, place: number): Person => ({ id, name: `${place + 1}`, color: COLORS[place % COLORS.length]!, bot: false });
+
+export interface Roster {
+  /** From the lobby: names and colours are fixed, nobody joins or leaves here */
+  readonly fixed: boolean;
+  /** Everybody who plays */
+  people(): Person[];
+  deviceOf(person: string): string | null;
+  personOf(device: string): string | null;
+  /** Play, but their device is gone */
+  missing(): Person[];
+  /** The others go on without them, until their device is back */
+  without(person: string): void;
+}
+
+export class LobbyRoster implements Roster {
+  readonly fixed = true;
+  private readonly out = new Set<string>();
+  constructor(private readonly lobby: Lobby) {
+    lobby.on('group', () => { for (const p of lobby.group.people) if (p.here) this.out.delete(p.id); });
+  }
+  people(): Person[] { return peopleOf(this.lobby).filter((p) => !this.out.has(p.id)).slice(0, MOST); }
+  deviceOf(person: string): string | null {
+    const seat = this.lobby.seats.find((s) => s.person === person);
+    if (!seat) return null;
+    return seat.input === 'keyboard' ? 'keys' : `seat-${person}`;
+  }
+  personOf(device: string): string | null {
+    return this.lobby.seats.find((s) => (s.input === 'keyboard' ? 'keys' : `seat-${s.person}`) === device)?.person ?? null;
+  }
+  missing(): Person[] {
+    const asleep = new Set(this.lobby.group.people.filter((p) => !p.here).map((p) => p.id));
+    return this.people().filter((p) => asleep.has(p.id));
+  }
+  without(person: string): void { this.out.add(person); }
+}
+
+interface Place { person: Person; device: string; out: boolean }
+export class PageRoster implements Roster {
+  readonly fixed = false;
+  private places: Place[] = [];
+  private next = 1;
+  constructor(private readonly has: (device: string) => boolean) {}
+
+  people(): Person[] { return this.places.filter((p) => !p.out).map((p) => p.person); }
+  deviceOf(person: string): string | null { return this.places.find((p) => p.person.id === person)?.device ?? null; }
+  personOf(device: string): string | null {
+    const here = this.places.filter((p) => !p.out);
+    return (here.find((p) => p.device === device) ?? (device === 'keys' ? here.find((p) => p.device.startsWith('keys')) : undefined))?.person.id ?? null;
+  }
+  missing(): Person[] { return this.places.filter((p) => !p.out && !this.has(p.device)).map((p) => p.person); }
+  without(person: string): void { const place = this.places.find((p) => p.person.id === person); if (place) place.out = true; }
+
+  /** With a controller somebody gets back what was lost last, whatever number the browser gives it now. false: there is no room. */
+  join(device: string): boolean {
+    const lost = device.startsWith('pad-') ? this.places.slice().reverse().find((p) => p.device === device || (p.device.startsWith('pad-') && !this.has(p.device))) : undefined;
+    if (lost && (lost.out || lost.device !== device) && (!lost.out || this.people().length < MOST)) { Object.assign(lost, { device, out: false }); return true; }
+    if (this.people().length >= MOST) return false;
+    // Whoever is out does not keep a colour from others
+    if (this.places.length >= MOST) this.places = this.places.filter((p) => !p.out);
+    const color = COLORS.find((c) => !this.places.some((p) => p.person.color === c)) ?? COLORS[0]!, name = this.freeNames()[0]!;
+    this.places.push({ person: { id: `p${this.next++}`, name, color, bot: false }, device, out: false });
+    return true;
+  }
+  leave(person: string): void {
+    this.places = this.places.filter((p) => p.person.id !== person);
+    const keys = this.places.filter((p) => p.device.startsWith('keys'));
+    if (keys.length === 1) keys[0]!.device = 'keys';
+  }
+  lastAtKeys(): string | null { return this.places.filter((p) => !p.out && p.device.startsWith('keys')).pop()?.person.id ?? null; }
+  get keyboards(): number { return this.places.filter((p) => !p.out && p.device.startsWith('keys')).length; }
+  /** Two at one keyboard: the first one goes to the left */
+  split(): void {
+    const first = this.places.find((p) => !p.out && p.device === 'keys');
+    if (!first || this.people().length >= MOST) return;
+    first.device = 'keys-left';
+    this.join('keys-right');
+  }
+  /** The next colour that nobody has */
+  recolor(id: string): void {
+    const person = this.of(id);
+    if (!person) return;
+    const at = COLORS.indexOf(person.color), order = [...COLORS.slice(at + 1), ...COLORS.slice(0, at + 1)];
+    person.color = order.find((c) => c === person.color || !this.places.some((p) => p.person.color === c))!;
+  }
+  rename(id: string): void {
+    const person = this.of(id), names = t().ui.names;
+    if (!person) return;
+    const at = names.indexOf(person.name), order = [...names.slice(at + 1), ...names.slice(0, at + 1)];
+    person.name = order.find((n) => !this.places.some((p) => p.person.name === n)) ?? person.name;
+  }
+  private freeNames(): string[] { return t().ui.names.filter((n) => !this.places.some((p) => p.person.name === n)); }
+  private of(id: string): Person | undefined { return this.places.find((p) => p.person.id === id)?.person; }
+}

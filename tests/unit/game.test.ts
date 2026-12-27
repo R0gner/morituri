@@ -1,6 +1,6 @@
 /** The loop: steps, pictures, events and rounds belong together. */
 import { expect, test } from 'vitest';
-import { Game } from '../../src/game';
+import { Game, SCORE_TIME } from '../../src/game';
 import { emptyInput, numbers, type Frame, type Person } from '../../src/sim';
 
 const people: Person[] = ['a', 'b'].map((id) => ({ id, name: id, color: '#ffffff', bot: false }));
@@ -40,6 +40,13 @@ test('whoever comes late plays from the next round on', () => {
   expect(game.world!.fighters).toHaveLength(3);
 });
 
+test('whoever leaves dies at once, and nobody has killed them', () => {
+  const { game, frames } = begin();
+  game.change([people[0]!]);
+  game.step();
+  expect(frames.flatMap((f) => f.events)).toContainEqual(expect.objectContaining({ type: 'death', who: game.world!.fighters.find((f) => f.person === 'b')!.id, by: -1 }));
+});
+
 test('after the last kill time is slow, then comes the next round, and at the end somebody has won', () => {
   const { game, frames, begins, overs } = begin();
   const kill = (): void => { game.world!.phase = 'over'; game.world!.winner = game.world!.fighters.find((f) => f.person === 'b')!.id; };
@@ -47,8 +54,8 @@ test('after the last kill time is slow, then comes the next round, and at the en
   let seconds = 0;
   while (begins.length < 2 && seconds < 10) { game.picture(1 / 60); seconds += 1 / 60; }
   expect(frames[5]!.slow).toBe(numbers.LAST_KILL.slow);
-  expect(seconds).toBeGreaterThan(numbers.LAST_KILL.time - 0.2);
-  expect(seconds).toBeLessThan(numbers.LAST_KILL.time + 0.2);
+  expect(seconds).toBeGreaterThan(numbers.LAST_KILL.time + SCORE_TIME - 0.2);
+  expect(seconds).toBeLessThan(numbers.LAST_KILL.time + SCORE_TIME + 0.2);
   kill();
   for (let i = 0; i < 400; i++) game.picture(1 / 60);
   expect(overs).toEqual(['b']);

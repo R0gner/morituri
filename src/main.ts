@@ -1,8 +1,9 @@
 /** The beginning: the lobby first, everything else is loaded after that. */
 import { address } from './address';
-import { setLanguage, t } from './i18n';
-import { findLobby, peopleOf, type Lobby } from './lobby';
-import type { Input, Part, Person } from './sim';
+import type { FlowOptions } from './flow';
+import { setLanguage } from './i18n';
+import { findLobby, type Lobby } from './lobby';
+import type { Input, Part } from './sim';
 
 const TESTS = import.meta.env.DEV || import.meta.env.MODE === 'test';
 const stage = document.getElementById('stage')!, signs = document.getElementById('signs')!;
@@ -14,43 +15,26 @@ async function begin(): Promise<void> {
   await play(lobby, wanted);
 }
 
-/** Until there are menus (issue #8) a match begins at once */
+/** `#play=bots`: only bots, at once. `#play=keys`: into the fight with the keyboard, without a menu. */
 async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): Promise<void> {
-  const [{ Game }, { connectedPads, devicesOfLobby, devicesOfPage, KEYBOARD, padId }, { somebody, withBots }, { ARENAS }] = await Promise.all([
-    import('./game'), import('./input'), import('./people'), import('./sim')]);
-  const parts: Part[] = [];
+  const [{ Flow }, { Devices, KEYBOARD }] = await Promise.all([import('./flow'), import('./input')]);
+  const parts: Part[] = [], held = new Map<string, Input>();
   // Tests switch the drawing off: the machines at GitHub have no graphics chip
-  if (wanted.get('draw') !== 'off') parts.push(await (await import('./view')).createView(stage, wanted.get('renderer')));
-
-  const devices = lobby ? devicesOfLobby(lobby) : devicesOfPage(), held = new Map<string, Input>();
-  const game = new Game({ parts, read: () => new Map([...devices.read(), ...held]) });
-  const onlyBots = wanted.get('play') === 'bots';
-  const people = (): Person[] => {
-    if (onlyBots) return withBots([], Math.min(8, Math.max(1, Number(wanted.get('people') ?? 4))));
-    if (lobby) return peopleOf(lobby);
-    return [KEYBOARD, ...connectedPads().map((p) => padId(p.index))].slice(0, 8).map(somebody);
-  };
-  const arenas = ARENAS.filter((a) => !wanted.get('arena') || a.id === wanted.get('arena')).map((a) => a.id);
+  const view = wanted.get('draw') === 'off' ? null : await (await import('./view')).createView(stage, wanted.get('renderer'));
+  if (view) parts.push(view);
+  const flow = new Flow({
+    place: signs, lobby, devices: new Devices(lobby), parts, held, spot: (view as Partial<Pick<FlowOptions, 'spot'>> | null)?.spot ?? null,
+    seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
+  });
+  const { game } = flow;
   game.speed = Number(wanted.get('speed') ?? 1);
-  game.start({ goal: { kind: 'first', rounds: 5 }, arenas, seed: Number(wanted.get('seed') ?? Date.now()) }, people());
-
-  // Whoever comes or leaves: a new round for all, as long as rounds have no end of their own (issue #2)
-  const same = (): boolean => people().map((p) => p.id).join() === game.match!.people.join();
-  const update = (): void => { if (!same()) game.change(people(), true); };
-  if (lobby) {
-    lobby.on('group', update);
-    lobby.on('pause', () => { game.paused = lobby.paused; });
-    game.paused = lobby.paused;
-    signs.append(Object.assign(document.createElement('button'), { className: 'way-back', textContent: t().back, tabIndex: -1, onclick: () => lobby.leave() }));
-  } else {
-    addEventListener('gamepadconnected', update);
-    addEventListener('gamepaddisconnected', update);
-  }
+  if (wanted.get('play') === 'bots') flow.watch(Math.min(8, Math.max(1, Number(wanted.get('people') ?? 4))));
+  if (wanted.get('play') === 'keys') { flow.join(KEYBOARD); flow.fight(true); }
 
   if (TESTS) {
     Object.assign(window, {
       morituri: {
-        game,
+        game, flow,
         /** Holds this for somebody until it is called with null */
         hold(person: string, input: Input | null) { if (input) held.set(person, input); else held.delete(person); },
       },
@@ -58,7 +42,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   }
   let last = performance.now();
   const picture = (now: number): void => {
-    game.picture((now - last) / 1000);
+    flow.picture((now - last) / 1000);
     last = now;
     requestAnimationFrame(picture);
   };

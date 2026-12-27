@@ -22,7 +22,9 @@ network, later ─────────────────────�
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
 | `src/input/` | devices to `Input` | `sim` (types), SDK |
 | `src/lobby.ts` | the only place that knows the Couchgames SDK | SDK |
-| `src/game.ts` | puts it together: loop, match, who plays | everything |
+| `src/game.ts` | the loop, the rounds of a match | everything |
+| `src/flow.ts` | puts it together: which menu is open, who plays, pause, coming and going | everything |
+| `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
 | `src/labitem.ts` | the types for it | nothing, all may import it |
 | `src/main.ts` | the beginning: address, lobby, game or lab | everything |
@@ -222,8 +224,8 @@ export interface Part {
 ## Trying things out
 
 - `#lab`: every figure, weapon, movement and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests. `#lab=<id>&t=<seconds>` opens one and stops it there. Each folder has a `lab.ts` with a list of `LabItem` (`src/labitem.ts`).
-- `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster.
-- `window.morituri` in test builds: `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
+- `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster. `#play=keys`: into the fight with the keyboard, past the menu.
+- `window.morituri` in test builds: `flow.state`, `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
 
 ## The gladiators (`src/view/fighter/`)
 
