@@ -3,7 +3,7 @@
 What was decided with the user is in R0gner/couchgames#34. The numbers here are a start, they are found by playing. They live in `src/sim/weapons.ts` and `src/sim/numbers.ts`, nowhere else.
 
 ## The arena
-Flat, in metres, x to the right, y downwards as on the screen. **Its edges are connected** (a torus): 20 x 11.25 for up to four people, 28 x 15.75 for five to eight. Walls and columns are solid, a gate is a gap in the wall, an open edge has no wall. Whoever leaves on one side comes in on the other, the same for everything that flies. All distances are the short way around the edge.
+Flat, in metres, x to the right, y downwards as on the screen. **Its edges are connected** (a torus): 17 x 9.5625 for up to four people, 23 x 12.9375 for five to eight, so that a gladiator can be seen on a TV from the sofa. Ways are at least 2 m wide. A throw needs about a second from one side to the other. Walls and columns are solid, a gate is a gap in the wall, an open edge has no wall. Whoever leaves on one side comes in on the other, the same for everything that flies. All distances are the short way around the edge.
 
 A broken column (0.9 m high) stops feet, but neither what flies nor a strike. In every arena both halves are the same, turned around the middle, and everybody rises equally far from the next shield, the next blade and the next person. The arenas, each in a small and a large size:
 
@@ -13,68 +13,68 @@ A broken column (0.9 m high) stops feet, but neither what flies nor a strike. In
 | Four Gates | walls, a gate of 3 m in the middle of each side | whoever holds a gate can come from two sides |
 | The Columns | open, a ring of columns, some broken | cover from throws |
 | The Passage | closed above and below, walls make a lane in the middle | what is thrown along the lane comes round again and again |
-| The Pit | closed, smaller (16 x 9 and 24 x 13.5) | nothing comes back, nobody gets away |
+| The Pit | closed, smaller (15 x 8.4375 and 20 x 11.25) | nothing comes back, nobody gets away |
 | The Cross | blocks in the corners, open at four ends | all ways lead through the middle or around the edge |
 
 Whoever leaves in the middle of a round dies, killed by nobody. Whoever comes plays from the next round on.
 
 ## A gladiator
-A circle of 0.4 m. Runs 4.5 m/s, with a raised shield 2.2, with a weapon held with both hands 4.0. Two hands, left and right, each empty or with something in it. Weapons for both hands take both.
+A circle of 0.4 m. Runs 4.8 m/s with empty hands and 4.4 with a weapon, so that one can run from a blade and has to be hit by a throw. With a weapon held with both hands 4.0, with a raised shield 2.2. Two hands, left and right, each empty or with something in it. Weapons for both hands take both.
 
 States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `throw`, `roll`, `stagger`, `down`, `getup`, `pin` (sits on somebody), `pinned`, `dead`. What can be done in which state is one table.
 
-Feet are at full speed within 0.08 s. Turning takes a sixth of a second for half a turn, behind a shield a third. While striking or throwing one is 40 % slower, and from the active time on one cannot turn any more. During a roll one goes through others.
+Feet are at full speed within 0.08 s. Turning takes a sixth of a second for half a turn, behind a shield a third. While striking one is 60 % slower, while throwing 40 %, and from the active time on one cannot turn any more. During a roll one goes through others.
 
 A button pressed up to 0.12 s too early still counts. A strike cannot be broken off.
 
 **Buttons:** move, look (if there is no second stick: where one walks), left hand, right hand, throw left, throw right, roll, jump on.
 - **A hand button** with something in the hand: strike, or raise the shield as long as it is held (let go within 0.15 s is a bash). While one shield is raised the other hand can strike, and a second shield bashes. With an empty hand: picks up what lies in reach, into that hand, the nearest thing first. If nothing lies there: a punch. Something for both hands is only taken if nothing else is in reach, and the other hand drops what it holds.
 - **Throw** throws what is in that hand, from an empty hand nothing.
-- **Roll:** 0.45 s, 2.6 m, low for the first 0.32 s, then 0.55 s until the next one. Low means: what flies passes above.
-- **Jump on:** somebody who is down, within 1.2 m.
+- **Roll:** 0.45 s, 2.6 m, low for the first 0.32 s, then 0.4 s until the next one. Low means: what flies passes above.
+- **Jump on:** somebody who is down, within 1.4 m.
 
 ## Weapons
-| | hands | windup / active / recover (s) | reach (m) | arc (deg) | hit | throw (m/s) |
-|---|---|---|---|---|---|---|
-| fist | 1 | 0.08 / 0.08 / 0.18 | 0.95 | 60 | push, the third within 1.5 s knocks down | |
-| sword | 1 | 0.12 / 0.10 / 0.22 | 1.5 | 110 | kills | 14, turns |
-| short spear | 1 | 0.14 / 0.08 / 0.28 | 2.1 | 20 | kills | 18, point first |
-| axe | 1 | 0.18 / 0.10 / 0.30 | 1.3 | 90 | kills, tears a shield out of the hand | 13, turns |
-| round shield | 1 | bash 0.10 / 0.10 / 0.25 | 0.95 | 70 | knocks down, blocks 120 deg | 13, flat like a disc, knocks down |
-| large shield | 1 | bash 0.16 / 0.10 / 0.32 | 0.95 | 80 | knocks down, blocks 170 deg, walks slower | 9, knocks down |
-| greatsword | 2 | 0.32 / 0.16 / 0.50 | 2.1 | 200 | kills, breaks a block | 11, turns |
-| halberd | 2 | 0.28 / 0.12 / 0.45 | 2.5 | 90 | kills, breaks a block | 11, turns |
-| long spear | 2 | 0.22 / 0.08 / 0.40 | 3.0 | 15 | kills | 17, point first |
-| stone | 1 | 0.12 / 0.08 / 0.24 | 0.95 | 60 | knocks down | 15, knocks down |
+| | hands | windup / active / recover (s) | reach (m) | arc (deg) | hit | throw (m/s) | before a throw (s) |
+|---|---|---|---|---|---|---|---|
+| fist | 1 | 0.10 / 0.08 / 0.20 | 0.95 | 60 | push, the third within 1.5 s knocks down |  |  |
+| sword | 1 | 0.18 / 0.10 / 0.24 | 1.6 | 120 | kills | 14, turns | 0.16 |
+| short spear | 1 | 0.26 / 0.08 / 0.44 | 1.9 | 20 | kills | 13, point first | 0.24 |
+| axe | 1 | 0.20 / 0.12 / 0.26 | 1.6 | 110 | kills, tears a shield out of the hand | 13, turns | 0.16 |
+| round shield | 1 | bash 0.12 / 0.10 / 0.30 | 0.95 | 70 | knocks down, blocks 120 deg | 13, flat like a disc, knocks down | 0.16 |
+| large shield | 1 | bash 0.18 / 0.10 / 0.34 | 0.95 | 80 | knocks down, blocks 170 deg, walks slower | 9, knocks down | 0.16 |
+| greatsword | 2 | 0.34 / 0.16 / 0.46 | 2.1 | 200 | kills, breaks a block | 11, turns | 0.26 |
+| halberd | 2 | 0.34 / 0.12 / 0.48 | 2.3 | 90 | kills, breaks a block | 11, turns | 0.26 |
+| long spear | 2 | 0.36 / 0.08 / 0.55 | 2.4 | 15 | kills | 12, point first | 0.30 |
+| stone | 1 | 0.16 / 0.08 / 0.26 | 0.95 | 60 | knocks down | 15, knocks down | 0.14 |
 
 The large shield: 4.0 m/s when carried, 1.8 when raised.
 
 A strike reaches whoever is touched by its reach and arc at any moment of the active time, everybody once, and never through a wall. It can hit several.
 
-Two who strike at each other in their active time, with something in the hand: if the longer weapon would reach, both bounce off and stagger 0.2 s. So a strike at the right moment is a defence. Fists do not stop a weapon.
+Two who strike at each other in their active time, or one of them at most 0.08 s later, with something in the hand: if the longer weapon would reach, both bounce off and stagger 0.2 s. So a strike at the right moment is a defence. Fists do not stop a weapon.
 
 A punch pushes and staggers 0.15 s: it breaks off whatever the other one was winding up.
  
 A strike against a raised shield from the front is stopped, the one who struck staggers 0.3 s. Heavy ones (greatsword, halberd) break the block: the one behind the shield goes down. An axe tears the shield away, with a stagger of 0.4 s. A shield raised within 0.10 s before the strike is a **perfect block**: nothing breaks or tears it, and the one who struck staggers 0.6 s, long enough to be hit.
 
 ## Throwing
-Leaves the hand after 0.10 s, then 0.22 s until one can do something else. From behind a raised shield as well. It starts with the blade in front: a sword that has flown up to 1.2 m kills, from 1.2 to 3.5 m it meets with the pommel, up to 5.8 m with the blade again, and so on every 4.7 m (axe 4.3, greatsword and halberd 3.7).
+Leaves the hand after the time in the table, for all to see, then 0.22 s until one can do something else. From behind a raised shield as well. It starts with the blade in front: a sword that has flown up to 1.2 m kills, from 1.2 to 3.5 m it meets with the pommel, up to 5.8 m with the blade again, and so on every 4.7 m (axe 4.3, greatsword and halberd 3.7).
 
 ## What flies
 - At chest height. Hits the first gladiator it touches who is not low, not on the ground and not the thrower. **Once it has crossed an edge it can hit the thrower as well.**
-- **Steers** towards the nearest target within 35 degrees to each side in front and 12 m, by at most 80 degrees per second. So it never turns round, and a roll always helps. Whoever has rolled below it is safe from it until the next edge, also if they stand up too early.
+- **Steers** towards the nearest target within 35 degrees to each side in front and 10 m, by at most 80 degrees per second. So it never turns round, and a roll always helps. Whoever has rolled below it is safe from it until the next edge, also if they stand up too early.
 - Every edge makes it 8 % faster, up to 24 m/s. At the fifth edge it comes down within 3 m and lies there.
 - **Turning weapons** (sword, axe, greatsword, halberd) turn about three times per second. At the moment of the hit the angle decides: the blade half kills, the other half knocks down. No dice.
 - Spears stick in walls and columns, everything else bounces off and falls. What falls hurts nobody. What lies on the ground can be picked up.
 - **Answers:** roll. Or a strike or bash whose active time meets it, within its reach and arc: knocked away, hard. A bare fist does not. Or the hand button of an empty hand within 0.08 s before it arrives, from the front (140 deg): caught. Something for both hands needs both hands empty. Or raise a shield within 0.10 s before it arrives: sent back to where it came from, 25 % faster, and now it belongs to whoever sent it. **A shield that was up already** saves the life, but is torn out of the hand, with a stagger of 0.4 s. Catching and the perfect block only work if the button was left alone for 0.4 s before: hammering does not help.
 
 ## On the ground
-- `down` lasts 1.2 s, then `getup` 0.4 s. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above. Fists, shields and stones do nothing to somebody who is down, and only push whoever is getting up: nobody is kept on the ground for ever.
-- **Jumping on** takes 0.25 s. Then the one below cannot do anything, the one above strikes with the hand buttons, one punch every 0.35 s, eight kill. With a blade in that hand one blow is enough. Getting off takes 0.5 s (roll button), and so does getting up after the kill. If the other one is up again or taken by the time one lands, one staggers 0.3 s. Whoever sits on somebody covers them: only the one above can be hit. Whoever hits them frees the one below, and the same strike does not hit that one. After 6 s without a kill both are apart by themselves.
+- `down` lasts 1.2 s, then `getup` 0.4 s. **After 0.5 s the roll button rolls away**, low as always, and one is up again. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above. Fists, shields and stones do nothing to somebody who is down, and only push whoever is getting up: nobody is kept on the ground for ever.
+- **Jumping on** takes 0.2 s. Then the one below cannot do anything, the one above strikes with the hand buttons, one punch every 0.35 s, six kill. With a blade in that hand one blow is enough. Getting off takes 0.5 s (roll button), and so does getting up after the kill. If the other one is up again or taken by the time one lands, one staggers 0.3 s. Whoever sits on somebody covers them: only the one above can be hit. Whoever hits them frees the one below, and the same strike does not hit that one. After 6 s without a kill both are apart by themselves.
 
 ## A round
 1. 2.5 s: the platforms rise, bare fists, nobody can hit yet.
-2. Boxes open after 3, 7 and 12 s, then one every 8 s as long as fewer things lie around than people are alive. The places are symmetrical, and what lies opposite is the same: first shields, then blades, then something heavy in the middle. Later boxes stand there for 2 s before they open, a third of them with something heavy in the middle. Stones do not count as things.
+2. Boxes open after 3, 8 and 13 s, then one every 8 s as long as fewer blades lie around than people are alive. The places are symmetrical, and what lies opposite is the same: first shields, then blades, then something heavy in the middle. Later boxes stand there for 2 s before they open, a third of them with something heavy in the middle.
 3. **Out:** those who are dead choose a place with a mark that all can see and throw a stone from the stands, 0.8 s of shadow before it lands, knocks down, one every 5 s, the first one 2 s after the death. The stone stays there and can be used. A roll does not help against what comes from above, walking away does.
 4. After 60 s spears come from the stands too, more and more, each with a shadow of 0.8 s before: every 2.5 s at first, eight a second after two minutes, near somebody or where they are going. They kill. No more than 24 things lie around, the oldest stones go first.
 5. One is left: the time slows down to 0.12, the camera rides to the last hit, 2.6 s, then who has how many. If the last two die in the same step nobody gets the round.

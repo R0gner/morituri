@@ -1,5 +1,5 @@
 /** What a gladiator does with their buttons: walk, turn, begin and end a state. Whom they hit stands in blows.ts. */
-import { EARLY, GETUP, GRIP, REST, ROLL, ROW, SLOWED, STEP, STRIDE, TAP, THROW, TURN, WALK } from './numbers';
+import { EARLY, GETUP, GRIP, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STRIDE, TAP, THROW, TURN, WALK } from './numbers';
 import { pickUp } from './hands';
 import { jumpOn, onTop, whileJumping } from './ground';
 import { place, turnTo } from './space';
@@ -92,7 +92,10 @@ const WHILE: Record<FighterState, (world: World, f: Fighter, input: Input) => vo
     if (f.time >= ROLL.time) enter(f, 'free');
   },
   stagger: untilOver('free'),
-  down(_, f) { if (f.time >= f.lasts) enter(f, 'getup', GETUP); },
+  down(world, f, input) {
+    if (f.early.roll && f.time >= ROLL_UP) { beginRoll(world, f, input); return; }
+    if (f.time >= f.lasts) enter(f, 'getup', GETUP);
+  },
   getup: untilOver('free'),
   jump: whileJumping,
   pin: onTop,
@@ -121,11 +124,14 @@ function whileRaised(_: World, f: Fighter, input: Input): void {
   else enter(f, 'free');
 }
 function whileThrowing(world: World, f: Fighter): void {
-  if (f.phase === 'windup' && f.time >= THROW.windup) {
-    f.phase = 'recover';
+  const kind = f.holds[f.hand];
+  if (f.phase === 'windup' && kind && f.time < WEAPONS[kind].throw.windup) return;
+  if (f.phase === 'windup') {
     throwIt(world, f);
+    f.phase = 'recover';
+    f.lasts = f.time + THROW.recover;
   }
-  if (f.time >= THROW.windup + THROW.recover) enter(f, 'free');
+  if (f.time >= f.lasts) enter(f, 'free');
 }
 
 /** What was pressed, the most urgent first. The rest waits, or runs out. */

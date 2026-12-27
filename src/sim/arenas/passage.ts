@@ -6,5 +6,5 @@ import { above, build, rows, THICK } from './build';
 export const passage: ArenaPlan = {
   id: 'passage',
   small: build('passage', SMALL, { walls: [...above(SMALL, 0), [0, -1.5, 5, THICK]], ...rows(SMALL, 4) }),
-  large: build('passage', LARGE, { walls: [...above(LARGE, 0), [0, -2, 5, THICK], [-7, -2, 4, THICK], [7, -2, 4, THICK]], ...rows(LARGE, 8) }),
+  large: build('passage', LARGE, { walls: [...above(LARGE, 0), [0, -1.7, 4, THICK], [-5.75, -1.7, 3.5, THICK], [5.75, -1.7, 3.5, THICK]], ...rows(LARGE, 8) }),
 };

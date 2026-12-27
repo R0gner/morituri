@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { arenaOf, createWorld, leave, numbers, WEAPONS, type World } from '../../../src/sim';
-import { all, fight, go, RIGHT, states, tap } from './help';
+import { all, fight, go, lay, RIGHT, states, tap } from './help';
 
 const round = (people: number, seed = 1): World => {
   const world = createWorld({ arena: arenaOf('sands', people), people: Array.from({ length: people }, (_, i) => `p${i}`), seed });
@@ -15,10 +15,10 @@ const oneOut = (): World => {
   return world;
 };
 
-test('boxes open after 3, 7 and 12 s: shields, blades, something heavy in the middle', () => {
+test('boxes open after 3, 8 and 13 s: shields, blades, something heavy in the middle', () => {
   const world = round(4), kinds = (seconds: number): string[] => all(go(world, seconds), 'box').map((e) => e.kind);
   expect(kinds(2.9)).toEqual([]);
-  const first = kinds(0.2), second = kinds(4), third = kinds(5);
+  const first = kinds(0.2), second = kinds(5), third = kinds(5);
   expect(['roundShield', 'largeShield']).toContain(first[0]);
   expect(first[0]).toBe(first[1]);                  // the same for both sides
   expect(['sword', 'spear', 'axe']).toContain(second[0]);
@@ -27,11 +27,13 @@ test('boxes open after 3, 7 and 12 s: shields, blades, something heavy in the mi
   expect(world.things).toHaveLength(5);
 });
 
-test('later there are more only as long as less lies around than people are alive', () => {
+test('later there are more only as long as fewer blades lie around than people are alive', () => {
   const world = round(4);
-  go(world, 30);
+  go(world, 14);
   expect(world.things).toHaveLength(5);
-  world.things = [];
+  for (let i = 0; i < 4; i++) lay(world, 'sword', 1 + i);
+  expect(all(go(world, 20), 'box')).toHaveLength(0);
+  world.things = world.things.filter((t) => t.kind.includes('Shield'));
   expect(all(go(world, 9), 'box')).toHaveLength(1);
 });
 

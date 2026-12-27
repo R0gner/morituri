@@ -1,5 +1,5 @@
 /** A fight set up by hand: who stands where with what, and what they press. */
-import { createWorld, emptyInput, numbers, stepWorld, type Arena, type Fighter, type GameEvent, type Input, type WeaponKind, type World } from '../../../src/sim';
+import { createWorld, emptyInput, numbers, stepWorld, WEAPONS, type Arena, type Fighter, type GameEvent, type Input, type WeaponKind, type World } from '../../../src/sim';
 
 export const FIELD: Arena = {
   id: 'field', width: 20, height: 10, walls: [], columns: [],
@@ -27,6 +27,10 @@ export type Press = Partial<Input>;
 export const LEFT: Press = { hand: [true, false] }, RIGHT: Press = { hand: [false, true] };
 export const THROW_LEFT: Press = { throw: [true, false] }, THROW_RIGHT: Press = { throw: [false, true] };
 export const ROLL: Press = { roll: true }, JUMP: Press = { jump: true };
+
+/** Seconds until a strike with it is active, one step before, and until it is over */
+export const before = (kind: WeaponKind): number => WEAPONS[kind].strike.windup - 1 / 60;
+export const whole = (kind: WeaponKind): number => WEAPONS[kind].strike.windup + WEAPONS[kind].strike.active + WEAPONS[kind].strike.recover;
 
 /** So many seconds with the same buttons. All events in it. */
 export function go(world: World, seconds: number, ...presses: (Press | null)[]): GameEvent[] {

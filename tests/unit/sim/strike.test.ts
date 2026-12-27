@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
-import { WEAPONS } from '../../../src/sim';
-import { all, fight, go, lay, LEFT, RIGHT, ROLL, states, tap } from './help';
+import { numbers, WEAPONS } from '../../../src/sim';
+import { all, before, fight, go, lay, LEFT, RIGHT, ROLL, states, tap, whole } from './help';
 
 const facing = Math.PI;
 
 test('a sword kills with one strike, after its windup and not before', () => {
   const world = fight([{ x: 5, right: 'sword' }, { x: 6.6, angle: facing }, { x: 15 }]);
-  tap(world, 0.1, RIGHT);
+  tap(world, before('sword'), RIGHT);
   expect(states(world)[1]).toBe('free');
   const events = go(world, 0.05);
   expect(all(events, 'swing')).toMatchObject([{ who: 0, kind: 'sword' }]);
@@ -20,8 +20,9 @@ test('nobody is hit out of reach, behind the back or behind a wall', () => {
     tap(world, 0.5, RIGHT);
     return states(world)[1]!;
   };
-  expect(swing(6.8, 0)).toBe('dead');
-  expect(swing(7.0, 0)).toBe('free');
+  const far = 5 + WEAPONS.sword.strike.reach + numbers.RADIUS;
+  expect(swing(far - 0.05, 0)).toBe('dead');
+  expect(swing(far + 0.05, 0)).toBe('free');
   expect(swing(6.8, Math.PI)).toBe('free');
   expect(swing(6.8, 0, [{ x: 5.8, y: 3, width: 0.1, height: 4 }])).toBe('free');
 });
@@ -38,7 +39,8 @@ test('a spear reaches further than a sword, but only straight ahead', () => {
     tap(world, 0.5, RIGHT);
     return states(world)[1]!;
   };
-  expect(poke(7.4, 5)).toBe('dead');
+  const far = 5 + WEAPONS.sword.strike.reach + numbers.RADIUS + 0.1;
+  expect(poke(far, 5)).toBe('dead');
   expect(poke(6.5, 6.2)).toBe('free');
 });
 
@@ -66,16 +68,16 @@ test('a button pressed up to 0.12 s too early still counts, an earlier one does 
     tap(world, after, RIGHT);
     return all(tap(world, 0.4, RIGHT), 'swing').length;
   };
-  expect(again(0.35)).toBe(1);
-  expect(again(0.25)).toBe(0);
+  expect(again(whole('sword') - 0.1)).toBe(1);
+  expect(again(whole('sword') - 0.16)).toBe(0);
 });
 
 test('strikes one after the other are a row, after a break it begins again', () => {
   const world = fight([{ x: 5, right: 'sword' }, { x: 15 }]);
-  tap(world, 0.45, RIGHT);
-  tap(world, 0.45, RIGHT);
+  tap(world, whole('sword') + 0.05, RIGHT);
+  tap(world, whole('sword') + 0.05, RIGHT);
   expect(world.fighters[0]!.combo).toBe(1);
-  go(world, 0.6);
+  go(world, numbers.ROW + 0.1);
   tap(world, 0.1, RIGHT);
   expect(world.fighters[0]!.combo).toBe(0);
 });
@@ -109,15 +111,24 @@ test('two weapons that meet bounce off each other, nobody is hurt', () => {
   expect(all(events, 'clash')).toHaveLength(1);
   expect(all(events, 'hit')).toHaveLength(0);
   expect(states(world)).toEqual(['stagger', 'stagger']);
-  go(world, 0.2);
+  go(world, 0.25);
   expect(states(world)).toEqual(['free', 'free']);
+});
+
+test('whoever is a hair quicker has not won yet: a strike that would come 0.08 s later meets it as well', () => {
+  const later = (steps: number): number => {
+    const world = fight([{ x: 5, right: 'sword' }, { x: 6.8, angle: facing, right: 'sword' }]);
+    return all([...go(world, steps / 60, RIGHT), ...go(world, 0.3, RIGHT, RIGHT)], 'clash').length;
+  };
+  expect([0, 2, 4].map(later)).toEqual([1, 1, 1]);
+  expect(later(7)).toBe(0);
 });
 
 test('a punch pushes, the third within 1.5 s knocks down', () => {
   const world = fight([{ x: 5 }, { x: 5.9, right: 'sword' }]);
   const seen: string[] = [];
   for (let i = 0; i < 3; i++) {
-    const hits = all(tap(world, 0.35, { ...RIGHT, moveX: 0 }), 'hit');
+    const hits = all(tap(world, 0.4, RIGHT), 'hit');
     expect(hits).toMatchObject([{ kind: 'fist', kills: false }]);
     seen.push(states(world)[1]!);
     world.fighters[1]!.x = 5.9;
@@ -146,11 +157,11 @@ test('a roll goes 2.6 m in 0.45 s, low at first, and the next one has to wait', 
   expect(world.fighters[0]!.low).toBe(true);
   go(world, 0.05);
   expect(world.fighters[0]!.low).toBe(false);
-  go(world, 0.4);
+  go(world, 0.25);
   expect(world.fighters[0]!.x).toBeGreaterThan(7.5);
   expect(world.fighters[0]!.x).toBeLessThan(7.9);
   expect(all(tap(world, 0.1, ROLL), 'roll')).toHaveLength(0);
-  go(world, 0.2);
+  go(world, 0.1);
   expect(all(tap(world, 0.1, ROLL), 'roll')).toHaveLength(1);
 });
 

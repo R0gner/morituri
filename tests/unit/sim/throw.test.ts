@@ -77,15 +77,13 @@ test('a roll lets it pass, and it does not steer to them again until the next ed
   const events = tap(world, 0.3, null, { ...ROLL, moveX: -1 });
   expect(all(events, 'hit')).toHaveLength(0);
   expect(flying(world).passed).toEqual([1]);
-  go(world, 0.4);
+  while (flying(world).crossed < 1) go(world, 1 / 60);
   expect(flying(world)).toMatchObject({ crossed: 1, passed: [] });
 });
 
 test('an open edge makes it faster, and from then on it can hit the one who threw it', () => {
   const world = two('spear', { x: 10, y: 0 });
-  const before = all(tap(world, 0.6, THROW_RIGHT), 'hit');
-  expect(before).toHaveLength(0);
-  const events = go(world, 0.6);
+  const events = tap(world, 1.8, THROW_RIGHT);
   expect(all(events, 'edge')).toHaveLength(1);
   expect(all(events, 'death')).toMatchObject([{ who: 0, by: 0, kind: 'spear' }]);
 });
@@ -98,7 +96,7 @@ test('after five edges it comes down, and everybody can take it', () => {
   const events = [];
   for (let i = 0; i < 600 && flying(world); i++) { fastest = Math.max(fastest, flying(world).vx); events.push(...go(world, 1 / 60)); }
   expect(all(events, 'edge')).toHaveLength(5);
-  expect(fastest).toBeCloseTo(18 * 1.08 ** 4, 0);
+  expect(fastest).toBeCloseTo(WEAPONS.spear.throw.speed * numbers.FLIGHT.faster ** 4, 0);
   expect(world.things).toMatchObject([{ mode: 'ground', height: 0 }]);
   expect(world.things[0]!.x).toBeLessThan(3.5);
 });
@@ -125,7 +123,7 @@ test('a column stops what flies as well', () => {
 test('a broken column stops feet, but neither a spear nor a sword', () => {
   const columns = [{ x: 6.2, y: 5, radius: 0.45, low: true }];
   const thrown = fight([{ x: 4.5, right: 'spear' }, { x: 10 }], { columns });
-  expect(all(tap(thrown, 0.6, THROW_RIGHT), 'death')).toHaveLength(1);
+  expect(all(tap(thrown, 0.9, THROW_RIGHT), 'death')).toHaveLength(1);
   const near = fight([{ x: 5.3, right: 'sword' }, { x: 7.1 }], { columns });
   go(near, 0.5, { moveX: 1 });
   expect(near.fighters[0]!.x).toBeCloseTo(5.35, 3);
@@ -161,7 +159,7 @@ test('an empty hand catches it at the last moment, not earlier and not from behi
 test('a shield that is up already saves the life, but is torn out of the hand', () => {
   const world = two('spear', { x: 10, angle: facing, left: 'largeShield' });
   go(world, 0.2, null, LEFT);
-  const events = go(world, 0.5, THROW_RIGHT, LEFT);
+  const events = go(world, 0.8, THROW_RIGHT, LEFT);
   expect(all(events, 'block')).toMatchObject([{ who: 1, by: 0, perfect: false }]);
   expect(all(events, 'hit')).toHaveLength(0);
   expect(world.fighters[1]).toMatchObject({ state: 'stagger', holds: [null, null] });
@@ -172,14 +170,14 @@ test('a shield raised at the last moment sends it back, faster, and it hits the 
   tap(world, 1 / 60, THROW_RIGHT);
   until(world, 1, 1.4);
   expect(all(go(world, 0.1, null, LEFT), 'block')).toMatchObject([{ perfect: true }]);
-  expect(flying(world).vx).toBeCloseTo(-18 * numbers.BACK);
+  expect(flying(world).vx).toBeCloseTo(-WEAPONS.spear.throw.speed * numbers.BACK);
   expect(all(go(world, 0.6, null, LEFT), 'death')).toMatchObject([{ who: 0, by: 1, kind: 'spear' }]);
 });
 
 test('everything can be thrown and lies somewhere in the end', () => {
   for (const kind of WEAPON_KINDS) {
     const world = two(kind, { x: 5, y: 0 });
-    tap(world, 0.3, THROW_RIGHT);
+    tap(world, 0.35, THROW_RIGHT);
     outOfTheWay(world);
     go(world, 15);
     expect(world.things, kind).toMatchObject([{ kind, mode: 'ground' }]);

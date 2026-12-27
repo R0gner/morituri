@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { World } from '../../../src/sim';
+import { WEAPONS, type World } from '../../../src/sim';
 import { all, fight, go, LEFT, RIGHT, ROLL, states, tap, type Press } from './help';
 
 const facing = Math.PI;
@@ -28,7 +28,7 @@ test('a strike from the front is stopped, and whoever struck staggers', () => {
   expect(all(events, 'block')).toMatchObject([{ who: 1, by: 0, kind: 'sword', perfect: false, broken: false }]);
   expect(all(events, 'hit')).toHaveLength(0);
   expect(states(world)).toEqual(['stagger', 'raise']);
-  go(world, 0.25, null, LEFT);
+  go(world, 0.35, null, LEFT);
   expect(states(world)).toEqual(['free', 'raise']);
 });
 
@@ -55,7 +55,7 @@ test('heavy weapons break the block: down, and the shield is gone', () => {
 
 test('raised at the last moment: even a heavy weapon is stopped, and the other one staggers for long', () => {
   const world = fight([{ x: 5, both: 'halberd' }, { x: 7, angle: facing, left: 'largeShield' }]);
-  go(world, 13 / 60, RIGHT);
+  go(world, WEAPONS.halberd.strike.windup - 0.05, RIGHT);
   const events = go(world, 0.2, null, LEFT);
   expect(all(events, 'block')).toMatchObject([{ perfect: true, broken: false }]);
   go(world, 0.3, null, LEFT);
@@ -65,7 +65,7 @@ test('raised at the last moment: even a heavy weapon is stopped, and the other o
 test('hammering on the button is no perfect block', () => {
   const world = fight([{ x: 5, right: 'sword' }, { x: 6.5, angle: facing, left: 'roundShield' }]);
   go(world, 0.2, null, LEFT);
-  go(world, 5 / 60, RIGHT);
+  go(world, WEAPONS.sword.strike.windup - 0.05, RIGHT);
   const events = go(world, 0.2, null, LEFT);
   expect(all(events, 'block')).toMatchObject([{ perfect: false }]);
 });
@@ -90,7 +90,7 @@ test('behind the shield the other hand strikes, and the shield is up again after
   const both: Press = { hand: [true, true] };
   go(world, 0.3, LEFT);
   expect(all(go(world, 0.2, both), 'death')).toHaveLength(1);
-  go(world, 0.3, LEFT);
+  go(world, 0.5, LEFT);
   expect(states(world)[0]).toBe('raise');
 });
 

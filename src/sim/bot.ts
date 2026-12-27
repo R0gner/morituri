@@ -1,181 +1,324 @@
 /**
- * Whoever has no person. Simple ones: they walk to a weapon, keep its reach, strike, throw, roll away from what flies and
- * jump on whoever lies there. Good ones, with delays like those of a person, are issue #10.
+ * Whoever has no person. They get the whole world, but use only what a person would see on the screen, and only after the
+ * delay of their grade: a strike, a throw or a fall counts for them once it is so old. What they do about it they decide
+ * once, with mistakes, like a person whose finger has already moved.
  */
 import { lies } from './blows';
 import { HANDS, strikeOf } from './fighter';
-import { FLIGHT, JUMP, PICKUP_REACH, RADIUS, ROLL, STEPS_PER_SECOND } from './numbers';
-import { between, createRng, pick, random } from './rng';
+import { CATCH, DOWN, FLIGHT, JUMP, PERFECT, PICKUP_REACH, PIN, RADIUS, REST, ROLL_UP, STEP, STEPS_PER_SECOND, TURNS } from './numbers';
+import { firstOnTheWay } from './paths';
+import { between, createRng, random } from './rng';
 import { firstWall, sees, turnTo, wrapDelta } from './space';
-import type { Brain, Fighter, Grade, HandSide, Input, Thing, World } from './types';
+import type { Answer, Brain, Fighter, Grade, HandSide, Input, Point, Thing, WeaponKind, World } from './types';
 import { WEAPONS } from './weapons';
 import { emptyInput } from './world';
 
-/** strike: how likely in every step in reach. dodge: how often they see what flies. ahead: so many seconds before it comes. */
-const GRADES: Readonly<Record<Grade, { strike: number; dodge: number; ahead: number; guard: number }>> = {
-  easy: { strike: 0.05, dodge: 0.3, ahead: 0.16, guard: 0.02 },
-  middle: { strike: 0.1, dodge: 0.55, ahead: 0.2, guard: 0.05 },
-  hard: { strike: 0.2, dodge: 0.8, ahead: 0.24, guard: 0.12 },
+interface Skill {
+  delay: number;                                    // seconds until they see something
+  strike: number;                                   // how likely in every step in which it makes sense
+  answer: number;                                   // how often they do something about what comes at them
+  fine: number;                                     // how often they try the difficult: catch, perfect block, knock away
+  timing: number;                                   // seconds they are off with it
+  error: number; slip: number;                      // metres and radians
+  bold: number;
+}
+const SKILLS: Readonly<Record<Grade, Skill>> = {
+  easy: { delay: 0.45, strike: 0.05, answer: 0.5, fine: 0.05, timing: 0.12, error: 0.35, slip: 0.16, bold: 0.3 },
+  middle: { delay: 0.28, strike: 0.1, answer: 0.8, fine: 0.2, timing: 0.06, error: 0.18, slip: 0.08, bold: 0.4 },
+  hard: { delay: 0.18, strike: 0.2, answer: 0.95, fine: 0.45, timing: 0.03, error: 0.08, slip: 0.03, bold: 0.45 },
 };
 
-export const createBrain = (grade: Grade, seed: number): Brain =>
-  ({ grade, rng: createRng(seed), foe: -1, until: 0, side: 0, bold: false, throws: false, seen: -1, dodge: false });
+export const createBrain = (grade: Grade, seed: number): Brain => ({
+  grade, rng: createRng(seed), foe: -1, until: 0, side: 1, bold: false, throws: false, error: 0, slip: 0, back: 0, noticed: [], answer: null, via: null, viaUntil: 0,
+});
 
 type Way = [number, number];
 const length = ([x, y]: Way): number => Math.hypot(x, y);
-type Place = { x: number; y: number };
-
-/** The short way, also through an edge. If a wall is in it, the one that stays inside. */
-function wayTo(world: World, a: Place, b: Place): Way {
-  return sees(world.arena, a, b) ? wrapDelta(world, b.x - a.x, b.y - a.y) : [b.x - a.x, b.y - a.y];
-}
+const toward = (world: World, a: Point, b: Point): Way => wrapDelta(world, b.x - a.x, b.y - a.y);
+const between2 = (world: World, a: Point, b: Point): number => length(toward(world, a, b));
+const isBlade = (kind: WeaponKind | null): boolean => !!kind && !WEAPONS[kind].shield && kind !== 'stone';
+const armed = (f: Fighter): boolean => isBlade(f.holds[0]) || isBlade(f.holds[1]);
+const bladeHand = (f: Fighter): HandSide | undefined => HANDS.find((h) => isBlade(f.holds[h]));
+const shieldHand = (f: Fighter): HandSide | undefined => HANDS.find((h) => f.holds[h] && WEAPONS[f.holds[h]!].shield);
+/** How far somebody can strike now, to the middle of the other one */
+const range = (f: Fighter): number => Math.max(strikeOf(f.holds[0]).reach, strikeOf(f.holds[1]).reach) + RADIUS;
+/** Cannot do anything for a moment */
+const helpless = (o: Fighter): boolean => o.phase === 'recover' || ['stagger', 'down', 'getup', 'pin'].includes(o.state);
 
 /** Once for every step. May change the brain, never the world. */
 export function botInput(world: World, who: number, brain: Brain): Input {
-  const f = world.fighters[who]!, input = emptyInput();
+  const f = world.fighters[who]!, input = emptyInput(), skill = SKILLS[brain.grade];
   if (world.phase !== 'fight') return input;
-  if (world.step >= brain.until) think(world, f, brain);
+  if (world.step >= brain.until || world.fighters[brain.foe]?.state === 'dead') think(world, f, brain, skill);
   const foe = world.fighters[brain.foe];
   if (!foe) return input;
   switch (f.state) {
     case 'dead': return fromAbove(world, f, foe, input);
     case 'pin': return sitting(world, f, input);
-    case 'down': case 'pinned': case 'getup': case 'jump': case 'rising': return input;
+    case 'down': return rollUp(world, f, brain, skill, input);
+    case 'pinned': case 'getup': case 'jump': case 'rising': return input;
     default: break;
   }
-  const coming = whatComes(world, f, brain);
-  if (coming) return answer(f, coming, brain, input);
-  const { x, y } = goal(world, f, foe, brain, input);
-  walk(world, f, input, x, y);
+  look(world, brain);
+  if (f.state === 'strike') brain.back = world.step + Math.round((brain.bold ? 0.25 : 0.5) * STEPS_PER_SECOND);
+  if (thingComes(world, f, brain, skill, input) || strikeComes(world, f, brain, skill, input)) return input;
+  const [x, y] = goal(world, f, foe, brain, skill, input);
+  walk(world, f, brain, input, x, y);
   return input;
 }
 
-/** Mostly the nearest one, not always */
-function think(world: World, f: Fighter, brain: Brain): void {
-  const { rng } = brain, others = world.fighters.filter((o) => o !== f && o.state !== 'dead');
-  const far = (o: Fighter): number => length(wrapDelta(world, o.x - f.x, o.y - f.y));
-  others.sort((a, b) => far(a) - far(b) || a.id - b.id);
-  brain.foe = (random(rng) < 0.75 ? others[0] : others.length ? pick(rng, others) : undefined)?.id ?? -1;
-  brain.until = world.step + Math.round(between(rng, 0.5, 1.5) * STEPS_PER_SECOND);
-  brain.side = between(rng, -1, 1);
-  brain.bold = random(rng) < 0.4;
-  brain.throws = random(rng) < 0.15;
+/** Whom they go for: near, not where all the others are, sooner somebody who is busy, and not always the same as everybody else */
+function think(world: World, f: Fighter, brain: Brain, skill: Skill): void {
+  const { rng } = brain;
+  let least = Infinity, foe = -1;
+  for (const o of world.fighters) {
+    if (o === f || o.state === 'dead') continue;
+    const crowd = world.fighters.filter((p) => p !== f && p !== o && p.state !== 'dead' && between2(world, p, o) < 3).length;
+    const score = between2(world, f, o) + crowd * 1.5 + between(rng, 0, 4) - (o.id === brain.foe ? 1.5 : 0) - (o.time > skill.delay && helpless(o) ? 2 : 0);
+    if (score < least) { least = score; foe = o.id; }
+  }
+  brain.foe = foe;
+  brain.until = world.step + Math.round(between(rng, 0.5, 1.3) * STEPS_PER_SECOND);
+  if (random(rng) < 0.4) brain.side = brain.side === 1 ? -1 : 1;
+  brain.bold = random(rng) < skill.bold + world.time / 150;
+  brain.throws = random(rng) < (f.holds[0] && f.holds[1] && f.holds[0] !== f.holds[1] ? 0.45 : 0.25);
+  brain.error = between(rng, -1, 1) * skill.error;
+  brain.slip = between(rng, -1, 1) * skill.slip;
 }
+/** What flies, from when they could see it: an arm that goes back is seen as well */
+function look(world: World, brain: Brain): void {
+  const flying = world.things.filter((t) => t.mode === 'air' && !t.falls);
+  brain.noticed = flying.map((t) => brain.noticed.find((n) => n.thing === t.id) ?? { thing: t.id, step: world.step - Math.round((t.crossed ? 0 : WEAPONS[t.kind].throw.windup) * STEPS_PER_SECOND) });
+}
+
+/** What to do about something is decided once, and comes at its time */
+function decide(brain: Brain, skill: Skill, to: string, options: readonly (readonly [how: Answer, share: number, at: number])[]): NonNullable<Brain['answer']> {
+  if (brain.answer?.to === to) return brain.answer;
+  const { rng } = brain;
+  let how: Answer = 'nothing', at = 0;
+  if (random(rng) < skill.answer) {
+    let dice = random(rng) * options.reduce((sum, [, share]) => sum + share, 0);
+    for (const [name, share, when] of options) {
+      dice -= share;
+      if (dice >= 0) continue;
+      how = name;
+      at = when + between(rng, -1, 1) * skill.timing;
+      break;
+    }
+  }
+  return (brain.answer = { to, how, at });
+}
+
+function thingComes(world: World, f: Fighter, brain: Brain, skill: Skill, input: Input): boolean {
+  for (const { thing, step } of brain.noticed) {
+    if ((world.step - step) * STEP < skill.delay) continue;
+    const t = world.things.find((o) => o.id === thing)!;
+    if ((t.owner === f.id && !t.crossed) || t.passed.includes(f.id)) continue;
+    const [dx, dy] = toward(world, t, f), speed = Math.hypot(t.vx, t.vy), along = (dx * t.vx + dy * t.vy) / speed;
+    const left = (along - RADIUS - FLIGHT.radius) / speed;
+    if (along <= 0 || left > 0.7 || Math.abs(dx * t.vy - dy * t.vx) / speed > 1 || !sees(world.arena, t, f)) continue;
+    const { how, at } = decide(brain, skill, `t${thing}.${t.crossed}`, answersToThing(f, t, skill));
+    if (how === 'nothing') continue;
+    [input.lookX, input.lookY] = [-t.vx, -t.vy];
+    if (left > at) { [input.moveX, input.moveY] = side(t.vx, t.vy, brain.side, 0.5); return true; }
+    ANSWERS[how](world, f, brain, input, [-t.vx, -t.vy]);
+    return true;
+  }
+  return false;
+}
+function answersToThing(f: Fighter, t: Thing, { fine }: Skill): [Answer, number, number][] {
+  const out: [Answer, number, number][] = [], empty = HANDS.find((h) => !f.holds[h]), shield = shieldHand(f), blade = bladeHand(f);
+  if (!f.rollAgain) out.push(['roll', shield === undefined ? 1 : 0.35, 0.15]);
+  if (shield !== undefined) out.push(['raise', 1 - fine, 0.3], ['raise', fine, PERFECT / 2]);
+  if (empty !== undefined && f.held[empty] > REST && (WEAPONS[t.kind].hands === 1 || (!f.holds[0] && !f.holds[1]))) out.push(['catch', fine, CATCH / 2]);
+  if (blade !== undefined) out.push(['strike', fine / 2, strikeOf(f.holds[blade]).windup + 0.03]);
+  return out;
+}
+
+function strikeComes(world: World, f: Fighter, brain: Brain, skill: Skill, input: Input): boolean {
+  if (f.state === 'strike' || f.state === 'throw') return false;
+  for (const o of world.fighters) {
+    if (o === f || o.state !== 'strike' || o.phase === 'recover' || o.time < skill.delay) continue;
+    const kind = o.holds[o.hand], strike = strikeOf(kind), way = toward(world, f, o), far = length(way);
+    if (far > strike.reach + RADIUS + 0.5 || Math.abs(turnTo(o.angle, Math.atan2(-way[1], -way[0]))) > strike.arc / 2 + 0.4) continue;
+    const left = strike.windup - o.time, started = world.step - Math.round(o.time * STEPS_PER_SECOND);
+    const { how, at } = decide(brain, skill, `s${o.id}.${started}`, answersToStrike(f, kind, far, skill));
+    if (how === 'nothing') continue;
+    [input.lookX, input.lookY] = way;
+    if (left > at) return true;
+    ANSWERS[how](world, f, brain, input, way);
+    return true;
+  }
+  return false;
+}
+function answersToStrike(f: Fighter, kind: WeaponKind | null, far: number, { fine }: Skill): [Answer, number, number][] {
+  const out: [Answer, number, number][] = [], shield = shieldHand(f), blade = bladeHand(f), breaks = !!kind && WEAPONS[kind].breaksBlock;
+  if (!f.rollAgain) out.push(['roll', shield === undefined || breaks ? 1 : 0.3, 1]);
+  if (shield !== undefined) out.push(['raise', breaks ? 0.1 : 1.5, 1], ['raise', fine, PERFECT / 2]);
+  if (blade !== undefined && kind) out.push(['strike', 0.3 + fine, strikeOf(f.holds[blade]).windup]);
+  if (HANDS.some((h) => !f.holds[h]) && far < 1.4) out.push(['punch', 0.5, 1]);
+  return out;
+}
+
+/** Across a direction, to one side */
+const side = (x: number, y: number, which: number, much: number): Way => {
+  const far = Math.hypot(x, y) || 1;
+  return [(-y / far) * which * much, (x / far) * which * much];
+};
+const press = (f: Fighter, input: Input, hand: HandSide): void => { input.hand[hand] = !f.before.hand[hand]; };
+/** way: to where it comes from */
+const ANSWERS: Record<Answer, (world: World, f: Fighter, brain: Brain, input: Input, way: Way) => void> = {
+  roll(world, f, brain, input, [x, y]) {            // to the side and a little away, but not into a wall
+    const free = ([mx, my]: Way): boolean => !firstWall(world.arena, f.x, f.y, mx * 2, my * 2, RADIUS - 0.05, true);
+    const far = Math.hypot(x, y) || 1, ways = [brain.side, -brain.side].map((s): Way => { const [sx, sy] = side(x, y, s, 0.9); return [sx - (x / far) * 0.4, sy - (y / far) * 0.4]; });
+    [input.moveX, input.moveY] = ways.find(free) ?? ways[0]!;
+    input.roll = !f.before.roll;
+  },
+  raise(_, f, _brain, input) { const hand = shieldHand(f); if (hand !== undefined) input.hand[hand] = true; },
+  catch(_, f, _brain, input) { const hand = HANDS.find((h) => !f.holds[h]); if (hand !== undefined) press(f, input, hand); },
+  strike(_, f, _brain, input) { const hand = bladeHand(f); if (hand !== undefined) press(f, input, hand); },
+  punch(_, f, _brain, input) { const hand = HANDS.find((h) => !f.holds[h]); if (hand !== undefined) press(f, input, hand); },
+  nothing: () => {},
+};
 
 function fromAbove(world: World, f: Fighter, foe: Fighter, input: Input): Input {
   if (!f.mark) return input;
-  const way = wrapDelta(world, foe.x + foe.vx * 0.6 - f.mark.x, foe.y + foe.vy * 0.6 - f.mark.y), far = length(way);
+  const way = toward(world, f.mark, { x: foe.x + foe.vx * 0.6, y: foe.y + foe.vy * 0.6 }), far = length(way);
   if (far > 0.3) { input.moveX = way[0] / far; input.moveY = way[1] / far; }
-  input.hand[0] = far < 1 && !f.mark.again && !f.before.hand[0];
+  input.hand[0] = far < 0.8 && !f.mark.again && !f.before.hand[0];
+  return input;
+}
+/** Out of the reach of whoever stands there. Not every time at the first moment. */
+function rollUp(world: World, f: Fighter, brain: Brain, skill: Skill, input: Input): Input {
+  if (f.time < ROLL_UP + skill.delay / 2 || random(brain.rng) > skill.answer * 0.2) return input;
+  const from = world.fighters.reduce((sum: Way, o): Way => {
+    const [x, y] = toward(world, f, o), far = Math.hypot(x, y) || 1;
+    return o === f || o.state === 'dead' || far > 4 ? sum : [sum[0] + x / far / far, sum[1] + y / far / far];
+  }, [0, 0]);
+  if (from[0] || from[1]) ANSWERS.roll(world, f, brain, input, from);
   return input;
 }
 /** Goes on until somebody with a weapon comes */
 function sitting(world: World, f: Fighter, input: Input): Input {
-  const danger = world.fighters.some((o) => o !== f && o.id !== f.other && armed(o) && length(wrapDelta(world, o.x - f.x, o.y - f.y)) < 3);
-  input.roll = danger && world.fighters[f.other]!.punches < 6;
+  const danger = world.fighters.some((o) => o !== f && o.id !== f.other && o.state !== 'dead' && armed(o) && between2(world, o, f) < 3);
+  input.roll = danger && world.fighters[f.other]!.punches < PIN.kills - 2;
   input.hand = [true, true];
   return input;
 }
 
-const blade = (f: Fighter, hand: HandSide): boolean => !!f.holds[hand] && !WEAPONS[f.holds[hand]!].shield;
-const armed = (f: Fighter): boolean => f.state !== 'dead' && HANDS.some((hand) => blade(f, hand));
-
-/** What will hit them in a moment, if they have seen it */
-function whatComes(world: World, f: Fighter, brain: Brain): Thing | null {
-  const { ahead, dodge } = GRADES[brain.grade];
-  for (const t of world.things) {
-    if (t.mode !== 'air' || t.falls || (t.owner === f.id && !t.crossed) || t.passed.includes(f.id)) continue;
-    const [dx, dy] = wrapDelta(world, f.x - t.x, f.y - t.y), speed = Math.hypot(t.vx, t.vy), along = (dx * t.vx + dy * t.vy) / speed;
-    if (along <= 0 || along / speed > ahead || Math.abs(dx * t.vy - dy * t.vx) / speed > RADIUS + FLIGHT.radius + 0.3) continue;
-    if (brain.seen !== t.id * 10 + t.crossed) { brain.seen = t.id * 10 + t.crossed; brain.dodge = random(brain.rng) < dodge; }
-    if (brain.dodge) return t;
-  }
-  return null;
-}
-/** Up with the shield, or roll out of its way */
-function answer(f: Fighter, t: Thing, brain: Brain, input: Input): Input {
-  const shield = HANDS.find((hand) => f.holds[hand] && !blade(f, hand)), across = Math.atan2(t.vy, t.vx) + (brain.side < 0 ? -1 : 1) * Math.PI / 2;
-  input.lookX = -t.vx;
-  input.lookY = -t.vy;
-  if (shield !== undefined && Math.abs(turnTo(f.angle, Math.atan2(-t.vy, -t.vx))) < 1) { input.hand[shield] = true; return input; }
-  input.moveX = Math.cos(across);
-  input.moveY = Math.sin(across);
-  input.roll = !f.before.roll;
-  return input;
-}
-
 /** Where they want to go now. Presses what belongs to it. */
-function goal(world: World, f: Fighter, foe: Fighter, brain: Brain, input: Input): Place {
-  const way = wayTo(world, f, foe), far = length(way);
-  input.lookX = way[0];
-  input.lookY = way[1];
-  const free = HANDS.find((hand) => !f.holds[hand]);
-  if (free !== undefined && (!armed(f) || far > 4)) {
-    const lying = nearest(world, f, armed(f) ? 3 : 99);
-    if (lying) return fetch(world, f, lying, free, input);
-    const box = armed(f) ? undefined : world.boxes.find((b) => b.opensIn < 2.5);
-    if (box && far > 2) return towards(wayTo(world, f, box));
+function goal(world: World, f: Fighter, foe: Fighter, brain: Brain, skill: Skill, input: Input): Way {
+  const way = toward(world, f, foe), far = length(way), fled = away(world, f, foe);
+  [input.lookX, input.lookY] = way;
+  const lying = wanted(world, f, far);
+  if (lying) {
+    const to = onTheWay(world, f, brain, lying), hand = HANDS.find((h) => !f.holds[h])!;
+    if (between2(world, f, lying) < PICKUP_REACH - 0.1) press(f, input, hand);
+    const [x, y] = away(world, f, null), far = Math.max(1, length(to));
+    return [(to[0] / far) * 2 + x, (to[1] / far) * 2 + y];
   }
-  return attack(world, f, foe, way, brain, input);
+  if (!sees(world.arena, f, foe)) { const to = onTheWay(world, f, brain, foe); [input.lookX, input.lookY] = to; return to; }
+  const [x, y] = attack(world, f, foe, way, brain, skill, input);
+  return [x + fled[0], y + fled[1]];
 }
-/** The nearest weapon. A stone is better than nothing, a shield only for the other hand. */
-function nearest(world: World, f: Fighter, most: number): Thing | null {
-  let best: Thing | null = null, least = most;
-  const holdsBlade = armed(f);
-  for (const t of world.things) {
-    const { hands, shield } = WEAPONS[t.kind];
-    if (t.mode === 'air' || (holdsBlade && (hands === 2 || t.kind === 'stone'))) continue;
-    const far = length(wayTo(world, f, t)) + (shield && !holdsBlade ? 3 : 0) + (t.kind === 'stone' ? 4 : 0);
-    if (far < least) { best = t; least = far; }
+function onTheWay(world: World, f: Fighter, brain: Brain, to: Point): Way {
+  if (!world.arena.walls.length && !world.arena.columns.length) return toward(world, f, to);
+  if (world.step >= brain.viaUntil || !brain.via || between2(world, f, brain.via) < 0.4) {
+    brain.via = { ...firstOnTheWay(world.arena, f, to) };
+    brain.viaUntil = world.step + 12;
   }
+  return toward(world, f, brain.via);
+}
+
+/** Away from everybody else who could strike, so that nobody stands in a queue. Whoever has no blade keeps far from those who have one. */
+function away(world: World, f: Fighter, foe: Fighter | null): Way {
+  let x = 0, y = 0;
+  const bare = !armed(f);
+  for (const o of world.fighters) {
+    if (o === f || o === foe || o.state === 'dead' || lies(o)) continue;
+    const [dx, dy] = toward(world, f, o), far = Math.hypot(dx, dy) || 1, flees = bare && armed(o), near = range(o) + (flees ? 2 : 0.8) - far, much = near * (flees ? 1.5 : 0.8);
+    if (near > 0) { x -= (dx / far) * much; y -= (dy / far) * much; }
+  }
+  return [x, y];
+}
+
+/** What is worth how many metres to them, with what they have already */
+function worth(f: Fighter, kind: WeaponKind): number {
+  const { hands, shield } = WEAPONS[kind], blade = armed(f), covered = shieldHand(f) !== undefined;
+  if (kind === 'stone') return blade || covered ? 1.5 : 3;
+  if (hands === 2) return blade || covered ? 0 : 9;
+  if (shield) return covered ? 0 : blade ? 5 : 7;
+  return blade ? 2.5 : 10;
+}
+/** What lies there or comes out of a box soon, if a hand is free and nobody with a blade is much nearer to it */
+function wanted(world: World, f: Fighter, foeFar: number): Point | null {
+  if ((f.holds[0] && f.holds[1]) || f.state === 'raise') return null;
+  let best: Point | null = null, most = 0;
+  const consider = (p: Point, kind: WeaponKind, later: number): void => {
+    const far = between2(world, f, p), value = worth(f, kind);
+    if (!value || (armed(f) && foeFar < 3 && far > 1.2)) return;
+    const taken = world.fighters.some((o) => o !== f && o.state !== 'dead' && armed(o) && between2(world, o, p) < Math.min(2.5, far - 0.5));
+    const score = value + 4 - far * (armed(f) ? 1.6 : 0.8) - later - (taken ? 6 : 0);
+    if (score > most) { most = score; best = p; }
+  };
+  for (const t of world.things) if (t.mode !== 'air' || t.falls) consider(t, t.kind, 0);
+  for (const b of world.boxes) if (b.opensIn < 3) consider(b, 'sword', b.opensIn);        // nobody sees what is inside
   return best;
 }
-function fetch(world: World, f: Fighter, t: Thing, hand: HandSide, input: Input): Place {
-  const way = wayTo(world, f, t);
-  if (length(way) < PICKUP_REACH - 0.1) input.hand[hand] = !f.before.hand[hand];
-  return towards(way);
-}
-const towards = ([x, y]: Way): Place => ({ x, y });
 
-/** How far somebody can strike now, to the middle of the other one */
-const range = (f: Fighter): number => Math.max(...HANDS.map((hand) => strikeOf(f.holds[hand]).reach)) + RADIUS;
-
-function attack(world: World, f: Fighter, foe: Fighter, way: Way, brain: Brain, input: Input): Place {
-  const { rng, grade, side } = brain, { strike, guard } = GRADES[grade], far = length(way);
-  const aims = Math.abs(turnTo(f.angle, Math.atan2(way[1], way[0]))) < 0.15, clear = sees(world.arena, f, foe);
-  const hand = HANDS.find((h) => blade(f, h)), shield = HANDS.find((h) => f.holds[h] && !blade(f, h));
-  if (lies(foe) && !armed(f)) {
-    input.jump = foe.state === 'down' && far < JUMP.reach && !f.before.jump;
-    return towards(way);
-  }
-  if (hand !== undefined && brain.throws && aims && clear && far > 3 && far < 9) {
-    input.throw[hand] = !f.before.throw[hand];
-    brain.throws = false;
-  }
-  const uses = hand ?? shield ?? 1, reach = strikeOf(f.holds[uses]).reach + RADIUS;
-  const helpless = lies(foe) || foe.phase === 'recover' || foe.state === 'stagger' || foe.state === 'getup' || foe.state === 'pin';
-  const threat = foe.state === 'strike' && foe.phase !== 'recover' && far < strikeOf(foe.holds[foe.hand]).reach + RADIUS + 0.4;
-  if (threat) {
-    if (shield !== undefined && (f.state === 'raise' || random(rng) < guard * 3)) { input.hand[shield] = true; return { x: 0, y: 0 }; }
-    if (!f.rollAgain && random(rng) < guard) { input.roll = true; return { x: -way[1] * side - way[0], y: way[0] * side - way[1] }; }
-    if (hand !== undefined && random(rng) < guard) { input.hand[hand] = !f.before.hand[hand]; return { x: 0, y: 0 }; }
-  }
-  if (far < reach - 0.1 && aims && clear && random(rng) < strike * (helpless ? 3 : 1)) input.hand[uses] = !f.before.hand[uses];
-  // Who waits stays out of reach of the other one, with the shield up. Who goes for them stands at the edge of their own reach.
-  const waits = !helpless && (!brain.bold || (armed(foe) && !armed(f))), wanted = waits ? Math.max(range(foe), reach) + 0.9 : reach - 0.25;
-  if (waits && shield !== undefined && far < range(foe) + 0.6) input.hand[shield] = true;
-  const k = Math.max(-1, Math.min(1, (far - wanted) * 3)) / (far || 1), around = far < wanted + 1 ? (side * 0.7) / (far || 1) : 0;
-  return { x: way[0] * k - way[1] * around, y: way[1] * k + way[0] * around };
+/** Whether a weapon that turns comes with its blade first at this distance. Only good players see that. */
+function bladeFirst(kind: WeaponKind, far: number): boolean {
+  const { way, speed } = WEAPONS[kind].throw, turned = (((far - RADIUS) / speed) * TURNS) % 1;
+  return way !== 'turning' || turned < 0.22 || turned > 0.78;
 }
 
-const TURNS = [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
-/** Around walls and columns */
-function walk(world: World, f: Fighter, input: Input, x: number, y: number): void {
+function attack(world: World, f: Fighter, foe: Fighter, way: Way, brain: Brain, skill: Skill, input: Input): Way {
+  const { rng } = brain, far = length(way), known = foe.time >= skill.delay, blade = bladeHand(f), shield = shieldHand(f), weak = known && helpless(foe);
+  if (known && lies(foe) && blade === undefined) {
+    const quiet = !world.fighters.some((o) => o !== f && o !== foe && o.state !== 'dead' && armed(o) && between2(world, o, foe) < 2.5);
+    if (quiet && foe.state === 'down' && foe.time < DOWN - 0.2) { input.jump = far < JUMP.reach && !f.before.jump; return way; }
+  }
+  if (tryThrow(f, foe, way, weak, brain, skill, input)) return [0, 0];
+
+  const uses = blade ?? shield ?? 1, kind = f.holds[uses], reach = strikeOf(kind).reach + RADIUS, theirs = range(foe);
+  const aims = Math.abs(turnTo(f.angle, Math.atan2(way[1], way[0]))) < 0.2;
+  // A shield in front of them: only what breaks or tears it makes sense, or going around
+  const covered = known && foe.state === 'raise' && Math.abs(turnTo(foe.angle, Math.atan2(-way[1], -way[0]))) < WEAPONS[foe.holds[foe.hand]!].shield!.arc / 2;
+  const useful = covered && !(kind && (WEAPONS[kind].breaksBlock || WEAPONS[kind].tearsShield)) ? 0.1 : 1, hits = strikeOf(kind).effect === 'kill' || !lies(foe);
+  const resting = world.step < brain.back && !weak, bold = !resting && (brain.bold || weak) && !(armed(foe) && blade === undefined && !weak);
+  if (hits && aims && far < reach - 0.12 + brain.error && (bold || far < reach - 0.5) && random(rng) < skill.strike * useful * (weak ? 3 : 1)) press(f, input, uses);
+
+  // Whoever goes for them stands at the edge of their own reach, whoever waits out of reach of the other one, with the shield up
+  const keeps = bold ? reach - 0.3 : Math.max(theirs, armed(foe) ? reach : 0) + (armed(foe) && !armed(f) && shield === undefined ? 1.8 : 0.6);
+  if (shield !== undefined && blade !== undefined && !weak && armed(foe) && far < theirs + 0.5 && !input.hand[uses]) input.hand[shield] = true;
+  if (shield !== undefined && blade === undefined && !bold && armed(foe) && far < theirs + 0.5) input.hand[shield] = true;
+  const k = Math.max(-1, Math.min(1, (far - keeps) * 2.5)) / (far || 1), around = far < keeps + 1.5 ? (brain.side * (covered ? 0.9 : 0.6)) / (far || 1) : 0;
+  return [way[0] * k - way[1] * around, way[1] * k + way[0] * around];
+}
+
+/** At somebody who is far away or busy. What is left over goes first. */
+function tryThrow(f: Fighter, foe: Fighter, way: Way, weak: boolean, brain: Brain, skill: Skill, input: Input): boolean {
+  const far = length(way), [left, right] = f.holds, two = isBlade(left) && isBlade(right) && WEAPONS[left!].hands === 1;
+  const spare = HANDS.find((h) => f.holds[h] === 'stone') ?? (two ? 0 : undefined);
+  const hand = spare ?? bladeHand(f);
+  if (hand === undefined || f.state !== 'free' || lies(foe) || !(brain.throws || (weak && spare !== undefined)) || far < 2.5 || far > 9) return false;
+  const kind = f.holds[hand]!;
+  if (skill.fine > 0.15 && kind !== 'stone' && !bladeFirst(kind, far)) return false;
+  const ahead = (far / WEAPONS[kind].throw.speed) * (1 - skill.error * 2), angle = Math.atan2(way[1] + foe.vy * ahead, way[0] + foe.vx * ahead) + brain.slip;
+  [input.lookX, input.lookY] = [Math.cos(angle), Math.sin(angle)];
+  if (Math.abs(turnTo(f.angle, angle)) > 0.1) return false;
+  input.throw[hand] = !f.before.throw[hand];
+  brain.throws = false;
+  return true;
+}
+
+const BENDS = [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
+/** Around what is in the way right now */
+function walk(world: World, f: Fighter, brain: Brain, input: Input, x: number, y: number): void {
   const far = Math.hypot(x, y);
   if (far < 0.05) return;
-  const angle = Math.atan2(y, x), look = input.roll ? ROLL.far : 0.8;
-  const free = TURNS.find((turn) => !firstWall(world.arena, f.x, f.y, Math.cos(angle + turn) * look, Math.sin(angle + turn) * look, RADIUS - 0.05, true)) ?? 0;
-  const much = Math.min(1, far);
-  input.moveX = Math.cos(angle + free) * much;
-  input.moveY = Math.sin(angle + free) * much;
+  const angle = Math.atan2(y, x), much = Math.min(1, far * 2);
+  const bend = BENDS.find((b) => !firstWall(world.arena, f.x, f.y, Math.cos(angle + b * brain.side) * 0.5, Math.sin(angle + b * brain.side) * 0.5, RADIUS - 0.05, true)) ?? 0;
+  input.moveX = Math.cos(angle + bend * brain.side) * much;
+  input.moveY = Math.sin(angle + bend * brain.side) * much;
 }

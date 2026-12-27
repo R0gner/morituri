@@ -7,17 +7,17 @@ export const STEP = 1 / STEPS_PER_SECOND;
 export const MAX_PEOPLE = 8;
 /** Up to so many people play in the small arena */
 export const SMALL_PEOPLE = 4;
-export const SMALL = { width: 20, height: 11.25 };
-export const LARGE = { width: 28, height: 15.75 };
+export const SMALL = { width: 17, height: 9.5625 };
+export const LARGE = { width: 23, height: 12.9375 };
 
 export const RADIUS = 0.4;
 /** Nothing in the hands. What a weapon or a raised shield makes of it stands in weapons.ts. */
-export const WALK = 4.5;
+export const WALK = 4.8;
 
 /** How fast somebody turns, per second: on their feet, behind a shield. In the active time of a strike and after it not at all. */
 export const TURN = { free: 1100 * DEG, raise: 540 * DEG };
 /** What is left of the speed while striking and throwing */
-export const SLOWED = { strike: 0.6, throw: 0.6 };
+export const SLOWED = { strike: 0.4, throw: 0.6 };
 /** m/s per second: feet that want somewhere, and a body that was pushed */
 export const GRIP = { feet: 60, slide: 20 };
 /** Metres between two feet */
@@ -25,7 +25,7 @@ export const STRIDE = 1.1;
 /** How far two who stand in each other are moved apart in one step, each */
 export const APART = 0.12;
 
-export const ROLL = { time: 0.45, far: 2.6, low: 0.32, again: 0.55 };
+export const ROLL = { time: 0.45, far: 2.6, low: 0.32, again: 0.4 };
 /** Pressed so much too early still counts: strike, roll, throw */
 export const EARLY = 0.12;
 /** A shield let go within this time bashes */
@@ -39,19 +39,21 @@ export const PICKUP_REACH = 1.1;
 
 /** So many punches within so many seconds knock down */
 export const PUNCHES = { count: 3, within: 1.5 };
+/** A strike that would be there so many seconds later still meets the one of the other: whoever is a hair quicker has not won yet */
+export const CLASH = 0.08;
 /** How long somebody staggers after what */
 export const STAGGER = { fist: 0.15, clash: 0.2, blocked: 0.3, torn: 0.4, perfect: 0.6, off: 0.3 };
 /** m/s with which somebody is pushed by what */
 export const PUSH = { fist: 4, clash: 3, block: 2, down: 5, dead: 4 };
 
-/** Seconds until it leaves the hand, and after that */
-export const THROW = { windup: 0.10, recover: 0.22 };
+/** Seconds until something light leaves the hand, and after a throw. Others take longer: Weapon.throw.windup. */
+export const THROW = { windup: 0.16, recover: 0.22 };
 
 /** Turns per second of what turns in the air */
 export const TURNS = 3;
 export const FLIGHT = {
   steerAngle: 35 * DEG,                             // to each side
-  steerFar: 12,
+  steerFar: 10,
   steerSpeed: 80 * DEG,                             // per second
   faster: 1.08,                                     // with every edge
   fastest: 24,
@@ -71,13 +73,15 @@ export const BACK = 1.25;
 export const FALL = { time: 0.35, wall: 0.3, body: 0.15, struck: 9, hand: 1.6 };
 
 export const DOWN = 1.2;
+/** Whoever is down can roll away after so many seconds, and is up with it */
+export const ROLL_UP = 0.5;
 export const GETUP = 0.4;
-export const JUMP = { reach: 1.2, time: 0.25, off: 0.5 };
-export const PIN = { every: 0.35, kills: 8, longest: 6 };
+export const JUMP = { reach: 1.4, time: 0.2, off: 0.5 };
+export const PIN = { every: 0.35, kills: 6, longest: 6 };
 
 export const RISE = 2.5;
 /** first: blades, shields, something heavy. heavy: the share of heavy things later. ahead: a later box stands there so long before it opens. */
-export const BOXES = { first: [3, 7, 12], every: 8, heavy: 0.35, ahead: 2 };
+export const BOXES = { first: [3, 8, 13], every: 8, heavy: 0.35, ahead: 2 };
 /** From the stands: how long the shadow is there, and how long until the next one */
 export const STONE = { shadow: 0.8, again: 5, first: 2, radius: { stone: 0.35, spear: 0.2 } };
 /** How fast the mark of the dead moves, m/s */

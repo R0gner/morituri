@@ -9,8 +9,8 @@ const corners = ({ width, height }: typeof SMALL, w: number, h: number): NonNull
 
 export const cross: ArenaPlan = {
   id: 'cross',
-  small: build('cross', SMALL, { walls: corners(SMALL, 6, 3), places: [[-3, -3], [3, -3]], first: [[3, 0]], second: [[0, -3]] }),
+  small: build('cross', SMALL, { walls: corners(SMALL, 5.2, 2.6), places: [[-2.6, -2.6], [2.6, -2.6]], first: [[2.6, 0]], second: [[0, -2.6]] }),
   large: build('cross', LARGE, {
-    walls: corners(LARGE, 8, 4.5), places: [[-11, -2.2], [-3.5, -5.5], [3.5, -5.5], [11, -2.2]], first: [[0, -5.5], [8, 0]], second: [[-6, -1.5], [6, -1.5]],
+    walls: corners(LARGE, 6.6, 3.7), places: [[-9, -1.8], [-2.9, -4.5], [2.9, -4.5], [9, -1.8]], first: [[0, -4.5], [6.8, 0]], second: [[-5, -1.2], [5, -1.2]],
   }),
 };

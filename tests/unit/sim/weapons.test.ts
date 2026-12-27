@@ -9,10 +9,10 @@ const times = (s: Strike): string => [s.windup, s.active, s.recover].map((n) => 
 
 test('all are there', () => expect(rows.map(([name]) => name).sort()).toEqual(['fist', ...Object.keys(NAMES)].sort()));
 
-test.each(rows)('%s', (name, hands, time, reach, arc, _hit, thrown) => {
+test.each(rows)('%s', (name, hands, time, reach, arc, _hit, thrown, before) => {
   const weapon = name === 'fist' ? null : WEAPONS[NAMES[name as keyof typeof NAMES]], strike = weapon?.strike ?? FIST;
   expect(time!.replace('bash ', '')).toBe(times(strike));
   expect([Number(reach), Number(arc)]).toEqual([strike.reach, Math.round((strike.arc * 180) / Math.PI)]);
   expect(Number(hands)).toBe(weapon?.hands ?? 1);
-  if (weapon) expect(parseFloat(thrown!)).toBe(weapon.throw.speed);
+  if (weapon) expect([parseFloat(thrown!), Number(before)]).toEqual([weapon.throw.speed, weapon.throw.windup]);
 });

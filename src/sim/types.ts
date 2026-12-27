@@ -148,12 +148,17 @@ export interface Brain {
   grade: Grade; rng: Rng;
   foe: number;                                      // whom they are after, -1 nobody
   until: number;                                    // the step in which they think again
-  side: number;                                     // -1..1: how they walk around somebody
+  side: 1 | -1;                                     // which way they walk around somebody
   bold: boolean;                                    // they go for them, else they keep away and wait
-  throws: boolean;                                  // they want to throw what they have
-  seen: number;                                     // the last thing they have decided about while it flew at them
-  dodge: boolean;                                   // what they decided
+  throws: boolean;                                  // they look for a moment to throw
+  error: number;                                    // metres by which they misjudge a distance now
+  slip: number;                                     // radians by which they miss
+  back: number;                                     // until this step they get out of reach after a strike
+  noticed: { thing: number; step: number }[];       // what flies, and when they saw it first
+  answer: { to: string; how: Answer; at: number } | null; // what they do about something that comes at them, so many seconds before it is there
+  via: Point | null; viaUntil: number;              // the corner they walk to now
 }
+export type Answer = 'roll' | 'raise' | 'catch' | 'strike' | 'punch' | 'nothing';
 
 export interface MatchOptions {
   people: string[];

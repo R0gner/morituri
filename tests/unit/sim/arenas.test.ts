@@ -45,7 +45,7 @@ describe.each(both)('%s, %s', (_id, _size, arena, people) => {
       const far = next(list);
       expect(list).toHaveLength(list === arena.places ? people : people / 2);
       expect(Math.max(...far) / Math.min(...far), far.join(' ')).toBeLessThan(1.2);
-      expect(Math.min(...far)).toBeGreaterThan(2);
+      expect(Math.min(...far)).toBeGreaterThan(1.8);
     }
   });
 
@@ -53,7 +53,7 @@ describe.each(both)('%s, %s', (_id, _size, arena, people) => {
     for (const { x, y } of arena.places) for (let i = 0; i < 16; i++) {
       const world = fight([{ x, y, angle: (i / 16) * Math.PI * 2, right: i % 2 ? 'spear' : 'sword' }, { x, y }], arena);
       Object.assign(world.fighters[1]!, { state: 'down', lasts: 99 });
-      go(world, 0.2, THROW_RIGHT);
+      go(world, 0.35, THROW_RIGHT);
       Object.assign(world.fighters[0]!, { state: 'down', time: 0, lasts: 99 });
       go(world, 14);
       expect(world.things).toHaveLength(1);
@@ -67,12 +67,12 @@ describe.each(both)('%s, %s', (_id, _size, arena, people) => {
 
 test('Four Gates: a spear and feet come through a gate, beside it they do not', () => {
   const arena = arenaOf('gates', 2), middle = arena.height / 2;
-  const world = fight([{ x: 17, y: middle, right: 'spear' }, { x: 17, y: 2, right: 'spear' }], arena);
-  const events = tap(world, 0.4, THROW_RIGHT, THROW_RIGHT);
+  const world = fight([{ x: 14, y: middle, right: 'spear' }, { x: 14, y: 2, right: 'spear' }], arena);
+  const events = tap(world, 0.6, THROW_RIGHT, THROW_RIGHT);
   expect(all(events, 'edge')).toHaveLength(1);
   expect(all(events, 'wall')).toMatchObject([{ sticks: true }]);
-  const feet = fight([{ x: 17, y: middle }, { x: 17, y: 2 }], arena);
+  const feet = fight([{ x: 14, y: middle }, { x: 14, y: 2 }], arena);
   go(feet, 1, { moveX: 1 }, { moveX: 1 });
   expect(feet.fighters[0]!.x).toBeLessThan(5);
-  expect(feet.fighters[1]!.x).toBeCloseTo(19.1, 2);
+  expect(feet.fighters[1]!.x).toBeCloseTo(16.1, 2);
 });

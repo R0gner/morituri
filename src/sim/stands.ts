@@ -36,9 +36,9 @@ export function boxes(world: World): void {
   }
   world.boxes = world.boxes.filter((b) => b.opensIn > 0);
 }
-/** Only if less lies around than people are alive. Stones do not count. */
+/** Only if fewer blades lie around than people are alive. */
 function moreBoxes(world: World): void {
-  const lying = world.things.filter((t) => t.kind !== 'stone').length + world.boxes.length;
+  const lying = world.things.filter((t) => WEAPONS[t.kind].strike.effect === 'kill').length + world.boxes.length;
   if (lying >= world.fighters.filter((f) => f.state !== 'dead').length) return;
   const { boxes: places } = world.arena, { rng } = world, index = random(rng) < BOXES.heavy ? 0 : 1 + Math.floor(random(rng) * (places.length - 1));
   const { x, y } = places[index] ?? places[0]!;

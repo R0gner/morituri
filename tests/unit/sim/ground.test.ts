@@ -25,6 +25,17 @@ test('whoever is down gets up after 1.2 s, and that takes another 0.4 s', () => 
   expect(states(world)[1]).toBe('free');
 });
 
+test('whoever is down can roll away after half a second, low like in every roll', () => {
+  const world = lying();
+  go(world, numbers.ROLL_UP - 0.2);
+  expect(all(tap(world, 0.05, null, ROLL), 'roll')).toHaveLength(0);
+  go(world, 0.2);
+  expect(all(tap(world, 0.1, null, { ...ROLL, moveX: 1 }), 'roll')).toMatchObject([{ who: 1 }]);
+  expect(world.fighters[1]).toMatchObject({ state: 'roll', low: true });
+  go(world, 0.4);
+  expect(states(world)[1]).toBe('free');
+});
+
 test('a blade kills on the ground as well, a punch does nothing there, and what flies passes above', () => {
   const sword = lying([], { right: 'sword' });
   expect(all(tap(sword, 0.4, RIGHT), 'death')).toHaveLength(1);
@@ -56,10 +67,10 @@ test('jumping on takes 0.25 s, only onto somebody who is down, and only in reach
   }
 });
 
-test('eight punches, one every 0.35 s, kill. The one below cannot do anything, the one above has to get up', () => {
+test('six punches, one every 0.35 s, kill. The one below cannot do anything, the one above has to get up', () => {
   const world = pinned(), struggle: Press = { moveX: 1, ...ROLL, hand: [true, true] };
-  const events = go(world, 7 * 0.35 + 0.1, RIGHT, struggle);
-  expect(all(events, 'punch').map((e) => e.left)).toEqual([7, 6, 5, 4, 3, 2, 1]);
+  const events = go(world, (numbers.PIN.kills - 1) * numbers.PIN.every + 0.1, RIGHT, struggle);
+  expect(all(events, 'punch').map((e) => e.left)).toEqual([5, 4, 3, 2, 1]);
   expect(states(world)).toEqual(['pin', 'pinned']);
   expect(all(go(world, 0.35, RIGHT, struggle), 'death')).toMatchObject([{ who: 1, by: 0, kind: 'fist' }]);
   expect(states(world)[0]).toBe('getup');
@@ -95,7 +106,7 @@ test('a sword that kills the one above spares the one below', () => {
 
 test('a thrown spear hits the one above, not the one below', () => {
   const world = pinned([{ x: 10, angle: Math.PI, right: 'spear' }]);
-  expect(all(tap(world, 0.5, null, null, THROW_RIGHT), 'death')).toMatchObject([{ who: 0, by: 2 }]);
+  expect(all(tap(world, 0.8, null, null, THROW_RIGHT), 'death')).toMatchObject([{ who: 0, by: 2 }]);
   expect(states(world)[1]).not.toBe('pinned');
 });
 

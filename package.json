@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "check": "tsc && vitest run",
+    "balance": "node tools/balance.mjs",
     "art": "node art/build.mjs"
   },
   "dependencies": {

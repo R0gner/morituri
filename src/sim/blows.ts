@@ -2,7 +2,7 @@
 import { CAN, enter, push, shieldIn, strikeOf } from './fighter';
 import { letGo } from './ground';
 import { drop, dropAll } from './hands';
-import { DOWN, PERFECT, PUNCHES, PUSH, RADIUS, STAGGER } from './numbers';
+import { CLASH, DOWN, PERFECT, PUNCHES, PUSH, RADIUS, STAGGER } from './numbers';
 import { sees, turnTo, wrapDelta } from './space';
 import type { Fighter, WeaponKind, World } from './types';
 import { WEAPONS, type Effect } from './weapons';
@@ -12,6 +12,8 @@ export type After = (() => void)[];
 
 export const lies = (f: Fighter): boolean => f.state === 'down' || f.state === 'pinned';
 const strikes = (f: Fighter): boolean => f.state === 'strike' && f.phase === 'active';
+
+const strikesSoon = (f: Fighter): boolean => f.state === 'strike' && f.phase === 'windup' && f.time >= strikeOf(f.holds[f.hand]).windup - CLASH;
 
 /** Whether the strike of a, as they stand, reaches b */
 function reaches(world: World, a: Fighter, b: Fighter, reach: number): boolean {
@@ -44,9 +46,9 @@ function strikeOne(world: World, a: Fighter, b: Fighter, after: After): void {
   after.push(() => hurt(world, b, { by: a.id, kind: kind ?? 'fist', effect, angle, thrown: false }));
 }
 
-/** Both strike at each other in their active time, with something in the hand, and the longer one would reach */
+/** Both strike at each other in their active time, or one of them a moment later, with something in the hand, and the longer one would reach */
 function clashes(world: World, a: Fighter, b: Fighter): boolean {
-  const ka = a.holds[a.hand], kb = strikes(b) ? b.holds[b.hand] : null;
+  const ka = a.holds[a.hand], kb = strikes(b) || strikesSoon(b) ? b.holds[b.hand] : null;
   if (!ka || !kb || b.struck.includes(a.id)) return false;
   const reach = Math.max(strikeOf(ka).reach, strikeOf(kb).reach);
   return reaches(world, a, b, reach) && reaches(world, b, a, reach);
