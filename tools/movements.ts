@@ -7,9 +7,10 @@
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { Landing } from '../src/landing';
 import { numbers, remember, WEAPON_KINDS, WEAPONS, type WeaponKind, type World } from '../src/sim';
-import { NAMES, PARENTS } from '../src/view/fighter/bones';
+import { NAMES, PARENTS, RESTS } from '../src/view/fighter/bones';
 import { createFighter, meetingOf, type Figure } from '../src/view/fighter';
 import { DEMOS, step, worldOf, type Demo, type Named } from '../src/view/fighter/lab';
+import { hangsOn } from '../src/view/fighter/model';
 import { apart, BODY, inBoard, RODS, type Stick } from '../src/view/fighter/shapes';
 
 // ---------------------------------------------------------------- what must not be in each other
@@ -31,16 +32,23 @@ const PAIRS: readonly (readonly [number, number, number])[] = (() => {
   return all;
 })();
 
+/** As thick as the thicker thigh of both figures really is under the skirt */
+const SKIN = 0.1;
+/** Corners of the skirt, around it at its hem and higher up, as they are in the model, and the joints they hang on */
+const CLOTH = [[0.712, 0.25, 0.218], [0.76, 0.238, 0.206], [0.81, 0.222, 0.19]].flatMap(([y, wide, deep], row) => Array.from({ length: 24 }, (_, i) => {
+  const at = new Vector3(wide! * Math.cos((i * Math.PI) / 12), y, 0.028 + deep! * Math.sin((i * Math.PI) / 12));
+  return { at, hem: !row, on: hangsOn(at.x, at.y, at.z) };
+}));
 const p1 = new Vector3(), p2 = new Vector3(), u = new Vector3(), v = new Vector3();
 
 // ---------------------------------------------------------------- what is found
-export const KINDS = ['limb', 'weapon', 'sand', 'slides', 'joint', 'turn', 'jump'] as const;
+export const KINDS = ['limb', 'weapon', 'sand', 'slides', 'joint', 'turn', 'jump', 'cloth'] as const;
 export type Kind = (typeof KINDS)[number];
 /** What nobody sees: metres, metres per second for a foot, degrees, metres per second from one picture to the next */
-export const FINE: Readonly<Record<Kind, number>> = { limb: 0.015, weapon: 0.015, sand: 0.02, slides: 0.35, joint: 0, turn: 22, jump: 3.5 };
-const UNIT: Readonly<Record<Kind, readonly [string, number]>> = { limb: ['cm', 100], weapon: ['cm', 100], sand: ['cm', 100], slides: ['m/s', 1], joint: ['degrees', 1], turn: ['degrees', 1], jump: ['m/s', 1] };
+export const FINE: Readonly<Record<Kind, number>> = { limb: 0.015, weapon: 0.015, sand: 0.02, slides: 0.35, joint: 0, turn: 22, jump: 3.5, cloth: 0.03 };
+const UNIT: Readonly<Record<Kind, readonly [string, number]>> = { limb: ['cm', 100], weapon: ['cm', 100], sand: ['cm', 100], slides: ['m/s', 1], joint: ['degrees', 1], turn: ['degrees', 1], jump: ['m/s', 1], cloth: ['cm', 100] };
 /** So much of it is as bad as so much of the others */
-const BAD: Readonly<Record<Kind, number>> = { limb: 0.05, weapon: 0.06, sand: 0.05, slides: 1.5, joint: 25, turn: 15, jump: 6 };
+const BAD: Readonly<Record<Kind, number>> = { limb: 0.05, weapon: 0.06, sand: 0.05, slides: 1.5, joint: 25, turn: 15, jump: 6, cloth: 0.05 };
 export interface Found { move: string; kind: Kind; what: string; most: number; at: number; long: number; bad: number }
 
 /** So much of the quickness of an arm counts in a blow */
@@ -71,6 +79,7 @@ class Watch {
     if (state === 'dead' && time > 0.8) seen('joint', 'hip above the sand', (this.place('pelvis', p1).y - 0.25) * 100);
     if (state !== 'dead' && state !== 'down') this.feet(state, seen, dt);
     this.joints(seen);
+    this.cloth(seen);
     this.turns(seen);
     if (state === 'free' && speed.far > 3) this.steps(speed, seen);
     this.jumps(seen, dt);
@@ -109,6 +118,25 @@ class Watch {
       if (was && ball.y < 0.02 && was.y < 0.02 && state !== 'stagger') seen('slides', `foot ${x}`, Math.hypot(near(ball.x - was.x), near(ball.z - was.z)) / dt);
       this.last.set(`stands ${x}`, ball);
     }
+  }
+  /** The skirt hangs: where no thigh is near, its hem is not further out than in the model. And no thigh comes through it. */
+  private cloth(seen: Seen): void {
+    const hip = this.place('pelvis', new Vector3()), turn = qa.setFromRotationMatrix(this.joint(0)), up = new Vector3(0, 1, 0).applyQuaternion(turn).y, thighs = BODY.filter(({ name }) => name.startsWith('thigh')), { bones, boneInverses } = (this.figure as unknown as { bones: { bones: { matrixWorld: Matrix4 }[]; boneInverses: Matrix4[] } }).bones;
+    const ahead = new Vector3(0, 0, -1).applyQuaternion(turn), way = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-ahead.x, -ahead.z));
+    const lifted = thighs.map(({ a, b }) => b.clone().sub(a).normalize()).filter(({ x, z }) => Math.hypot(x, z) > 0.35);
+    let through = 0, stands = 0;
+    for (const { at, hem, on } of CLOTH) {
+      const now = p1.set(0, 0, 0);
+      for (const [bone, w] of on) now.addScaledVector(p2.copy(at).applyMatrix4(boneInverses[bone]!).applyMatrix4(bones[bone]!.matrixWorld), w);
+      const far = Math.min(...thighs.map(({ a, b }) => apart(now, p2.copy(now).setY(now.y + 0.001), a, b) - SKIN));
+      through = Math.max(through, -far);
+      const out = p2.copy(at).sub(RESTS[0]!).setY(0).applyQuaternion(way), most = out.length();
+      // A thigh is near that is lifted towards this side
+      if (!hem || up < 0.85 || lifted.some((to) => to.x * out.x + to.z * out.z > 0.26 * most * Math.hypot(to.x, to.z))) continue;
+      stands = Math.max(stands, (now.x - hip.x) * (out.x / most) + (now.z - hip.z) * (out.z / most) - most);
+    }
+    seen('cloth', 'thigh through the skirt', through);
+    seen('cloth', 'hem stands out', stands);
   }
   private bent(first: string, second: string, along: Vector3, along2 = along): number {
     return u.copy(along).transformDirection(this.joint(NAMES.indexOf(first))).angleTo(v.copy(along2).transformDirection(this.joint(NAMES.indexOf(second)))) * DEG;

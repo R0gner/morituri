@@ -122,8 +122,15 @@ function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean, wins
   // Out of the middle of a blow it is a long way back
   if (f.state === 'stagger' && last === 'strike') return 0.12;
   if (HURT.has(f.state)) return 0.07;
+  if (last === 'roll' && f.state === 'free') return 0.16;
+  if (last === 'strike' && f.state === 'free') return 0.18;
   return f.state === 'strike' || f.state === 'throw' || f.state === 'pin' ? 0.07 : 0.11;
 }
+
+/** So far a thigh turns until it reaches the skirt, which is wider than the legs */
+const ROOM_FORE = 0.22, ROOM_SIDE = 0.12;
+/** How far a thigh turns the cloth that lies on it. The higher it is, the closer the cloth lies. */
+const pushes = (thigh: number, room: number): number => Math.min(thigh, thigh - room + 0.3 * Math.max(0, thigh - room));
 
 export class Figure {
   /** Belongs into the scene as it is, at 0,0,0: the bones know where in the arena they are */
@@ -171,7 +178,7 @@ export class Figure {
   private readonly knees = [new Vector3(), new Vector3()];
   private wins: Wins | null = null;
   private gaze = 0;
-  private readonly skirt = new Swing(0.055, 0.3, 260, 11);
+  private readonly skirt = new Swing(0.035, 0.2, 260, 11);
   private readonly comb = new Swing(0.11, 0.42, 420, 12);
   private met: { who: number; since: number; there: number; clip: number; aim: Aim | null } | null = null;     // the last one it met, and how far the movement was
   private readonly turns = NAMES.map(() => new Quaternion());
@@ -306,7 +313,7 @@ export class Figure {
     const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w, sign = this.against += ((back ? -1 : 1) - this.against) * (1 - Math.exp(-seconds * 12)), low = this.raised * (MOVES[f.holds[f.hand] ?? 'sword'].raise?.low ?? 0.07), breath = Math.sin(this.breath * 1.9) * (1 - w * 0.6), shift = (Math.sin(this.breath * 0.83) + 0.5 * Math.sin(this.breath * 0.37 + 1)) * (1 - w);
     const bob = Math.cos(2 * Math.PI * (phase - 0.2)) * w * Math.min(1, speed / 4);
     p[0] = 0.02 * this.stance * (1 - w) + 0.012 * beat + 0.022 * shift;
-    p[1] = MathUtils.lerp(0.832, 0.872, w) - 0.03 * bob - low + breath * 0.006 - 0.006 * Math.abs(shift);
+    p[1] = MathUtils.lerp(0.832, 0.895, w) - 0.03 * bob - low + breath * 0.006 - 0.006 * Math.abs(shift);
     p[2] = 0.04 * (1 - w) + 0.012 * shift * this.stance;
     const pitch = MathUtils.lerp(5, 5 + fore * 1.2, w) + pushFore * 1.6, roll = right * 1.1 * w + pushRight * 1.6, hipYaw = this.hipYaw - 8 * beat * sign;
     put(p, 0, turned(hipYaw + 1.6 * shift, pitch, roll + 1.4 * shift, qa));
@@ -483,16 +490,17 @@ export class Figure {
   private swing(seconds: number): void {
     const { skirt, comb } = this, hip = this.places[0]!, turn = this.turns[0]!;
     skirt.next(hip, seconds);
-    // Only while it hangs. Seen from the hip: how far the hem swings forward and to the right.
+    // Only while it hangs. Seen from the hip: where down is, and how far the hem swings forward and to the right of that.
     const hangs = Math.max(0, va.set(0, 1, 0).applyQuaternion(turn).y);
     qc.copy(turn).invert();
-    va.set(skirt.x, 0, skirt.z).applyQuaternion(qc).multiplyScalar(hangs);
-    const swingsFore = clamp(-va.z, -0.4, 0.4), swingsRight = clamp(va.x, -0.4, 0.4);
+    va.set(skirt.x, -1, skirt.z).applyQuaternion(qc).multiplyScalar(hangs);
+    const downFore = clamp(-va.z, -0.6, 0.6), downRight = clamp(va.x, -0.6, 0.6);
     for (const side of SIDES) {
       const j = LEG[side], way = vb.set(0, -1, 0).applyQuaternion(this.turns[j]!).applyQuaternion(qc), fore = Math.atan2(-way.z, Math.max(-way.y, -0.2)), right = Math.asin(clamp(way.x, -1, 1));
-      // In front the cloth goes as far forward as the thigh or as it swings, whatever is more. Behind it is the other way around.
+      // It falls down by its weight, and only a thigh that reaches the cloth pushes it: forward in front, back behind, to the side at the side,
+      // the cloth behind less when it is lifted forward as well, and the other way around
       for (const back of SIDES) {
-        const pitch = (back ? Math.min : Math.max)(fore, swingsFore), aside = side ? Math.max(right, swingsRight) : Math.min(right, swingsRight);
+        const pitch = back ? -Math.max(-downFore, pushes(-fore, ROOM_FORE)) : Math.max(downFore, pushes(fore, ROOM_FORE)), room = ROOM_SIDE + 0.55 * Math.max(0, back ? fore : -fore), aside = side ? Math.max(downRight, pushes(right, room)) : -Math.max(-downRight, pushes(-right, room));
         qa.setFromAxisAngle(Z, aside).multiply(qb.setFromAxisAngle(X, pitch)).premultiply(turn);
         this.bones.bones[SKIRTS[back][side]]!.matrixWorld.compose(this.places[j]!, qa, ONE);
       }

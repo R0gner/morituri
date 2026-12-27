@@ -32,6 +32,13 @@ surface.minFilter = surface.magFilter = NearestFilter;
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface, side: DoubleSide });
 
 const smooth = (v: number): number => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+/** Which joints a corner of the skirt hangs on, and how much on each. At the side it belongs to one thigh, in the middle to both. In front and behind meet at the side, a little behind the thigh: it goes forward much further than back. */
+export function hangsOn(x: number, y: number, z: number): (readonly [number, number])[] {
+  const loose = 0.97 * smooth((1.012 - y) / 0.17), right = smooth((x + 0.07) / 0.14), behind = smooth(z / 0.12), all: [number, number][] = [[0, 1 - loose]];
+  for (const back of [0, 1] as const) for (const side of [0, 1] as const) all.push([SKIRTS[back][side], loose * (back ? behind : 1 - behind) * (side ? right : 1 - right)]);
+  const four = all.sort((a, b) => b[1] - a[1]).slice(0, 4), sum = four.reduce((n, [, w]) => n + w, 0);
+  return four.map(([bone, w]) => [bone, w / sum]);
+}
 export function melt(scene: import('three/webgpu').Object3D): Shape {
   const parts: SkinnedMesh[] = [];
   scene.traverse((o) => { if (o instanceof SkinnedMesh) parts.push(o); });
@@ -62,11 +69,8 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
   for (let k = 0; k < count; k++) {
     const x = position[k * 3]!, y = position[k * 3 + 1]!, z = position[k * 3 + 2]!, body = BODY.has((parts[Math.floor(uv[k * 2]! * PLACES)]!.material as MeshStandardMaterial).name);
     if (body || y > 1.012 || y < 0.68 || Math.abs(x) > 0.36) continue;
-    // At the side a corner belongs to one thigh, in the middle to both. In front and behind meet at the side.
-    const loose = 0.97 * smooth((1.012 - y) / 0.17), right = smooth((x + 0.07) / 0.14), behind = smooth((z + 0.06) / 0.12), at = k * 4, all = [[0, 1 - loose]];
-    for (const back of [0, 1]) for (const side of [0, 1]) all.push([SKIRTS[back]![side]!, loose * (back ? behind : 1 - behind) * (side ? right : 1 - right)]);
-    const four = all.sort((a, b) => b[1]! - a[1]!).slice(0, 4), sum = four.reduce((n, [, w]) => n + w!, 0);
-    four.forEach(([bone, w], i) => { bones[at + i] = bone!; weights[at + i] = w! / sum; });
+    const at = k * 4, four = hangsOn(x, y, z);
+    four.forEach(([bone, w], i) => { bones[at + i] = bone!; weights[at + i] = w!; });
   }
   surface.needsUpdate = true;
   const geometry = new BufferGeometry();

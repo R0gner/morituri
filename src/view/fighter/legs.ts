@@ -123,7 +123,7 @@ export class Legs {
       }
       f.yaw = f.fromYaw + around(yaw - f.fromYaw) * smooth(p);
       // Late for the sand: it comes down when it is there
-      const high = (0.035 + 0.006 * Math.min(speed, 5) + 0.12 * runs) * Math.sin(Math.PI * p ** 0.8) ** 1.2, late = far > most ? Math.min(0.08, (far - most) * 0.5) : 0, drop = seconds * 2.6;
+      const high = (0.015 + 0.006 * Math.min(speed, 5) + 0.12 * runs) * Math.sin(Math.PI * p ** 0.8) ** 1.2, late = far > most ? Math.min(0.08, (far - most) * 0.5) : 0, drop = seconds * 2.6;
       f.up = Math.max(high, late, f.fromUp * (1 - e), lands ? f.up - drop : 0);
       f.heel = p < 0.35 ? f.fromHeel + (lifted - f.fromHeel) * smooth(p / 0.35) : lifted + (-14 - lifted) * smooth((p - 0.35) / 0.65);
       if (lands && part === 1 && f.up < 0.004) { f.up = 0; f.swings = false; }
