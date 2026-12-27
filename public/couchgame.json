@@ -5,7 +5,10 @@
   "about": { "en": "Gladiators, everybody against everybody, one hit is enough", "de": "Gladiatoren, jeder gegen jeden, ein Treffer genügt" },
   "icon": "icon.svg",
   "players": { "min": 1, "max": 8 },
-  "modes": { "couch": { "inputs": ["controller", "keyboard"] } },
+  "modes": {
+    "couch": { "inputs": ["controller", "keyboard"] },
+    "own": { "inputs": ["controller", "keyboard", "touch"], "perDevice": 4 }
+  },
   "minutes": 10,
   "pad": {
     "rows": [

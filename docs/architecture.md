@@ -51,7 +51,7 @@ Only inputs travel. The server orders them, says for each tick which ones count,
 - **A tick is always 1/60 of a real second.** All that has to be the same everywhere is in `Stage`, plain data. Whoever adds something that all have to agree on puts it there and changes it only in `tick()`.
 - **Page and server only play together with the same `src/sim/` and `src/net/`**: `tools/rules.mjs` makes a word out of them, both sides have it built in. A page with another one loads itself again.
 - **At one screen it is the same code** with a delay of 0 and without a server.
-- Try it: `npm run server`, then `npx couchgames-lobby http://localhost:8090 --mode own`. This server says in `couchgame.json` that everybody can have their own device, the published one does not yet.
+- Try it: `npm run server`, then `npx couchgames-lobby http://localhost:8090 --mode own`.
 
 ## The state (`src/sim/types.ts`)
 

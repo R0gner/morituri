@@ -1,6 +1,6 @@
 /** From the page into the fight and back, with a controller alone, with the keyboard alone, and from the lobby. */
 import { expect, test, type Frame, type Page } from '@playwright/test';
-import { openLobby } from 'couchgames-sdk/playwright';
+import { openLobby, type Button } from 'couchgames-sdk/playwright';
 import { choose, controllers, started, steps, until } from './helpers';
 
 const SHORT = { goal: { kind: 'first', rounds: 2 }, grade: 'hard' };
@@ -196,6 +196,37 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
     await deaf(frame, 0);
     await lobby.press('Ben', 'a');
     await expect.poll(state).toBe('fight');
+    lobby.check();
+  } finally { await lobby.close(); }
+});
+
+test('back to the lobby with a controller alone, from every menu, and at one screen there is no server', async ({ browser, baseURL }) => {
+  const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'controller', pad: 0 }, { name: 'Ben', input: 'controller' }] });
+  const sockets: string[] = [];
+  lobby.page().on('websocket', (s) => sockets.push(s.url()));
+  try {
+    const frame = await lobby.frame(), asked = (): Promise<boolean> => frame.evaluate(() => (window.morituri.flow as unknown as { options: { lobby: { paused: boolean } } }).options.lobby.paused);
+    const leave = async (...ways: Button[]): Promise<void> => {
+      const way = lobby.game().locator('[data-go="leave"]');
+      await expect(way).toBeVisible();
+      await deaf(frame, 0);
+      for (const go of ways) await lobby.press('Ben', go);
+      await expect(way).toHaveClass(/\bon\b/);
+      await lobby.press('Ben', 'a');
+      // The lobby asks whether everybody shall stop
+      await expect.poll(asked).toBe(true);
+      lobby.resume();
+      await expect.poll(asked).toBe(false);
+    };
+    expect(await frame.evaluate(() => (window.morituri.flow as unknown as { options: { line: unknown } }).options.line)).toBe(null);
+    await leave('down', 'right', 'right');
+    await frame.evaluate(() => window.morituri.flow.fight(true));
+    await lobby.press('Ben', 'start');
+    await leave('up');
+    await frame.evaluate(() => { (window.morituri.flow as unknown as { goOn(): void }).goOn(); });
+    expect(await until(frame, 'end')).toBe(true);
+    await leave('right', 'right');
+    expect(sockets.filter((s) => new URL(s).pathname === '/ws' && s.includes(new URL(baseURL!).port))).toEqual([]);
     lobby.check();
   } finally { await lobby.close(); }
 });

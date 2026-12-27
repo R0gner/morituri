@@ -34,7 +34,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const view = picture && await picture.createView(stage, wanted.get('renderer'));
   if (view) parts.push(view);
   parts.push(sound.createSound(), music.createMusic(() => flow.state));
-  // Everybody on their own device. The lobby only offers it once public/couchgame.json says so.
+  // Everybody on their own device. At one screen there is no server at all.
   const line = lobby?.start.mode === 'own' ? new (await import('./line')).Line(lobby) : null;
   const flow = new Flow({
     place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: view?.spot ?? null,
