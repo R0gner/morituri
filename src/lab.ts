@@ -87,7 +87,7 @@ export async function openLab(place: HTMLElement): Promise<void> {
   };
   /** What the address says about it. Without a word it stays as it is. */
   const wish = async (wanted: ReadonlyMap<string, string>): Promise<void> => {
-    const of = <T>(name: string, all: readonly T[], or: T): T => (wanted.has(name) ? all[Number(wanted.get(name))] ?? or : or);
+    const of = <T>(name: string, all: readonly T[], or: T): T => (Number(wanted.get(name) ?? -1) in all ? all[Number(wanted.get(name))]! : or);
     shown.path = of('path', [false, true], shown.path);
     shown.helmet = of('helmet', HELMETS, shown.helmet);
     shown.color = of('color', COLORS, shown.color);
@@ -96,10 +96,11 @@ export async function openLab(place: HTMLElement): Promise<void> {
   };
   /** The models in the picture of which there are several versions */
   const compared = (): string[] => [...(view?.models ?? []), ...(view?.wears && shown.helmet ? [shown.helmet] : [])].filter((name) => versions.has(name));
+  const versionName = (version: string | null): string => (version ? words.versions[version] ?? version : words.usual);
   /** One press: the next version, at the same moment, in the same light, from the same side */
   const versionButton = (name: string): HTMLButtonElement => {
     const label = name === 'fighter' ? words.things.body : (words.things as Record<string, string>)[name] ?? words.helmet;
-    const b = button(`${label}: ${takenOf(name) ?? words.usual}`, () => { void take(name, after([null, ...versions.get(name)!], takenOf(name))).then(() => open(true)); });
+    const b = button(`${label}: ${versionName(takenOf(name))}`, () => { void take(name, after([null, ...versions.get(name)!], takenOf(name))).then(() => open(true)); });
     b.setAttribute('aria-pressed', String(!!takenOf(name)));
     return b;
   };

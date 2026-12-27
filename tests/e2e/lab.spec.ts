@@ -48,22 +48,26 @@ test('the lab on a phone: choose in two steps, stop, one picture on, turn, come 
   expect(errors).toEqual([]);
 });
 
-test('the way of the blade, another helmet and another colour, and whoever gets the address sees the same', async ({ page }) => {
+test('the way of the blade, another helmet, another colour and another body, and whoever gets the address sees the same', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = errorsOf(page), slow = { timeout: 40_000 }, clock = page.locator('.lab output');
   await page.goto('/?language=en#lab=strike-spear&t=0.35');
   await expect(clock).toHaveText('0.35', slow);
   // The way of the blade and what counts, another helmet, another colour: each is another picture, at the same moment
   const pictures = [await seen(page)];
-  for (const name of ['Path and hits', 'Helmet', 'Colour']) { await page.getByRole('button', { name, exact: true }).tap(); pictures.push(await seen(page)); }
+  for (const name of ['Path and hits', 'Helmet', 'Colour', 'Body: as in the game']) { await page.getByRole('button', { name, exact: true }).tap(); pictures.push(await seen(page)); }
   expect(new Set(pictures).size).toBe(pictures.length);
   await expect(clock).toHaveText('0.35');
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#lab=strike-spear&t=0.35&path=1&helmet=1&color=1');
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#lab=strike-spear&t=0.35&path=1&helmet=1&color=1&v.fighter=detail');
 
   // Whoever gets this address sees the same
   await page.reload();
   await expect(clock).toHaveText('0.35', slow);
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Path and hits' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Body: more detail' })).toBeVisible();
+  // The last helmet is none
+  await page.goto('/?language=en#lab=strike-spear&t=0.35&helmet=3');
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain('&helmet=3');
   expect(errors).toEqual([]);
 });

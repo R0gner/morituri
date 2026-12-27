@@ -1,5 +1,5 @@
 /** The body of the gladiator stays in one piece, and what they wear stays on them */
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { Matrix4, Mesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, test, vi } from 'vitest';
@@ -17,8 +17,9 @@ vi.mock('../../../src/view/quads', async () => {
 });
 vi.mock('../../../src/view/fighter/model', async (original) => ({ ...(await original<object>()), makeMesh: () => new Promise(() => {}) }));
 
-test('corners of the body at the same place hang on the same bones, whatever they are made of', async () => {
-  const file = readFileSync('public/models/fighter.glb'), scene = await new Promise<Object3D>((done, failed) => { new GLTFLoader().parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '', (g) => done(g.scene), failed); });
+const VERSIONS = 'public/models/versions/fighter', versions = existsSync(VERSIONS) ? readdirSync(VERSIONS).map((name) => `${VERSIONS}/${name}`) : [];
+test.each(['public/models/fighter.glb', ...versions])('corners of the body at the same place hang on the same bones, whatever they are made of: %s', async (path) => {
+  const file = readFileSync(path), scene = await new Promise<Object3D>((done, failed) => { new GLTFLoader().parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '', (g) => done(g.scene), failed); });
   // As melt() lays them out: one after the other, what is dyed comes last
   const parts: { name: string; count: number }[] = [];
   scene.traverse((o) => { if (o instanceof Mesh) parts.push({ name: (o.material as MeshStandardMaterial).name, count: o.geometry.getAttribute('position').count }); });
