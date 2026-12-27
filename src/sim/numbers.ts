@@ -45,7 +45,7 @@ export const PUNCHES = { count: 3, within: 1.5 };
 /** A strike that would be there so many seconds later still meets the one of the other: whoever is a hair quicker has not won yet */
 export const CLASH = 0.08;
 /** How long somebody staggers after what */
-export const STAGGER = { fist: 0.15, clash: 0.2, blocked: 0.3, torn: 0.4, perfect: 0.6, off: 0.3, stone: 0.35 };
+export const STAGGER = { fist: 0.15, clash: 0.2, blocked: 0.3, torn: 0.4, perfect: 0.6, stone: 0.35 };
 /** m/s with which somebody is pushed by what */
 export const PUSH = { fist: 4, clash: 3, block: 2, down: 5, dead: 4 };
 

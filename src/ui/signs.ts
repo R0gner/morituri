@@ -26,7 +26,7 @@ export interface SignsOptions {
   spot(x: number, y: number, height: number): { x: number; y: number } | null;
 }
 interface Chip {
-  person: string; element: HTMLElement; sign: HTMLElement; head: HTMLElement; kind: DeviceKind | null; dead: boolean; raised: boolean;
+  person: string; element: HTMLElement; sign: HTMLElement; head: HTMLElement; kind: DeviceKind | null; dead: boolean; raised: boolean; sits: boolean;
   /** What stands there instead of the name, and for how long still */
   said: string; left: number;
   /** What comes after it */
@@ -36,7 +36,7 @@ interface Chip {
   /** Throwing and rolling were told in this round */
   told: Set<Word>;
 }
-type Word = 'walk' | 'pick' | 'strike' | 'shield' | 'throws' | 'roll' | 'jump' | 'stones';
+type Word = 'walk' | 'pick' | 'strike' | 'shield' | 'throws' | 'roll' | 'jump' | 'off' | 'stones';
 /** How often somebody has done something, and was told it */
 type Pupil = Record<'done' | 'heard', Partial<Record<Word, number>>>;
 /** Buttons of a hand and what they do: a line like 'handLeft:pick' */
@@ -132,7 +132,7 @@ export class Signs implements Part {
     const wins = make('b', {}, String(this.options.winsOf(person.id))), sign = make('div.sign', { hidden: true });
     const element = make('div.chip', {}, make('div.shield', {}, icon('shield', person.color), wins), make('span.name', {}, person.name), sign), head = make('div.tag', {}, person.name);
     inColor(head, person.color);
-    return { person: person.id, element, sign, head, kind: this.options.kindOf(person.id), dead: false, raised: false, said: '', left: 0, next: [], does: '', told: new Set() };
+    return { person: person.id, element, sign, head, kind: this.options.kindOf(person.id), dead: false, raised: false, sits: false, said: '', left: 0, next: [], does: '', told: new Set() };
   }
 
   /** The keyboard with or without the mouse: other buttons, and whatever nobody was told about those is told now */
@@ -165,6 +165,9 @@ export class Signs implements Part {
       const chip = this.chips[i]!, raised = f.state === 'raise';
       if (raised && !chip.raised) did(i, 'shield');
       chip.raised = raised;
+      // Got up by themselves, and not because it was over
+      if (chip.sits && f.state === 'getup' && !events.some((e) => e.type === 'death' && e.by === i)) did(i, 'off');
+      chip.sits = f.state === 'pin';
     }
   }
   /** Puts what somebody at this screen should be told now in front, and forgets what is not true any more */
@@ -172,6 +175,11 @@ export class Signs implements Part {
     const { phase, time } = world, { told } = chip, once = (word: Word, line: string): void => { if (!told.has(word)) { told.add(word); chip.next.push(line); } };
     if (chip.dead) return;
     if (phase === 'rise') { if ((chip.kind === 'mouse' || chip.kind!.startsWith('keys')) && time >= NAMES.from) once('walk', 'move:walk'); return; }
+    if (f.state === 'pin') {
+      if (!told.has('off')) { told.add('off'); Object.assign(chip, { next: ['jump:off', ...chip.next], left: 0 }); }
+      return;
+    }
+    if (chip.said === 'jump:off') chip.left = 0;
     if (f.state === 'free' && (chip.said === 'jump:jump' || !this.knows(chip, 'jump')) && world.fighters.some((o) => o !== f && o.state === 'down' && near(world, f, o, numbers.JUMP.far + numbers.JUMP.near))) {
       if (chip.said !== 'jump:jump') Object.assign(chip, { next: ['jump:jump', ...chip.next.filter((l) => l !== 'jump:jump')], left: 0 });
       return;
