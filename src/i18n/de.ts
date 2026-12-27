@@ -7,19 +7,19 @@ export const de: Texts = {
   lab: { title: 'Labor', back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts' },
   ui: {
     names: ['Flamma', 'Verus', 'Crixus', 'Priscus', 'Titus', 'Tetra', 'Carpo', 'Hilarus', 'Ferox', 'Amazon', 'Attilia', 'Petra', 'Castor', 'Pollux', 'Hermes', 'Rutuba'],
-    start: { join: 'Drück eine Taste', joinTouch: 'Tipp hier', more: 'Alle anderen: Taste drücken', fight: 'Kämpfen', rules: 'Partie', how: 'Steuerung', settings: 'Einstellungen', second: 'Zu zweit an der Tastatur', bot: 'Bot' },
-    round: { wins: '{name} gewinnt', nobody: 'Niemand gewinnt', two: 'Noch zwei', stones: 'Steine', hands: 'Hände', throws: 'Werfen', roll: 'Rolle', next: 'Nächste Runde' },
-    end: { wins: '{name} hat gesiegt', again: 'Nochmal', menu: 'Menü', kills: 'Meiste Siege im Kampf', thrown: 'Durch Würfe getötet', longest: 'Weitester Wurf', own: 'Eigene Klinge im Rücken', metres: '{n} m' },
+    start: { join: 'Drück eine Taste', joinTouch: 'Tipp hier', more: 'Alle anderen: Taste drücken', fight: 'Kämpfen', rules: 'Spielregeln', how: 'Steuerung', settings: 'Einstellungen', second: 'Zu zweit an der Tastatur', bot: 'Bot', hold: 'halten', color: 'Farbe', name: 'Name', tapChange: 'Schild oder Name antippen: ändern' },
+    round: { wins: '{name} gewinnt', nobody: 'Niemand gewinnt', two: 'Noch zwei', stones: 'Steine', walk: 'laufen', pick: 'aufheben', strike: 'schlagen', shield: 'Schild halten', throws: 'werfen', roll: 'rollen', jump: 'draufspringen', next: 'Nächste Runde' },
+    end: { wins: '{name} hat gesiegt', again: 'Nochmal', menu: 'Menü', kills: 'Meiste Gegner besiegt', thrown: 'Durch Würfe getötet', longest: 'Weitester Wurf', own: 'Eigene Klinge im Rücken', metres: '{n} m' },
     online: { waiting: 'Warte auf den Server', lost: 'Verbindung weg, neuer Versuch', full: 'Kein Platz auf dem Server, neuer Versuch', taken: 'Dieser Platz ist vergeben', version: 'Es gibt eine neue Version, bitte die Seite neu laden', away: 'Nicht da' },
-    pause: { title: 'Pause', on: 'Weiter', end: 'Partie beenden', gone: '{name}: Controller weg', without: 'Weiter ohne {name}', comes: 'Es geht von selbst weiter, sobald der Controller wieder da ist', sure: 'Ohne {name}?', dies: '{name} stirbt in dieser Runde', wait: 'Warten' },
+    pause: { title: 'Pause', on: 'Weiter', end: 'Spiel beenden', gone: '{name}: Controller weg', without: 'Weiter ohne {name}', comes: 'Es geht von selbst weiter, sobald der Controller wieder da ist', sure: 'Ohne {name}?', dies: '{name} stirbt in dieser Runde', wait: 'Warten' },
     rules: {
-      title: 'Partie', goal: 'Sieg', first: 'Wer zuerst {n} hat', fixed: '{n} Runden', bots: 'Bots', none: 'Keine', fill: 'Bis {n} Kämpfer', grade: 'Stärke', easy: 'Leicht', middle: 'Mittel', hard: 'Schwer', arenas: 'Arenen', random: 'Alle, zufällig', blood: 'Blut',
+      title: 'Spielregeln', goal: 'Sieg', first: 'Wer zuerst {n} hat', fixed: '{n} Runden', bots: 'Bots', none: 'Keine', fill: 'Bis {n} Kämpfer', grade: 'Stärke', easy: 'Leicht', middle: 'Mittel', hard: 'Schwer', arenas: 'Arenen', random: 'Alle, zufällig', blood: 'Blut',
     },
     settings: {
       title: 'Einstellungen', music: 'Musik', kind: 'Musikstil', own: 'Eigene', library: 'Orchester', credits: 'Mitwirkende', changed: 'bearbeitet', font: 'Schrift Cinzel', lab: 'Klanglabor', sounds: 'Geräusche', crowd: 'Publikum', blood: 'Blut', shake: 'Wackeln', quality: 'Bild', low: 'Einfach', middle: 'Gut', high: 'Beste', full: 'Vollbild', fullKey: 'F11 drücken', language: 'Sprache', on: 'An', off: 'Aus', back: 'Zurück', done: 'Fertig',
     },
     how: {
-      title: 'Steuerung', move: 'Laufen', look: 'Blicken', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hand: 'aufheben, schlagen, Schild', throwLeft: 'Links werfen', throwRight: 'Rechts werfen', roll: 'Rolle', jump: 'Draufspringen', jumpOn: 'wenn jemand liegt',
+      title: 'Steuerung', move: 'Laufen', look: 'Blicken', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hand: 'aufheben, schlagen, Schild', throwLeft: 'Links werfen', throwRight: 'Rechts werfen', roll: 'Rolle', names: 'Namen zeigen', jump: 'Draufspringen', jumpOn: 'wenn jemand liegt',
       one: 'Ein Treffer tötet', edge: 'Offene Ränder führen auf die andere Seite', dead: 'Tote werfen Steine', close: 'Alles klar',
     },
     // The buttons of a phone that is a controller, called as in public/couchgame.json

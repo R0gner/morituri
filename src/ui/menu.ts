@@ -33,6 +33,11 @@ export class Menu {
   get open(): boolean { return !!this.screens.length; }
   get top(): Screen | null { return this.screens[this.screens.length - 1] ?? null; }
 
+  /** What is chosen, by its data-go */
+  get at(): string | null { return this.chosen?.dataset['go'] ?? null; }
+  /** How much of the ring on it is full, 0 to 1 */
+  ring(part: number): void { this.chosen?.style.setProperty('--held', String(part)); }
+
   /** Instead of all that are open */
   show(screen: Screen | null): void { this.screens = screen ? [screen] : []; this.draw(); }
   push(screen: Screen): void { this.screens.push(screen); this.draw(); }

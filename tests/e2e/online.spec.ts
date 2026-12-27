@@ -1,6 +1,6 @@
 /** Everybody on their own device: two pages and the real server. */
 import { expect, test, type Frame } from '@playwright/test';
-import { openLobby } from 'couchgames-sdk/playwright';
+import { openLobby, type TestLobby } from 'couchgames-sdk/playwright';
 import { startServer, type Running } from '../../server/server';
 import type { Line } from '../../src/line';
 import { rulesNow } from '../../tools/rules.mjs';
@@ -12,6 +12,13 @@ test.afterEach(() => server.close());
 
 type Win = Window & { morituri: { line: Line } };
 const state = (f: Frame): Promise<string> => f.evaluate(() => window.morituri.flow.state);
+/** Ada holds the key until it begins */
+async function begin(lobby: TestLobby, ada: Frame): Promise<void> {
+  const { keyboard } = lobby.page('Ada');
+  await keyboard.down('Enter');
+  await expect.poll(() => state(ada)).toBe('fight');
+  await keyboard.up('Enter');
+}
 /** What is sure on this device: which tick, who fights, where */
 const sure = (f: Frame): Promise<{ tick: number; people: string[]; x: Record<string, number>; differed: number }> => f.evaluate(() => {
   const { client } = (window as unknown as Win).morituri.line, { world, tick } = client.sure;
@@ -23,7 +30,7 @@ test('two devices: the same fight, a line that breaks, somebody who comes late, 
   try {
     const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben'), ids = ['Ada', 'Ben'].map((n) => lobby.idOf(n));
     await expect(lobby.game('Ada').getByText('Ben')).toBeVisible();
-    await lobby.page('Ada').keyboard.press('Enter');
+    await begin(lobby, ada);
     for (const f of [ada, ben]) await expect.poll(() => state(f)).toBe('fight');
     for (const f of [ada, ben]) expect((await sure(f)).people).toEqual(expect.arrayContaining(ids));
     await expect.poll(async () => JSON.parse(await (await fetch(`http://localhost:${server.port}/healthz`)).text()) as object).toMatchObject({ build: 'test', playing: 2 });
@@ -52,12 +59,12 @@ test('two devices: the same fight, a line that breaks, somebody who comes late, 
     expect(await lobby.join({ name: 'Cem', input: 'keyboard' })).toBe(true);
     const cem = await lobby.frame('Cem');
     await expect.poll(() => cem.evaluate(() => window.morituri?.flow.state)).toBe('fight');
-    await expect(lobby.game('Ada').getByText('Cem: Nächste Runde')).toBeVisible();
+    await expect(lobby.game('Ada').locator('.waiting')).toHaveText('Cem: Nächste Runde');
 
     expect([(await sure(ada)).differed, (await sure(again)).differed]).toEqual([0, 0]);
     // The end of it is the end for all
     await lobby.page('Ada').keyboard.press('Escape');
-    await lobby.game('Ada').getByRole('button', { name: 'Partie beenden' }).click();
+    await lobby.game('Ada').getByRole('button', { name: 'Spiel beenden' }).click();
     for (const f of [ada, again, cem]) await expect.poll(() => state(f)).toBe('menu');
     lobby.check();
   } finally { await lobby.close(); }
@@ -67,15 +74,13 @@ test('the server is gone and comes back: it says so, and the next match is playe
   const lobby = await openLobby(browser, { game: `http://localhost:${server.port}/?draw=off`, mode: 'own', shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'keyboard' }] });
   try {
     const ada = await lobby.frame('Ada'), { port } = server;
-    await lobby.page('Ada').keyboard.press('Enter');
-    await expect.poll(() => state(ada)).toBe('fight');
+    await begin(lobby, ada);
     await server.close();
     await expect(lobby.game('Ada').getByText('Verbindung weg, neuer Versuch')).toBeVisible();
     server = await start(port);
     await expect.poll(() => state(ada)).toBe('menu');
     await expect(lobby.game('Ada').getByText('Verbindung weg, neuer Versuch')).toBeHidden();
-    await lobby.page('Ada').keyboard.press('Enter');
-    await expect.poll(() => state(ada)).toBe('fight');
+    await begin(lobby, ada);
   } finally { await lobby.close(); }
 });
 
@@ -88,7 +93,8 @@ test('two at one device, and somebody with fingers', async ({ browser }) => {
     await expect.poll(() => ben.evaluate(() => window.morituri.game.world!.phase)).toBe('fight');
     const before = (await sure(ben)).x[cem]!;
     lobby.hold('Cem', { left: [1, 0] });
-    await expect.poll(async () => Math.abs((await sure(ben)).x[cem]! - before)).toBeGreaterThan(0.5);
+    // The arena is by chance, and in the Cross a wall may be 0.3 m away
+    await expect.poll(async () => Math.abs((await sure(ben)).x[cem]! - before)).toBeGreaterThan(0.2);
     // Only whoever plays with fingers has buttons on the picture
     await expect(lobby.game('Ben').locator('.finger.roll')).toBeVisible();
     await expect(lobby.game('Ada').locator('.finger.roll')).toHaveCount(0);

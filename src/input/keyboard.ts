@@ -36,6 +36,7 @@ export function listenToKeys(): void {
   addEventListener('blur', () => { held.clear(); tapped.clear(); old.clear(); });
 }
 export const keysHeld = (): boolean => held.size > 0;
+export const keyHeld = (...codes: string[]): boolean => codes.some((c) => held.has(c));
 export function hushKeys(): void {
   tapped.clear();
   for (const k of held) old.add(k);

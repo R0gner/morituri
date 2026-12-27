@@ -40,6 +40,8 @@ export class Game {
   get world(): World | null { return this.source.sure.world; }
   /** Who plays from the next round on */
   get people(): readonly Person[] { return this.source.sure.people; }
+  /** Who is in this round, also those who have left since */
+  get inRound(): readonly Person[] { return this.source.sure.inRound; }
   get online(): boolean { return this.source !== this.local; }
 
   /** A match on this page */

@@ -35,13 +35,17 @@ export function startScreen(state: StartState, ways: Ways): Screen {
     ...Array.from({ length: Math.max(0, most - people.length - bots.length) }, () => make('div.place.free', {}, icon('place'))));
   const fight = people.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
   fight?.classList.add('big');
+  // A finger or the mouse means it, everybody else has to hold the button: the one who joins first presses it again without looking
+  if (kind !== 'touch') fight?.append(make('small', {}, words.hold), make('i.holding'));
+  const change = (action: 'color' | 'name', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
+  const tips = !fixed && people.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name)])) : null;
   const join = make('button.join', { type: 'button', tabIndex: -1 }, isTouch() ? words.joinTouch : words.join);
   join.onclick = () => ways.join(isTouch());
   return {
     first: fight ?? undefined,
     element: make('section.start', {},
       make('h1', {}, t().title),
-      places,
+      places, tips,
       fight ? make('p.more', {}, fixed || people.length >= most ? '' : words.more) : join,
       fight && make('div.row', {}, fight),
       make('div.row', {},

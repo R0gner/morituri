@@ -10,6 +10,8 @@ import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
 const DEAF = { end: 3, lost: 0.6, join: 0.45 };
+/** Seconds: whoever has just joined does not begin the fight yet, and to begin it the button is held */
+const NEW = 1.5, HOLD = 0.6;
 /** After somebody was lost it goes on in so many seconds */
 const COUNT = 3;
 /** The fight behind the menu */
@@ -58,6 +60,10 @@ export class Flow {
   private deaf = 0;
   /** Seconds in which only the fight does not begin */
   private joined = 0;
+  /** By device: seconds until they may begin */
+  private readonly fresh = new Map<string, number>();
+  /** Who holds the button that begins the fight, and for how long */
+  private holds: { device: string; time: number } | null = null;
   /** The pause has opened by itself, and closes by itself once everybody is back */
   private waits = false;
   /** Whether to go on without somebody */
@@ -78,6 +84,7 @@ export class Flow {
     this.signs = new Signs({
       winsOf: (p) => this.game.match?.wins[p] ?? 0,
       kindOf: (p) => { const d = this.roster.deviceOf(p); return d && this.state === 'fight' ? devices.kind(d) : null; },
+      names: () => devices.names(),
       spot: options.spot ?? (() => null),
     });
     this.game = new Game({
@@ -116,6 +123,7 @@ export class Flow {
     this.menu.deaf = this.deaf > 0;
     this.menu.element.classList.toggle('deaf', this.menu.deaf);
     for (const command of this.options.devices.commands(seconds)) this.command(command);
+    this.holdOn(seconds);
     this.look();
     this.countDown(seconds);
     const { line } = this.options;
@@ -179,6 +187,18 @@ export class Flow {
     this.open(this.pauseScreen());
     this.guard(0, by);
   }
+  /** To begin takes a moment, and shows how long still */
+  private holdOn(seconds: number): void {
+    for (const [device, left] of this.fresh) if (left > seconds) this.fresh.set(device, left - seconds); else this.fresh.delete(device);
+    const { holds, menu } = this;
+    if (!holds) return;
+    if (this.state !== 'menu' || menu.top !== this.base || menu.at !== 'fight' || !this.options.devices.saysYes(holds.device)) { this.holds = null; menu.ring(0); return; }
+    if (!this.fresh.has(holds.device)) holds.time += seconds;
+    menu.ring(Math.min(1, holds.time / HOLD));
+    if (holds.time < HOLD) return;
+    this.holds = null;
+    this.fight();
+  }
   /** This menu has opened in the middle of a fight, where everybody presses something */
   private guard(seconds: number, besides?: string): void {
     this.deaf = seconds;
@@ -217,7 +237,8 @@ export class Flow {
     this.changed();
   }
   join(device: string): void {
-    if (!this.page?.join(device)) return;
+    if (!this.page?.join(device, this.state === 'fight' ? this.game.inRound : [])) return;
+    this.fresh.set(device, NEW);
     // The same finger again would begin the fight
     if (this.state === 'menu') this.joined = DEAF.join;
     this.kind = this.options.devices.kind(device);
@@ -243,6 +264,7 @@ export class Flow {
       if (person && what === 'name') { this.ways.rename(person); return; }
       if (person && what === 'back') { this.ways.out(device === KEYBOARD ? page.lastAtKeys() ?? person : person); return; }
     }
+    if (what === 'ok' && this.state === 'menu' && menu.top === this.base && menu.at === 'fight') { this.holds = { device, time: 0 }; return; }
     menu.command(what);
   }
 

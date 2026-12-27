@@ -5,7 +5,7 @@
 import { pads, type Lobby, type Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
 import { kindOfPad, readController, type PadKind } from './controller';
-import { hushKeys, isLayout, keysHeld, listenToKeys, readKeyboard, type KeyLayout } from './keyboard';
+import { hushKeys, isLayout, keyHeld, keysHeld, listenToKeys, readKeyboard, type KeyLayout } from './keyboard';
 import { KeyWatch, PadWatch, type Command, type What } from './menu';
 import { letGo, readFingers } from './touch';
 
@@ -60,6 +60,10 @@ export class Devices {
 
   /** A menu opens that nobody has asked for: what is pressed belongs to the fight, until a device has rested. besides: the one that wanted it. */
   rest(besides?: string): void { for (const d of [KEYBOARD, ...this.found().map((f) => f.device)]) if (d !== besides) this.busy.set(d, 0); }
+  /** Whether the yes of this device is still held down */
+  saysYes(device: string): boolean { return device === KEYBOARD ? keyHeld('Enter', 'NumpadEnter', 'Space') : !!this.watches.get(device)?.ok; }
+  /** Somebody wants to see who is who */
+  names(): boolean { return keyHeld('Tab') || this.found().some((f) => this.watches.get(f.device)?.upper); }
   /** For tests */
   rested(): void { this.busy.clear(); }
 

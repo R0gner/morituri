@@ -36,6 +36,9 @@ export class PadWatch {
   private again = 0;
   /** Something is pressed or tilted */
   held = false;
+  /** The button that says yes, and the upper one, which nobody needs in a fight */
+  ok = false;
+  upper = false;
 
   next(pad: Pad, nintendo: boolean, seconds: number): What[] {
     const out: What[] = [], now = Array.from({ length: BUTTONS }, (_, i) => (pad.buttons[i]?.value ?? 0) > PRESSED || !!pad.buttons[i]?.pressed);
@@ -48,6 +51,8 @@ export class PadWatch {
     if (way && (way !== this.way || this.again <= 0)) { out.push(way); this.again = way === this.way ? NEXT : FIRST; }
     this.way = way;
     this.held = way !== null || now.includes(true);
+    this.ok = now[nintendo ? RIGHT : LOWER]!;
+    this.upper = now[UPPER]!;
     return out;
   }
 }

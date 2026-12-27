@@ -7,19 +7,19 @@ export const en = {
   ui: {
     // Names of gladiators for whoever has none, at most seven letters
     names: ['Flamma', 'Verus', 'Crixus', 'Priscus', 'Titus', 'Tetra', 'Carpo', 'Hilarus', 'Ferox', 'Amazon', 'Attilia', 'Petra', 'Castor', 'Pollux', 'Hermes', 'Rutuba'],
-    start: { join: 'Press a button', joinTouch: 'Tap here', more: 'Everybody else: press a button', fight: 'Fight', rules: 'Match', how: 'How to play', settings: 'Settings', second: 'Second at the keyboard', bot: 'Bot' },
-    round: { wins: '{name} wins', nobody: 'Nobody wins', two: 'Two are left', stones: 'Stones', hands: 'Hands', throws: 'Throw', roll: 'Roll', next: 'Next round' },
+    start: { join: 'Press a button', joinTouch: 'Tap here', more: 'Everybody else: press a button', fight: 'Fight', rules: 'Rules', how: 'How to play', settings: 'Settings', second: 'Second at the keyboard', bot: 'Bot', hold: 'hold', color: 'Colour', name: 'Name', tapChange: 'Tap a shield or a name to change it' },
+    round: { wins: '{name} wins', nobody: 'Nobody wins', two: 'Two are left', stones: 'Stones', walk: 'walk', pick: 'pick up', strike: 'strike', shield: 'hold the shield', throws: 'throw', roll: 'roll', jump: 'jump on', next: 'Next round' },
     end: { wins: '{name} has won', again: 'Again', menu: 'Menu', kills: 'Most kills', thrown: 'Killed by throwing', longest: 'Longest throw', own: 'Own blade in the back', metres: '{n} m' },
     online: { waiting: 'Waiting for the server', lost: 'Connection lost, trying again', full: 'No room on the server, trying again', taken: 'This place is taken', version: 'There is a new version, please load the page again', away: 'Away' },
     pause: { title: 'Pause', on: 'Go on', end: 'End the match', gone: '{name}: controller gone', without: 'Go on without {name}', comes: 'It goes on by itself once the controller is back', sure: 'Without {name}?', dies: '{name} dies in this round', wait: 'Wait' },
     rules: {
-      title: 'Match', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
+      title: 'Rules', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },
     settings: {
       title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
     },
     how: {
-      title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', jump: 'Jump on', jumpOn: 'who is down',
+      title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', names: 'Show names', jump: 'Jump on', jumpOn: 'who is down',
       one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', close: 'Got it',
     },
     // The buttons of a phone that is a controller, called as in public/couchgame.json

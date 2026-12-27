@@ -97,14 +97,15 @@ export class PageRoster implements Roster {
   missing(): Person[] { return this.places.filter((p) => !p.out && !this.has(p.device)).map((p) => p.person); }
   without(person: string): void { const place = this.places.find((p) => p.person.id === person); if (place) place.out = true; }
 
-  /** With a controller somebody gets back what was lost last, whatever number the browser gives it now. false: there is no room. */
-  join(device: string): boolean {
+  /** With a controller somebody gets back what was lost last, whatever number the browser gives it now. others: who fights at the moment, bots as well. false: there is no room. */
+  join(device: string, others: readonly Person[] = []): boolean {
     const lost = device.startsWith('pad-') ? this.places.slice().reverse().find((p) => p.device === device || (p.device.startsWith('pad-') && !this.has(p.device))) : undefined;
     if (lost && (lost.out || lost.device !== device) && (!lost.out || this.people().length < MOST)) { Object.assign(lost, { device, out: false }); return true; }
     if (this.people().length >= MOST) return false;
     // Whoever is out does not keep a colour from others
     if (this.places.length >= MOST) this.places = this.places.filter((p) => !p.out);
-    const color = COLORS.find((c) => !this.places.some((p) => p.person.color === c)) ?? COLORS[0]!, name = this.freeNames()[0]!;
+    const colors = [...this.places.map((p) => p.person.color), ...others.map((p) => p.color)], bots = others.filter((p) => p.bot), names = this.freeNames();
+    const color = COLORS.find((c) => !this.places.some((p) => p.person.color === c) && bots.every((b) => apart(b.color, c) >= APART)) ?? freeColor(colors), name = names.find((n) => !others.some((o) => o.name === n)) ?? names[0]!;
     this.places.push({ person: { id: `p${this.next++}`, name, color, bot: false }, device, out: false });
     return true;
   }

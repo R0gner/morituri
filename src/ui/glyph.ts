@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { LAYOUTS, type DeviceKind, type KeyLayout } from '../input';
 import { icon, make, svg } from './dom';
 
-export type Action = 'ok' | 'back' | 'pause' | 'color' | 'name' | 'move' | 'look' | 'handLeft' | 'handRight' | 'throwLeft' | 'throwRight' | 'roll' | 'jump';
+export type Action = 'ok' | 'back' | 'pause' | 'color' | 'name' | 'move' | 'look' | 'handLeft' | 'handRight' | 'throwLeft' | 'throwRight' | 'roll' | 'jump' | 'names';
 
 const picture = (box: string, inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${inside}</svg>`;
 const part = (on: boolean): string => (on ? 'fill="#ffd98a" stroke="#ffd98a"' : 'fill="none" stroke="#e9d3a6" stroke-opacity=".65"');
@@ -26,7 +26,7 @@ const pad = (action: Action, nintendo: boolean): string | null => {
   switch (action) {
     case 'ok': return diamond(nintendo ? 'right' : 'down');
     case 'back': return diamond(nintendo ? 'down' : 'right');
-    case 'color': return diamond('up');
+    case 'color': case 'names': return diamond('up');
     case 'name': case 'jump': return diamond('left');
     case 'roll': return diamond('down');
     case 'pause': return MENU;
@@ -49,6 +49,7 @@ function keys(action: Action, layout: KeyLayout): HTMLElement[] {
   switch (action) {
     case 'move': return layout === 'keys-right' ? [svg(ARROWS, 'wide')] : [key(['up', 'left', 'down', 'right'].map((k) => nameOf(of[k as 'up'][0]!)).join(''))];
     case 'look': return [];
+    case 'names': return [key('Tab')];
     case 'ok': case 'back': case 'pause': case 'color': case 'name': return [key(nameOf(MENU_KEYS[action]!))];
     default: return [key(nameOf(of[action][0]!))];
   }

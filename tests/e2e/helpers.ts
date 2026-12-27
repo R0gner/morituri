@@ -26,7 +26,7 @@ export const choose = async (page: Page, options: object): Promise<void> => { aw
 
 const SWITCH = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)';
 /** Controllers of the page itself. The lobby brings its own. */
-export async function controllers(page: Page): Promise<{ plug(index: number, there?: boolean): Promise<void>; press(index: number, button: number): Promise<void> }> {
+export async function controllers(page: Page): Promise<{ plug(index: number, there?: boolean): Promise<void>; press(index: number, button: number): Promise<void>; hold(index: number, button: number): Promise<void> }> {
   await page.addInitScript(() => {
     const pads: unknown[] = [null, null, null, null];
     Object.assign(window, { pads });
@@ -40,6 +40,8 @@ export async function controllers(page: Page): Promise<{ plug(index: number, the
   const pictures = (): Promise<void> => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
   return {
     plug: async (index, there = true) => { await set(index, there ? SWITCH : null, -1); await pictures(); },
+    /** Until something else is said about this controller. -1: lets go. */
+    hold: async (index, button) => { await set(index, SWITCH, button); await pictures(); },
     press: async (index, button) => { await set(index, SWITCH, button); await pictures(); await set(index, SWITCH, -1); await pictures(); },
   };
 }

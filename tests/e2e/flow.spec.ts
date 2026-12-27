@@ -43,9 +43,13 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
   await pads.press(0, YES);
   await pads.press(1, 0);
   await expect(page.locator('.place:not(.bot):not(.free)')).toHaveCount(2);
+  // A tap does not begin it, and whoever is new has to wait a moment
   await deaf(page, 0);
   await pads.press(0, YES);
+  expect(await state()).toBe('menu');
+  await pads.hold(0, YES);
   await expect.poll(state).toBe('fight');
+  await pads.hold(0, -1);
   expect(await page.evaluate(() => window.morituri.game.world!.fighters.length)).toBe(4);
   expect(await until(page, 'end')).toBe(true);
   await expect(page.getByRole('button', { name: 'Nochmal' })).toBeVisible();
@@ -77,6 +81,46 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
   await expect.poll(state).toBe('menu');
   await pads.press(0, DOWN);
   await expect(page.locator('.on')).toHaveCount(1);
+});
+
+test('signs: what the hands do, one after the other, names on a button, and a newcomer in a colour nobody has', async ({ page }) => {
+  const pads = await controllers(page);
+  await page.goto('/?draw=off&seed=5&arena=sands&language=de');
+  await started(page);
+  for (const i of [0, 1]) { await pads.plug(i); await pads.press(i, YES); }
+  await page.evaluate(() => { window.morituri.flow.fight(true); window.morituri.game.step(160); });
+  const signs = page.locator('.sign:visible'), waiting = page.locator('.waiting');
+  await expect(signs).toHaveCount(2);
+  await expect(signs.first()).toHaveText('schlagen');
+  // A sword at the feet: the same button picks it up. Then a shield in the other hand.
+  await page.evaluate(() => {
+    const { game } = window.morituri, world = game.world!, me = world.fighters.find((f) => f.person === 'p1')!;
+    world.things.push({ id: 900, kind: 'sword', mode: 'ground', x: me.x, y: me.y, vx: 0, vy: 0, height: 0, angle: 0, spin: 0, owner: -1, crossed: 0, falls: 0, passed: [] });
+    game.step(1);
+  });
+  await expect(signs.first()).toHaveText('aufheben');
+  await page.evaluate(() => { const { game } = window.morituri; game.world!.fighters.find((f) => f.person === 'p1')!.holds = ['roundShield', 'sword']; game.step(1); });
+  await expect(signs.first()).toHaveText('Schild haltenschlagen');
+
+  await pads.plug(2);
+  await pads.press(2, YES);
+  await expect(waiting).toHaveText('Crixus: Nächste Runde');
+  await expect(waiting).toBeHidden();
+  const colors = await page.evaluate(() => { const { flow, game } = window.morituri; return [flow.roster.people()[2]!.color, ...game.inRound.map((p) => p.color)]; });
+  expect(new Set(colors).size).toBe(5);
+
+  // Names at the beginning, then only for whoever asks
+  const names = page.locator('.heads');
+  await expect(names).toBeVisible();
+  // Nobody dies while we look at signs
+  await page.evaluate(() => { const { game } = window.morituri; game.world!.time = 20; game.step(1); });
+  await expect(names).toBeHidden();
+  await expect(signs).toHaveCount(0);
+  await expect(waiting).toBeVisible();
+  await pads.hold(0, 3);
+  await expect(names).toBeVisible();
+  await pads.hold(0, -1);
+  await expect(names).toBeHidden();
 });
 
 test.describe('while everybody rolls all the time', () => {
@@ -165,8 +209,9 @@ test('with the keyboard alone, and a second one at it', async ({ page }) => {
   await page.getByRole('button', { name: 'Second at the keyboard' }).click();
   await expect(page.locator('.place:not(.bot):not(.free)')).toHaveCount(2);
   await deaf(page, 0);
-  await page.keyboard.press('Enter');
+  await page.keyboard.down('Enter');
   await expect.poll(() => page.evaluate(() => window.morituri.flow.state)).toBe('fight');
+  await page.keyboard.up('Enter');
   await page.keyboard.press('Escape');
   await expect(page.getByText('Pause')).toBeVisible();
   await page.keyboard.press('ArrowUp');
@@ -184,8 +229,9 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
     await expect(fight.locator('svg')).toHaveCount(1);
     await lobby.press('Ben', 'y');
     await expect(fight).toContainText('OK');
-    await lobby.press('Ada', 'a');
+    lobby.hold('Ada', { buttons: ['a'] });
     await expect.poll(state).toBe('fight');
+    lobby.hold('Ada');
     lobby.pause();
     await expect.poll(() => frame.evaluate(() => window.morituri.game.paused)).toBe(true);
     lobby.resume();

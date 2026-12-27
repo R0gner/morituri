@@ -49,6 +49,11 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .place .on.name { color: var(--light); text-decoration: underline; text-underline-offset: .2em; }
 .shield b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; color: #fff; line-height: 1; text-shadow: 0 0 .12em #000, 0 0 .2em #000, 0 0 .3em #000, 0 .06em .08em #000; }
 .join { font-size: calc(6 * var(--u)) !important; color: var(--light) !important; min-height: calc(var(--tap) * 1.9) !important; padding: 0 1em !important; animation: call 1.6s ease-in-out infinite alternate; }
+/* Fills while the button is held */
+.holding { width: .95em; height: .95em; flex: none; border-radius: 50%; background: conic-gradient(#fff6de calc(var(--held, 0) * 360deg), rgba(40, 20, 5, .45) 0); -webkit-mask: radial-gradient(circle, transparent 38%, #000 42%); mask: radial-gradient(circle, transparent 38%, #000 42%); }
+.plate small { font-size: .5em; opacity: .8; letter-spacing: 0; }
+.tips { display: flex; justify-content: center; gap: 1.4em; font-size: max(2.6 * var(--u), 12px); opacity: .75; }
+.tips span { display: inline-flex; align-items: center; gap: .4em; }
 .more { min-height: 1.15em; opacity: .85; }
 @keyframes call { from { opacity: .55; } to { opacity: 1; text-shadow: 0 0 calc(3 * var(--u)) #ffb74a; } }
 
@@ -77,23 +82,23 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .chip .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; font-size: calc(3 * var(--u)); text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 .chip.dead .shield, .chip.dead .name { opacity: .38; }
 .chip.dead .name { text-decoration: line-through; }
-.stones { display: none; position: absolute; left: 0; bottom: 108%; align-items: center; gap: .2em; padding: .2em .3em; white-space: nowrap; font-size: calc(2.6 * var(--u)); background: rgba(20, 10, 4, .72); border-radius: .3em; }
-.stones kbd { font-size: .68em; }
-.chip.dead .stones { display: flex; animation: gone 7s forwards; }
-@keyframes gone { 0%, 88% { opacity: 1; } to { opacity: 0; } }
+/* Above the name: what the buttons of this person do now. As wide as the name, so that nobody covers their neighbour. */
+.sign { position: absolute; left: 0; bottom: 108%; display: flex; flex-direction: column; gap: .15em; padding: .2em .35em; box-sizing: border-box; max-width: 100%; font-size: calc(2.5 * var(--u)); letter-spacing: -.01em; background: rgba(20, 10, 4, .72); border-radius: .3em; }
+.sign > span { display: flex; flex-wrap: wrap; align-items: center; column-gap: .3em; white-space: nowrap; }
+.sign .glyph { display: inline-flex; align-items: center; }
+.sign kbd { font-size: .66em; }
+.many .sign { font-size: calc(2.1 * var(--u)); }
+.many .sign kbd { font-size: .58em; }
+.chips { transition: opacity .15s, transform .15s; transform-origin: bottom; }
+.chips.faint { opacity: .32; transform: scale(.82); }
 .tag { position: absolute; left: 0; top: 0; font-weight: 900; font-size: calc(3.4 * var(--u)); text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000; }
 .banner { position: absolute; top: calc(1.2 * var(--u)); left: 50%; transform: translateX(-50%); font-size: calc(4.4 * var(--u)); color: var(--light); text-shadow: 0 0 5px #000, 0 2px 3px #000; white-space: nowrap; opacity: 0; transition: opacity .25s; }
 .banner.there { opacity: 1; }
-/* The names of buttons are wide: with many people there is no room for another word */
-.many .stones.words > span:last-child { display: none; }
 .waiting { position: absolute; left: 50%; bottom: calc(8 * var(--u)); transform: translateX(-50%); display: flex; gap: .4em; align-items: center; white-space: nowrap; padding: .25em .7em; background: rgba(20, 10, 4, .75); border-radius: .4em; }
 .note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); white-space: nowrap; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
 .menu.deaf .plate { opacity: .45; }
 .waiting span { display: inline-flex; align-items: center; gap: .3em; }
 .touch .waiting { bottom: auto; top: calc(15 * var(--u)); }
-.lessons { position: absolute; left: 0; right: 0; bottom: calc(8 * var(--u)); display: flex; justify-content: center; gap: calc(2 * var(--u)); font-size: calc(2.8 * var(--u)); }
-.lesson { display: flex; gap: 1em; padding: .3em .7em; background: rgba(20, 10, 4, .7); border-radius: .4em; }
-.lesson span { display: inline-flex; align-items: center; gap: .4em; white-space: nowrap; }
 .score { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(5 * var(--u)) 0 calc(4 * var(--u)); display: grid; justify-items: center; gap: calc(2.4 * var(--u)); background: linear-gradient(transparent, rgba(12, 6, 2, .82) 30%); }
 .score .shield .icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
 .score .shield b { font-size: calc(7 * var(--u)); }
@@ -169,6 +174,6 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .roll { right: 184px; bottom: 26px; }
 .jump { right: 24px; bottom: 10px; }
 /* The thumbs are at the bottom, so the signs go to the top */
-.touch .chips { bottom: auto; top: calc(.5 * var(--u)); }
-.touch .stones { bottom: auto; top: 108%; }
+.touch .chips { transform-origin: top; bottom: auto; top: calc(.5 * var(--u)); }
+.touch .sign { bottom: auto; top: 108%; }
 .touch .banner { top: calc(8 * var(--u)); }

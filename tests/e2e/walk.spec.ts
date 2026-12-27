@@ -28,7 +28,7 @@ test('from the lobby, with a controller, a phone and the keyboard', async ({ bro
     await started(frame);
     await expect(lobby.game().getByRole('button', { name: 'Andere Spiele' })).toBeVisible();
     // Everybody is there already, the button that says yes begins
-    await lobby.press('Ben', 'a');
+    lobby.hold('Ben', { buttons: ['a'] });
     await expect.poll(() => frame.evaluate(() => window.morituri.flow.state)).toBe('fight');
     lobby.hold('Ben', { left: [0, 1] });
     lobby.hold('Cem', { left: [0, 1] });
@@ -50,7 +50,7 @@ test('from the lobby, with a controller, a phone and the keyboard', async ({ bro
     const dora = lobby.idOf('Dora');
     await expect.poll(() => frame.evaluate((id) => window.morituri.game.match!.people.includes(id), dora)).toBe(true);
     expect(await frame.evaluate((id) => window.morituri.game.world!.fighters.some((f) => f.person === id), dora)).toBe(false);
-    await expect(lobby.game().getByText('Dora: Nächste Runde')).toBeVisible();
+    await expect(lobby.game().locator('.waiting')).toHaveText('Dora: Nächste Runde');
     lobby.leave('Cem');
     await expect.poll(() => frame.evaluate((id) => window.morituri.game.match!.people.includes(id), ids[1]!)).toBe(false);
     await steps(frame, 2);
