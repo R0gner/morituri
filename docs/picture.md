@@ -122,6 +122,16 @@ The shadows are only drawn when somebody says `sun.fresh()`: for every picture o
 | WebGL 2, new renderer | 5.7 / 10.3 / 15.1 | 5.0 / 8.9 / 12.8 |
 | WebGL 2, old renderer | 3.7 / 6.2 / 9.0 | 3.3 / 5.3 / 8.5 |
 
+The same on Windows with a graphics card of its own (GTX 1060, Ryzen 7 2700, Edge without a window, nothing else running), before and after what nobody sees was left out (below), means of two runs. All three went through WebGL 2: the browser had no WebGPU with the options of that day, which the tool leaves out on Windows now, and it says what really drew.
+
+| | picture before | after | the processor before | after |
+|---|---|---|---|---|
+| new renderer, asked for WebGPU | 4.50 / 6.15 / 9.10 | 3.50 / 4.85 / 7.10 | 4.15 / 5.70 / 8.80 | 3.20 / 4.40 / 6.65 |
+| new renderer, asked for WebGL 2 | 4.35 / 6.05 / 8.55 | 3.45 / 4.90 / 7.00 | 4.00 / 5.55 / 8.15 | 3.15 / 4.40 / 6.35 |
+| old renderer | 3.65 / 5.25 / 7.55 | 2.90 / 4.30 / 5.95 | 3.35 / 4.80 / 7.15 | 2.60 / 3.80 / 5.45 |
+
+That is about 21 % less, although 1920 x 1080 are drawn after it and 1788 x 1006 before. Equal runs differ by 9 % at most.
+
 On a calm machine (load 4), with the hatches: 3.2 / 4.9 / 6.1 with WebGPU and 3.1 / 5.7 / 9.5 with WebGL 2. While the edge closes, at its longest line: 5.1 / 6.7 / 9.3 and 3.8 / 6.8 / 9.8.
 
 **Large screens.** The field is never drawn with more than 2.1 million pixels (`most` in `GRADES`, 1932 x 1087 at 16:9; 1.5 million at the middle grade), however large the page is. It must not be less at the highest grade: full HD has 2.07 million, and a picture that is made only a little larger is blurred. Names and signs are text of the page and stay sharp. The same measurement on the same day at three sizes, when the limit was 2.5 million, with a load of 17 to 24 on 16 threads:
@@ -134,7 +144,7 @@ On a calm machine (load 4), with the hatches: 3.2 / 4.9 / 6.1 with WebGPU and 3.
 
 What the limit is good for, 4K with WebGPU, one after the other at a load of 18: 5.6 / 9.0 / 15.3 with it, 7.3 / 11.1 / 13.6 with 2564 x 1442, 9.9 / 18.3 / 31.1 with all pixels. Waiting for a screen of 60 Hz, eight bots at 4K got 60 pictures per second, 5 of 358 came late with WebGPU and 12 of 362 with WebGL 2. How busy the processor is matters more than the size of the page: at a load of 28 to 37 all of them were half as slow again up to twice as slow. All of this without a window, so what a real television adds is not in it.
 
-Nearly all of it is the processor, not the graphics chip, and most of that is three.js itself. About 65 objects are drawn, however much lies around. The crowd moves with every third picture. Not measured: phones.
+Nearly all of it is the processor, not the graphics chip, and most of that is three.js itself. About 65 objects are drawn, however much lies around. The crowd moves with every third picture. Not measured: phones and weak chips, where the chip may be what takes long. `#lab=speed` says it there.
 
 **What is left out because nobody sees it.** From above only the first rows of the crowd are in the picture, and around an open arena nothing of the stands at all, so only what is seen is moved and drawn (`Stands.seenFrom`). All of it is there as soon as the camera comes down, and it is drawn twice at the start so that its shaders are ready. Close to an open edge everything is drawn twice, and how close depends on the side: a low sun throws the shadow of a raised sword more than 5 m, but only to one side (`copiesOf` in `pen.ts`).
 
