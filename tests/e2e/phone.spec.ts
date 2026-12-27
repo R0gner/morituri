@@ -139,3 +139,67 @@ for (const size of [{ width: 915, height: 412 }, { width: 832, height: 320 }]) {
     await page.context().close();
   });
 }
+
+test('bots with one finger: more, fewer, an empty place, and how strong they are', async ({ browser, baseURL }) => {
+  const page = await phone(browser, baseURL), row = page.locator('[data-go=bots]'), grade = page.locator('[data-go=grade]'), bots = page.locator('.place.bot');
+  await page.goto('/?draw=off&seed=3');
+  await started(page);
+  await expect(row).toHaveCount(0);
+  await page.locator('.join').tap();
+  await expect(row.locator('.value')).toHaveText('3');
+  await expect(grade).toHaveText('Leicht');
+  await expect(page.getByText('Taste drücken')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ein Bot weniger' }).tap();
+  await expect(bots).toHaveCount(2);
+  await row.getByRole('button', { name: 'Ein Bot mehr' }).tap();
+  await expect(bots).toHaveCount(3);
+  await page.locator('.place.free').first().tap();
+  await expect(bots).toHaveCount(4);
+  for (const word of ['Mittel', 'Schwer', 'Leicht', 'Mittel']) { await grade.tap(); await expect(grade).toHaveText(word); }
+  // The page of the rules has the same
+  await page.locator('[data-go=rules]').tap();
+  await expect(page.locator('[data-go=fill]')).toContainText('Bis 5 Kämpfer');
+  await expect(page.locator('.menu [data-go=grade]')).toContainText('Mittel');
+  await page.locator('[data-go=done]').tap();
+  // One stays, nobody fights alone
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Ein Bot weniger' }).tap();
+  await expect(bots).toHaveCount(1);
+  await page.evaluate(() => window.morituri.flow.fight(true));
+  expect(await page.evaluate(() => window.morituri.game.world!.fighters.length)).toBe(2);
+  await page.context().close();
+});
+
+test('middle that nobody has chosen becomes easy, and middle that somebody has chosen stays', async ({ page }) => {
+  await page.goto('/?draw=off&seed=3');
+  const kept = async (o: object): Promise<string> => {
+    await page.evaluate((s) => { localStorage.setItem('morituri', s); }, JSON.stringify(o));
+    await page.reload();
+    await started(page);
+    await page.locator('.join').click();
+    return page.locator('[data-go=grade]').innerText();
+  };
+  expect(await kept({ grade: 'middle', music: 3 })).toBe('Easy');
+  expect(await kept({ grade: 'hard', music: 3 })).toBe('Hard');
+  expect(await kept({ grade: 'middle', version: 2 })).toBe('Medium');
+});
+
+test('bots without a mouse: left and right change what is chosen', async ({ page }) => {
+  await page.goto('/?draw=off&seed=3&language=de');
+  await started(page);
+  await page.keyboard.press('Enter');
+  const { keyboard } = page, at = page.locator('.menu .on');
+  await expect(at).toHaveAttribute('data-go', 'fight');
+  await keyboard.press('ArrowUp');
+  await expect(at).toHaveAttribute('data-go', 'grade');
+  await keyboard.press('ArrowRight');
+  await expect(at).toHaveText('Mittel');
+  await keyboard.press('ArrowUp');
+  await expect(at).toHaveAttribute('data-go', 'bots');
+  await keyboard.press('ArrowLeft');
+  await expect(page.locator('.place.bot')).toHaveCount(2);
+  await keyboard.press('Enter');
+  await expect(page.locator('.place.bot')).toHaveCount(3);
+  await keyboard.press('ArrowDown');
+  await keyboard.press('ArrowDown');
+  await expect(at).toHaveAttribute('data-go', 'fight');
+});

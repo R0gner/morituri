@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import type { DeviceKind } from '../input';
 import type { Person } from '../sim';
 import { fill, icon, inColor, make } from './dom';
+import { botsRow, turnBots, type Bots } from './bots';
 import { fullState, type Full } from './choices';
 import { glyph } from './glyph';
 import { plate, type Screen } from './menu';
@@ -32,18 +33,23 @@ export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 const away = (ways: Ways): HTMLElement | null => ways.leave && plate('leave', t().back, ways.leave, icon('leave'));
 
 /** choosing: they have a place, but no figure yet. awaited: those of them nobody begins without. */
-export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean }
+export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean; /** Something about the bots was chosen */ changed(): void }
 export function startScreen(state: StartState, ways: Ways): Screen {
-  const { people, choosing, awaited, bots, fixed, most, kind } = state, words = t().ui.start;
+  const { people, choosing, awaited, bots, fixed, most, kind } = state, words = t().ui.start, who = people.length + choosing.length;
+  const count: Bots = { people: who, bots: bots.length, most, changed: state.changed };
+  // One bot more for whoever presses an empty place
+  const free = (): HTMLElement => (people.length ? make('button.place.free', { type: 'button', tabIndex: -1, ariaLabel: t().ui.rules.moreBots, onclick: () => turnBots(count, 1) }, icon('place')) : make('div.place.free', {}, icon('place')));
   const places = make('div.places', {}, ...people.map((p) => placeOf(p, !fixed, ways)), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
-    ...Array.from({ length: Math.max(0, most - people.length - choosing.length - bots.length) }, () => make('div.place.free', {}, icon('place'))));
+    ...Array.from({ length: Math.max(0, most - who - bots.length) }, free));
   const waits = awaited.length > 0;
   const fight = waits ? plate('fight', waitsFor(awaited), ways.fight) : people.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
   fight?.classList.add(waits ? 'waits' : 'big');
   // A finger or the mouse means it, everybody else has to hold the button: the one who joins first presses it again without looking
   if (kind !== 'touch' && !waits) fight?.append(make('small', {}, words.hold), make('i.holding'));
   const change = (action: 'color' | 'name', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
-  const tips = !fixed && people.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name)])) : null;
+  // Fingers are on a phone, where nobody else has a button to press
+  const others = !isTouch() && people.length < most && make('span', {}, words.more);
+  const tips = !fixed && people.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name)]), others) : null;
   const join = make('button.join', { type: 'button', tabIndex: -1 }, isTouch() ? words.joinTouch : words.join);
   join.onclick = () => ways.join(isTouch());
   return {
@@ -51,7 +57,8 @@ export function startScreen(state: StartState, ways: Ways): Screen {
     element: make('section.start', {},
       make('h1', {}, t().title),
       places, tips,
-      fight ? make('p.more', {}, fixed || people.length >= most ? '' : words.more) : join,
+      people.length ? botsRow(count) : null,
+      fight ? null : join,
       fight && make('div.row', {}, fight),
       make('div.row', {},
         plate('rules', words.rules, ways.rules), plate('how', words.how, ways.how), plate('settings', words.settings, ways.settings),

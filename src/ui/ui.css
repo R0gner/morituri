@@ -130,6 +130,14 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
   .corner button { width: 44px; height: 44px; border-radius: 50% !important; color: var(--light) !important; background: rgba(30, 16, 7, .6) !important; box-shadow: inset 0 0 0 1.5px rgba(217, 169, 87, .65); }
 }
 
+/* Bots on the first page */
+.bots { align-items: stretch; }
+.bots .choice { width: auto !important; grid-template-columns: auto var(--tap) 1.4em var(--tap); column-gap: .3em; padding-right: 0; }
+.bots .choice .turn { margin: -1px 0; opacity: 1; color: var(--light) !important; }
+.bots .choice .turn.none { opacity: .25; }
+.bots .value { font-size: 1.25em; }
+.bots .plate { min-width: 7.5em; }
+
 /* Match and settings */
 .choices .rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(4, auto); gap: calc(1.3 * var(--u)) calc(3 * var(--u)); }
 .choices .rows:has(> :nth-child(-n+4):last-child) { grid-template-rows: repeat(2, auto); }
@@ -203,7 +211,11 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .upright .icon-leave { width: 1.5em; height: 1.5em; color: inherit; }
 
 /* A phone on its side has no height to give away */
-@media (pointer: coarse) and (max-height: 500px) { .menu > .start { gap: 9px; } }
+@media (pointer: coarse) and (max-height: 500px) {
+  .menu > .start { gap: 8px; }
+  .start .tips { display: none; }
+  .start .big { min-height: 52px !important; }
+}
 /* A phone with the bar of the browser above the game: what a finger needs stays as large, everything else makes room */
 @media (pointer: coarse) and (max-height: 375px) {
   .menu > .start { gap: 5px; }

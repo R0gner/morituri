@@ -20,12 +20,14 @@ export interface Options {
   crowd: number;
   /** '': of the device */
   language: string;
+  /** Of what is kept */
+  version: number;
 }
 const STORED = 'morituri';
-const USUAL: Options = { goal: { kind: 'first', rounds: 5 }, without: [], fill: 4, grade: 'middle', blood: true, shake: true, quality: 'high', music: 6, musicKind: 'own', sounds: 8, crowd: 6, language: '' };
+const USUAL: Options = { goal: { kind: 'first', rounds: 5 }, without: [], fill: 4, grade: 'easy', blood: true, shake: true, quality: 'high', music: 6, musicKind: 'own', sounds: 8, crowd: 6, language: '', version: 2 };
 
 function load(): Options {
-  const out: Options = copy(USUAL);
+  const out: Options = { ...copy(USUAL), version: 1 };
   try {
     const kept = JSON.parse(localStorage.getItem(STORED) ?? '{}') as Record<string, unknown>;
     // Only what still looks like what it was
@@ -33,6 +35,9 @@ function load(): Options {
   } catch { /* nothing is kept here */ }
   if (!['first', 'fixed'].includes(out.goal.kind) || !(out.goal.rounds > 0)) out.goal = { ...USUAL.goal };
   if (!['easy', 'middle', 'hard'].includes(out.grade)) out.grade = USUAL.grade;
+  // All options are kept together, and middle was the usual one before: there it does not say that anybody wanted it
+  if (out.version !== USUAL.version && out.grade === 'middle') out.grade = USUAL.grade;
+  out.version = USUAL.version;
   if (!['low', 'middle', 'high'].includes(out.quality)) out.quality = USUAL.quality;
   if (!['own', 'library'].includes(out.musicKind)) out.musicKind = USUAL.musicKind;
   return out;

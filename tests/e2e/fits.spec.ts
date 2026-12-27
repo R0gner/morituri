@@ -12,9 +12,9 @@ const wrong = (page: Page): Promise<string[]> => page.evaluate(() => {
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`outside: ${what}`);
     if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && e.childNodes.length && getComputedStyle(e).display !== 'inline') out.push(`too wide: ${what} ${e.scrollWidth} > ${e.clientWidth}`);
   }
-  // On a phone the menus keep away from every edge, and from the notch
+  // The menus keep away from every edge, and from the notch
   const section = document.querySelector<HTMLElement>('.menu:not([hidden]) > section');
-  if (section && innerHeight < 500) {
+  if (section) {
     const { paddingTop, paddingBottom, paddingLeft, paddingRight } = getComputedStyle(section), px = (s: string): number => Math.max(16, parseFloat(s));
     if (Math.min(...[paddingTop, paddingBottom, paddingLeft, paddingRight].map(parseFloat)) < 16) out.push('too little around the menu');
     for (const e of section.querySelectorAll<HTMLElement>('*')) {

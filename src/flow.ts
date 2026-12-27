@@ -478,7 +478,7 @@ export class Flow {
 
   private startScreen(): Screen {
     const people = this.roster.people(), { page, choosing, awaited } = this;
-    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home' }, this.ways);
+    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
   }
   private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.options.line ? { ...this.ways, toMenu: () => this.options.line!.client.stop() } : this.ways); }
 

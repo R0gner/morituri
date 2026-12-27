@@ -24,7 +24,7 @@ export const en = {
     picture: { lost: 'The picture comes back in a moment', waits: 'After a fault the browser gives us no picture for a while. It comes back by itself, in about two minutes.', failed: 'Still no picture, we keep trying. If it does not come, close the browser and open it again.', goesOn: 'The match goes on, and you keep your place.', stands: 'The fight waits.' },
     pause: { title: 'Pause', on: 'Go on', end: 'End the match', gone: '{name}: controller gone', without: 'Go on without {name}', comes: 'It goes on by itself once the controller is back', sure: 'Without {name}?', dies: '{name} dies in this round', wait: 'Wait' },
     rules: {
-      title: 'Rules', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
+      title: 'Rules', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', fewer: 'One bot fewer', moreBots: 'One bot more', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },
     settings: {
       title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', figures: 'Figure lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
