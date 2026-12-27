@@ -1,0 +1,123 @@
+"""Only needed once: makes source/body.glb, the bare body that fighter.py dresses. npm run art -- _body
+From "Universal Base Characters" by Quaternius (CC0 1.0, quaternius.itch.io), the free Standard file: put the path of its
+Superhero_Male_FullBody.gltf (Godot - UE) into BODY. Fewer triangles, hands closed to fists, no fingers in the skeleton,
+the shades of its picture as colours of the corners, and it looks along +Y."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common import *
+from mathutils import Quaternion
+import numpy as np
+
+TRIANGLES = 5600
+fresh()
+bpy.ops.import_scene.gltf(filepath=os.environ['BODY'], bone_heuristic='BLENDER')
+arm, body = bpy.data.objects['Armature'], bpy.data.objects['SuperHero_Male']
+R = {'x': lambda a: Quaternion((1, 0, 0), rad(a)), 'y': lambda a: Quaternion((0, 1, 0), rad(a)), 'z': lambda a: Quaternion((0, 0, 1), rad(a))}
+
+# --- fists: each finger bone turned against its rest, in the world
+turned = {}
+for x, s in (('r', -1), ('l', 1)):
+    for f, spread in (('index', 3), ('middle', 0), ('ring', -3), ('pinky', -6)):
+        q = R['y'](s * 72)
+        turned[f + '_01_' + x] = q
+        q = q @ R['y'](s * 92)
+        turned[f + '_02_' + x] = q
+        turned[f + '_03_' + x] = q @ R['y'](s * 45)
+    q = R['z'](s * 30) @ R['y'](s * -14)
+    turned['thumb_01_' + x] = q
+    q = q @ R['z'](s * 34) @ R['y'](s * 10)
+    turned['thumb_02_' + x] = q
+    turned['thumb_03_' + x] = q @ R['z'](s * 34)
+G = {}
+for b in arm.data.bones:
+    p, rest = b.parent, b.matrix_local
+    if not p:
+        G[b.name] = (Quaternion(), rest.translation.copy())
+        continue
+    pq, pt = G[p.name]
+    G[b.name] = (turned.get(b.name, pq if b.name not in turned and 'leaf' in b.name else pq), pt + pq @ (rest.translation - p.matrix_local.translation))
+names = [g.name for g in body.vertex_groups]
+rest = {b.name: b.matrix_local.translation.copy() for b in arm.data.bones}
+kept = lambda n: ('hand_' + n[-1]) if n.split('_')[0] in ('index', 'middle', 'ring', 'pinky', 'thumb') else n
+weights, places = [], []
+for v in body.data.vertices:
+    w = {names[g.group]: g.weight for g in v.groups if g.weight > 0.004}
+    total, p, merged = sum(w.values()), Vector(), {}
+    for n, k in w.items():
+        q, t = G[n]
+        p += (t + q @ (v.co - rest[n])) * (k / total)
+        merged[kept(n)] = merged.get(kept(n), 0) + k / total
+    places.append(p)
+    weights.append(merged)
+
+# --- the picture becomes a shade for each corner
+picture = next(i for i in bpy.data.images if 'Superhero_Male_Dark' in i.name)
+w, h = picture.size
+px = np.empty(w * h * 4, dtype=np.float32)
+picture.pixels.foreach_get(px)
+px = px.reshape(h, w, 4)[:, :, :3].mean(axis=2)
+uv = body.data.uv_layers.active.data
+shade = [[] for _ in places]
+for l in body.data.loops:
+    u, v = uv[l.index].uv
+    y, x = int(v % 1 * (h - 1)), int(u % 1 * (w - 1))
+    shade[l.vertex_index].append(float(px[max(0, y - 4):y + 5, max(0, x - 4):x + 5].mean()))
+shade = [sum(s) / max(1, len(s)) for s in shade]
+print('MODEL shades', np.percentile(shade, [1, 10, 50, 90, 99]))
+middle = float(np.percentile(shade, 60))
+
+# one mesh of welded corners
+me = bpy.data.meshes.new('body')
+me.from_pydata([(-p.x, -p.y, p.z) for p in places], [], [tuple(p.vertices) for p in body.data.polygons])
+new = bpy.data.objects.new('body', me)
+bpy.context.scene.collection.objects.link(new)
+groups = {}
+for i, ws in enumerate(weights):
+    for n, k in ws.items():
+        groups.setdefault(n, new.vertex_groups.new(name=n) if n not in groups else groups[n]).add([i], k, 'REPLACE')
+layer = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT')
+for i, s in enumerate(shade):
+    k = min(1, max(0.3, 0.85 * s / middle))
+    layer.data[i].color = (k, k, k, 1)
+bpy.context.view_layer.objects.active = new
+bm = bmesh.new()
+bm.from_mesh(me)
+bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+bm.to_mesh(me)
+bm.free()
+# where a joint bends and in the hands more is left than on the flat parts
+m = new.modifiers.new('fewer', 'DECIMATE')
+m.ratio = TRIANGLES / sum(len(p.vertices) - 2 for p in me.polygons)
+m.use_symmetry = False
+bpy.ops.object.modifier_apply(modifier='fewer')
+print('MODEL body', len(new.data.polygons), 'triangles')
+
+# --- the skeleton without fingers and without what only points somewhere, joints where they were
+data = bpy.data.armatures.new('skeleton')
+rig = bpy.data.objects.new('skeleton', data)
+bpy.context.scene.collection.objects.link(rig)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode='EDIT')
+for b in arm.data.bones:
+    if 'leaf' in b.name or kept(b.name) != b.name or b.name == 'root':
+        continue
+    e = data.edit_bones.new(b.name)
+    p = rest[b.name]
+    e.head = (-p.x, -p.y, p.z)
+    e.tail = e.head + Vector((0, 0.05, 0))
+    if b.parent and b.parent.name in data.edit_bones:
+        e.parent = data.edit_bones[b.parent.name]
+bpy.ops.object.mode_set(mode='OBJECT')
+for ob in list(bpy.data.objects):
+    if ob not in (new, rig):
+        bpy.data.objects.remove(ob)
+new.data.shade_smooth()
+new.data.materials.clear()
+new.data.materials.append(material('skin'))
+new.data.color_attributes.active_color = new.data.color_attributes['Color']
+new.parent = rig
+new.modifiers.new('skeleton', 'ARMATURE').object = rig
+os.makedirs(os.path.join(ART, 'fighter', 'source'), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(ART, 'fighter', 'source', 'body.glb'), export_format='GLB', export_yup=True,
+                          export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_texcoords=False,
+                          export_normals=True, export_skins=True, export_def_bones=False)
