@@ -5,18 +5,24 @@
  */
 import { address } from './address';
 import { t } from './i18n';
-import type { From, LabItem, LabView } from './labitem';
+import type { From, LabItem, LabView, Shown } from './labitem';
+import { COLORS } from './people';
 import { sorted, THINGS, type Thing } from './labsort';
 
 const FOUND = import.meta.glob<{ items: LabItem[] }>('./*/**/lab.ts');
 const FIRST = 'strike-spear', PICTURE = 1 / 60, SPEEDS = [1, 0.5, 0.25], SPEED_NAMES = ['1/1', '1/2', '1/4'];
 const VIEWS: readonly From[] = ['above', 'front', 'side', 'behind'];
 
+/** Those of the fight, then none */
+const HELMETS: readonly (string | null)[] = ['helmet', 'helmetFins', 'helmetLow', null];
+
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...children);
   return e;
 };
+
+const after = <T>(all: readonly T[], one: T): T => all[(all.indexOf(one) + 1) % all.length]!;
 
 /** Back into the game */
 const leave = (): void => { location.hash = ''; location.reload(); };
@@ -33,8 +39,12 @@ export async function openLab(place: HTMLElement): Promise<void> {
   const footer = make('footer', {}, play, button('-1', () => step(-PICTURE), words.before), slider, button('+1', () => step(PICTURE), words.after), clock, slower);
   const choose = button('', () => { sheet.hidden = !sheet.hidden; if (!sheet.hidden) list(item ? sorted(item).thing : 'spear'); });
   const views = make('div', { className: 'views' }, ...VIEWS.map((from) => button(words[from], () => view?.look?.(from))));
+  const shown: Shown = { path: false, helmet: HELMETS[0]!, color: COLORS[0]! };
+  const path = button(words.path, () => { shown.path = !shown.path; mark(); }), helmet = button(words.helmet, () => { shown.helmet = after(HELMETS, shown.helmet); mark(); });
+  const color = button(words.color, () => { shown.color = after(COLORS, shown.color); mark(); void open(true); }), options = make('div', { className: 'options' }, path, helmet, color);
+  const mark = (): void => { path.setAttribute('aria-pressed', String(shown.path)); helmet.setAttribute('aria-pressed', String(!!shown.helmet)); color.style.borderColor = shown.color; };
   const things = make('nav', { className: 'things' }), moves = make('nav', { className: 'moves' }), sheet = make('div', { className: 'choose', hidden: true }, things, moves);
-  const lab = make('div', { className: 'lab' }, middle, make('header', {}, button(words.back, leave), choose), views, footer, sheet);
+  const lab = make('div', { className: 'lab' }, middle, make('header', {}, button(words.back, leave), choose), options, views, footer, sheet);
   place.replaceChildren(lab);
 
   let item: LabItem | null = null, view: LabView | null = null, time = 0, playing = true, opening = 0, speed = 0, told = '';
@@ -51,28 +61,40 @@ export async function openLab(place: HTMLElement): Promise<void> {
     // Where somebody is now, they want to go on
     for (const e of [things.querySelector('[aria-pressed="true"]'), moves.querySelector('[aria-current]')]) e?.scrollIntoView({ block: 'nearest' });
   };
-  const open = async (): Promise<void> => {
-    const wanted = address(), mine = ++opening, next = items.find((i) => i.id === wanted.get('lab')) ?? items.find((i) => i.id === FIRST) ?? items[0] ?? null, at = wanted.get('t');
+  /** again: the same at the same time, only drawn anew */
+  const open = async (again = false): Promise<void> => {
+    if (!again) wish();
+    const wanted = again && item ? new Map([['lab', item.id]]) : address(), mine = ++opening, next = items.find((i) => i.id === wanted.get('lab')) ?? items.find((i) => i.id === FIRST) ?? items[0] ?? null, at = wanted.get('t');
     view?.close();
     item = view = null;
     if (!next) { middle.textContent = words.nothing; return; }
     choose.textContent = nameOf(next);
-    const opened = await next.open(middle);
+    const opened = await next.open(middle, shown);
     // Something else has been chosen in the meantime
     if (mine !== opening) { opened.close(); return; }
     item = next;
     view = opened;
-    setTime(Number(at ?? 0) || 0);
+    if (!again) setTime(Number(at ?? 0) || 0);
     slider.max = String(next.length);
     footer.hidden = !next.length;
     views.hidden = !opened.look;
+    options.hidden = !opened.wears;
     // A list of buttons begins below the bar, a picture fills everything
     lab.classList.toggle('page', !opened.look);
-    setPlaying(at === undefined);
+    if (!again) setPlaying(at === undefined);
   };
+  /** What the address says about it. Without a word it stays as it is. */
+  const wish = (): void => {
+    const wanted = address(), of = <T>(name: string, all: readonly T[], or: T): T => (wanted.has(name) ? all[Number(wanted.get(name))] ?? or : or);
+    shown.path = of('path', [false, true], shown.path);
+    shown.helmet = of('helmet', HELMETS, shown.helmet);
+    shown.color = of('color', COLORS, shown.color);
+    mark();
+  };
+  const wished = (): string => [['path', Number(shown.path)], ['helmet', HELMETS.indexOf(shown.helmet)], ['color', COLORS.indexOf(shown.color)]].map(([name, n]) => (n ? `&${name}=${n}` : '')).join('');
   /** The address of exactly this picture */
   const tell = (): void => {
-    const now = item && `#lab=${item.id}${playing || !item.length ? '' : `&t=${time.toFixed(2)}`}`;
+    const now = item && `#lab=${item.id}${playing || !item.length ? '' : `&t=${time.toFixed(2)}`}${view?.wears ? wished() : ''}`;
     if (!now || now === told) return;
     told = now;
     history.replaceState(history.state, '', now);

@@ -47,7 +47,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
     credits: music.credits,
     // In the lobby a page that is gone for long looks broken
-    lab: lobby ? null : () => { location.hash = '#lab=sounds'; location.reload(); },
+    lab: lobby ? null : (what) => { location.hash = `#lab=${what}`; location.reload(); },
     anew: loadAgain,
     tune({ blood, shake, quality, music: volume, musicKind, sounds, crowd }, behind) {
       if (picture) Object.assign(picture.settings, { blood, shake, quality });

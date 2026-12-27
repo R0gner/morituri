@@ -1,12 +1,15 @@
 /** The lab on a phone that lies on its side, with fingers alone. */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test.use({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
 
-test('the lab on a phone: choose in two steps, stop, one picture on, turn, come closer, and the address says what is seen', async ({ page }) => {
+const errorsOf = (page: Page): string[] => { const errors: string[] = []; page.on('pageerror', (e) => errors.push(String(e))); return errors; };
+/** The picture. Time stands still, so whatever changes in it was done by the fingers. */
+const seen = async (page: Page): Promise<string> => { await page.waitForTimeout(600); return (await page.locator('.lab-views canvas').screenshot({ timeout: 40_000 })).toString('base64'); };
+
+test('the lab on a phone: choose in two steps, stop, one picture on, turn, come closer', async ({ page }) => {
   test.setTimeout(120_000);
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  const errors = errorsOf(page);
   await page.goto('/?language=en#lab=stand-sword');
   const clock = page.locator('.lab output'), canvas = page.locator('.lab-views canvas'), slow = { timeout: 40_000 };
   await expect(canvas).toHaveCount(1, slow);
@@ -30,21 +33,35 @@ test('the lab on a phone: choose in two steps, stop, one picture on, turn, come 
   await expect(clock).toHaveText('0.52');
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#lab=strike-spear&t=0.52');
 
-  // Paused, so whatever changes in the picture was done by the fingers
-  const seen = async (): Promise<string> => { await page.waitForTimeout(600); return (await canvas.screenshot({ timeout: 40_000 })).toString('base64'); };
   const fingers = await page.context().newCDPSession(page), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]): Promise<unknown> => fingers.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-  const pictures = [await seen()];
-  expect(await seen()).toBe(pictures[0]);
+  const pictures = [await seen(page)];
+  expect(await seen(page)).toBe(pictures[0]);
   await touch('touchStart', [400, 150]); await touch('touchMove', [500, 160]); await touch('touchEnd');
-  pictures.push(await seen());
+  pictures.push(await seen(page));
   await touch('touchStart', [400, 200], [460, 200]); await touch('touchMove', [330, 200], [530, 200]); await touch('touchEnd');
-  pictures.push(await seen());
-  for (const name of ['Above', 'Front', 'Side', 'Back']) { await page.getByRole('button', { name, exact: true }).tap(); pictures.push(await seen()); }
+  pictures.push(await seen(page));
+  for (const name of ['Above', 'Front', 'Side', 'Back']) { await page.getByRole('button', { name, exact: true }).tap(); pictures.push(await seen(page)); }
   expect(new Set(pictures).size).toBe(pictures.length);
+
+  expect(errors).toEqual([]);
+});
+
+test('the way of the blade, another helmet and another colour, and whoever gets the address sees the same', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = errorsOf(page), slow = { timeout: 40_000 }, clock = page.locator('.lab output');
+  await page.goto('/?language=en#lab=strike-spear&t=0.35');
+  await expect(clock).toHaveText('0.35', slow);
+  // The way of the blade and what counts, another helmet, another colour: each is another picture, at the same moment
+  const pictures = [await seen(page)];
+  for (const name of ['Path and hits', 'Helmet', 'Colour']) { await page.getByRole('button', { name, exact: true }).tap(); pictures.push(await seen(page)); }
+  expect(new Set(pictures).size).toBe(pictures.length);
+  await expect(clock).toHaveText('0.35');
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#lab=strike-spear&t=0.35&path=1&helmet=1&color=1');
 
   // Whoever gets this address sees the same
   await page.reload();
-  await expect(clock).toHaveText('0.52', slow);
+  await expect(clock).toHaveText('0.35', slow);
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Path and hits' })).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });

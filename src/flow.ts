@@ -8,7 +8,7 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -37,8 +37,8 @@ export interface FlowOptions {
   tune(options: Options, behind: boolean): void;
   /** Whoever made the music */
   credits: readonly Credit[];
-  /** Opens the sounds of #lab */
-  lab: (() => void) | null;
+  /** Opens the sounds or the figures of #lab */
+  lab: ((what: 'sounds' | 'strike-spear') => void) | null;
   /** The picture has not come back for longer than any browser refuses it: loads the page again and goes on there. false: that was of no use. */
   anew(kept: Kept): boolean;
   /** Held by tests */
@@ -56,7 +56,6 @@ export class Flow {
   private readonly fingers: HTMLElement | null = null;
   /** The browser wants a key or the mouse for it, a controller is not enough */
   private readonly whole: FullScreen | null;
-  private readonly upright: Upright;
   private readonly deeds = new Deeds();
   private readonly page: PageRoster | null;
   private readonly ways: Ways;
@@ -126,13 +125,11 @@ export class Flow {
       rename: (p) => { this.page?.rename(p); this.refresh(); },
       out: (p) => { this.page?.leave(p); this.refresh(); },
     };
-    const { whole } = this;
-    this.upright = new Upright(whole?.way === 'switch' ? () => { void whole.sideways(); } : null, this.ways.leave, () => this.turnedPhone());
     this.firstKind();
     this.corner = make('div.corner', {}, this.small('pause', t().ui.pause.title, () => { if (this.state === 'fight') this.pause(); }), lobby && this.small('leave', t().back, () => lobby.leave()));
     if (isTouch()) { document.body.classList.add('touch'); this.fingers = touchButtons(); }
     if (line) line.client.turned = () => { this.follow(); this.game.turned(); };
-    place.append(this.signs.element, this.signs.note, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner, this.upright.element);
+    place.append(this.signs.element, this.signs.note, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner);
     onOptions(() => this.tune());
     lobby?.on('group', () => this.changed());
     lobby?.on('pause', () => this.still());
@@ -153,8 +150,7 @@ export class Flow {
     for (const command of this.options.devices.commands(seconds)) {
       // What others press in the picture in which the pause opens belongs to the fight. Whoever wanted it may be quicker than the pictures.
       if (fights && menu.open && command.device !== this.paused) continue;
-      // Nobody sees what they would choose
-      if (!this.upright.on) this.command(command);
+      this.command(command);
     }
     if (this.options.devices.touched) menu.pressed();
     this.holdOn(seconds);
@@ -224,8 +220,6 @@ export class Flow {
     this.signs.element.hidden = false;
     this.behind(people);
   }
-  /** Upright the fight at one device waits. On its side again everything is where it was. */
-  private turnedPhone(): void { if (!this.upright.on && this.state === 'fight' && !this.menu.open && !this.game.online) this.soon(); else this.still(); }
   /** The graphics device was lost, or is there again. At one screen the fight waits for it, online it goes on. */
   drawing(now: Health): void {
     this.drawn = now;
@@ -448,7 +442,7 @@ export class Flow {
     this.corner.hidden = this.menu.open;
     if (this.fingers) this.fingers.hidden = this.menu.open || this.roster.personOf(TOUCH) === null;
     this.tune();
-    this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && (this.menu.open || this.count > 0 || this.drawn !== 'fine' || this.upright.on) && !this.game.online);
+    this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && (this.menu.open || this.count > 0 || this.drawn !== 'fine') && !this.game.online);
   }
 
   private tune(): void { this.options.tune(options, this.state === 'menu'); }

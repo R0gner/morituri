@@ -6,7 +6,7 @@
  *   export const items: LabItem[] = [onStage({ id: 'sword', group: 'weapons', length: 0, make: () => loadSword() })];
  */
 import { Color, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
-import type { From, LabItem } from '../labitem';
+import type { From, LabItem, Shown } from '../labitem';
 import { address } from '../address';
 import { moodOf } from './arenas';
 import { sky, Sun } from './light';
@@ -15,7 +15,9 @@ import { createRenderer, type AnyRenderer } from './renderer';
 export interface OnStage {
   id: string; group: string; length: number;
   /** A new object. With `at` it moves: time in seconds, for every picture. */
-  make(): Object3D | Moving | Promise<Object3D | Moving>;
+  make(shown: Shown): Object3D | Moving | Promise<Object3D | Moving>;
+  /** A gladiator, see LabView */
+  wears?: boolean;
 }
 export interface Moving { object: Object3D; at(time: number): void; close?(): void }
 
@@ -38,11 +40,11 @@ const start = async (): Promise<{ canvas: HTMLCanvasElement; renderer: AnyRender
   return { canvas, renderer: await createRenderer(canvas, address().get('renderer')) };
 };
 
-export function onStage({ id, group, length, make }: OnStage): LabItem {
+export function onStage({ id, group, length, make, wears }: OnStage): LabItem {
   return {
     id, group, length,
-    async open(place) {
-      const { canvas, renderer } = await (one ??= start()), made = await make(), { object, at, close } = 'at' in made ? made : { object: made, at: () => {}, close: undefined };
+    async open(place, shown) {
+      const { canvas, renderer } = await (one ??= start()), made = await make(shown), { object, at, close } = 'at' in made ? made : { object: made, at: () => {}, close: undefined };
       const { scene, sun } = sceneOf(object), camera = new PerspectiveCamera(now.angle, 1, 0.05, 100), views = document.createElement('div');
       views.className = 'lab-views';
       views.append(canvas);
@@ -50,6 +52,7 @@ export function onStage({ id, group, length, make }: OnStage): LabItem {
       const stop = new AbortController();
       listen(canvas, camera, stop.signal);
       return {
+        wears,
         look(from) { Object.assign(now, LOOKS[from]); middle.set(0, now.aim, 0); },
         at(time) {
           at(time);

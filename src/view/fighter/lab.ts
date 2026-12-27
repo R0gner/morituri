@@ -1,18 +1,23 @@
 /** Every movement with a slider, from above and from the side. Played with the real rules, so the times are those of the game. */
-import { Color, Group, SphereGeometry, type Scene as Stage, type SkinnedMesh } from 'three/webgpu';
-import type { LabItem } from '../../labitem';
+import { Color, Group, SphereGeometry, Vector3, type Matrix4, type Scene as Stage, type SkinnedMesh } from 'three/webgpu';
+import type { LabItem, Shown } from '../../labitem';
 import { Landing } from '../../landing';
 import { createWorld, emptyInput, numbers, remember, stepWorld, strikeOf, type Arena, type Fighter, type FighterState, type GameEvent, type Input, type WeaponKind, type World } from '../../sim';
+import { clothOf } from '../colors';
 import { onStage, type Moving } from '../labstage';
 import { modelOf, shape } from '../models';
 import { Pen } from '../pen';
 import { Quads } from '../quads';
 import { slotOf, Things } from '../things';
+import { isShield, SHAPES } from '../things/kinds';
 import { JOY, waysWith, type Way } from './moves/winning';
 import { createFighter, meetingOf, type Figure } from './index';
 
 const ARENA: Arena = { id: 'lab', width: 12, height: 12, walls: [], columns: [], places: [{ x: 6, y: 6 }, { x: 6, y: 4.9 }], boxes: [] };
-const COLORS = ['#d8402f', '#2f6fd8'].map((c) => new Color(c));
+/** Of the second one: never that of the first */
+const OTHERS = ['#2f6fd8', '#d8402f'];
+/** What hits, and the rest of the way */
+const HITS = new Color('#ffd23c'), WAY = new Color('#bfe4ff'), OUTLINE = new Color('#ffffff');
 
 type Buttons = Partial<Input>;
 interface Demo {
@@ -24,7 +29,6 @@ interface Demo {
   begin?(world: World): void;
   each?(world: World, time: number): void;
   wins?: Way | 'joy';
-  helmet?: boolean;
   two?: boolean;                                    // somebody else is there
   follow?: boolean;                                 // whoever walks stays in the middle of the picture
 }
@@ -43,8 +47,12 @@ class Played implements Moving {
   /** Which second was drawn last. Only what has passed since then may move, as in the game, however many pictures there are. */
   private drawn = 0;
   private readonly landing = new Landing();
+  private readonly colors: readonly string[];
+  /** Where the blade of the first one was in their last strike, from its lower end to the point */
+  private way: { from: Vector3; to: Vector3; hits: boolean; now: number; time: number }[] = [];
 
-  constructor(private readonly demo: Demo) {
+  constructor(private readonly demo: Demo, private readonly shown: Shown) {
+    this.colors = [shown.color, OTHERS.find((c) => c !== shown.color)!];
     this.object.add(this.ground.mesh, this.air.mesh);
     this.again();
   }
@@ -59,14 +67,16 @@ class Played implements Moving {
     this.demo.begin?.(this.world);
     this.before = remember(this.world);
     this.landing.clear();
-    this.things.begin(this.world, this.world.fighters.map((f, i) => ({ id: f.person, name: f.person, color: `#${COLORS[i]!.getHexString()}`, bot: false })));
+    this.things.begin(this.world, this.world.fighters.map((f, i) => ({ id: f.person, name: f.person, color: this.colors[i]!, bot: false })));
     for (const f of this.figures) { this.object.remove(f.object); forget(f); }
-    const more = (): Figure[] => this.world.fighters.map((_, i) => createFighter(COLORS[i]!));
+    const more = (): Figure[] => this.world.fighters.map((_, i) => createFighter(this.cloth(i)));
     this.figures = this.next.length ? this.next : more();
     this.next = more();
     this.drawn = 0;
+    this.way = [];
     for (const f of this.figures) this.object.add(f.object);
   }
+  private cloth(i: number): Color { return clothOf(new Color(this.colors[i])); }
   readonly at = (time: number): void => {
     const steps = Math.max(1, Math.ceil(time / numbers.STEP));
     if (steps < this.world.step) this.again();
@@ -91,18 +101,63 @@ class Played implements Moving {
     // What has been thrown
     if (!this.demo.follow) this.things.show(frame, { pen, ground: this.ground, air: this.air });
     pen.copies = [[0, 0]];
+    const { helmet } = this.shown, first = world.fighters[0]!, was = before.fighters[0] ?? first, middle = this.demo.follow ? { x: mix(was.x, first.x), y: mix(was.y, first.y) } : { x: 6, y: 6 };
     world.fighters.forEach((f, i) => {
-      const b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
+      const color = this.cloth(i), b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
       figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, seconds, blend, { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], enemy: enemyOf(world, i), meets: meetingOf(ARENA, meets, world, i, f) });
-      if (this.demo.follow) toMiddle(figure, mix(before.fighters[0]!.x, world.fighters[0]!.x) - 6, mix(before.fighters[0]!.y, world.fighters[0]!.y) - 6);
-      if (this.demo.helmet) pen.draw(modelOf('helmet', () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, COLORS[i], figure.crest);
-      f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], COLORS[i]!); });
+      if (this.demo.follow) toMiddle(figure, middle.x - 6, middle.y - 6);
+      if (helmet) pen.draw(modelOf(helmet, () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, color, figure.crest);
+      f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], color); });
+      const x = mix(b.x, f.x) - middle.x, z = mix(b.y, f.y) - middle.y;
+      if (!i) this.follow(f, figure, now);
+      if (!this.shown.path) return;
+      // The body as the rules see it: a strike counts when it touches this ring
+      if (i) this.ground.flat('thin', x, 0.03, z, RING, RING, 0, OUTLINE, 0.9);
+      if (!i && f.state === 'strike') this.counts(f, x, z, b.angle + turned * blend);
     });
+    if (this.shown.path) this.path();
     pen.end();
     this.ground.end();
     this.air.end();
   }
+  /** Remembered also while it is not shown: whoever stops first and then wants to see it sees all of it */
+  private follow(f: Fighter, { hands }: Figure, now: number): void {
+    const last = this.way[this.way.length - 1];
+    if (f.state !== 'strike' || (last && now - last.now < FINE)) return;
+    if (last && f.time < last.time) this.way = [];
+    const kind = f.holds[f.hand], hand: Matrix4 = hands[kind && WHOLE.has(kind) ? 1 : f.hand], [low, high] = bladeOf(kind);
+    this.way.push({ from: new Vector3(0, low, 0).applyMatrix4(hand), to: new Vector3(0, high, 0).applyMatrix4(hand), hits: f.phase === 'active', now, time: f.time });
+  }
+  private path(): void {
+    this.way.forEach((at, i) => {
+      const last = this.way[i - 1];
+      if (last) this.air.strip(last.from, last.to, at.from, at.to, at.hits ? HITS : WAY, at.hits ? 0.35 : 0.04, at.hits ? 0.9 : 0.4);
+    });
+  }
+  /** Reach and arc of the rules: an outline during the whole strike, filled while it hits */
+  private counts(f: Fighter, x: number, z: number, angle: number): void {
+    const { reach, arc } = strikeOf(f.holds[f.hand]), hits = f.phase === 'active', n = Math.ceil(arc / 0.1);
+    const at = (far: number, i: number): Vector3 => { const a = angle - arc / 2 + (arc * i) / n; return new Vector3(x + Math.cos(a) * far, 0.025, z + Math.sin(a) * far); };
+    for (let i = 0; i < n; i++) {
+      if (hits) this.ground.strip(at(0, i), at(reach, i), at(0, i + 1), at(reach, i + 1), HITS, 0.5, 0.5);
+      this.ground.strip(at(reach - 0.025, i), at(reach, i), at(reach - 0.025, i + 1), at(reach, i + 1), OUTLINE, 0.9, 0.9);
+    }
+    for (const side of [-1, 1]) {
+      const a = angle + (side * arc) / 2, dx = -Math.sin(a) * 0.012, dz = Math.cos(a) * 0.012, end = at(reach, side < 0 ? 0 : n);
+      this.ground.strip(new Vector3(x - dx, 0.025, z - dz), new Vector3(x + dx, 0.025, z + dz), new Vector3(end.x - dx, 0.025, end.z - dz), new Vector3(end.x + dx, 0.025, end.z + dz), OUTLINE, 0.9, 0.9);
+    }
+  }
 }
+/** Seconds between two places of the blade that are remembered */
+const FINE = 1 / 250;
+/** From where to where it is sharp, along the hand. A shield and a fist hit with all they are. */
+function bladeOf(kind: WeaponKind | null): readonly [number, number] {
+  if (!kind) return [-0.05, 0.05];
+  const { blade, tip, pommel } = SHAPES[kind];
+  return [isShield(kind) ? pommel : blade, tip];
+}
+/** So large is the picture of a ring that its line lies at the edge of a body */
+const RING = (2 * numbers.RADIUS * 64) / 56;
 const forget = ({ object }: Figure): void => object.traverse((o) => { const { geometry, skeleton } = o as SkinnedMesh; geometry?.dispose(); skeleton?.dispose(); });
 /** Only for looking at it. In the game the bones say where in the arena somebody is. */
 function toMiddle({ object, hands, head }: Figure, x: number, z: number): void {
@@ -111,7 +166,7 @@ function toMiddle({ object, hands, head }: Figure, x: number, z: number): void {
 }
 const enemyOf = ({ fighters }: World, i: number): number | null => { const f = fighters[i]!, o = fighters[1 - i]; return o ? -Math.atan2(o.y - f.y, o.x - f.x) - Math.PI / 2 : null; };
 const WHOLE = new Set<WeaponKind>(['greatsword', 'halberd', 'longSpear']);
-const demo = (id: string, length: number, what: Demo): LabItem => onStage({ id, group: 'fighter', length, make: () => new Played(what) });
+const demo = (id: string, length: number, what: Demo): LabItem => onStage({ id, group: 'fighter', length, wears: true, make: (shown) => new Played(what, shown) });
 
 const UP = -Math.PI / 2;
 /** Once around the eight directions, always looking up the screen, and back in the middle after each */
@@ -155,7 +210,7 @@ const REACHED = (['sword', 'axe', 'spear', 'greatsword', 'halberd', 'longSpear',
 /** All that something can do, one after the other: its whole row of strikes, then the throw */
 const show = (name: string, left: WeaponKind | null, right: WeaponKind | null, strikes: number): LabItem => {
   const side = left && !right ? 0 : 1, kind = side ? right : left, { windup, active, recover } = strikeOf(kind), each = windup + active + recover, last = 0.4 + strikes * (each + 0.03), one = (on: boolean): [boolean, boolean] => (side ? [false, on] : [on, false]);
-  return demo(`show-${name}`, last + 1, { helmet: true, holds: [left, right], begin({ fighters: [f] }) { f!.y = 6.6; }, press: (t) => ({ hand: one(t > 0.3 && t < last - each && (t - 0.3) % (each + 0.03) < 0.05), throw: one(!!kind && t > last && t < last + 0.05) }) });
+  return demo(`show-${name}`, last + 1, { holds: [left, right], begin({ fighters: [f] }) { f!.y = 6.6; }, press: (t) => ({ hand: one(t > 0.3 && t < last - each && (t - 0.3) % (each + 0.03) < 0.05), throw: one(!!kind && t > last && t < last + 0.05) }) });
 };
 export const items: LabItem[] = [
   show('fists', null, null, 3), show('sword', null, 'sword', 3), show('axe', null, 'axe', 2), show('spear', null, 'spear', 2), show('stone', null, 'stone', 1), show('roundShield', 'roundShield', null, 1), show('largeShield', 'largeShield', null, 1),
@@ -181,7 +236,7 @@ export const items: LabItem[] = [
   meet('block-axe', 'axe', null, 1.5, null, (t) => ({ hand: [t > 0.05, false] })),
   meet('block-perfect', 'sword', null, 1.5, null, (t) => ({ hand: [t > 0.44, false] })),
   demo('rising', 3, { begin: ({ fighters: [f] }) => { f!.state = 'rising'; }, each: ({ fighters: [f] }, t) => { if (t >= numbers.RISE && f!.state === 'rising') Object.assign(f!, { state: 'free', time: 0 }); } }),
-  ...HELD.flatMap(([name, left, right]) => [...waysWith([left, right], true), 'joy' as const].map((way) => demo(`win-${way}-${name}`, way === 'joy' ? JOY : 5, { holds: [left, right], wins: way, helmet: true }))),
+  ...HELD.flatMap(([name, left, right]) => [...waysWith([left, right], true), 'joy' as const].map((way) => demo(`win-${way}-${name}`, way === 'joy' ? JOY : 5, { holds: [left, right], wins: way }))),
   ...HELD.map(([name, left, right]) => demo(`stand-${name}`, 3, { holds: [left, right] })),
   ...HELD.map(([name, left, right]) => demo(`walk-${name}`, 19.2, { holds: [left, right], press: walkAround, follow: true })),
   demo('look', 6, { two: true, holds: ['roundShield', 'sword'], press: () => ({ lookY: -1 }), begin({ fighters: [, o] }) { o!.x = 3.5; }, other: (t) => ({ moveX: t > 1 && t < 2.2 ? 1 : 0 }) }),

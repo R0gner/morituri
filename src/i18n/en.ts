@@ -4,7 +4,7 @@ export const en = {
   loading: 'The gates open',
   back: 'Other games',
   lab: {
-    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
+    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', path: 'Path and hits', helmet: 'Helmet', color: 'Colour', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
     // What is in the hands, and what is done with it (src/labsort.ts)
     things: { body: 'Body', fists: 'Fists', sword: 'Sword', left: 'Sword on the left', swords: 'Two swords', axe: 'Axe', spear: 'Spear', stone: 'Stone', roundShield: 'Round shield', largeShield: 'Large shield', greatsword: 'Greatsword', halberd: 'Halberd', longSpear: 'Long spear', sand: 'On the sand', ear: 'Sounds' },
     moves: {
@@ -27,10 +27,9 @@ export const en = {
       title: 'Rules', goal: 'To win', first: 'First to {n}', fixed: '{n} rounds', bots: 'Bots', none: 'None', fill: 'Up to {n} fighters', grade: 'Strength', easy: 'Easy', middle: 'Medium', hard: 'Hard', arenas: 'Arenas', random: 'All, by chance', blood: 'Blood',
     },
     settings: {
-      title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
+      title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', figures: 'Figure lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
     },
     home: { title: 'The whole screen', share: 'Tap Share in the browser, then “Add to Home Screen”.', add: 'Opened from there, Morituri has the whole screen.' },
-    upright: { hold: 'Please hold it sideways', fill: 'Sideways in full screen' },
     how: {
       title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', names: 'Show names', jump: 'Jump on', jumpOn: 'who is down',
       one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', close: 'Got it',

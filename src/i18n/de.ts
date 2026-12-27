@@ -5,7 +5,7 @@ export const de: Texts = {
   loading: 'Die Tore öffnen sich',
   back: 'Andere Spiele',
   lab: {
-    back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts', before: 'Ein Bild zurück', after: 'Ein Bild weiter', speed: 'Tempo', above: 'Oben', front: 'Vorn', side: 'Seite', behind: 'Hinten',
+    back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts', before: 'Ein Bild zurück', after: 'Ein Bild weiter', speed: 'Tempo', path: 'Weg und Treffer', helmet: 'Helm', color: 'Farbe', above: 'Oben', front: 'Vorn', side: 'Seite', behind: 'Hinten',
     // What is in the hands, and what is done with it (src/labsort.ts)
     things: { body: 'Körper', fists: 'Fäuste', sword: 'Schwert', left: 'Schwert links', swords: 'Zwei Schwerter', axe: 'Axt', spear: 'Speer', stone: 'Stein', roundShield: 'Rundschild', largeShield: 'Großschild', greatsword: 'Großschwert', halberd: 'Hellebarde', longSpear: 'Langspeer', sand: 'Auf dem Sand', ear: 'Töne' },
     moves: {
@@ -27,10 +27,9 @@ export const de: Texts = {
       title: 'Spielregeln', goal: 'Sieg', first: 'Wer zuerst {n} hat', fixed: '{n} Runden', bots: 'Bots', none: 'Keine', fill: 'Bis {n} Kämpfer', grade: 'Stärke', easy: 'Leicht', middle: 'Mittel', hard: 'Schwer', arenas: 'Arenen', random: 'Alle, zufällig', blood: 'Blut',
     },
     settings: {
-      title: 'Einstellungen', music: 'Musik', kind: 'Musikstil', own: 'Eigene', library: 'Orchester', credits: 'Mitwirkende', changed: 'bearbeitet', font: 'Schrift Cinzel', lab: 'Klanglabor', sounds: 'Geräusche', crowd: 'Publikum', blood: 'Blut', shake: 'Wackeln', quality: 'Bild', low: 'Einfach', middle: 'Gut', high: 'Beste', full: 'Vollbild', fullKey: 'F11 drücken', language: 'Sprache', on: 'An', off: 'Aus', back: 'Zurück', done: 'Fertig',
+      title: 'Einstellungen', music: 'Musik', kind: 'Musikstil', own: 'Eigene', library: 'Orchester', credits: 'Mitwirkende', changed: 'bearbeitet', font: 'Schrift Cinzel', lab: 'Klanglabor', figures: 'Figurenlabor', sounds: 'Geräusche', crowd: 'Publikum', blood: 'Blut', shake: 'Wackeln', quality: 'Bild', low: 'Einfach', middle: 'Gut', high: 'Beste', full: 'Vollbild', fullKey: 'F11 drücken', language: 'Sprache', on: 'An', off: 'Aus', back: 'Zurück', done: 'Fertig',
     },
     home: { title: 'Ganzer Bildschirm', share: 'Tippe im Browser auf Teilen, dann auf „Zum Home-Bildschirm“.', add: 'Von dort geöffnet hat Morituri den ganzen Bildschirm.' },
-    upright: { hold: 'Bitte quer halten', fill: 'Quer im Vollbild' },
     how: {
       title: 'Steuerung', move: 'Laufen', look: 'Blicken', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hand: 'aufheben, schlagen, Schild', throwLeft: 'Links werfen', throwRight: 'Rechts werfen', roll: 'Rolle', names: 'Namen zeigen', jump: 'Draufspringen', jumpOn: 'wenn jemand liegt',
       one: 'Ein Treffer tötet', edge: 'Offene Ränder führen auf die andere Seite', dead: 'Tote werfen Steine', close: 'Alles klar',
