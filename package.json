@@ -11,7 +11,8 @@
     "build": "tsc && vite build",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "check": "tsc && vitest run"
+    "check": "tsc && vitest run",
+    "art": "node art/build.mjs"
   },
   "dependencies": {
     "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.3/couchgames-sdk-1.0.0-beta.3.tgz",
