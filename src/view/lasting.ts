@@ -123,6 +123,7 @@ export async function lasting(make: Make, instead: Instead, which = '', before: 
       own = picture ? requestAnimationFrame(alone) : 0;
     },
     spot: (x, y, height) => view?.spot(x, y, height) ?? { x: -999, y: -999 },
+    place: (x, y, height) => view?.place(x, y, height) ?? null,
     begin(world, people) {
       round = { world, people, deaths: [] };
       retell = false;

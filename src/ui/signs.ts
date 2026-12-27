@@ -76,10 +76,11 @@ export class Signs implements Part {
     const { phase, time } = world, named = (phase === 'rise' && time >= NAMES.from) || (phase === 'fight' && (time < NAMES.fight || this.options.names()));
     this.heads.hidden = !named;
     this.count(world, events);
+    for (const chip of this.chips) this.other(chip);
     world.fighters.forEach((f, i) => {
       const chip = this.chips[i]!, dead = f.state === 'dead';
       if (named) this.place(chip.head, f.x, f.y, dead);
-      if (chip.dead !== dead) { chip.dead = dead; chip.element.classList.toggle('dead', dead); Object.assign(chip, { next: dead && chip.kind ? ['move handRight:stones'] : [], left: 0, does: '' }); }
+      if (chip.dead !== dead) { chip.dead = dead; chip.element.classList.toggle('dead', dead); Object.assign(chip, { next: dead && chip.kind ? [`${chip.kind === 'mouse' ? 'look' : 'move'} handRight:stones`] : [], left: 0, does: '' }); }
       if (chip.kind && phase !== 'over') this.teach(world, f, chip);
       this.go(chip, seconds, phase !== 'over');
     });
@@ -134,15 +135,24 @@ export class Signs implements Part {
     return { person: person.id, element, sign, head, kind: this.options.kindOf(person.id), dead: false, raised: false, said: '', left: 0, next: [], does: '', told: new Set() };
   }
 
-  private pupil(person: string): Pupil {
-    const known = this.pupils.get(person) ?? { done: {}, heard: {} };
+  /** The keyboard with or without the mouse: other buttons, and whatever nobody was told about those is told now */
+  private other(chip: Chip): void {
+    if (chip.kind !== 'keys' && chip.kind !== 'mouse') return;
+    const kind = this.options.kindOf(chip.person);
+    if (kind === chip.kind || (kind !== 'keys' && kind !== 'mouse')) return;
+    Object.assign(chip, { kind, does: '', next: [], left: 0 });
+    chip.told.clear();
+    if (chip.dead) chip.next = [`${kind === 'mouse' ? 'look' : 'move'} handRight:stones`];
+  }
+  private pupil({ person: id, kind }: Chip): Pupil {
+    const person = `${id} ${kind}`, known = this.pupils.get(person) ?? { done: {}, heard: {} };
     this.pupils.set(person, known);
     return known;
   }
-  private knows({ person }: Chip, word: Word): boolean { const { done, heard } = this.pupil(person); return (done[word] ?? 0) >= LESSON.done || (heard[word] ?? 0) >= LESSON.most; }
+  private knows(chip: Chip, word: Word): boolean { const { done, heard } = this.pupil(chip); return (done[word] ?? 0) >= LESSON.done || (heard[word] ?? 0) >= LESSON.most; }
   /** What everybody can do by now */
   private count(world: World, events: Frame['events']): void {
-    const did = (who: number, word: Word, much = 1): void => { const chip = this.chips[who]; if (chip?.kind) { const { done } = this.pupil(chip.person); done[word] = (done[word] ?? 0) + much; } };
+    const did = (who: number, word: Word, much = 1): void => { const chip = this.chips[who]; if (chip?.kind) { const { done } = this.pupil(chip); done[word] = (done[word] ?? 0) + much; } };
     for (const e of events) switch (e.type) {
       case 'step': did(e.who, 'walk', 0.5); break;
       case 'swing': did(e.who, 'strike'); break;
@@ -161,7 +171,7 @@ export class Signs implements Part {
   private teach(world: World, f: Fighter, chip: Chip): void {
     const { phase, time } = world, { told } = chip, once = (word: Word, line: string): void => { if (!told.has(word)) { told.add(word); chip.next.push(line); } };
     if (chip.dead) return;
-    if (phase === 'rise') { if (chip.kind!.startsWith('keys') && time >= NAMES.from) once('walk', 'move:walk'); return; }
+    if (phase === 'rise') { if ((chip.kind === 'mouse' || chip.kind!.startsWith('keys')) && time >= NAMES.from) once('walk', 'move:walk'); return; }
     if (f.state === 'free' && (chip.said === 'jump:jump' || !this.knows(chip, 'jump')) && world.fighters.some((o) => o !== f && o.state === 'down' && near(world, f, o, numbers.JUMP.reach))) {
       if (chip.said !== 'jump:jump') Object.assign(chip, { next: ['jump:jump', ...chip.next.filter((l) => l !== 'jump:jump')], left: 0 });
       return;
@@ -188,7 +198,7 @@ export class Signs implements Part {
     if (on && chip.left > 0) return;
     let line = '';
     while (on && !line && chip.next.length) {
-      const first = chip.next.shift()!, word = wordOf(first), { heard } = this.pupil(chip.person);
+      const first = chip.next.shift()!, word = wordOf(first), { heard } = this.pupil(chip);
       if (this.knows(chip, word)) continue;
       heard[word] = (heard[word] ?? 0) + 1;
       line = first;

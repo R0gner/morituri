@@ -12,6 +12,9 @@
 #signs button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; min-height: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; outline: none; }
 /* See mouse.ts */
 .no-mouse, .no-mouse * { cursor: none !important; }
+/* See pointer.ts. A click beside the enemy must not lead out of the match: the menu of the pause has the way back to the lobby as well. */
+:root.aims, :root.aims * { cursor: var(--pointer), crosshair !important; }
+.aims .corner .to-leave { visibility: hidden; }
 .icon, .icon svg { display: block; }
 .icon { width: 1.5em; height: 1.5em; flex: none; }
 .icon.wide { width: 2.3em; }

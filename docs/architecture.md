@@ -24,7 +24,8 @@ the network ──────────────────────�
 | `src/line.ts` | the WebSocket of a page to the server, for as long as it is open: tries again, takes its places back | `net`, `lobby` |
 | `server/` | the server for playing online: `rooms.ts` (one room for each visit of the lobby, one clock for all), `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`) | `net`, `people`, `sim` |
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
-| `src/input/` | devices to `Input` | `sim` (types), SDK |
+| `src/input/` | devices to `Input`. `mouse.ts` decides whether somebody aims with the mouse | `sim` (types), SDK |
+| `src/aim.ts` | from the pointer to where somebody looks, as they are drawn. The view says which place is seen at a pixel (`place()`) | `sim` |
 | `src/lobby.ts` | the only place that knows the Couchgames SDK | SDK |
 | `src/landing.ts` | holds a hit back until the drawn weapon is there, for picture, sound and signs alike | `sim` |
 | `src/game.ts` | hands inputs to a stage, and what happens there to picture, sound and signs. The stage is that of the page (`net/local.ts`) or that of a server (`net/client.ts`), the rest is the same | everything |

@@ -33,7 +33,7 @@ export const en = {
     upright: { hold: 'Please hold it sideways', fill: 'Sideways in full screen' },
     how: {
       title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', names: 'Show names', jump: 'Jump on', jumpOn: 'who is down',
-      one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', close: 'Got it',
+      one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', mouse: 'A click in the fight: aim with the mouse', keys: 'without a mouse', close: 'Got it',
     },
     // The buttons of a phone that is a controller, called as in public/couchgame.json
     phone: { ok: 'OK', back: 'Back', pause: 'Menu', handLeft: 'Left hand', handRight: 'Right hand', hands: 'Both hands', jump: 'Jump on', roll: 'Roll', throwLeft: 'Throw left', throwRight: 'Throw right' } as Record<string, string>,

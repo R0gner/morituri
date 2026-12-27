@@ -6,20 +6,21 @@ import { asStandard, pads, type Lobby, type Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
 import { kindOf, readController, type PadKind } from './controller';
 import { Phone } from './phones';
-import { hushKeys, isLayout, keyHeld, keysHeld, listenToKeys, readKeyboard, type KeyLayout } from './keyboard';
+import { hushKeys, isLayout, keyHeld, keysHeld, listenToKeys, press, readKeyboard, release, type KeyLayout } from './keyboard';
 import { KeyWatch, PadWatch, type Command, type What } from './menu';
+import { listenToMouse, Mouse, type Point } from './mouse';
 import { Taps } from './taps';
 import { letGo, readFingers } from './touch';
 
 export { isWay, type Command, type What } from './menu';
-export { LAYOUTS, type KeyLayout } from './keyboard';
+export { LAYOUTS, WITH_MOUSE, type KeyLayout } from './keyboard';
 export { fingers, letGo } from './touch';
 
 /** Seconds. Whoever fights presses roll all the time, which is OK in a menu: a device counts there only after nobody has touched it for so long. */
 const REST = 0.5;
 
-/** How its buttons are drawn and named */
-export type DeviceKind = KeyLayout | 'touch' | PadKind;
+/** How its buttons are drawn and named. mouse: the keyboard, with the mouse next to it. */
+export type DeviceKind = KeyLayout | 'mouse' | 'touch' | PadKind;
 export const KEYBOARD = 'keys', TOUCH = 'touch';
 
 interface Found { device: string; pad: Pad; kind: PadKind }
@@ -51,6 +52,9 @@ export class Devices {
   private readonly looked = new Map<string, Pad>();
   private readonly taps = new Map<string, Taps>();
   private readonly down = new Set<string>();
+  private readonly mouse = new Mouse(press, release);
+  /** What the person at the keyboard does with the pointer there. null: nothing can be said. */
+  aims: (pointer: Point) => { lookX: number; lookY: number; mark: Point | null } | null = () => null;
   /** Something was pressed on any of them since the last picture */
   touched = false;
   /** Phones that are controllers, by device */
@@ -58,6 +62,7 @@ export class Devices {
 
   constructor(private readonly lobby: Lobby | null) {
     listenToKeys();
+    listenToMouse(this.mouse);
     if (!lobby) { this.found = ofPage; return; }
     const controllers = pads(lobby);
     lobby.on('pad', ({ person, buttons, axes }) => {
@@ -78,11 +83,15 @@ export class Devices {
   still(device: string): boolean { return !!this.phones.get(device)?.still; }
   gone(device: string): boolean { return !!this.phones.get(device)?.gone; }
   kind(device: string): DeviceKind {
+    if (device === KEYBOARD && this.mouse.on) return 'mouse';
     if (isLayout(device) || device === TOUCH) return device as DeviceKind;
     // A phone says nothing before it is touched for the first time
     const seat = this.lobby?.seats.find((s) => `seat-${s.person}` === device);
     return seat ? kindOfSeat(seat) : this.found().find((f) => f.device === device)?.kind ?? 'pad';
   }
+
+  /** Whether somebody aims with the mouse. plays: one person fights with the keyboard now, so they may. For every picture. */
+  pointing(plays: boolean): boolean { this.mouse.play(plays); return plays && this.mouse.on; }
 
   /** A menu opens that nobody has asked for: what is pressed belongs to the fight, until a device has rested. besides: the one that wanted it. */
   rest(besides?: string): void { for (const d of [KEYBOARD, ...this.found().map((f) => f.device)]) if (d !== besides) this.busy.set(d, 0); }
@@ -121,6 +130,7 @@ export class Devices {
 
   /** For the fight. At most once for a picture. */
   read(device: string): Input {
+    if (device === KEYBOARD) return this.withMouse(readKeyboard());
     if (isLayout(device)) return readKeyboard(device);
     if (device === TOUCH) return readFingers();
     const pad = this.found().find((f) => f.device === device)?.pad;
@@ -128,6 +138,12 @@ export class Devices {
     if (!this.hushed.has(device)) return readController({ ...pad, buttons: this.tapsOf(device).tell(pad.buttons) });
     if (isFree(pad)) this.hushed.delete(device);
     return { ...readController(pad), hand: [false, false], throw: [false, false], roll: false, jump: false };
+  }
+  private withMouse(input: Input): Input {
+    const { on, at } = this.mouse, aimed = on && at && this.aims(at);
+    if (!aimed) return input;
+    const { lookX, lookY, mark } = aimed;
+    return { ...input, lookX, lookY, ...(mark && !input.moveX && !input.moveY ? { moveX: mark.x, moveY: mark.y } : {}) };
   }
   /** What is pressed now belongs to the menu that closes, not to the fight */
   hush(): void {

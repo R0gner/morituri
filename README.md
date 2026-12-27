@@ -12,7 +12,7 @@ npm run dev       # http://localhost:5197
 npm run lobby     # the same in a test lobby, http://localhost:5198
 ```
 
-Walk with WASD or a controller. `#lab` shows things one by one, `#play=bots&arena=sands&seed=1` a round of bots.
+Walk with WASD, aim and strike with the mouse, or without one with J and K, or take a controller. `#lab` shows things one by one, `#play=bots&arena=sands&seed=1` a round of bots.
 
 - [Rules](docs/rules.md)
 - [How it looks](docs/style.md)

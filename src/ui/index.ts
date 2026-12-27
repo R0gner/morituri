@@ -7,6 +7,7 @@ export { make, icon, fill } from './dom';
 export { howScreen } from './how';
 export { Menu, type Screen } from './menu';
 export { choose, onOptions, options, type Options } from './options';
+export { showPointer } from './pointer';
 export { endScreen, homeScreen, isTouch, movedScreen, pauseScreen, startScreen, waitsFor, type Row, type StartState, type Ways, withoutScreen } from './screens';
 export { Signs } from './signs';
 export { Upright } from './upright';

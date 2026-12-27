@@ -33,7 +33,7 @@ export const de: Texts = {
     upright: { hold: 'Bitte quer halten', fill: 'Quer im Vollbild' },
     how: {
       title: 'Steuerung', move: 'Laufen', look: 'Blicken', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hand: 'aufheben, schlagen, Schild', throwLeft: 'Links werfen', throwRight: 'Rechts werfen', roll: 'Rolle', names: 'Namen zeigen', jump: 'Draufspringen', jumpOn: 'wenn jemand liegt',
-      one: 'Ein Treffer tötet', edge: 'Offene Ränder führen auf die andere Seite', dead: 'Tote werfen Steine', close: 'Alles klar',
+      one: 'Ein Treffer tötet', edge: 'Offene Ränder führen auf die andere Seite', dead: 'Tote werfen Steine', mouse: 'Ein Klick im Kampf: mit der Maus zielen', keys: 'ohne Maus', close: 'Alles klar',
     },
     // The buttons of a phone that is a controller, called as in public/couchgame.json
     phone: { ok: 'OK', back: 'Zurück', pause: 'Menü', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hands: 'Beide Hände', jump: 'Sprung', roll: 'Rollen', throwLeft: 'Links werfen', throwRight: 'Rechts werfen' } as Record<string, string>,

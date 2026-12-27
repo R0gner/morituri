@@ -47,7 +47,7 @@ export function howScreen(kind: DeviceKind, close: () => void): Screen {
     element: make('section.how', {},
       make('h2', {}, words.title),
       make(pad ? 'div.buttons.pad' : 'div.buttons', {}, make('div.side.left', {}, ...LEFT.map(item)), pad ? svg(drawing(), 'controller') : null, make('div.side.right', {}, ...RIGHT.map(item))),
-      make('p.facts', {}, make('span', {}, words.one), make('span', {}, words.edge), make('span', {}, words.dead)),
+      make('p.facts', {}, make('span', {}, words.one), make('span', {}, words.edge), make('span', {}, words.dead), kind === 'keys' && !matchMedia('(pointer: coarse)').matches ? make('span', {}, words.mouse) : null, kind === 'mouse' ? make('span', {}, glyph('keys', 'handLeft'), ' ', glyph('keys', 'handRight'), ` ${words.keys}`) : null),
       done),
   };
 }

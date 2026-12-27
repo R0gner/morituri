@@ -158,3 +158,35 @@ test('the same person on a second page: the first one says so, stops, and gets t
     lobby.check();
   } finally { await lobby.close(); }
 });
+
+test('the mouse aims on both devices, each its own, and the guess about it was right', async ({ browser }) => {
+  const lobby = await openLobby(browser, { game: `http://localhost:${server.port}/?draw=off&measure=on`, mode: 'own', shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'keyboard' }] });
+  try {
+    const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben');
+    await expect(lobby.game('Ada').getByText('Ben')).toBeVisible();
+    await begin(lobby, ada);
+    for (const f of [ada, ben]) await expect.poll(() => f.evaluate(() => window.morituri.game.world?.phase)).toBe('fight');
+    /** Who looks where, in quarters of a circle from the right, as this device is sure of it */
+    const looks = (f: Frame, name: string): Promise<number> => f.evaluate((id) => {
+      const { world } = (window as unknown as Win).morituri.line.client.sure, { angle } = world!.fighters.find((o) => o.person === id)!;
+      return (Math.round(angle / (Math.PI / 2)) + 4) % 4;
+    }, lobby.idOf(name));
+    const wanted: number[] = [];
+    for (const [name, frame] of [['Ada', ada], ['Ben', ben]] as const) {
+      const box = (await (await frame.frameElement()).boundingBox())!, { mouse } = lobby.page(name);
+      // To the side where there is more room: beside the arena the frame ends
+      const at = await frame.evaluate((id) => {
+        const { fighters, arena } = window.morituri.game.world!, { x, y } = fighters.find((o) => o.person === id)!, right = x < arena.width / 2;
+        const pixel = (window.morituri as unknown as { measure: { spot(x: number, y: number, h: number): { x: number; y: number } } }).measure.spot(x + (right ? 3 : -3), y, 1);
+        return { ...pixel, right, inside: pixel.x > 0 && pixel.y > 0 && pixel.x < innerWidth && pixel.y < innerHeight };
+      }, lobby.idOf(name));
+      expect(at.inside).toBe(true);
+      wanted.push(at.right ? 0 : 2);
+      await mouse.move(box.x + at.x - 60, box.y + at.y);
+      await mouse.move(box.x + at.x, box.y + at.y, { steps: 5 });
+      await expect.poll(() => frame.evaluate(() => document.documentElement.classList.contains('aims'))).toBe(true);
+    }
+    for (const f of [ada, ben]) await expect.poll(async () => [await looks(f, 'Ada'), await looks(f, 'Ben')]).toEqual(wanted);
+    expect([(await sure(ada)).differed, (await sure(ben)).differed]).toEqual([0, 0]);
+  } finally { await lobby.close(); }
+});

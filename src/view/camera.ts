@@ -115,6 +115,13 @@ export class Eye {
   }
 }
 
+const ray = new Vector3();
+/** The other way round: which place of the arena is seen there, so high above the sand. x, y: -1 to 1, up is 1. null: only sky. */
+export function below(camera: PerspectiveCamera, arena: Arena, x: number, y: number, height: number): { x: number; y: number } | null {
+  const { x: fromX, y: high, z: fromZ } = camera.position, { x: dx, y: dy, z: dz } = ray.set(x, y, 0.5).unproject(camera).sub(camera.position), far = (height - high) / dy;
+  return far > 0 && Number.isFinite(far) ? { x: fromX + dx * far + arena.width / 2, y: fromZ + dz * far + arena.height / 2 } : null;
+}
+
 /** Whether there is something at this place that hides what is behind it. Behind an open edge there is nothing but sand for a while. */
 export function stands(arena: Arena, x: number, y: number, outX: number, outY: number): boolean {
   return x < -outX || y < -outY || x > arena.width + outX || y > arena.height + outY

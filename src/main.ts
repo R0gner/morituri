@@ -44,7 +44,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const line = lobby?.start.mode === 'own' ? new (await import('./line')).Line(lobby) : null;
   if (picture && line) picture.settings.own = (person) => lobby!.seats.some((s) => s.person === person);
   const flow = new Flow({
-    place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: (view ?? measure)?.spot ?? null,
+    place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: (view ?? measure)?.spot ?? null, under: (view ?? measure)?.place ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
     credits: music.credits,
     // In the lobby a page that is gone for long looks broken

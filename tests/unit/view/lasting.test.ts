@@ -12,7 +12,7 @@ const make = (which: string, trouble: Trouble): Promise<View> => {
   const m: Made = { which, trouble, began: 0, shown: [], closed: false, breaks: false };
   made.push(m);
   return Promise.resolve({
-    way: gpu && !which ? 'webgpu' : 'webgl', ready: Promise.resolve(), now: { quality: 'high', calls: 0, triangles: 0, textures: 0, shapes: 0 }, spot: () => ({ x: 1, y: 1 }),
+    way: gpu && !which ? 'webgpu' : 'webgl', ready: Promise.resolve(), now: { quality: 'high', calls: 0, triangles: 0, textures: 0, shapes: 0 }, spot: () => ({ x: 1, y: 1 }), place: () => ({ x: 2, y: 2 }),
     loop() {}, close() { m.closed = true; }, begin() { m.began++; }, show(f: Frame) { if (m.breaks) throw new Error('no picture'); m.shown.push(f); },
   });
 };
