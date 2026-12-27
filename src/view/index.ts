@@ -17,6 +17,7 @@ import { Hatches } from './hatches';
 import { lasting, type LastingView, type Trouble } from './lasting';
 import { skyOf, Sun } from './light';
 import { arrived, modelOf, shape } from './models';
+import { marks } from './marks';
 import { Pen } from './pen';
 import { createRenderer, readable } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
@@ -77,6 +78,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
 
   let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [];
   let size = '', last: { who: number; by: number; angle: number } | null = null, overFor = 0, pictures = 0;
+  let everybody: readonly Person[] = [], realTime = 0;
   const drawn = { calls: 0, triangles: 0 };
   const focus = { x: 0, z: 0 }, matrix = new Matrix4(), spot = new Vector3();
 
@@ -136,6 +138,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       ground = new Ground(arena, mood);
       scene.add(ground.mesh);
       if (!same) build();
+      everybody = people;
       colors = world.fighters.map((f) => new Color(people.find((p) => p.id === f.person)?.color ?? '#888888'));
       for (const { figure, twins } of figures) leave(figure, twins);
       figures = colors.map((c) => { const figure = createFighter(c); scene.add(figure.object); return { figure, twins: new Twins(figure.object, scene) }; });
@@ -191,6 +194,8 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       hatches.draw(frame, pen);
       things.show(hatches.others(frame), { pen, ground: effects.ground, air: effects.air });
       effects.burn(stands!.fires);
+      // Above everything else on the sand, also above the night
+      marks(world, everybody, colors, effects, realTime += seconds);
       effects.last();
       pen.end();
       stands!.bars.visible = k > 0;

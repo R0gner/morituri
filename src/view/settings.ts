@@ -1,10 +1,11 @@
 /** What people may choose about the picture. A plain object: the menus write into it, the picture reads it all the time. */
 export type Quality = 'low' | 'middle' | 'high';
 
-export const settings: { blood: boolean; shake: boolean; quality: Quality } = {
+export const settings: { blood: boolean; shake: boolean; quality: Quality; own(person: string): boolean } = {
   blood: true,                                      // false: dust instead
   shake: true,
   quality: 'high',                                  // the best that is tried, it lowers itself from there
+  own: () => true,                                  // whether this person sits here: online the others are at their own devices
 };
 
 export interface Grade { pixels: number; most: number; shadows: number; every: number; particles: number; crowd: number; tiers: number }

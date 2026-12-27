@@ -4,7 +4,6 @@ import { numbers, strikeOf, wrapDeltaIn, WEAPONS, type Arena, type Fighter, type
 import { openParts, type Side } from './arenas/edges';
 import type { Eye } from './camera';
 import type { Ground } from './ground';
-import { copiesOf } from './pen';
 import { Quads, type Field } from './quads';
 import { settings } from './settings';
 
@@ -32,8 +31,10 @@ const weightOf = (kind: WeaponKind | 'fist'): number => (kind === 'fist' ? 0.25 
 
 export class Effects {
   /** On the sand, below everybody, and in the air above it */
-  readonly ground = new Quads({ most: 800, order: 1 });
+  readonly ground = new Quads({ most: 1600, order: 1 });
   readonly air = new Quads({ most: 1600, order: 2 });
+  /** On top of everything, for a mark on a wall */
+  readonly above = new Quads({ most: 800, order: 3, hidden: false });
   private bits: Bit[] = [];
   private below = -1;                               // who was killed by the last blow from above
   private pools: { x: number; y: number; age: number; next: number; angle: number }[] = [];
@@ -48,7 +49,7 @@ export class Effects {
   private colors: Color[] = [];
   private share = 1;
 
-  constructor(scene: Object3D, private readonly eye: Eye) { scene.add(this.ground.mesh, this.air.mesh); }
+  constructor(scene: Object3D, private readonly eye: Eye) { scene.add(this.ground.mesh, this.air.mesh, this.above.mesh); }
 
   begin(world: World, ground: Ground, colors: Color[]): void {
     this.arena = world.arena;
@@ -68,15 +69,16 @@ export class Effects {
     this.real += seconds;
     this.share = share;
     this.ground.begin();
+    this.above.begin();
     this.air.begin(camera);
     for (const e of events) this.happens(e, world);
     this.move(seconds * slow);
     this.edges(frame);
-    for (const m of world.fighters) if (m.mark && m.state === 'dead' && world.phase === 'fight') this.mark(m.mark, this.colors[m.id]!);
   }
   last(): void {
     for (const b of this.bits) this.drawBit(b);
     this.ground.end();
+    this.above.end();
     this.air.end();
   }
 
@@ -113,10 +115,6 @@ export class Effects {
       this.ground.strip(P0.set(x + Math.cos(a) * inner, y, z + Math.sin(a) * inner), P1.set(x + Math.cos(b) * inner, y, z + Math.sin(b) * inner),
         P2.set(x + Math.cos(a) * reach, y, z + Math.sin(a) * reach), P3.set(x + Math.cos(b) * reach, y, z + Math.sin(b) * reach), hits ? WHITE : this.colors[f.id]!, hits ? 0 : strong, strong);
     }
-  }
-  private mark(m: { x: number; y: number; again: number }, color: Color): void {
-    const x = m.x - this.arena.width / 2, z = m.y - this.arena.height / 2, ready = m.again <= 0;
-    for (const [dx, dz] of copiesOf(this.arena, m.x, m.y, 1)) this.ground.flat('aim', x + dx, 0.04, z + dz, 1.1, 1.1, ready ? this.real : 0, color, ready ? 0.95 : 0.4);
   }
 
   /** Where one can go through there lies a faint light on the sand, in pieces, so that it does not look like the end of the arena */

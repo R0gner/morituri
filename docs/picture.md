@@ -41,6 +41,10 @@ Whoever is there is lifted (`heightAt()`), beside the box over 0.4 m as if over 
 
 `closing.ts` draws what `world.edge` means: outside of `openGround()` the sand lies in a dark red night, deeper the farther out, along the line it burns, and inside the sand is lit. All of it comes within 1.2 s and is gone 0.5 s after the last kill. The crowd stands up (`stands.rise()`). Each spear has a dark spot and a red ring that closes from 0.8 s before it lands. It costs up to 260 flat pictures on the sand and 300 in the air, and nothing while the edge is open.
 
+## The mark of the dead
+
+`marks.ts`: a ring in four quarters, as large as the ground on which the stone hits, and in the middle the stone. The quarters fill until the next one may be thrown, then the middle is filled too and all of it beats. The dark rim makes it stand out on every sand. Whoever aims at this device has a strong one, bots and those at other devices a weak one (`settings.own`). At one screen everybody sees the same picture, so all people who are dead have a strong one there. On a wall or a column it is drawn on top.
+
 ## Settings
 
 `settings` from `src/view` is a plain object, the menus write into it at any time: `blood` (false: dust), `shake`, `quality`. The quality is the best that is tried. When pictures take longer than 20 ms for two seconds it goes one grade down, and up again only when somebody chooses it. When all grades together gain less than a tenth it was not the drawing: many televisions show 4K only 30 times per second. Then it goes back to the best and stays there. Four pictures of 0.1 s in a row mean that there is no graphics chip: at once to the lowest. `view.now` says where it is.
