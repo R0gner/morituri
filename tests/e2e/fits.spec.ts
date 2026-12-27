@@ -75,6 +75,19 @@ for (const size of SIZES) {
       await look(`how with ${kind}`);
       await flow('back');
     }
+    // What a room online would show, without a server
+    for (const screen of ['online', 'code', 'invite', 'room']) {
+      await page.evaluate((s) => {
+        const f = window.morituri.flow as unknown as { ways: Record<string, () => void>; askCode(): void; kind: string; table: object | null; refresh(): void; above(draw: unknown): void };
+        if (s === 'room' || s === 'invite') f.table = { code: 'WMWMWMWM', leave() {} };
+        if (s === 'code') { f.kind = 'nintendo'; f.askCode(); }
+        if (s === 'online' || s === 'invite') f.ways[s]!();
+        if (s === 'room') f.refresh();
+      }, screen);
+      await look(`${screen} page of a room`);
+      if (screen !== 'room') await flow('back');
+      await page.evaluate(() => { const f = window.morituri.flow as unknown as { table: null; kind: string; refresh(): void }; Object.assign(f, { table: null, kind: 'keys' }); f.refresh(); });
+    }
     for (const who of ['p1', 'p2']) {
       await page.evaluate((p) => { (window.morituri.flow as unknown as { ways: { person(id: string): void } }).ways.person(p); }, who);
       await look(`the name of ${who === 'p1' ? 'somebody at the keyboard' : 'somebody with a controller'}`);

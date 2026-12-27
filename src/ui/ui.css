@@ -77,6 +77,20 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 /* Everything on the first page at once: eight places, how to come in, the bots */
 .menu > .start { gap: calc(2.6 * var(--u)); }
 
+/* A room without a lobby */
+.room { align-items: center; }
+.room .code { font-size: calc(4.4 * var(--u)); color: var(--light); letter-spacing: .06em; white-space: nowrap; }
+.menu > .in-room { gap: calc(2.1 * var(--u)); }
+.in-room h1 { font-size: calc(8 * var(--u)) !important; }
+.menu > .invite { flex-direction: row; gap: calc(7 * var(--u)); }
+.scan { width: calc(74 * var(--u)); height: calc(74 * var(--u)); border-radius: calc(1 * var(--u)); overflow: hidden; }
+.invite .side { max-width: calc(88 * var(--u)); align-items: flex-start; gap: calc(3 * var(--u)); }
+.invite .side h2 { align-self: flex-start; }
+.big-code { font-size: calc(8 * var(--u)); color: var(--light); letter-spacing: .08em; white-space: nowrap; }
+.link { font-size: max(2.4 * var(--u), 11px); color: #d8b885; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.sorry { max-width: 34em; text-align: center; font-size: calc(4.4 * var(--u)); }
+#signs .code input { letter-spacing: .2em; text-align: center; }
+
 /* The page of somebody: a name, a colour */
 .menu > .person { gap: calc(2.4 * var(--u)); }
 .person .head { display: flex; align-items: center; gap: calc(2 * var(--u)); }
@@ -242,7 +256,8 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 /* A phone on its side has no height to give away */
 @media (pointer: coarse) and (max-height: 500px) {
   .menu > .start { gap: 8px; }
-  .start .tips, .start .joins, .start .holds { display: none; }
+  .menu > .in-room { gap: 6px; }
+  .start .tips, .start .joins, .start .holds, #signs .in-room h1 { display: none; }
   /* The keyboard of the phone needs the lower half */
   .menu > .person { justify-content: flex-start; gap: 8px; }
   .start .big { min-height: 52px !important; }
@@ -250,6 +265,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 /* A phone with the bar of the browser above the game: what a finger needs stays as large, everything else makes room */
 @media (pointer: coarse) and (max-height: 375px) {
   .menu > .start { gap: 5px; }
+  .menu > .in-room { gap: 3px; }
   .start .big { min-height: 44px !important; }
   #signs .start h1 { font-size: calc(10 * var(--u)); }
   .menu > .settings { gap: 6px; }

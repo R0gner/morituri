@@ -14,6 +14,8 @@ npm run lobby     # the same in a test lobby, http://localhost:5198
 
 On the page itself everybody joins with a button of their own: up to eight controllers, one or two people at the keyboard, fingers on a phone. From Couchgames the lobby says who plays.
 
+Online the same page opens a room: the others come with its link, by scanning it, or with its code, also several at one device.
+
 Walk with WASD, aim and strike with the mouse, or without one with J and K, or take a controller. `#lab` shows things one by one, `#play=bots&arena=sands&seed=1` a round of bots.
 
 - [Rules](docs/rules.md)

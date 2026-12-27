@@ -1,18 +1,28 @@
 /** The line to the server, for as long as the page is open. If it breaks it is opened anew, and everybody gets their place back. */
 import type { Lobby } from './lobby';
 import { Client } from './net/client';
-import type { No, Seat, ToDevice, ToServer, Wish } from './net/messages';
+import type { No, Seat, ToDevice, ToServer, Where, Wish } from './net/messages';
 
 declare const __RULES__: string;
 /** Seconds: the server says something 60 times in each of them */
 const SILENT = 4, AGAIN = [0.3, 1, 2, 4] as const;
 /** Seconds until somebody is told that it does not go on */
 const NOTICE = 0.5;
+/** Seconds: the server only hears so often that somebody is still there */
+const TOUCH = 60;
 const LOADED = 'morituri-loaded-for';
 
 export type LineState = 'fine' | 'waiting' | 'lost' | Exclude<No, 'broken'>;
 /** Trying again by itself would not help, or would take the place away from another page */
-const FINAL: readonly (LineState | null)[] = ['version', 'taken', 'moved'];
+const FINAL: readonly (LineState | null)[] = ['version', 'taken', 'moved', 'unknown', 'crowded', 'closed', 'tries'];
+
+/** Who sits at this device, and in which room */
+export interface Table {
+  where(): Where;
+  seats(): Seat[];
+  /** The room has this code, and we are in it */
+  called?(code: string): void;
+}
 
 export class Line {
   readonly client = new Client((message) => this.send(message));
@@ -25,13 +35,12 @@ export class Line {
   /** Seconds since there was a line for the last time */
   private without = 0;
   private wish: Wish | null = null;
-  private sitting: ReadonlySet<string> = new Set();
   private refused: LineState | null = null;
+  private touch = false;
+  private told = Infinity;
+  private over = false;
 
-  constructor(private readonly lobby: Lobby) {
-    lobby.on('group', () => this.hello());
-    this.sit();
-  }
+  constructor(private readonly table: Table) { this.hello(); }
 
   get state(): LineState {
     if (this.refused) return this.refused;
@@ -52,6 +61,9 @@ export class Line {
 
   /** For every picture. sample: what the people here do now. */
   pass(seconds: number, sample: () => Readonly<Record<string, number>>): void {
+    if (this.over) return;
+    this.told += seconds;
+    if (this.touch && this.told > TOUCH && this.client.ready) { this.told = 0; this.touch = false; this.send({ t: 'here' }); }
     const { client } = this, open = this.socket?.readyState === WebSocket.OPEN;
     this.without = open && client.ready ? 0 : this.without + seconds;
     this.stuck = client.ready && client.waiting ? this.stuck + seconds : 0;
@@ -87,6 +99,7 @@ export class Line {
   }
   private receive(message: ToDevice): void {
     if (message.t === 'no') { this.no(message.why); return; }
+    if (message.t === 'code') { this.table.called?.(message.code); return; }
     if (message.t === 'whole') { this.tries = 0; this.refused = null; }
     this.client.receive(message);
     if (message.t !== 'whole' || !this.wish) return;
@@ -105,19 +118,38 @@ export class Line {
     location.reload();
   }
 
-  private sit(): Seat[] {
+  /** Says who sits here, now that it has changed */
+  hello(): void {
+    const seats = this.table.seats();
+    this.client.sits(seats.map((s) => s.id));
+    this.send({ t: 'hi', version: __RULES__, seats, ...this.table.where() });
+  }
+  /** Somebody here has pressed something, wherever */
+  touched(): void { this.touch = true; }
+  /** For good. Their places are free at once, no bot keeps them. */
+  close(): void {
+    this.send({ t: 'hi', version: __RULES__, seats: [], ...this.table.where() });
+    this.over = true;
+    this.drop();
+  }
+  private send(message: ToServer): void { if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message)); }
+}
+
+/** The seats that the lobby has given out on this device */
+export class Visit implements Table {
+  private sitting: ReadonlySet<string> = new Set();
+  constructor(private readonly lobby: Lobby) {}
+  where(): Where {
+    const { group, start } = this.lobby;
+    return { room: start.visit, group: { revision: group.revision, people: group.people.map((p) => p.id) } };
+  }
+  seats(): Seat[] {
     const { seats, group } = this.lobby, sitting = seats.flatMap((s): Seat[] => {
       const person = group.people.find((p) => p.id === s.person);
       // Whoever still chooses their figure on their phone comes when they are done
       return person && (!person.choosing || this.sitting.has(person.id)) ? [{ id: person.id, key: s.key, name: person.name, color: person.color }] : [];
     });
     this.sitting = new Set(sitting.map((s) => s.id));
-    this.client.sits([...this.sitting]);
     return sitting;
   }
-  private hello(): void {
-    const { group, start } = this.lobby, seats = this.sit();
-    this.send({ t: 'hi', version: __RULES__, room: start.visit, seats, group: { revision: group.revision, people: group.people.map((p) => p.id) } });
-  }
-  private send(message: ToServer): void { if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message)); }
 }

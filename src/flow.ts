@@ -5,11 +5,14 @@ import { FullScreen } from './fullscreen';
 import { setLanguage, t } from './i18n';
 import { isWay, KEYBOARD, TOUCH, type Command, type Devices, type DeviceKind } from './input';
 import type { Kept } from './kept';
-import type { Line } from './line';
+import { Line, type LineState } from './line';
 import type { Lobby } from './lobby';
+import { CODE_LENGTH, CODE_LETTERS, isCode, readCode, spaced } from './net/codes';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
+import type { Member } from './net/messages';
+import { linkTo, RoomTable } from './room';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, News, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -40,6 +43,8 @@ export interface FlowOptions {
   arena: string | null;
   /** Tells the picture and the sound what was chosen. behind: the fight is only something to look at behind the menu. */
   tune(options: Options, behind: boolean): void;
+  /** Tells the picture who sits at this device, online. null: everybody. */
+  owns(check: ((person: string) => boolean) | null): void;
   /** Whoever made the music */
   credits: readonly Credit[];
   /** Opens the sounds or the figures of #lab */
@@ -50,6 +55,8 @@ export interface FlowOptions {
   held: ReadonlyMap<string, Input>;
 }
 type State = 'menu' | 'fight' | 'end';
+/** There is no use in staying: out of the room, and why */
+const SORRY: Partial<Record<LineState, 'unknown' | 'crowded' | 'tries' | 'noRoom' | 'taken'>> = { unknown: 'unknown', crowded: 'crowded', tries: 'tries', full: 'noRoom', taken: 'taken' };
 
 export class Flow {
   readonly game: Game;
@@ -64,6 +71,12 @@ export class Flow {
   /** The device whose press the menu is told now */
   private by: string | null = null;
   private arrived: string | null = null;
+  /** The fight comes from a server: for a visit of the lobby, or for a room that was opened here */
+  private line: Line | null;
+  /** null: at one screen, or in the lobby */
+  private table: RoomTable | null = null;
+  /** Everybody in the room, as the server has said it last */
+  private members: readonly Member[] = [];
   private readonly corner: HTMLElement;
   private readonly fingers: HTMLElement | null = null;
   /** The browser wants a key or the mouse for it, a controller is not enough */
@@ -111,6 +124,7 @@ export class Flow {
 
   constructor(private readonly options: FlowOptions) {
     const { lobby, line, devices, place } = options;
+    this.line = line;
     this.page = lobby ? null : new PageRoster((d) => devices.has(d));
     this.roster = this.page ?? (line ? new OnlineRoster(lobby!) : new LobbyRoster(lobby!, devices));
     if (this.roster instanceof LobbyRoster) this.roster.plays = (p) => this.state === 'fight' && !!this.game.match?.people.includes(p);
@@ -137,8 +151,11 @@ export class Flow {
       how: () => this.above((_, close) => howScreen(this.kind, close)),
       leave: lobby ? () => lobby.leave() : null,
       join: (touch) => this.join(touch ? TOUCH : KEYBOARD),
-      second: () => { this.page?.split(); this.refresh(); },
-      recolor: (p) => { this.page?.recolor(p); this.refresh(); },
+      second: () => { this.page?.split(); this.changed(); },
+      recolor: (p) => { this.page?.recolor(p); this.changed(); },
+      online: () => this.above((_, close) => onlineScreen({ open: () => this.enterRoom(''), join: () => this.askCode(), close })),
+      invite: () => { const { table } = this; if (table && isCode(table.code)) this.above((_, close) => inviteScreen(spaced(table.code), linkTo(table.code), close)); },
+      leaveRoom: () => this.leaveRoom(),
       person: (p) => this.personPage(p),
     };
     const { whole } = this;
@@ -146,12 +163,13 @@ export class Flow {
     this.firstKind();
     this.corner = make('div.corner', {}, this.small('pause', t().ui.pause.title, () => { if (this.state === 'fight') this.pause(); }), lobby && this.small('leave', t().back, () => lobby.leave()));
     if (isTouch()) { document.body.classList.add('touch'); this.fingers = touchButtons(); }
-    if (line) line.client.turned = () => { this.follow(); this.game.turned(); };
+    if (line) this.listen(line);
+    addEventListener('pointerdown', () => { if (this.table) this.line?.touched(); }, true);
     place.append(this.signs.element, this.signs.note, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner, this.news.element, this.fps.element, this.upright.element);
     onOptions(() => this.tune());
     lobby?.on('group', () => this.changed());
     lobby?.on('pause', () => this.still());
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight' && !line) this.pause(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight' && !this.line) this.pause(); });
   }
 
   /** Who is still choosing their figure, and whom to wait for */
@@ -176,14 +194,15 @@ export class Flow {
       // Nobody sees what they would choose
       if (!this.upright.on) this.command(command);
     }
-    if (this.options.devices.touched) menu.pressed();
+    if (this.options.devices.touched) { menu.pressed(); if (this.table) this.line?.touched(); }
     this.holdOn(seconds);
     this.look();
     this.countDown(seconds);
-    const { line } = this.options;
+    const { line } = this;
     line?.pass(seconds, () => this.game.sample());
     this.game.picture(seconds);
     this.lookElsewhere();
+    this.lookRoom();
     this.drawnFor += seconds;
     this.tellWaiting();
     this.seeThrough();
@@ -206,7 +225,7 @@ export class Flow {
     if ((Math.max(this.deaf, this.joined) > 0 && !now) || !this.roster.people().length || (this.awaited.length && !now)) return;
     for (const p of this.roster.missing()) this.roster.without(p.id);
     if (!this.roster.people().length) return;
-    const { arena, seed, line } = this.options, on = ARENAS.map((a) => a.id).filter((id) => (arena ? id === arena : !options.without.includes(id)));
+    const { line, options: { arena, seed } } = this, on = ARENAS.map((a) => a.id).filter((id) => (arena ? id === arena : !options.without.includes(id)));
     const goal = { ...options.goal }, arenas = on.length ? on : ARENAS.map((a) => a.id);
     // Online it begins for all at the same time, once the server says so
     if (line) { line.go({ goal, arenas, fill: options.fill, grade: options.grade }); return; }
@@ -224,13 +243,61 @@ export class Flow {
   }
   /** After every tick of the server: does a match go on without us, or is there none any more? */
   private follow(): void {
-    const { client } = this.options.line!, { match } = client.sure;
+    const { client } = this.line!, { match } = client.sure;
     if (match && !match.winner && (this.state !== 'fight' || !this.game.online)) {
       this.late = match.round > 0;
       this.enter();
       this.game.watch(client);
     }
     if (!match && this.state === 'fight' && this.game.online) this.toMenu();
+  }
+  private listen(line: Line): void {
+    line.client.turned = () => { if (this.line === line) { this.follow(); this.game.turned(); } };
+  }
+  /** A room without a lobby, with everybody who has joined here. code: '' for a new one. */
+  enterRoom(code: string): void {
+    const { page } = this;
+    if (!page || (code && code === this.table?.code)) return;
+    if (this.table) this.leaveRoom();
+    if (this.state !== 'menu') this.toMenu();
+    this.table = new RoomTable(page, code, () => this.refresh());
+    this.line = new Line(this.table);
+    this.listen(this.line);
+    this.options.owns((p) => page.deviceOf(p) !== null);
+    this.open(this.startScreen());
+  }
+  leaveRoom(): void {
+    if (!this.table) return;
+    this.line?.close();
+    this.table.leave();
+    Object.assign(this, { table: null, line: null, members: [], card: null });
+    this.options.owns(null);
+    this.toMenu();
+  }
+  private askCode(): void {
+    this.above((_, close) => codeScreen(this.kind, { read: readCode, letters: CODE_LETTERS, length: CODE_LENGTH, join: (code) => this.enterRoom(code), close }));
+  }
+  /** Every picture: who has come into the room, and is it still there? */
+  private lookRoom(): void {
+    const { table, line, page } = this;
+    if (!table || !line || !page) return;
+    const sorry = SORRY[line.state];
+    if (sorry) {
+      this.leaveRoom();
+      this.above((_, close) => sorryScreen(t().ui.online[sorry], close));
+      return;
+    }
+    const { members } = line.client, before = this.members, mine = (id: string): boolean => page.deviceOf(id) !== null;
+    if (members === before) return;
+    this.members = members;
+    page.others = members.filter((m) => !mine(m.id)).map(({ id, name, color }) => ({ id, name, color, bot: false }));
+    // Somebody else may have had this colour first
+    for (const { id, color } of members) page.repaint(id, color);
+    const ours = members.findIndex((m) => mine(m.id));
+    if (page.yields(members.slice(0, Math.max(0, ours)).filter((m) => !mine(m.id)))) line.hello();
+    const news = (list: readonly Member[], than: readonly Member[], text: string): void => { for (const m of list) if (!mine(m.id) && !than.some((o) => o.id === m.id)) this.news.say(fill(text, { name: m.name }), { id: m.id, name: m.name, color: m.color, bot: false }); };
+    if (before.length) { news(before, members, t().ui.start.left); news(members, before, t().ui.start.joined); }
+    this.refresh();
   }
   toMenu(): void {
     this.state = 'menu';
@@ -337,7 +404,7 @@ export class Flow {
   }
   private goOn(): void {
     this.close();
-    if (this.options.line) return;
+    if (this.line) return;
     this.changed();
   }
   join(device: string): void {
@@ -367,9 +434,9 @@ export class Flow {
     if (!page || !person || !device || menu.has(this.card?.screen ?? null)) return;
     const before = person.color, close = (): void => { if (this.card) menu.remove(this.card.screen); this.card = null; this.refresh(); };
     const screen = personScreen({ ...person }, this.options.devices.kind(device), {
-      recolor: () => { page.recolor(id); return person.color; },
+      recolor: () => { page.recolor(id); this.changed(); return person.color; },
       random: (now) => page.nextName(now),
-      done: (name) => { if (name) page.rename(id, name); if (!name && person.color !== before) page.paint(id, before); close(); },
+      done: (name) => { if (name) page.rename(id, name); if (!name && person.color !== before) page.paint(id, before); close(); this.changed(); },
       out: () => { close(); this.leave(id); },
     });
     this.card = { screen, by: this.by };
@@ -421,15 +488,17 @@ export class Flow {
     return out;
   }
 
+  /** Also those at other devices. In the lobby they are all in the group. */
+  private everybody(): Person[] { return [...this.roster.people(), ...(this.page?.others ?? [])]; }
   /** People, and bots in the free places. Alone nobody can fight. */
   private fighters(besides: readonly Person[] = []): Person[] {
-    const people = [...this.roster.people(), ...besides].map((p) => ({ ...p })), many = Math.min(MOST, Math.max(options.fill, 2));
+    const people = [...this.everybody(), ...besides].map((p) => ({ ...p })), many = Math.min(MOST, Math.max(options.fill, 2));
     return withBots(people, Math.max(0, many - people.length));
   }
   /** Somebody has come or left, or is called something else */
   private changed(): void {
     this.firstKind();
-    if (this.options.line) { this.refresh(); return; }
+    if (this.line) { if (this.table) this.line.hello(); this.refresh(); return; }
     if (this.state === 'fight' && !this.roster.people().length && this.roster.missing().length === 0) { this.toMenu(); return; }
     if (this.state === 'fight' && this.game.match) {
       const next = this.fighters();
@@ -466,10 +535,10 @@ export class Flow {
   }
   /** Every picture: do the same people play on another page now? This one stands still until they want it back. */
   private lookElsewhere(): void {
-    const { menu, options: { line } } = this;
-    if (line?.state === 'moved') {
+    const { menu, line } = this, state = line?.state;
+    if (line && (state === 'moved' || state === 'closed')) {
       if (menu.has(this.moved)) return;
-      menu.push(this.moved = movedScreen(() => line.again()));
+      menu.push(this.moved = movedScreen(state, () => line.again(), this.table && (() => { this.moved = null; this.leaveRoom(); })));
       return;
     }
     if (!this.moved) return;
@@ -481,7 +550,7 @@ export class Flow {
   private tellWaiting(): void {
     const awaited = this.awaited.length ? waitsFor(this.awaited) : '';
     if (awaited !== this.waited) { this.waited = awaited; this.refresh(); }
-    const { game, options: { line } } = this, words = t().ui.online, fights = this.state === 'fight';
+    const { game, line } = this, words = t().ui.online, fights = this.state === 'fight';
     const next = !fights ? [] : game.people.filter((p) => !p.bot && !game.world?.fighters.some((f) => f.person === p.id)).map((person) => ({ person, text: t().ui.round.next }));
     const gone = !fights || !line ? [] : game.people.filter((p) => !p.bot && !line.client.members.some((m) => m.id === p.id && m.here)).map((person) => ({ person, text: words.away }));
     const news = [...gone, ...next.filter((n) => !gone.some((g) => g.person.id === n.person.id))], state = line?.state ?? 'fine', { drawn } = this, now = JSON.stringify([news, state, drawn, this.drawnFor < PREPARES, this.state, awaited, document.documentElement.lang]);
@@ -490,7 +559,7 @@ export class Flow {
     this.signs.wait(news);
     // On the start screen the button says it
     const others = this.state === 'end' ? awaited : '', picture = drawn === 'fine' || (drawn === 'makes' && this.drawnFor < PREPARES) ? others : this.noPicture(drawn);
-    this.signs.tell(state === 'fine' || state === 'moved' ? picture : words[state]);
+    this.signs.tell(state === 'fine' || state === 'moved' || state === 'closed' ? picture : words[state]);
   }
   /** Nobody can do anything about it, so it says that it comes by itself, and what happens to the fight meanwhile */
   private noPicture(drawn: Exclude<Health, 'fine'>): string {
@@ -546,15 +615,16 @@ export class Flow {
   private holdings(): ReadonlyMap<string, string> {
     const { page } = this, words = t().ui.start.holds, out = new Map<string, string>();
     if (!page) return out;
+    for (const { id } of page.others) out.set(id, this.members.some((m) => m.id === id && m.here) ? t().ui.rooms.elsewhere : t().ui.online.away);
     const all = page.people().map((p) => ({ id: p.id, device: page.deviceOf(p.id)! })), pads = all.filter((p) => p.device.startsWith('pad-'));
     for (const { id, device } of all) out.set(id, device.startsWith('pad-') ? `${words['pad']!}${pads.length > 1 ? ` ${pads.findIndex((p) => p.id === id) + 1}` : ''}` : words[device] ?? '');
     return out;
   }
   private startScreen(): Screen {
-    const people = this.roster.people(), { page, choosing, awaited } = this;
-    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, holds: this.holdings(), arrived: this.arrived, keys: !!page?.keyboards, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
+    const people = this.everybody(), { page, choosing, awaited, table } = this;
+    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, holds: this.holdings(), mine: (p) => !page || page.deviceOf(p) !== null, room: table && { code: spaced(table.code) }, arrived: this.arrived, keys: !!page?.keyboards, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
   }
-  private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.options.line ? { ...this.ways, toMenu: () => this.options.line!.client.stop() } : this.ways); }
+  private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.line ? { ...this.ways, toMenu: () => this.line!.client.stop() } : this.ways, !!this.table); }
 
   private rows(match: Match): Row[] {
     for (const p of this.game.people) this.known.set(p.id, p);

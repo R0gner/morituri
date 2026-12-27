@@ -21,9 +21,10 @@ the network ──────────────────────�
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input`, `names` |
 | `src/names.ts`, `src/ownnames.ts` | what a name may look like, and the names and colours that are kept on this device, by what somebody holds | nothing, `names` |
-| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs), `client.ts` (guesses ahead and goes back), `pretend.ts` (a bad net for tests) | `sim` |
-| `src/line.ts` | the WebSocket of a page to the server, for as long as it is open: tries again, takes its places back | `net`, `lobby` |
-| `server/` | the server for playing online: `rooms.ts` (one room for each visit of the lobby, one clock for all), `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`) | `net`, `people`, `sim` |
+| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs), `client.ts` (guesses ahead and goes back), `pretend.ts` (a bad net for tests), `codes.ts` (what the code of a room looks like) | `sim`, `names` |
+| `src/line.ts` | the WebSocket of a page to the server, for as long as it is open: tries again, takes its places back. Who sits here and in which room it gets from a `Table`: `Visit` for the lobby | `net`, `lobby` |
+| `src/room.ts` | the `Table` of a room without a lobby: its code, its link, and the places of this device, kept until the tab is closed | `net`, `line`, `people` |
+| `server/` | the server for playing online: `rooms.ts` (one room for each visit of the lobby and those with a code, one clock for all), `tries.ts` (who typed too many wrong codes), `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`) | `net`, `people`, `sim` |
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
 | `src/input/` | devices to `Input`. `mouse.ts` decides whether somebody aims with the mouse | `sim` (types), SDK |
 | `src/aim.ts` | from the pointer to where somebody looks, as they are drawn. The view says which place is seen at a pixel (`place()`) | `sim` |
@@ -57,7 +58,8 @@ Only inputs travel. The server orders them, says for each tick which ones count,
 - **A tick is always 1/60 of a real second.** All that has to be the same everywhere is in `Stage`, plain data. Whoever adds something that all have to agree on puts it there and changes it only in `tick()`.
 - **Page and server only play together with the same `src/sim/` and `src/net/`**: `tools/rules.mjs` makes a word out of them, both sides have it built in. A page with another one loads itself again.
 - **At one screen it is the same code** with a delay of 0 and without a server.
-- Try it: `npm run server`, then `npx couchgames-lobby http://localhost:8090 --mode own`.
+- **Without the lobby** somebody opens a room on the first page, others come with its code or its link (`#room=`). The rules of play are the same. Every device speaks for the people who sit there, bots fill the rest. After a new start of the server everybody is together again under the same code. A room is closed when nobody has touched a page in it for 30 minutes, and gone two minutes after the last one has left.
+- Try it: `npm run server` and two windows of http://localhost:8090, or `npx couchgames-lobby http://localhost:8090 --mode own`.
 
 ## The state (`src/sim/types.ts`)
 

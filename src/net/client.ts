@@ -101,6 +101,7 @@ export class Client implements Source {
         this.delay = DELAYS.find(([most]) => this.trip < most)![1];
         return;
       }
+      case 'code': return;
       default: this.refused = message.why;
     }
   }

@@ -1,7 +1,7 @@
 /** The side of the server, without any network: it orders the inputs, says for every tick which ones count, and computes the same stage as everybody. */
 import type { Person } from '../sim';
 import { sumOf, write } from './copy';
-import { MOST_PEOPLE, type Group, type Member, type Seat, type ToDevice, type ToServer, type Wish } from './messages';
+import { MOST_PEOPLE, type Group, type Member, type Hi, type Seat, type ToDevice, type ToServer, type Wish } from './messages';
 import { buttonsOf, createStage, isIn, NOTHING, tick, withButtons, type Act, type Order, type Stage } from './stage';
 
 const SECOND = 60;
@@ -17,7 +17,6 @@ const MOST_WATCHING = 8;
 /** So many different people in one visit. Their keys count for as long as the room is there. */
 const MOST_KNOWN = 64;
 
-type Hi = Extract<ToServer, { t: 'hi' }>;
 export interface Device { send(message: ToDevice): void }
 interface Place { seat: Seat; device: Device | null; waiting: Map<number, number>; last: number; heard: number; late: number; /** What came last, and when that was something new */ said: number; changed: number }
 /** seats: the ids of who sits at this device, in the order in which its inputs come */
@@ -132,18 +131,20 @@ export class Room {
       p.last = input;
     }));
   }
-  private sit(device: Device, { version, seats: all, group }: Hi): void {
+  private sit(device: Device, hi: Hi): void {
+    // Without a lobby there is no list: every device speaks for those who sit there
+    const { version, seats: all } = hi, group = 'group' in hi ? hi.group : null;
     const { list, keys } = this, known = (id: string): boolean => list.people.includes(id);
     // Whoever left while this device had an older list does not come back with it. They sit down with its next list.
-    const seats = group.revision < list.revision ? all.filter((s) => known(s.id)) : all;
+    const seats = group && group.revision < list.revision ? all.filter((s) => known(s.id)) : all;
     // A list only counts from somebody who has been here before and stands in the one before it, as long as there is such a person
-    const newer = group.revision > list.revision && seats.length > 0 && seats.every((s) => group.people.includes(s.id))
+    const newer = !!group && group.revision > list.revision && seats.length > 0 && seats.every((s) => group.people.includes(s.id))
       && (seats.some((s) => known(s.id) && keys.has(s.id)) || !this.places.some((p) => known(p.seat.id)));
     // Whoever sat here and does not any more has left, and so has whoever is not in the newest list of the lobby
-    const stays = (p: Place): boolean => seats.some((s) => s.id === p.seat.id) || (p.device !== device && (!newer || group.people.includes(p.seat.id)));
+    const stays = (p: Place): boolean => seats.some((s) => s.id === p.seat.id) || (p.device !== device && (!newer || !group || group.people.includes(p.seat.id)));
     const no = this.against(device, version, seats, this.places.filter(stays));
-    if (no) { this.close(device); device.send({ t: 'no', why: no }); return; }
-    if (newer) this.list = group;
+    if (no) { this.close(device); device.send({ t: 'no', why: no === 'full' && !group ? 'crowded' : no }); return; }
+    if (newer && group) this.list = group;
     for (const s of seats) keys.set(s.id, s.key);
     this.keep(stays);
     const before = new Set<Device>();

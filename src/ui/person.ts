@@ -16,6 +16,18 @@ export function typed(text: string, letter: string): string {
 }
 export const erased = (text: string): string => Array.from(text).slice(0, -1).join('');
 
+/** The letters for whoever holds a controller. last: stands behind them. */
+export function letterKeys(rows: readonly string[], type: (letter: string) => void, last: HTMLElement): HTMLElement {
+  const lines = rows.map((row) => make('div', {}, ...Array.from(row, (c) => {
+    const e = make('button.letter', { type: 'button', tabIndex: -1, onclick: () => type(c) }, c === ' ' ? t().ui.person.space : capital(c));
+    e.dataset['go'] = `letter-${c === ' ' ? 'space' : c}`;
+    e.classList.toggle('long', c === ' ');
+    return e;
+  })));
+  lines[lines.length - 1]!.append(last);
+  return make('div.letters', {}, ...lines);
+}
+
 export interface PersonWays {
   /** Gives the next colour nobody has, and says which one it is */
   recolor(): string;
@@ -38,13 +50,7 @@ export function personScreen(person: Person, kind: DeviceKind, ways: PersonWays)
   const recolor = (): void => { shield.style.color = ways.recolor(); };
   const erase = (): void => say(erased(field.value)), done = (): void => ways.done(cleanName(field.value) || null);
   const sign = (action: 'back' | 'pause' | 'color' | 'name'): HTMLElement | null => (pad ? glyph(kind, action) : null);
-  const letter = (c: string): HTMLButtonElement => {
-    const e = make('button.letter', { type: 'button', tabIndex: -1, onclick: () => say(typed(field.value, c)) }, c === ' ' ? words.space : capital(c));
-    e.dataset['go'] = `letter-${c === ' ' ? 'space' : c}`;
-    e.classList.toggle('long', c === ' ');
-    return e;
-  };
-  const keys = pad ? make('div.letters', {}, ...words.letters.map((row) => make('div', {}, ...Array.from(row, letter))), make('div', {}, letter(' '), letter('-'), plate('erase', words.erase, erase, sign('name')))) : null;
+  const keys = pad ? letterKeys([...words.letters, ' -'], (c) => say(typed(field.value, c)), plate('erase', words.erase, erase, sign('name'))) : null;
   const finish = plate('done', words.done, done, sign('pause'));
   // Fingers and keys can write at once
   if (kind !== 'touch' && !pad) queueMicrotask(() => { field.focus(); field.select(); });

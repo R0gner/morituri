@@ -5,6 +5,7 @@ import { openLobby, type TestLobby } from 'couchgames-sdk/playwright';
 import { WebSocket } from 'ws';
 import { startServer, type Running } from '../../server/server';
 import type { Line } from '../../src/line';
+import type { Lobby } from '../../src/lobby';
 import { rulesNow } from '../../tools/rules.mjs';
 
 let server: Running;
@@ -135,7 +136,7 @@ test('the same person on a second page: the first one says so, stops, and gets t
     await begin(lobby, ada);
     // What another page of hers would say
     const hi = await ada.evaluate(() => {
-      const { start, seats, group } = (window as unknown as Win).morituri.line['lobby'];
+      const { start, seats, group } = ((window as unknown as Win).morituri.line as unknown as { table: { lobby: Lobby } }).table.lobby;
       return { room: start.visit, seats: seats.map((s) => ({ id: s.person, key: s.key, name: 'Ada', color: '#d8372f' })), group: { revision: group.revision, people: group.people.map((p) => p.id) } };
     });
     const other = new WebSocket(`ws://localhost:${server.port}/ws`, { origin: `http://localhost:${server.port}` }), said: string[] = [];

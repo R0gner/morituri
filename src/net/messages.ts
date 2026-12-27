@@ -1,5 +1,7 @@
 /** What travels. Texts in JSON over a WebSocket: they arrive in order or not at all. */
+import { cleanName } from '../names';
 import type { Grade, MatchOptions, Person } from '../sim';
+import { isCode } from './codes';
 import { isPacked, type Act } from './stage';
 
 export const MOST_PEOPLE = 8;
@@ -12,9 +14,15 @@ export interface Group { revision: number; people: string[] }
 /** here: their device is connected */
 export interface Member extends Omit<Person, 'bot'> { here: boolean }
 
+/** Where they want to sit. room: the visit of a lobby. code: a room without a lobby, '' for a new one. again: they have been in there, so if it is gone it is opened again with the same code. */
+export type Where = { room: string; group: Group } | { code: string; again: boolean };
+export type Hi = { t: 'hi'; version: string; seats: Seat[] } & Where;
+
 export type ToServer =
   /** At the beginning, and whenever who sits here has changed */
-  | { t: 'hi'; version: string; room: string; seats: Seat[]; group: Group }
+  | Hi
+  /** Somebody at this device does something, also in a menu. At most once a minute, and it does not count as playing. */
+  | { t: 'here' }
   /** Inputs of all who sit here, in the order of the seats: for tick `at`, and those after it */
   | { t: 'in'; at: number; inputs: number[][] }
   | { t: 'go'; wish: Wish }
@@ -25,12 +33,16 @@ export type ToServer =
   | { t: 'ping'; n: number };
 
 /** moved: the same people sit at another page now */
-export type No = 'full' | 'taken' | 'moved' | 'version' | 'broken';
+export type No = 'full' | 'taken' | 'moved' | 'version' | 'broken' | NoRoom;
+/** Only rooms with a code. unknown: there is none with it. crowded: all places are taken. closed: nobody has done anything for long. tries: too many wrong codes. */
+export type NoRoom = 'unknown' | 'crowded' | 'closed' | 'tries';
 
 export type ToDevice =
   /** Everything as it is after a tick. Orders go on from there. */
   | { t: 'whole'; stage: string }
   | { t: 'order'; tick: number; inputs?: Record<string, number>; acts?: Act[]; sum?: number }
+  /** The code of the room this device sits in now */
+  | { t: 'code'; code: string }
   /** Who is in the room */
   | { t: 'room'; people: Member[] }
   /** So many ticks before they were needed the inputs of this device came at least, lately. Below 0: too late. */
@@ -56,6 +68,15 @@ function groupOf(v: unknown): Group | null {
 const seatOf = (v: unknown): Seat | null =>
   (isObject(v) && isId(v['id']) && isText(v['key'], 200) && isText(v['name'], 40) && typeof v['color'] === 'string' && /^#[\da-f]{6}$/i.test(v['color'])
     ? { id: v['id'], key: v['key'], name: v['name'], color: v['color'] } : null);
+/** A name that somebody has typed on a page of ours. The lobby looks after its own. */
+const typedSeat = (v: unknown): Seat | null => { const seat = seatOf(v), name = seat && cleanName(seat.name); return seat && name ? { ...seat, name } : null; };
+function hiOf(v: Record<string, unknown>): Hi | null {
+  const { version, room, code, again } = v, open = code !== undefined, seats = list(v['seats'], MOST_PEOPLE, open ? typedSeat : seatOf);
+  if (!seats || new Set(seats.map((s) => s.id)).size !== seats.length || !isText(version, 80)) return null;
+  if (open) return room === undefined && typeof code === 'string' && (code === '' || isCode(code)) && typeof again === 'boolean' ? { t: 'hi', version, code, again, seats } : null;
+  const group = groupOf(v['group']);
+  return group && isText(room, 200) ? { t: 'hi', version, room, seats, group } : null;
+}
 function wishOf(v: unknown, arenas: readonly string[]): Wish | null {
   if (!isObject(v) || !isObject(v['goal'])) return null;
   const { kind, rounds } = v['goal'], { fill, grade } = v, chosen = list(v['arenas'], 50, (a) => (arenas.includes(a as string) ? a as string : null));
@@ -69,10 +90,8 @@ export function toServer(text: string, arenas: readonly string[]): ToServer | nu
   try { v = JSON.parse(text); } catch { return null; }
   if (!isObject(v)) return null;
   switch (v['t']) {
-    case 'hi': {
-      const seats = list(v['seats'], MOST_PEOPLE, seatOf), group = groupOf(v['group']);
-      return seats && new Set(seats.map((s) => s.id)).size === seats.length && group && isText(v['version'], 80) && isText(v['room'], 200) ? { t: 'hi', version: v['version'], room: v['room'], seats, group } : null;
-    }
+    case 'hi': return hiOf(v);
+    case 'here': return { t: 'here' };
     case 'in': {
       const inputs = list(v['inputs'], 60, (step) => list(step, MOST_PEOPLE, (one) => (isPacked(one) ? one : null)));
       return inputs && isWhole(v['at'], 0, Number.MAX_SAFE_INTEGER) ? { t: 'in', at: v['at'], inputs } : null;

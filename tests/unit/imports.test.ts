@@ -3,15 +3,15 @@ import { dirname, join, normalize } from 'node:path';
 import { expect, test } from 'vitest';
 import { filesIn, read } from '../files';
 
-const THREE = /^three($|\/)/, SDK = /^couchgames-sdk$/;
+const THREE = /^three($|\/)/, SDK = /^couchgames-sdk$/, SCAN = /^qrcode-generator$/;
 /** Folders in src/ and packages, besides the folder itself */
 const MAY: Record<string, { folders: string[]; packages: RegExp[] }> = {
   sim: { folders: [], packages: [] },
   view: { folders: ['sim', 'landing', 'labitem', 'address', 'report'], packages: [THREE] },
   sound: { folders: ['sim', 'labitem', 'i18n', 'audio'], packages: [] },
   music: { folders: ['sim', 'labitem', 'i18n', 'audio'], packages: [] },
-  ui: { folders: ['sim', 'labitem', 'i18n', 'input', 'names'], packages: [] },
-  net: { folders: ['sim'], packages: [] },
+  ui: { folders: ['sim', 'labitem', 'i18n', 'input', 'names'], packages: [SCAN] },
+  net: { folders: ['sim', 'names'], packages: [] },
   i18n: { folders: [], packages: [] },
   input: { folders: ['sim'], packages: [SDK] },
   lobby: { folders: ['sim'], packages: [SDK] },

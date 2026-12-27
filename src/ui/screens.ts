@@ -7,6 +7,7 @@ import { botsRow, turnBots, type Bots } from './bots';
 import { fullState, type Full } from './choices';
 import { glyph } from './glyph';
 import { plate, type Screen } from './menu';
+import { roomRow } from './rooms';
 
 /** What the menus can do. src/flow.ts knows how. */
 export interface Ways {
@@ -25,6 +26,10 @@ export interface Ways {
   join(touch: boolean): void;
   second(): void;
   recolor(person: string): void;
+  /** Playing together over the net */
+  online(): void;
+  invite(): void;
+  leaveRoom(): void;
   /** Their own page: name, colour, the way out */
   person(person: string): void;
 }
@@ -33,34 +38,35 @@ export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 const away = (ways: Ways): HTMLElement | null => ways.leave && plate('leave', t().back, ways.leave, icon('leave'));
 
 /** choosing: they have a place, but no figure yet. awaited: those of them nobody begins without. */
-export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; /** What everybody holds, by person. Only on this page: in the lobby everybody knows. */ holds: ReadonlyMap<string, string>; /** Has just come */ arrived: string | null; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean; /** Somebody plays with the keyboard already */ keys: boolean; /** Something about the bots was chosen */ changed(): void }
+export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; /** What everybody holds, by person. Only on this page: in the lobby everybody knows. */ holds: ReadonlyMap<string, string>; /** Whether they sit at this device */ mine(person: string): boolean; /** null: at one screen */ room: { /** '' until the server has said it */ code: string } | null; /** Has just come */ arrived: string | null; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean; /** Somebody plays with the keyboard already */ keys: boolean; /** Something about the bots was chosen */ changed(): void }
 export function startScreen(state: StartState, ways: Ways): Screen {
-  const { people, choosing, awaited, bots, fixed, most, kind } = state, words = t().ui.start, who = people.length + choosing.length;
+  const { people, choosing, awaited, bots, fixed, most, kind, room } = state, mine = people.filter((p) => state.mine(p.id)), words = t().ui.start, who = people.length + choosing.length;
   const count: Bots = { people: who, bots: bots.length, most, changed: state.changed };
   // One bot more for whoever presses an empty place
-  const free = (): HTMLElement => (people.length ? make('button.place.free', { type: 'button', tabIndex: -1, ariaLabel: t().ui.rules.moreBots, onclick: () => turnBots(count, 1) }, icon('place')) : make('div.place.free', {}, icon('place')));
-  const places = make('div.places', {}, ...people.map((p) => { const place = placeOf(p, !fixed, ways, state.holds.get(p.id)); place.classList.toggle('arrived', p.id === state.arrived); return place; }), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
+  const free = (): HTMLElement => (mine.length ? make('button.place.free', { type: 'button', tabIndex: -1, ariaLabel: t().ui.rules.moreBots, onclick: () => turnBots(count, 1) }, icon('place')) : make('div.place.free', {}, icon('place')));
+  const places = make('div.places', {}, ...people.map((p) => { const place = placeOf(p, !fixed && state.mine(p.id), ways, state.holds.get(p.id)); place.classList.toggle('arrived', p.id === state.arrived); return place; }), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
     ...Array.from({ length: Math.max(0, most - who - bots.length) }, free));
   const waits = awaited.length > 0;
-  const fight = waits ? plate('fight', waitsFor(awaited), ways.fight) : people.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
+  const fight = waits ? plate('fight', waitsFor(awaited), ways.fight) : mine.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
   fight?.classList.add(waits ? 'waits' : 'big');
   // A finger or the mouse means it, everybody else has to hold the button: the one who joins first presses it again without looking
   if (kind !== 'touch' && !waits) fight?.append(make('small', {}, words.hold), make('i.holding'));
   const change = (action: 'color' | 'name' | 'back', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
-  const tips = !fixed && people.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name), change('back', words.leave)])) : null;
-  const joins = !fixed && who < most ? make('p.joins', {}, make('b', {}, people.length ? words.also : words.joins), make('span', {}, glyph('pad', 'any'), words.byPad), state.keys ? null : make('span', {}, glyph('keys', 'any'), words.byKeys), state.second ? plate('second', words.second, ways.second) : null) : null;
+  const tips = !fixed && mine.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name), change('back', words.leave)])) : null;
+  const joins = !fixed && who < most ? make('p.joins', {}, make('b', {}, mine.length ? words.also : words.joins), make('span', {}, glyph('pad', 'any'), words.byPad), state.keys ? null : make('span', {}, glyph('keys', 'any'), words.byKeys), state.second ? plate('second', words.second, ways.second) : null) : null;
   const join = make('button.join', { type: 'button', tabIndex: -1 }, isTouch() ? words.joinTouch : words.join);
   join.onclick = () => ways.join(isTouch());
   return {
     first: fight ?? undefined,
-    element: make('section.start', {},
+    element: make(room ? 'section.start.in-room' : 'section.start', {},
       make('h1', {}, t().title),
+      room && roomRow(room.code, { invite: ways.invite, leave: ways.leaveRoom }),
       places, joins, tips,
-      people.length ? botsRow(count) : null,
+      mine.length ? botsRow(count) : null,
       fight ? null : join,
       fight && make('div.row', {}, fight),
       make('div.row', {},
-        plate('rules', words.rules, ways.rules), plate('how', words.how, ways.how), plate('settings', words.settings, ways.settings),
+        !fixed && !room && plate('online', t().ui.rooms.title, ways.online), plate('rules', words.rules, ways.rules), plate('how', words.how, ways.how), plate('settings', words.settings, ways.settings),
         state.full && plate('full', `${t().ui.settings.full}: ${fullState(state.full)}`, state.full.toggle), state.home && plate('home', t().ui.settings.full, ways.home),
         away(ways))),
   };
@@ -103,12 +109,12 @@ export function homeScreen(close: () => void): Screen {
   const words = t().ui.home, done = plate('done', t().ui.settings.done, close);
   return { first: done, back: close, element: make('section.pause', {}, make('h2', {}, words.title), make('p', {}, words.share), make('p', {}, words.add), done) };
 }
-/** The same people have opened the game a second time */
-export function movedScreen(here: () => void): Screen {
+/** The same people have opened the game a second time, or nobody has done anything for long. leave: out of the room, null: there is a lobby. */
+export function movedScreen(why: 'moved' | 'closed', here: () => void, leave: (() => void) | null): Screen {
   const words = t().ui.online, play = plate('here', words.here, here);
-  return { first: play, element: make('section.pause', {}, make('h2', {}, words.moved), make('div.column', {}, play)) };
+  return { first: play, element: make('section.pause', {}, make('h2', {}, words[why]), make('div.column', {}, play, leave && plate('leave-room', t().ui.rooms.leave, leave))) };
 }
-export function pauseScreen(missing: readonly Person[], kind: DeviceKind, ways: Ways): Screen {
+export function pauseScreen(missing: readonly Person[], kind: DeviceKind, ways: Ways, room = false): Screen {
   const words = t().ui.pause, on = missing.length ? plate('without', fill(words.without, { name: namesOf(missing) }), ways.without) : plate('on', words.on, ways.goOn, glyph(kind, 'ok'));
   const how = plate('how', t().ui.start.how, ways.how);
   return {
@@ -118,6 +124,6 @@ export function pauseScreen(missing: readonly Person[], kind: DeviceKind, ways: 
       make('h2', {}, words.title),
       ...missing.map((p) => make('p.gone', {}, icon('shield', p.color), fill(words.gone, { name: p.name }))),
       missing.length ? make('p.more', {}, words.comes) : null,
-      make('div.column', {}, on, how, plate('settings', t().ui.start.settings, ways.settings), plate('menu', words.end, ways.toMenu), away(ways))),
+      make('div.column', {}, on, how, plate('settings', t().ui.start.settings, ways.settings), plate('menu', words.end, ways.toMenu), room && plate('leave-room', t().ui.rooms.leave, ways.leaveRoom), away(ways))),
   };
 }
