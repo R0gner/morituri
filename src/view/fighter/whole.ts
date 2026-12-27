@@ -12,7 +12,9 @@ import { cleared } from './room';
 import type { Move } from './solve';
 
 const { clamp, smoothstep } = MathUtils, around = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
-const LIES = new Set(['down', 'pinned', 'dead']), q = new Quaternion(), half = newPose();
+/** Seconds until whoever has landed on somebody looks at their head */
+const TURNS_THERE = 0.6;
+const LIES = new Set(['down', 'missed', 'pinned', 'dead']), q = new Quaternion(), half = newPose();
 /** Turns one joint a little further, in degrees */
 const nudge = (p: Pose, joint: number, yaw: number, pitch: number): void => { const i = turnOf(joint); q.fromArray(p, i).multiply(turned(yaw, pitch, 0)).toArray(p, i); };
 
@@ -54,10 +56,9 @@ export class Whole {
     if (LIES.has(f.state)) return this.dir;
     if (f.state === 'getup' && !this.sat) return turn + around(this.dir - turn) * (1 - smoothstep(f.time, 0, f.lasts));
     if (this.last) return this.under!.headed;
-    if (f.state === 'pin' && on) return this.rode = on.headed;
+    if (f.state === 'pin' && on) return this.rode = turn + around(on.headed - turn) * smoothstep(f.time, 0, TURNS_THERE);
     // Whoever sat on somebody turns around while they get up
     if (f.state === 'getup') return turn + around(this.rode - turn) * (1 - smoothstep(f.time, 0, Math.min(f.lasts, 0.3)));
-    if (f.state === 'jump' && on) return turn + around(on.headed - turn) * smoothstep(f.time, 0, f.lasts);
     return turn;
   }
   private enter(f: Fighter, turn: number, thrown: boolean): void {
@@ -77,6 +78,7 @@ export class Whole {
   }
   /** Along the push, on the back or on the face, whatever is nearer. With something thrown in them always so: whoever spins to the side would lie on it. */
   private fall(f: Fighter, turn: number, thrown: boolean): void {
+    if (f.state === 'missed') { this.face = true; this.dir = turn; return; }
     const c = Math.cos(turn), s = Math.sin(turn), right = f.vx * c - f.vy * s, fore = -f.vx * s - f.vy * c;
     this.face = fore > 0.01;
     this.dir = turn + (this.face ? Math.atan2(-right, fore) : Math.atan2(right, -fore || 0.001));
@@ -92,11 +94,11 @@ export class Whole {
   pose(out: Pose, f: Fighter, time: number, wins: Wins | null): HandSide | null {
     switch (f.state) {
       case 'roll': return this.roll(out, f, time);
-      case 'down': return this.lies(out, time);
+      case 'down': case 'missed': return this.lies(out, time);
       case 'pinned': return this.below(out, time);
       case 'dead': return play(out, this.death, this.death === FALL_FACE ? 1 : time, this.side);
       case 'getup': return this.sat ? this.finish(out, f, time) : play(out, this.face ? UP_FACE : UP_BACK, (time / f.lasts) * UP_BACK.length);
-      case 'jump': return play(out, leapOf(f), (time / f.lasts) * LEAP.length, f.hand);
+      case 'jump': return play(out, leapOf(f), (time / f.lasts) * LEAP.length * 0.5, f.hand);
       case 'pin': return this.punch(out, f, time);
       case 'rising': return play(out, RISING, time);
       case 'free': return wins ? this.win(out, f, wins) : null;

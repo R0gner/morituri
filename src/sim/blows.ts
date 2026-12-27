@@ -11,7 +11,7 @@ import { WEAPONS, type Effect } from './weapons';
 /** What happens at the end of the step */
 export type After = (() => void)[];
 
-export const lies = (f: Fighter): boolean => f.state === 'down' || f.state === 'pinned';
+export const lies = (f: Fighter): boolean => f.state === 'down' || f.state === 'missed' || f.state === 'pinned';
 const strikes = (f: Fighter): boolean => f.state === 'strike' && f.phase === 'active';
 
 const strikesSoon = (f: Fighter): boolean => f.state === 'strike' && f.phase === 'windup' && f.time >= strikeOf(f.holds[f.hand]).windup - CLASH;

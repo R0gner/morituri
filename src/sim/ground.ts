@@ -1,55 +1,54 @@
-/** On the ground: jumping on somebody who is down, sitting on them, getting off. `other` is the one below or above. */
+/** On the ground: throwing oneself onto somebody who is down, or beside them, sitting on them, getting off. `other` is the one below or above. */
 import { die } from './blows';
-import { enter, HAND_BUTTON, HANDS } from './fighter';
-import { atan2, hypot } from './math';
-import { GETUP, JUMP, PIN, STAGGER, STEP } from './numbers';
+import { enter, HAND_BUTTON, HANDS, push } from './fighter';
+import { hypot } from './math';
+import { GETUP, JUMP, PIN, STEP } from './numbers';
 import { place, sees, wrapDelta } from './space';
 import type { Fighter, HandSide, Input, World } from './types';
 import { WEAPONS } from './weapons';
 
-const below = (f: Fighter): boolean => f.state === 'down' || f.state === 'getup';
+/** Whoever can be jumped on: on the ground, and nobody sits on them yet */
+const below = (f: Fighter): boolean => f.state === 'down' || f.state === 'missed' || f.state === 'getup';
 
-/** On the nearest one who is down. Whether there is one. */
-export function jumpOn(world: World, f: Fighter): boolean {
-  let best: Fighter | null = null, least = JUMP.reach;
-  for (const o of world.fighters) {
-    if (o.state !== 'down') continue;
-    const [dx, dy] = wrapDelta(world, o.x - f.x, o.y - f.y), far = hypot(dx, dy);
-    if (far <= least && sees(world.arena, f, o)) { best = o; least = far; }
-  }
-  if (!best) return false;
+/** Forward onto the ground, whoever lies there or not. The way is decided with it. */
+export function beginJump(world: World, f: Fighter): void {
   f.early.jump = 0;
   enter(f, 'jump', JUMP.time);
-  f.other = best.id;
-  world.events.push({ type: 'jump', who: f.id, on: best.id, x: f.x, y: f.y });
-  return true;
+  push(f, f.angle, JUMP.far / JUMP.time);
+  world.events.push({ type: 'jump', who: f.id, x: f.x, y: f.y });
 }
-
 export function whileJumping(world: World, f: Fighter): void {
-  const o = world.fighters[f.other]!, left = f.lasts - f.time, [dx, dy] = wrapDelta(world, o.x - f.x, o.y - f.y);
-  const part = Math.min(1, STEP / Math.max(STEP, left + STEP));
-  place(world.arena, f, f.x + dx * part, f.y + dy * part);
-  if (dx || dy) f.angle = atan2(dy, dx);
-  f.vx = f.vy = 0;
-  if (left > 0) return;
-  if (!below(o)) {                                  // somebody else was quicker, or they are up already
-    f.other = -1;
-    enter(f, 'stagger', STAGGER.off);
-    return;
-  }
+  place(world.arena, f, f.x + f.vx * STEP, f.y + f.vy * STEP);
+  if (f.time < f.lasts - STEP / 2) return;
+  const o = lands(world, f);
+  f.vx = f.vy = f.early.jump = 0;
+  world.events.push({ type: 'lands', who: f.id, on: o ? o.id : -1, x: f.x, y: f.y });
+  if (!o) { enter(f, 'missed', JUMP.missed); return; }
   enter(f, 'pin', PIN.every);
   enter(o, 'pinned');
+  f.other = o.id;
   o.other = f.id;
   o.punches = 0;
   o.vx = o.vy = 0;
 }
+/** The nearest one on the ground, roughly where they land */
+function lands(world: World, f: Fighter): Fighter | null {
+  let best: Fighter | null = null, least = JUMP.near;
+  for (const o of world.fighters) {
+    if (o === f || !below(o)) continue;
+    const far = hypot(...wrapDelta(world, o.x - f.x, o.y - f.y));
+    if (far <= least && sees(world.arena, f, o)) { best = o; least = far; }
+  }
+  return best;
+}
 
 /** Sitting on somebody. `lasts` is when the next punch is possible. A blade in the hand needs only one. */
 export function onTop(world: World, f: Fighter, input: Input): void {
-  const o = world.fighters[f.other]!;
-  place(world.arena, f, o.x, o.y);
-  if (f.early.roll || f.time >= PIN.longest) {
-    f.early.roll = 0;
+  const o = world.fighters[f.other]!, [dx, dy] = wrapDelta(world, o.x - f.x, o.y - f.y), part = Math.min(1, STEP / Math.max(STEP, PIN.slide - f.time + STEP));
+  place(world.arena, f, f.x + dx * part, f.y + dy * part);
+  if (f.time < PIN.stays) f.early.jump = f.early.roll = 0;
+  if (f.early.jump || f.early.roll || f.time >= PIN.longest) {
+    f.early.jump = f.early.roll = 0;
     letGo(world, f);
     enter(f, 'getup', JUMP.off);
     return;
