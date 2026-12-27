@@ -10,7 +10,7 @@
     "types": "tsc",
     "build": "tsc && vite build",
     "build:server": "vite build --config vite.server.config.ts --logLevel warn",
-    "server": "npm run build && npm run build:server && node dist-server/server.mjs",
+    "server": "vite build --logLevel warn && npm run build:server && node dist-server/server.mjs",
     "preview": "vite preview --port 5197 --strictPort",
     "test": "vitest run",
     "test:browser": "playwright test",

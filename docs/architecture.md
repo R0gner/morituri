@@ -1,11 +1,11 @@
 # How Morituri is built
 
-One rule carries everything: **the rules know nothing about the picture, the sound or the menus.** They get inputs, count steps, and say what happened. Everything else looks at the state and listens to the events. So the rules can be tested without a browser, bots can play thousands of rounds in a minute, and later a server can run the same code.
+One rule carries everything: **the rules know nothing about the picture, the sound or the menus.** They get inputs, count steps, and say what happened. Everything else looks at the state and listens to the events. So the rules can be tested without a browser, bots can play thousands of rounds in a minute, and a server runs the same code.
 
 ```
 input (controller, keyboard, phone) ─┐
 bots ────────────────────────────────┼─> src/sim ──> state + events ──> src/view  
-network, later ──────────────────────┘                              ├─> src/sound, src/music
+the network ─────────────────────────┘                              ├─> src/sound, src/music
                                                                     └─> src/ui     (menus, signs)
 ```
 
@@ -21,10 +21,12 @@ network, later ─────────────────────�
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input` |
 | `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs), `client.ts` (guesses ahead and goes back), `pretend.ts` (a bad net for tests) | `sim` |
+| `src/line.ts` | the WebSocket of a page to the server, for as long as it is open: tries again, takes its places back | `net`, `lobby` |
+| `server/` | the server for playing online: `rooms.ts` (one room for each visit of the lobby, one clock for all), `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`) | `net`, `people`, `sim` |
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
 | `src/input/` | devices to `Input` | `sim` (types), SDK |
 | `src/lobby.ts` | the only place that knows the Couchgames SDK | SDK |
-| `src/game.ts` | the loop, the rounds of a match | everything |
+| `src/game.ts` | hands inputs to a stage, and what happens there to picture, sound and signs. The stage is that of the page (`net/local.ts`) or that of a server (`net/client.ts`), the rest is the same | everything |
 | `src/flow.ts` | puts it together: which menu is open, who plays, pause, coming and going | everything |
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
@@ -38,9 +40,18 @@ A test checks the column on the right.
 
 ## Time
 
-The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps. The slow motion after the last kill does not change the rules: `game.ts` does fewer steps per second, and the view gets the same factor.
+The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps. The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor.
 
 Everything random comes from `world.rng` (seeded). The same seed and the same inputs give the same round, bit by bit. A test plays the same round twice and compares.
+
+## Playing online
+
+Only inputs travel. The server orders them, says for each tick which ones count, and computes the same stage as every device. A device runs a little ahead with its own inputs and what it guesses of the others, and goes back when it was wrong. Nothing final (a death, the end of a round) is shown before the server has said it. Why it is done like this, and what was measured: #12.
+
+- **A tick is always 1/60 of a real second.** All that has to be the same everywhere is in `Stage`, plain data. Whoever adds something that all have to agree on puts it there and changes it only in `tick()`.
+- **Page and server only play together with the same `src/sim/` and `src/net/`**: `tools/rules.mjs` makes a word out of them, both sides have it built in. A page with another one loads itself again.
+- **At one screen it is the same code** with a delay of 0 and without a server.
+- Try it: `npm run server`, then `npx couchgames-lobby http://localhost:8090 --mode own`. This server says in `couchgame.json` that everybody can have their own device, the published one does not yet.
 
 ## The state (`src/sim/types.ts`)
 

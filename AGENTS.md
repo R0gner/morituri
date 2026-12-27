@@ -44,6 +44,7 @@ Tests lie in `tests/unit/<folder>/` and belong to whoever has the folder. `src/i
 
 ## Trying and testing
 - `npm run dev`: http://localhost:5197. `npm run lobby`: the same in a test lobby, http://localhost:5198. Often one runs already, then use that. Stop what you have started.
+- `npm run server`: the finished page with the server for playing online, http://localhost:8090. `npx couchgames-lobby http://localhost:8090 --mode own` lets everybody have their own device there.
 - `npm run balance -- --rounds 2000`: bots play, tables of how long rounds take and which weapon wins (`--no-duels`, `--only-duels`, `--people 4`, `--grades hard`, `--arenas pit`). Whoever changes a number of the rules looks at it before and after.
 - `#lab`: things one by one. `#play=bots&arena=sands&seed=1&speed=1`: a round of bots at once.
 - **Before every commit:** `npm run check` (types and unit tests, a few seconds).
