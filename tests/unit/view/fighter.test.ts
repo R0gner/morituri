@@ -116,3 +116,43 @@ test('eight at once take less than 1.5 ms', () => {
   console.log(`eight figures: ${each.toFixed(3)} ms`);
   expect(each).toBeLessThan(1.5);
 });
+
+const jointsOf = (figure: Figure): Vector3[] => (figure as unknown as { bones: { bones: { matrixWorld: Matrix4 }[] } }).bones.bones.map((b) => new Vector3().setFromMatrixPosition(b.matrixWorld));
+
+test('whoever is pushed over falls that way, lies on the sand and not in it, and whoever sits on them looks at their head', () => {
+  for (const state of ['down', 'dead'] as const) for (let way = 0; way < 8; way++) {
+    const world = begin(2), [f, o] = world.fighters, figure = new Figure(new Color()), above = new Figure(new Color()), a = (way * Math.PI) / 4 + 0.1, words = `${state} ${way}`;
+    figure.show(f!, spot(f!), numbers.STEP);
+    above.show(o!, spot(o!), numbers.STEP);
+    Object.assign(f!, { state, lasts: 9, time: 0, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3 });
+    for (; f!.time < 1.5; f!.time += numbers.STEP) {
+      figure.show(f!, spot(f!), numbers.STEP);
+      jointsOf(figure).forEach((p, i) => expect(p.y, `${words} at ${f!.time}: ${NAMES[i]}`).toBeGreaterThan(-0.01));
+    }
+    const joints = jointsOf(figure), body = joints[5]!.clone().sub(joints[0]!);
+    expect(Math.max(joints[0]!.y, joints[3]!.y, joints[5]!.y), words).toBeLessThan(0.35);
+    const along = (body.x * Math.cos(a) + body.z * Math.sin(a)) / Math.hypot(body.x, body.z);
+    expect(along, words).toBeGreaterThan(0.6);
+    if (state === 'dead') continue;
+    Object.assign(f!, { state: 'pinned', time: 0, other: 1 });
+    Object.assign(o!, { state: 'pin', x: f!.x, y: f!.y, lasts: numbers.PIN.every, other: 0 });
+    for (; f!.time < 0.5; f!.time += numbers.STEP, o!.time += numbers.STEP) {
+      figure.show(f!, spot(f!), numbers.STEP, 1, { other: above });
+      above.show(o!, spot(o!), numbers.STEP, 1, { other: figure });
+    }
+    const chest = jointsOf(above)[3]!.sub(jointsOf(above)[0]!), head = jointsOf(figure)[5]!.sub(jointsOf(figure)[0]!);
+    expect(chest.x * head.x + chest.z * head.z, words).toBeGreaterThan(0);
+  }
+});
+
+test('no foot and no hand goes into the sand in a roll, whatever is held', () => {
+  for (const kind of [...WEAPON_KINDS, null]) for (const angle of [0, 2, 4]) {
+    const world = begin(1), f = world.fighters[0]!, figure = new Figure(new Color());
+    f.holds = kind && WEAPONS[kind].hands === 2 ? [kind, kind] : [null, kind];
+    for (let step = 0; step < 90; step++) {
+      stepWorld(world, [{ ...emptyInput(), moveX: Math.cos(angle), moveY: Math.sin(angle), lookX: 1, roll: step === 20 }]);
+      figure.show(f, spot(f), numbers.STEP);
+      jointsOf(figure).forEach((p, i) => expect(p.y, `${kind} ${angle} at ${step}: ${NAMES[i]}`).toBeGreaterThan(-0.01));
+    }
+  }
+});

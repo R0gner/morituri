@@ -85,3 +85,18 @@ export function sample(out: Pose, clip: Clip, time: number, hand: HandSide = 1):
   mix(to, clip.poses[i]!, clip.poses[i + 1]!, t - i);
   if (!hand) mirror(out, half);
 }
+/** The same pose for a body that looks somewhere else: so many radians further to the left */
+export function spin(p: Pose, angle: number): void {
+  const c = Math.cos(angle), s = Math.sin(angle), hs = Math.sin(angle / 2), hc = Math.cos(angle / 2);
+  const place = (i: number): void => { const x = p[i]!, z = p[i + 2]!; p[i] = x * c + z * s; p[i + 2] = z * c - x * s; };
+  const turn = (i: number): void => {
+    const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!, w = p[i + 3]!;
+    p[i] = hc * x + hs * z;
+    p[i + 1] = hc * y + hs * w;
+    p[i + 2] = hc * z - hs * x;
+    p[i + 3] = hc * w - hs * y;
+  };
+  place(0);
+  turn(TURNS);
+  for (let f = FEET; f < SIZE; f += FOOT) { place(f); turn(f + 3); place(f + 8); }
+}

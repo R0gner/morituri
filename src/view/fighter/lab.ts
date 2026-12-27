@@ -1,7 +1,7 @@
 /** Every movement with a slider, from above and from the side. Played with the real rules, so the times are those of the game. */
 import { Color, Group, type Scene as Stage, type SkinnedMesh } from 'three/webgpu';
 import type { LabItem } from '../../labitem';
-import { createWorld, emptyInput, numbers, remember, stepWorld, type Arena, type Fighter, type Input, type WeaponKind, type World } from '../../sim';
+import { createWorld, emptyInput, numbers, remember, stepWorld, type Arena, type Fighter, type FighterState, type Input, type WeaponKind, type World } from '../../sim';
 import { onStage, type Moving } from '../labstage';
 import { Pen } from '../pen';
 import { slotOf } from '../things';
@@ -18,6 +18,7 @@ interface Demo {
   /** Before the first step, and before each of the others */
   begin?(world: World): void;
   each?(world: World, time: number): void;
+  wins?: boolean;
   two?: boolean;                                    // somebody else is there
   follow?: boolean;                                 // whoever walks stays in the middle of the picture
 }
@@ -64,7 +65,7 @@ class Played implements Moving {
     pen.copies = [[0, 0]];
     world.fighters.forEach((f, i) => {
       const b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
-      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend);
+      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins, other: this.figures[f.other] });
       if (this.demo.follow) toMiddle(figure, mix(before.fighters[0]!.x, world.fighters[0]!.x) - 6, mix(before.fighters[0]!.y, world.fighters[0]!.y) - 6);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], COLORS[i]!); });
     });
@@ -90,7 +91,32 @@ const HELD: readonly (readonly [string, WeaponKind | null, WeaponKind | null])[]
   ['greatsword', 'greatsword', 'greatsword'], ['halberd', 'halberd', 'halberd'], ['longSpear', 'longSpear', 'longSpear'], ['swords', 'sword', 'sword'], ['left', 'sword', null],
 ];
 
+/** The first one is pushed so, seen from them: 0 forward, 90 to the right */
+const pushed = (degrees: number, speed: number, state: FighterState, lasts = 0): Demo['each'] => (world, time) => {
+  const f = world.fighters[0]!, a = f.angle + (degrees * Math.PI) / 180;
+  if (Math.round(time / numbers.STEP) !== 12) return;
+  Object.assign(f, { state, lasts, time: 0, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed });
+};
+const SIDES = [['back', 180], ['face', 0], ['right', 90], ['left', -90]] as const;
+/** The first one jumps on the second one, who fell so */
+const pinned = (degrees: number, press: Demo['press'], holds?: Demo['holds']): Demo => ({
+  two: true, holds, press, begin({ fighters: [f, o] }) { f!.y = 7.1; o!.y = 6; const a = o!.angle + (degrees * Math.PI) / 180; Object.assign(o!, { state: 'down', lasts: numbers.DOWN, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2 }); },
+});
+
 export const items: LabItem[] = [
+  ...HELD.map(([name, left, right]) => demo(`roll-${name}`, 1.2, { holds: [left, right], follow: true, press: (t) => ({ moveY: -1, lookY: -1, roll: t > 0.2 && t < 0.25 }) })),
+  demo('roll-sideways', 1.2, { holds: ['roundShield', 'sword'], follow: true, press: (t) => ({ moveX: t < 0.7 ? 1 : 0, lookY: -1, roll: t > 0.2 && t < 0.25 }) }),
+  demo('roll-up', 2, { follow: true, press: (t) => ({ moveX: t < 1.3 ? 1 : 0, lookY: -1, roll: t > 0.8 && t < 0.85 }), each: pushed(180, numbers.PUSH.down, 'down', numbers.DOWN) }),
+  ...SIDES.flatMap(([name, degrees]) => [
+    demo(`stagger-${name}`, 1.2, { holds: ['roundShield', 'sword'], press: () => ({ lookY: -1 }), each: pushed(degrees, numbers.PUSH.clash, 'stagger', numbers.STAGGER.torn) }),
+    demo(`fall-${name}`, 2.4, { follow: true, press: () => ({ lookY: -1 }), each: pushed(degrees, numbers.PUSH.down, 'down', numbers.DOWN) }),
+    demo(`die-${name}`, 2, { follow: true, each: pushed(degrees, numbers.PUSH.dead, 'dead') }),
+  ]),
+  demo('pin-back', 4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [t > 1, t > 1] }))),
+  demo('pin-face', 3, pinned(0, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1 && t < 1.8], roll: t > 2.2 && t < 2.25 }))),
+  demo('pin-sword', 2.4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1.2] }), [null, 'sword'])),
+  demo('rising', 3, { begin: ({ fighters: [f] }) => { f!.state = 'rising'; }, each: ({ fighters: [f] }, t) => { if (t >= numbers.RISE && f!.state === 'rising') Object.assign(f!, { state: 'free', time: 0 }); } }),
+  ...HELD.map(([name, left, right]) => demo(`win-${name}`, 3.6, { holds: [left, right], wins: true })),
   ...HELD.map(([name, left, right]) => demo(`stand-${name}`, 3, { holds: [left, right] })),
   ...HELD.map(([name, left, right]) => demo(`walk-${name}`, 19.2, { holds: [left, right], press: walkAround, follow: true })),
   demo('turn', 4, { holds: ['roundShield', 'sword'], press: (t) => ({ lookX: Math.cos(UP + Math.floor(t) * 2.2), lookY: Math.sin(UP + Math.floor(t) * 2.2) }) }),
