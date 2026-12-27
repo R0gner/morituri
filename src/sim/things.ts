@@ -151,6 +151,7 @@ function caught(world: World, t: Thing, f: Fighter): boolean {
   if (hand === undefined || (WEAPONS[t.kind].hands === 2 && (f.holds[0] || f.holds[1]))) return false;
   if (f.state === 'strike') enter(f, 'free');
   hold(f, hand, t.kind);
+  f.early.hand0 = f.early.hand1 = 0;                // the press was for this
   world.things.splice(world.things.indexOf(t), 1);
   world.events.push({ type: 'catch', who: f.id, thing: t.id, x: t.x, y: t.y });
   return true;
