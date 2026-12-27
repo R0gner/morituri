@@ -40,6 +40,19 @@ export const en = {
     arenas: { sands: 'Sands', gates: 'Four Gates', columns: 'Columns', passage: 'Passage', pit: 'Pit', cross: 'Cross' } as Record<string, string>,
     keys: { Space: 'Space', Enter: 'Enter', Escape: 'Esc', Backspace: 'Back', Comma: ',' } as Record<string, string>,
   },
+  // #lab=speed. What is copied there is sent to somebody by hand, so it says everything in words
+  speed: {
+    link: 'Speed', title: 'speed of this device', about: 'Eight gladiators fight for half a minute, always the same fight. Then it says how long a picture takes here, and you can copy that and send it to somebody. This page sends nothing itself.',
+    once: 'Measure, half a minute', compare: 'Compare renderers and bodies, two to three minutes', leave: 'Back', measures: 'Measuring', copy: 'Copy all', copied: 'Copied', notCopied: 'The browser did not allow it. The text is marked: copy it by hand.',
+    webgpu: 'WebGPU', webgl: 'WebGL 2, new renderer', old: 'WebGL 2, older renderer', asked: { '': 'As in the game', webgl: 'WebGL 2, new renderer', old: 'WebGL 2, older renderer' } as Record<string, string>,
+    usual: 'body as in the game', bodies: { detail: 'body with more detail B', detailA: 'body with more detail A' } as Record<string, string>,
+    broken: 'broke off, no numbers', times: 'picture {picture} ms, of it the processor {processor} ms', counted: '{n} pictures in {seconds} s, {late} of them late, drawn {field}, picture quality in the end: {quality}', quality: { low: 'simple', middle: 'good', high: 'best' },
+    legend: 'So quick are half, 95 of 100 and 99 of 100 pictures. A picture is never quicker than the screen shows the next one.',
+    chip: 'Graphics chip', none: 'not here', browser: 'Browser', page: 'Page', screen: 'Screen', rate: '{n} pictures per second',
+    soft: 'NOTE: this browser draws without the graphics chip, only with the processor. That is slow everywhere. Look for hardware acceleration in the settings of the browser, and whether the driver is installed.',
+    lost: 'NOTE: the graphics device was lost while it was measured. That is a fault of the driver or the browser.',
+    behind: 'NOTE: this device does not keep up with its screen.', lowered: 'NOTE: the picture was too slow and was made simpler by itself.', away: 'NOTE: the page was in the background for a while, so the numbers do not count. Please measure again.',
+  },
   sound: {
     title: 'Sound lab',
     master: 'Master',

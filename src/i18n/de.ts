@@ -40,6 +40,18 @@ export const de: Texts = {
     arenas: { sands: 'Sand', gates: 'Vier Tore', columns: 'Säulen', passage: 'Durchgang', pit: 'Grube', cross: 'Kreuz' },
     keys: { Space: 'Leertaste', Enter: 'Enter', Escape: 'Esc', Backspace: 'Rück', Comma: ',' },
   },
+  speed: {
+    link: 'Tempo', title: 'Tempo dieses Geräts', about: 'Acht Gladiatoren kämpfen eine halbe Minute lang, immer derselbe Kampf. Danach steht hier, wie lange ein Bild dauert, und du kannst das kopieren und jemandem schicken. Die Seite selbst verschickt nichts.',
+    once: 'Messen, eine halbe Minute', compare: 'Zeichenwege und Körper vergleichen, zwei bis drei Minuten', leave: 'Zurück', measures: 'Messung', copy: 'Alles kopieren', copied: 'Kopiert', notCopied: 'Der Browser hat es nicht erlaubt. Der Text ist markiert: bitte von Hand kopieren.',
+    webgpu: 'WebGPU', webgl: 'WebGL 2, neuer Zeichenweg', old: 'WebGL 2, älterer Zeichenweg', asked: { '': 'Wie im Spiel', webgl: 'WebGL 2, neuer Zeichenweg', old: 'WebGL 2, älterer Zeichenweg' },
+    usual: 'Körper wie im Spiel', bodies: { detail: 'Körper mit mehr Details B', detailA: 'Körper mit mehr Details A' },
+    broken: 'abgebrochen, keine Zahlen', times: 'Bild {picture} ms, davon der Prozessor {processor} ms', counted: '{n} Bilder in {seconds} s, davon {late} zu spät, gezeichnet {field}, Bildqualität am Ende: {quality}', quality: { low: 'einfach', middle: 'gut', high: 'am besten' },
+    legend: 'So schnell sind die Hälfte, 95 von 100 und 99 von 100 Bildern. Ein Bild ist nie schneller, als der Bildschirm das nächste zeigt.',
+    chip: 'Grafikchip', none: 'gibt es hier nicht', browser: 'Browser', page: 'Seite', screen: 'Bildschirm', rate: '{n} Bilder pro Sekunde',
+    soft: 'ACHTUNG: Dieser Browser zeichnet ohne den Grafikchip, nur mit dem Prozessor. Das ist überall langsam. Sieh in den Einstellungen des Browsers nach der Hardwarebeschleunigung, und ob der Treiber installiert ist.',
+    lost: 'ACHTUNG: Der Grafikchip ist während der Messung ausgefallen. Das ist ein Fehler des Treibers oder des Browsers.',
+    behind: 'ACHTUNG: Dieses Gerät kommt mit seinem Bildschirm nicht mit.', lowered: 'ACHTUNG: Das Bild war zu langsam und wurde von selbst einfacher.', away: 'ACHTUNG: Die Seite war zwischendurch im Hintergrund, die Zahlen gelten also nicht. Bitte noch einmal messen.',
+  },
   sound: {
     title: 'Geräusche-Labor',
     master: 'Gesamt',

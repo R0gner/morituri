@@ -101,6 +101,8 @@ The shadows are only drawn when somebody says `sun.fresh()`: for every picture o
 
 ## Speed
 
+**On any device: `#lab=speed`** (the button "Speed" in the lab). Always the same fight of eight bots for half a minute, then the numbers of this section as a text to be copied, with renderer, chip, browser and rate of the screen, and a warning if the browser draws without a chip. It can also compare the renderers and the bodies in `public/models/versions/fighter`, each on a page of its own. Nothing is sent. Names above the heads are not in it. `?renderer=old#lab=speed&seconds=10` measures one renderer, for ten seconds.
+
 `node tools/speed.mjs` measures a page that is running. Eight gladiators, 20 things more, 1920 x 1080, built-in graphics (Radeon 680M), 27 December 2026. Milliseconds for half, 95 and 99 of 100 pictures. 60 per second need less than 16.7. The machine was busy with other work (load 22 to 24), on a calm one it is less.
 
 | | picture | of it the processor |

@@ -14,6 +14,7 @@ async function begin(): Promise<void> {
   const { options } = await import('./ui/options');
   setLanguage(lobby?.start.shared ?? wanted.get('language') ?? (options.language || navigator.language));
   await keepVariants();
+  if (wanted.get('lab') === 'speed') { const { openSpeed } = await import('./speed'); await openSpeed(stage, signs); return; }
   if (wanted.has('lab')) { const { openLab } = await import('./lab'); await openLab(stage); return; }
   await play(lobby, wanted);
 }

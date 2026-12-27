@@ -45,7 +45,7 @@ export async function openLab(place: HTMLElement): Promise<void> {
   const color = button(words.color, () => { shown.color = after(COLORS, shown.color); mark(); void open(true); }), options = make('div', { className: 'options' }, path, helmet, color);
   const mark = (): void => { path.setAttribute('aria-pressed', String(shown.path)); helmet.setAttribute('aria-pressed', String(!!shown.helmet)); color.style.borderColor = shown.color; };
   const things = make('nav', { className: 'things' }), moves = make('nav', { className: 'moves' }), sheet = make('div', { className: 'choose', hidden: true }, things, moves);
-  const lab = make('div', { className: 'lab' }, middle, make('header', {}, button(words.back, leave), choose), options, views, footer, sheet);
+  const lab = make('div', { className: 'lab' }, middle, make('header', {}, button(words.back, leave), choose, button(t().speed.link, () => { location.hash = '#lab=speed'; location.reload(); })), options, views, footer, sheet);
   place.replaceChildren(lab);
 
   let item: LabItem | null = null, view: LabView | null = null, time = 0, playing = true, opening = 0, speed = 0, told = '';

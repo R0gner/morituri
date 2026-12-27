@@ -26,4 +26,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1c130c; col
 .lab .choose a { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 6px 12px; color: inherit; text-decoration: none; background: #33220f; border-radius: 4px; }
 .lab .choose a[aria-current], .lab .choose button[aria-pressed="true"] { background: #8a5a26; }
 .lab button { font: inherit; color: inherit; background: rgba(74, 49, 25, .92); border: 1px solid #a5793d; border-radius: 4px; padding: 8px 14px; min-height: 44px; min-width: 44px; user-select: none; -webkit-user-select: none; }
+.speed main { box-sizing: border-box; padding-bottom: var(--below); }
+.speed.lab.page main { top: 0; padding-top: 8px; }
+.speed h1 { margin: 8px 0; font-size: 1.4rem; }
+.speed p { max-width: 44em; margin: 8px 0; }
+.speed nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.speed pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
+.lab-measures { position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 4px 12px; background: rgba(28, 19, 12, .8); border-radius: 4px; font-variant-numeric: tabular-nums; }
 .lab button:focus-visible { outline: 3px solid #f0c060; }

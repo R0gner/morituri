@@ -32,6 +32,7 @@ the network ──────────────────────�
 | `src/kept.ts` | what a match needs to go on after the page was loaded again, because the picture did not come back | `sim` |
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
+| `src/speed.ts`, `src/speedtext.ts` | `#lab=speed`: how quickly this device draws, as a text to be copied | everything |
 | `src/labitem.ts` | the types for it | nothing, all may import it |
 | `src/main.ts` | the beginning: address, lobby, game or lab | everything |
 | `art/` | Blender scripts, one per model | |
