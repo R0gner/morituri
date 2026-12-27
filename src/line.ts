@@ -1,7 +1,7 @@
 /** The line to the server, for as long as the page is open. If it breaks it is opened anew, and everybody gets their place back. */
 import type { Lobby } from './lobby';
 import { Client } from './net/client';
-import type { Seat, ToDevice, ToServer } from './net/messages';
+import type { Seat, ToDevice, ToServer, Wish } from './net/messages';
 
 declare const __RULES__: string;
 /** Seconds: the server says something 60 times in each of them */
@@ -22,6 +22,7 @@ export class Line {
   private next = 0;
   /** Seconds since there was a line for the last time */
   private without = 0;
+  private wish: Wish | null = null;
   private refused: LineState | null = null;
 
   constructor(private readonly lobby: Lobby) {
@@ -33,6 +34,11 @@ export class Line {
     if (this.refused) return this.refused;
     if (this.without > NOTICE * 2) return 'lost';
     return this.stuck > NOTICE ? 'waiting' : 'fine';
+  }
+
+  /** A match, please. Also before there is a line, then as soon as there is one. */
+  go(wish: Wish): void {
+    if (this.client.ready) this.client.go(wish); else this.wish = wish;
   }
 
   /** For every picture. sample: what the people here do now. */
@@ -74,6 +80,9 @@ export class Line {
     if (message.t === 'no') { this.no(message.why); return; }
     if (message.t === 'whole') { this.tries = 0; this.refused = null; }
     this.client.receive(message);
+    if (message.t !== 'whole' || !this.wish) return;
+    this.client.go(this.wish);
+    this.wish = null;
   }
   private no(why: 'full' | 'taken' | 'version' | 'broken'): void {
     this.refused = why === 'broken' ? null : why;
