@@ -29,6 +29,7 @@ the network ──────────────────────�
 | `src/landing.ts` | holds a hit back until the drawn weapon is there, for picture, sound and signs alike | `sim` |
 | `src/game.ts` | hands inputs to a stage, and what happens there to picture, sound and signs. The stage is that of the page (`net/local.ts`) or that of a server (`net/client.ts`), the rest is the same | everything |
 | `src/flow.ts` | puts it together: which menu is open, who plays, pause, coming and going | everything |
+| `src/kept.ts` | what a match needs to go on after the page was loaded again, because the picture did not come back | `sim` |
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
 | `src/labitem.ts` | the types for it | nothing, all may import it |

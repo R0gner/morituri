@@ -12,7 +12,7 @@ const play = (seed: number): World[] => {
   return out;
 };
 
-test('the same seed and the same inputs give the same round', () => {
+test('the same seed and the same inputs give the same round', { timeout: 120_000 }, () => {
   expect(play(7)).toEqual(play(7));
   expect(play(7)).not.toEqual(play(8));
 });

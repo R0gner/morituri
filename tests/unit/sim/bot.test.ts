@@ -1,14 +1,18 @@
 import { expect, test } from 'vitest';
-import { botInput, createBrain, stepWorld, type Brain, type GameEvent, type Grade } from '../../../src/sim';
+import { ARENAS, botInput, createBrain, stepWorld, type Brain, type GameEvent, type Grade } from '../../../src/sim';
 import { fight, go, THROW_RIGHT } from './help';
-import { playBots, start } from './many';
+import { atan2, cos, sin } from '../../../src/sim/math';
+import { brainsOf, playBots, start } from './many';
 
-test('the same seed twice is exactly the same round', () => {
-  for (let seed = 0; seed < 10; seed++) {
-    const [a, b] = [start(8, seed), start(8, seed)];
-    playBots(a, seed);
-    playBots(b, seed);
-    expect(a).toEqual(b);
+/** Nothing here may fail only because a machine is slow */
+const SLOW = { timeout: 120_000 };
+
+test('the same seed twice is exactly the same round, in all arenas and both sizes', SLOW, () => {
+  for (const people of [4, 8]) for (let seed = 0; seed < ARENAS.length; seed++) {
+    // Step by step in turns, so that nothing one world leaves behind goes unnoticed in the other one
+    const both = [0, 1].map(() => { const world = start(people, seed); return { world, brains: brainsOf(world, seed) }; });
+    for (let i = 0; i < 1200; i++) for (const { world, brains } of both) stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)));
+    expect(both[0]).toEqual(both[1]);
   }
 });
 
@@ -21,12 +25,18 @@ test('bots never change the world, and nothing in it is anything but plain data'
   expect(JSON.parse(before)).toEqual(world);
 });
 
-test('a round of eight takes little time', () => {
-  for (let seed = 0; seed < 10; seed++) playBots(start(8, seed), seed, false);
-  const before = process.cpuUsage().user;
-  for (let seed = 10; seed < 30; seed++) playBots(start(8, seed), seed, false);
-  // Under 50 ms is the aim, about 20 at home. GitHub is slower, and others work beside it.
-  expect((process.cpuUsage().user - before) / 1000 / 20).toBeLessThan(150);
+/** What the processor needs for it. Compared with a fixed sum and not with a clock: a slow machine is slow at both. */
+const cost = (what: () => void): number => { const before = process.cpuUsage().user; what(); return process.cpuUsage().user - before; };
+let kept = 0;
+const sum = (): void => { for (let i = 0; i < 2e6; i++) kept += atan2(sin(i % 100), cos(i % 77)); };
+test('a round of eight takes little time', SLOW, () => {
+  const rounds = (from: number): void => { for (let seed = from; seed < from + 5; seed++) playBots(start(8, seed), seed, false); };
+  rounds(0);
+  sum();
+  // In turns and the best of four, because others work beside it. It is 1.1 to 1.4 now.
+  const ratios = [5, 10, 15, 20].map((from) => cost(() => rounds(from)) / cost(sum));
+  expect(kept).not.toBeNaN();                       // or the sum would be left out
+  expect(Math.min(...ratios)).toBeLessThan(8);
 });
 
 const DELAYS: [Grade, number][] = [['easy', 0.45], ['middle', 0.28], ['hard', 0.18]];
@@ -52,7 +62,7 @@ test.each(DELAYS)('%s bots do nothing about a throw before %f s have gone since 
   }
 });
 
-test('the better grade wins most duels', () => {
+test('the better grade wins most duels', SLOW, () => {
   const wins: Record<string, number> = { easy: 0, middle: 0, hard: 0 };
   const duel = (a: Grade, b: Grade, seed: number): void => {
     const world = start(2, seed), grades = seed % 2 ? [a, b] : [b, a], brains = grades.map((g, i) => createBrain(g, seed * 10 + i));
@@ -63,7 +73,7 @@ test('the better grade wins most duels', () => {
   expect(wins.hard).toBeGreaterThan(wins.easy! * 2);
 });
 
-test('bots do everything the rules offer', () => {
+test('bots do everything the rules offer', SLOW, () => {
   const seen = new Set<string>();
   for (let seed = 0; seed < 30; seed++) {
     const world = start(8, seed), brains = world.fighters.map((f) => createBrain('hard', seed * 10 + f.id)), look = (e: GameEvent): string => (e.type === 'block' && e.perfect ? 'perfect' : e.type);

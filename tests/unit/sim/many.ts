@@ -2,7 +2,7 @@
  * Many rounds: nothing breaks, nobody gets anywhere they do not belong, every round ends. In four files, so that they run at
  * the same time. ROUNDS=all plays all of them (GitHub does, and whoever changes src/sim/), otherwise every tenth.
  */
-import { ARENAS, arenaOf, between, botInput, createBrain, createRng, createWorld, emptyInput, numbers, random, stepWorld, whole, wrapDeltaIn, type Input, type Rng, type World } from '../../../src/sim';
+import { ARENAS, arenaOf, between, botInput, createBrain, createRng, createWorld, emptyInput, numbers, random, stepWorld, whole, wrapDeltaIn, type Brain, type Input, type Rng, type World } from '../../../src/sim';
 
 const LONGEST = 240 * 60;                           // steps
 export const start = (people: number, seed: number): World =>
@@ -51,8 +51,9 @@ function play(world: World, inputs: () => Input[], look = true): void {
     if (problem) throw new Error(`${problem} (step ${world.step} in ${world.arena.id})`);
   }
 }
+export const brainsOf = (world: World, seed: number): Brain[] => world.fighters.map((f) => createBrain((['easy', 'middle', 'hard'] as const)[f.id % 3]!, seed * 10 + f.id));
 export function playBots(world: World, seed: number, look = true): void {
-  const brains = world.fighters.map((f) => createBrain((['easy', 'middle', 'hard'] as const)[f.id % 3]!, seed * 10 + f.id));
+  const brains = brainsOf(world, seed);
   play(world, () => world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)), look);
 }
 
