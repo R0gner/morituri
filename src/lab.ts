@@ -5,7 +5,6 @@
  */
 import { address } from './address';
 import { t } from './i18n';
-import { anyPause } from './input';
 import type { From, LabItem, LabView, Shown } from './labitem';
 import { COLORS } from './people';
 import { sorted, THINGS, type Thing } from './labsort';
@@ -28,6 +27,7 @@ const after = <T>(all: readonly T[], one: T): T => all[(all.indexOf(one) + 1) % 
 
 /** Back into the game */
 const leave = (): void => { location.hash = ''; location.reload(); };
+const padLeaves = (): boolean => { try { return navigator.getGamepads().some((p) => p?.buttons[9]?.pressed); } catch { return false; } };
 
 export async function openLab(place: HTMLElement): Promise<void> {
   const items = (await Promise.all(Object.values(FOUND).map((load) => load()))).flatMap((m) => m.items), words = t().lab;
@@ -120,7 +120,7 @@ export async function openLab(place: HTMLElement): Promise<void> {
   const picture = (now: number): void => {
     const seconds = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (anyPause()) { leave(); return; }
+    if (padLeaves()) { leave(); return; }
     if (item && view) {
       if (playing && item.length) time = (time + seconds * SPEEDS[speed]!) % item.length;
       slider.value = String(time);

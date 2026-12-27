@@ -2,9 +2,9 @@
  * All devices, by an id: 'keys', 'keys-left', 'keys-right', 'touch', 'pad-0' (a controller of this page), 'seat-<person>' (a controller
  * the lobby has given to somebody, real or a phone). Who has which one is not known here.
  */
-import { asStandard, pads, type Lobby, type Pad } from 'couchgames-sdk';
+import { pads, type Lobby, type Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
-import { kindOf, readController, type PadKind } from './controller';
+import { kindOfPad, readController, type PadKind } from './controller';
 import { Phone } from './phones';
 import { hushKeys, isLayout, keyHeld, keysHeld, listenToKeys, readKeyboard, type KeyLayout } from './keyboard';
 import { KeyWatch, PadWatch, type Command, type What } from './menu';
@@ -27,13 +27,9 @@ const real = (): Gamepad[] => {
   // Safari refuses with an error if the frame may not have controllers
   try { return Array.from(navigator.getGamepads()).filter((p): p is Gamepad => !!p?.connected); } catch { return []; }
 };
-/** Some browsers do not know where the buttons of a Nintendo controller are. pads() of the lobby does the same. */
-const ofPage = (): Found[] => real().map((pad) => ({ device: `pad-${pad.index}`, pad: asStandard(pad as Pad), kind: kindOf(pad.id) }));
-/** The button for the pause, on any controller. For the lab, which has nobody who plays. */
-export const anyPause = (): boolean => ofPage().some(({ pad }) => pad.buttons[9]?.pressed);
+const ofPage = (): Found[] => real().map((pad) => ({ device: `pad-${pad.index}`, pad: pad as Pad, kind: kindOfPad(pad.id) }));
 
-/** The lobby knows what the controller is called, the browser shows it to this page only after the first press */
-const kindOfSeat = ({ pad, padId }: Lobby['seats'][number]): PadKind => (typeof pad === 'number' ? kindOf(padId ?? real().find((p) => p.index === pad)?.id) : 'phone');
+const kindOfSeat = ({ pad }: Lobby['seats'][number]): PadKind => (typeof pad === 'number' ? kindOfPad(real().find((p) => p.index === pad)?.id ?? '') : 'phone');
 
 export class Devices {
   private readonly keys = new KeyWatch();

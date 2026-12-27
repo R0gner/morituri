@@ -77,7 +77,7 @@ export function actOf(kind: WeaponKind | null, throws: boolean, combo: number, h
   return act;
 }
 
-const footTurn = new Quaternion(), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion(), va = new Vector3(), vb = new Vector3(), vc = new Vector3(), vd = new Vector3(), m4 = new Matrix4(), ONE = new Vector3(1, 1, 1);
+const footTurn = new Quaternion(), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion(), qd = new Quaternion(), qe = new Quaternion(), va = new Vector3(), vb = new Vector3(), vc = new Vector3(), vd = new Vector3(), m4 = new Matrix4(), ONE = new Vector3(1, 1, 1);
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 const BACK_OF_FOOT = SIDES.map((s) => RESTS[LEG[s] + 2]!.clone().sub(RESTS[LEG[s] + 3]!)), THIGH = OFFSETS[LEG[0] + 1]!.length(), CALF = OFFSETS[LEG[0] + 2]!.length();
 /** The knee bends backwards: around this axis in the rest */
@@ -95,7 +95,7 @@ const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number
 /** Walking sideways the hip turns so much of the way along, so that the legs go past each other. The back twists so far, in degrees. */
 const SIDEWAYS = 0.8, TWIST = 62, HIP_TURNS = 24;
 /** No joint turns quicker, radians per second. A blade that hits is still slower. */
-const QUICKEST = 34 * RAD * 60, KNEE = 24 * RAD * 60;
+const QUICKEST = 34 * RAD * 60, KNEE = 24 * RAD * 60, BENDS = 20 * RAD * 60;
 /** Whoever stands, walks or strikes takes steps */
 const STEPS = new Set(['free', 'strike', 'throw', 'raise', 'getup', 'rising', 'stagger', 'roll']);
 /** The ball of a foot, seen from the body */
@@ -119,8 +119,10 @@ function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean, wins
   if (over || (f.state === 'free' && wins)) return 0.25;
   if (killed || (last === 'pin' && f.state !== 'pin')) return 0.3;
   if (f.state === 'roll') return 0.16;
+  // Out of the middle of a blow it is a long way back
+  if (f.state === 'stagger' && last === 'strike') return 0.12;
   if (HURT.has(f.state)) return 0.07;
-  return f.state === 'strike' || f.state === 'throw' || f.state === 'pin' ? 0.05 : 0.11;
+  return f.state === 'strike' || f.state === 'throw' || f.state === 'pin' ? 0.07 : 0.11;
 }
 
 export class Figure {
@@ -148,7 +150,11 @@ export class Figure {
   private time = 0;
   private held = '';
   private stance = 1;
+  /** 1: arms and shoulders swing against the legs as if walking forward, -1: backwards */
+  private against = 1;
   private hipYaw = 0;
+  /** How much of it is walking: whoever turns back does not stand in between */
+  private walks = 0;
   private hipSpeed = 0;
   private raised = 0;
   private slow = { x: 0, z: 0 };                    // the speed a moment ago: whoever speeds up leans into it
@@ -169,6 +175,7 @@ export class Figure {
   private readonly comb = new Swing(0.11, 0.42, 420, 12);
   private met: { who: number; since: number; there: number; clip: number; aim: Aim | null } | null = null;     // the last one it met, and how far the movement was
   private readonly turns = NAMES.map(() => new Quaternion());
+  private readonly wrists = [new Quaternion(), new Quaternion()];
   private readonly places = NAMES.map(() => new Vector3());
 
   constructor(color: Color) {
@@ -274,7 +281,7 @@ export class Figure {
 
   /** Fills walkPose, gives how much of it is walking: 0 to 1 */
   private walk(f: Fighter, spot: Spot, seconds: number, enemy: number | null): number {
-    const p = this.walkPose, speed = Math.hypot(f.vx, f.vy), moves = ['free', 'strike', 'raise', 'throw'].includes(f.state), w = moves ? smoothstep(speed, 0.3, 1.8) : 0;
+    const p = this.walkPose, speed = Math.hypot(f.vx, f.vy), moves = ['free', 'strike', 'raise', 'throw'].includes(f.state), wanted = moves ? smoothstep(speed, 0.3, 1.8) : 0, w = this.walks = moves ? clamp(wanted, this.walks - 7 * seconds, this.walks + 14 * seconds) : 0;
     this.stance = this.wantedStance(f);
     this.raised = clamp(this.raised + (f.state === 'raise' ? seconds : -seconds) * 14, 0, 1);
     // Seen from the body: forward and to the right
@@ -290,7 +297,7 @@ export class Figure {
     this.slow.z += kz * (1 - Math.exp(-seconds * 9));
     const pushRight = kx * c - kz * s, pushFore = -kx * s - kz * c;
 
-    const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w, sign = back ? -1 : 1, low = this.raised * (MOVES[f.holds[f.hand] ?? 'sword'].raise?.low ?? 0.07), breath = Math.sin(this.breath * 1.9) * (1 - w * 0.6), shift = (Math.sin(this.breath * 0.83) + 0.5 * Math.sin(this.breath * 0.37 + 1)) * (1 - w);
+    const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w, sign = this.against += ((back ? -1 : 1) - this.against) * (1 - Math.exp(-seconds * 12)), low = this.raised * (MOVES[f.holds[f.hand] ?? 'sword'].raise?.low ?? 0.07), breath = Math.sin(this.breath * 1.9) * (1 - w * 0.6), shift = (Math.sin(this.breath * 0.83) + 0.5 * Math.sin(this.breath * 0.37 + 1)) * (1 - w);
     const bob = Math.cos(2 * Math.PI * (phase - 0.2)) * w * Math.min(1, speed / 4);
     p[0] = 0.02 * this.stance * (1 - w) + 0.012 * beat + 0.022 * shift;
     p[1] = MathUtils.lerp(0.832, 0.872, w) - 0.03 * bob - low + breath * 0.006 - 0.006 * Math.abs(shift);
@@ -304,8 +311,8 @@ export class Figure {
     put(p, 3, turned(chestYaw * 0.38, chestPitch * 0.38, 0, qa));
     this.reel.body(p);
     // Whoever is too far around is not looked at: the eyes stay in front
-    const seen = enemy === null || this.reel.much ? 0 : Math.atan2(Math.sin(enemy - spot.turn), Math.cos(enemy - spot.turn)) / RAD, wanted = Math.abs(seen) > 120 ? 0 : clamp(seen, -62, 62);
-    this.gaze += (wanted - this.gaze) * (1 - Math.exp(-seconds * 9));
+    const seen = enemy === null || this.reel.much ? 0 : Math.atan2(Math.sin(enemy - spot.turn), Math.cos(enemy - spot.turn)) / RAD, turns = Math.abs(seen) > 120 ? 0 : clamp(seen, -62, 62);
+    this.gaze += (turns - this.gaze) * (1 - Math.exp(-seconds * 9));
     this.look(p, this.gaze + this.reel.yaw, 3 + this.reel.pitch + breath);
     for (const side of SIDES) this.carry(f, side, beat * sign, w);
     // Shoulders go up with the breath
@@ -427,7 +434,7 @@ export class Figure {
     if (deep > 0) for (let i = 0; i < LEG[0]; i++) places[i]!.y += deep;
     for (const side of SIDES) this.leg(side);
     this.room.make(f, places, turns, [gripOf(f.holds[0], 0), gripOf(f.holds[1], 1)], va.y, this.seconds, this.meeting(f) ? (isTwo(f.holds[f.hand]) ? 1 : f.hand) : null);
-    for (const side of SIDES) if (!f.holds[side]) this.rests(side, va.y);
+    for (const side of SIDES) this.bends(side, va.y, !f.holds[side]);
     const { bones } = this.bones;
     for (let i = 0; i < SKIRT; i++) bones[i]!.matrixWorld.compose(places[i]!, turns[i]!, ONE);
     for (const side of SIDES) {
@@ -436,6 +443,15 @@ export class Figure {
     }
     for (const side of SIDES) this.hands[side].multiplyMatrices(bones[ARM[side] + 3]!.matrixWorld, gripOf(f.holds[side], side));
     this.head.multiplyMatrices(bones[HEAD]!.matrixWorld, HELMET);
+  }
+  /** A wrist bends for the sand within a few pictures, not at once */
+  private bends(side: HandSide, sand: number, empty: boolean): void {
+    const turn = this.turns[ARM[side] + 3]!, last = this.wrists[side]!, was = qd.copy(turn);
+    if (empty) this.rests(side, sand);
+    // How much it is bent now, seen from the hand as it was
+    qe.copy(was).invert().multiply(turn);
+    if (this.seconds > 0) last.rotateTowards(qe, BENDS * this.seconds); else last.copy(qe);
+    turn.copy(was).multiply(last);
   }
   /** An empty hand that would be in the sand lies on it: the wrist bends until the lowest finger is up, as little as it takes */
   private rests(side: HandSide, sand: number): void {
@@ -501,7 +517,7 @@ export class Figure {
     const ball = vd.copy(OFFSETS[j + 3]!).applyQuaternion(footTurn).y, heel = vc.copy(HEEL).applyQuaternion(footTurn).y;
     const tip = ball + vc.copy(TIP).applyQuaternion(qb.setFromAxisAngle(X, -p[i + 7]!).premultiply(footTurn)).y;
     ankle.y = Math.max(ankle.y, va.y + 0.012 - Math.min(0, ball), va.y - heel, va.y - tip);
-    const way = vc.copy(ankle).sub(hip), far = clamp(way.length(), 0.1, (THIGH + CALF) * 0.9985);
+    const way = vc.copy(ankle).sub(hip), wants = way.length(), far = Math.max(0.1, wants < SOFTLY ? wants : SOFTLY + (LONGEST - SOFTLY) * (1 - Math.exp((SOFTLY - wants) / (LONGEST - SOFTLY))));
     way.normalize();
     ankle.copy(hip).addScaledVector(way, far);
     const c = clamp((THIGH * THIGH + far * far - CALF * CALF) / (2 * THIGH * far), -1, 1);
@@ -530,6 +546,8 @@ export class Figure {
     places[j + 3]!.copy(OFFSETS[j + 3]!).applyQuaternion(turns[j + 2]!).add(ankle);
   }
 }
+/** A leg is never quite straight: the last bit comes slower and slower, or the knee would snap */
+const LONGEST = (THIGH + CALF) * 0.9985, SOFTLY = (THIGH + CALF) * 0.94;
 /** From the ankle to the lower edge of the heel, from the ball to that of the toes */
 const HEEL = new Vector3(0, -0.083, 0.045), TIP = new Vector3(0, -0.012, -0.075);
 /** So high above the sand the joints of a finger lie */

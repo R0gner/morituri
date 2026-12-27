@@ -2,13 +2,13 @@
  * A controller, or a phone that is one. Buttons by their place in the standard Gamepad.
  * Left stick or cross: walk. Right stick: look. Triggers: the hands. Shoulders: throw. Lower or right button: roll. Left button: jump on.
  */
-import { kindOfPad, type Pad } from 'couchgames-sdk';
+import type { Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
 
 /** phone: the lobby draws it, with the names of its buttons from public/couchgame.json */
 export type PadKind = 'nintendo' | 'pad' | 'phone';
-/** By what the browser calls it */
-export const kindOf = (id = ''): PadKind => kindOfPad(id) || 'pad';
+/** Chrome says "Pro Controller (STANDARD GAMEPAD Vendor: 057e ...)", Firefox "057e-2009-Pro Controller", Safari only the name */
+export const kindOfPad = (id: string): PadKind => (/057e|nintendo|joy-?con|\bswitch\b|^pro controller/i.test(id) ? 'nintendo' : 'pad');
 
 const DEAD = 0.2, HALF = 0.35;
 const LOWER = 0, RIGHT = 1, LEFT = 2, LB = 4, RB = 5, LT = 6, RT = 7, CROSS_UP = 12, CROSS_DOWN = 13, CROSS_LEFT = 14, CROSS_RIGHT = 15;
