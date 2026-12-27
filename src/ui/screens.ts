@@ -25,52 +25,51 @@ export interface Ways {
   join(touch: boolean): void;
   second(): void;
   recolor(person: string): void;
-  rename(person: string): void;
-  out(person: string): void;
+  /** Their own page: name, colour, the way out */
+  person(person: string): void;
 }
 
 export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 const away = (ways: Ways): HTMLElement | null => ways.leave && plate('leave', t().back, ways.leave, icon('leave'));
 
 /** choosing: they have a place, but no figure yet. awaited: those of them nobody begins without. */
-export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean; /** Something about the bots was chosen */ changed(): void }
+export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; /** What everybody holds, by person. Only on this page: in the lobby everybody knows. */ holds: ReadonlyMap<string, string>; /** Has just come */ arrived: string | null; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean; /** Somebody plays with the keyboard already */ keys: boolean; /** Something about the bots was chosen */ changed(): void }
 export function startScreen(state: StartState, ways: Ways): Screen {
   const { people, choosing, awaited, bots, fixed, most, kind } = state, words = t().ui.start, who = people.length + choosing.length;
   const count: Bots = { people: who, bots: bots.length, most, changed: state.changed };
   // One bot more for whoever presses an empty place
   const free = (): HTMLElement => (people.length ? make('button.place.free', { type: 'button', tabIndex: -1, ariaLabel: t().ui.rules.moreBots, onclick: () => turnBots(count, 1) }, icon('place')) : make('div.place.free', {}, icon('place')));
-  const places = make('div.places', {}, ...people.map((p) => placeOf(p, !fixed, ways)), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
+  const places = make('div.places', {}, ...people.map((p) => { const place = placeOf(p, !fixed, ways, state.holds.get(p.id)); place.classList.toggle('arrived', p.id === state.arrived); return place; }), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
     ...Array.from({ length: Math.max(0, most - who - bots.length) }, free));
   const waits = awaited.length > 0;
   const fight = waits ? plate('fight', waitsFor(awaited), ways.fight) : people.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
   fight?.classList.add(waits ? 'waits' : 'big');
   // A finger or the mouse means it, everybody else has to hold the button: the one who joins first presses it again without looking
   if (kind !== 'touch' && !waits) fight?.append(make('small', {}, words.hold), make('i.holding'));
-  const change = (action: 'color' | 'name', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
-  // Fingers are on a phone, where nobody else has a button to press
-  const others = !isTouch() && people.length < most && make('span', {}, words.more);
-  const tips = !fixed && people.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name)]), others) : null;
+  const change = (action: 'color' | 'name' | 'back', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
+  const tips = !fixed && people.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name), change('back', words.leave)])) : null;
+  const joins = !fixed && who < most ? make('p.joins', {}, make('b', {}, people.length ? words.also : words.joins), make('span', {}, glyph('pad', 'any'), words.byPad), state.keys ? null : make('span', {}, glyph('keys', 'any'), words.byKeys), state.second ? plate('second', words.second, ways.second) : null) : null;
   const join = make('button.join', { type: 'button', tabIndex: -1 }, isTouch() ? words.joinTouch : words.join);
   join.onclick = () => ways.join(isTouch());
   return {
     first: fight ?? undefined,
     element: make('section.start', {},
       make('h1', {}, t().title),
-      places, tips,
+      places, joins, tips,
       people.length ? botsRow(count) : null,
       fight ? null : join,
       fight && make('div.row', {}, fight),
       make('div.row', {},
         plate('rules', words.rules, ways.rules), plate('how', words.how, ways.how), plate('settings', words.settings, ways.settings),
         state.full && plate('full', `${t().ui.settings.full}: ${fullState(state.full)}`, state.full.toggle), state.home && plate('home', t().ui.settings.full, ways.home),
-        state.second && plate('second', words.second, ways.second), away(ways))),
+        away(ways))),
   };
 }
-function placeOf(p: Person, own: boolean, ways: Ways): HTMLElement {
+function placeOf(p: Person, own: boolean, ways: Ways, holds?: string): HTMLElement {
   const shield = own ? make('button.shield', { type: 'button', tabIndex: -1, onclick: () => ways.recolor(p.id) }, icon('shield', p.color)) : make('div.shield', {}, icon('shield', p.color));
-  const name = own ? make('button.name', { type: 'button', tabIndex: -1, onclick: () => ways.rename(p.id) }, p.name) : make('div.name', {}, p.bot ? t().ui.start.bot : p.name);
+  const name = own ? make('button.name', { type: 'button', tabIndex: -1, onclick: () => ways.person(p.id) }, p.name) : make('div.name', {}, p.bot ? t().ui.start.bot : p.name);
   if (own) { shield.dataset['go'] = `color-${p.id}`; name.dataset['go'] = `name-${p.id}`; }
-  return make(p.bot ? 'div.place.bot' : 'div.place', {}, shield, name);
+  return make(p.bot ? 'div.place.bot' : 'div.place', {}, shield, name, holds ? make('small.holds', {}, holds) : null);
 }
 
 export interface Row { person: Person; wins: number }

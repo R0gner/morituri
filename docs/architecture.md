@@ -19,7 +19,8 @@ the network ──────────────────────�
 | `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera. `renderer.ts` is the only place that makes a renderer (`?renderer=old`: the `WebGLRenderer`), `labstage.ts` shows an object in the lab | `sim` (types, numbers), `landing` (only the lab), `address`, `report`, three.js |
 | `src/audio.ts` | the one AudioContext of the page, and the limiter in front of the loudspeakers | nothing |
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
-| `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input` |
+| `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input`, `names` |
+| `src/names.ts`, `src/ownnames.ts` | what a name may look like, and the names and colours that are kept on this device, by what somebody holds | nothing, `names` |
 | `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs), `client.ts` (guesses ahead and goes back), `pretend.ts` (a bad net for tests) | `sim` |
 | `src/line.ts` | the WebSocket of a page to the server, for as long as it is open: tries again, takes its places back | `net`, `lobby` |
 | `server/` | the server for playing online: `rooms.ts` (one room for each visit of the lobby, one clock for all), `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`) | `net`, `people`, `sim` |
