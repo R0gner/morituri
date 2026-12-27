@@ -15,6 +15,7 @@ interface Demo {
   holds?: readonly [WeaponKind | null, WeaponKind | null];
   /** What is pressed at this time */
   press?(time: number, f: Fighter): Buttons;
+  other?(time: number): Buttons;                    // what the second one does
   /** Before the first step, and before each of the others */
   begin?(world: World): void;
   each?(world: World, time: number): void;
@@ -54,7 +55,7 @@ class Played implements Moving {
         const now = world.step * numbers.STEP;
         demo.each?.(world, now);
         this.before = remember(world);
-        stepWorld(world, world.fighters.map((f, i) => ({ ...emptyInput(), ...(i ? {} : demo.press?.(now, f)) })));
+        stepWorld(world, world.fighters.map((f, i) => ({ ...emptyInput(), ...(i ? demo.other?.(now) : demo.press?.(now, f)) })));
       }
       this.draw(world.step < steps ? 1 : 1 - (steps - time / numbers.STEP));
     } while (this.world.step < steps);
@@ -103,6 +104,13 @@ const pinned = (degrees: number, press: Demo['press'], holds?: Demo['holds']): D
   two: true, holds, press, begin({ fighters: [f, o] }) { f!.y = 7.1; o!.y = 6; const a = o!.angle + (degrees * Math.PI) / 180; Object.assign(o!, { state: 'down', lasts: numbers.DOWN, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2 }); },
 });
 
+/** The first one strikes at 0.3 s, the second one stands so far in front of them */
+const meet = (id: string, right: WeaponKind | null, right2: WeaponKind | null, far = right ? 1.5 : 0.95, left: WeaponKind | null = null, other?: Demo['other']): LabItem => {
+  const heavy = !!right && WHOLE.has(right);
+  return demo(id, 1.8, { two: true, holds: heavy ? [right, right] : [left, right], other, press: (t) => ({ hand: [!!left && t > 0.3 && t < 0.34, !left && t > 0.3 && t < 0.34] }),
+    begin({ fighters: [f, o] }) { f!.y = 6 + far / 2; o!.y = 6 - far / 2; o!.holds = [id.startsWith('block') ? 'roundShield' : null, right2]; o!.held = [1, 1]; } });
+};
+
 export const items: LabItem[] = [
   ...HELD.map(([name, left, right]) => demo(`roll-${name}`, 1.2, { holds: [left, right], follow: true, press: (t) => ({ moveY: -1, lookY: -1, roll: t > 0.2 && t < 0.25 }) })),
   demo('roll-sideways', 1.2, { holds: ['roundShield', 'sword'], follow: true, press: (t) => ({ moveX: t < 0.7 ? 1 : 0, lookY: -1, roll: t > 0.2 && t < 0.25 }) }),
@@ -115,6 +123,14 @@ export const items: LabItem[] = [
   demo('pin-back', 4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [t > 1, t > 1] }))),
   demo('pin-face', 3, pinned(0, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1 && t < 1.8], roll: t > 2.2 && t < 2.25 }))),
   demo('pin-sword', 2.4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1.2] }), [null, 'sword'])),
+  // Two against each other: what meets, and how it is felt
+  ...(['', 'sword', 'axe', 'greatsword', 'halberd'] as const).map((kind) => meet(`hit-${kind || 'fists'}`, kind || null, null)),
+  meet('hit-spear', 'spear', null, 1.75),
+  meet('hit-bash', null, null, 1.1, 'roundShield'),
+  meet('clash', 'sword', 'sword', 1.5, null, (t) => ({ hand: [false, t > 0.3 && t < 0.34] })),
+  meet('block', 'sword', null, 1.5, null, (t) => ({ hand: [t > 0.05, false] })),
+  meet('block-axe', 'axe', null, 1.5, null, (t) => ({ hand: [t > 0.05, false] })),
+  meet('block-perfect', 'sword', null, 1.5, null, (t) => ({ hand: [t > 0.44, false] })),
   demo('rising', 3, { begin: ({ fighters: [f] }) => { f!.state = 'rising'; }, each: ({ fighters: [f] }, t) => { if (t >= numbers.RISE && f!.state === 'rising') Object.assign(f!, { state: 'free', time: 0 }); } }),
   ...HELD.map(([name, left, right]) => demo(`win-${name}`, 3.6, { holds: [left, right], wins: true })),
   ...HELD.map(([name, left, right]) => demo(`stand-${name}`, 3, { holds: [left, right] })),

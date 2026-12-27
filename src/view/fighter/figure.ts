@@ -10,6 +10,7 @@ import { Legs, type Place } from './legs';
 import { makeBones, makeMesh } from './model';
 import { EMPTY, FISTS, MOVES } from './moves';
 import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixArm, mixFeet, newPose, sample, spin, turnOf, type Clip, type Pose } from './pose';
+import { Reel } from './reel';
 import { solve, type Hand, type Move } from './solve';
 import { Whole } from './whole';
 
@@ -91,10 +92,16 @@ frame(OFFSETS[LEG[0] + 2]!, HINGE, restCalf).transpose();
 const put = (pose: Pose, joint: number, q: Quaternion): void => { q.toArray(pose, turnOf(joint)); };
 const get = (pose: Pose, joint: number, q: Quaternion): Quaternion => q.fromArray(pose, turnOf(joint));
 
+const HURT = new Set(['stagger', 'down', 'dead']);
+/** Seconds: until the weapon is in whoever it meets, until it goes on, until it has caught up. The other one waits as long as it takes to get there. */
+const THERE = 0.034, RESTS_UNTIL = 0.095, ON = 0.22, WAIT = 0.034;
+/** When the weapon is where the other one stands: a sweep in its middle, a thrust near its end */
+const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number => blow + (over - blow) * (kind && strikeOf(kind).arc > 0.8 && !WEAPONS[kind].shield ? 0.5 : 0.85);
 /** How long the last pose goes over into what comes now */
 function fadeInto(f: Fighter, last: string, killed: boolean): number {
   if (killed || (last === 'pin' && f.state !== 'pin')) return 0.3;
   if (last === 'down' && f.state === 'roll') return 0.16;
+  if (HURT.has(f.state)) return 0.07;
   return f.state === 'strike' || f.state === 'throw' || f.state === 'pin' ? 0.05 : 0.11;
 }
 
@@ -125,9 +132,13 @@ export class Figure {
   private slow = { x: 0, z: 0 };                    // the speed a moment ago: whoever speeds up leans into it
   private breath = Math.random() * 6;
   private thrown: WeaponKind | null = null;
+  private strike: { act: Act; kind: WeaponKind | null } | null = null;
   private readonly whole = new Whole();
   private readonly at: Spot = { x: 0, z: 0, turn: 0, rise: 0 };
-  private hurt = { right: 0, fore: 0, much: 0 };     // how a push goes through the body
+  private readonly reel = new Reel();
+  private wait = 0;                                 // whoever is hit stays so long as they were, until the weapon is there
+  private struck = 0;                               // so many this strike has met
+  private met = { at: 0, clip: 0 };                 // when it met the last one, and how far the movement was
   private readonly turns = NAMES.map(() => new Quaternion());
   private readonly places = NAMES.map(() => new Vector3());
 
@@ -151,7 +162,7 @@ export class Figure {
   private think(f: Fighter, spot: Spot, before: number, seconds: number, time: number, scene: Scene): void {
     const held = `${f.holds[0]} ${f.holds[1]}`, state = `${f.state} ${f.hand} ${f.state === 'strike' ? f.combo : ''} ${this.whole.last}`, last = this.state.split(' ')[0] ?? '';
     if (!this.shown) { this.stance = this.wantedStance(f); this.legs.reset(spot, this.stance); }
-    if (this.shown && (state !== this.state || f.time < this.time - 0.001)) this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.endsWith('true')));
+    if (this.shown && (state !== this.state || f.time < this.time - 0.001)) this.changes(f, last, before);
     if (this.shown && state === this.state && held !== this.held && f.state !== 'throw') this.begin(0.14);
     this.state = state;
     this.held = held;
@@ -159,30 +170,33 @@ export class Figure {
     this.breath += seconds;
     // The pose it comes from stays as it was in the arena while the body turns
     if (this.fade < 1 && before !== spot.turn) spin(this.from, before - spot.turn);
-    this.reel(f, spot, time);
+    this.reel.next(seconds, this.wait > 0);
 
     const speed = this.walk(f, spot, seconds), act = this.act(f, time, seconds, scene);
     if (!act) this.pose.set(this.walkPose);
     else this.over(f, act, speed);
     if (this.fade < 1) {
-      this.fade = Math.min(1, this.fade + seconds / this.fadeTime);
+      if (this.wait > 0) this.wait -= seconds; else this.fade = Math.min(1, this.fade + seconds / this.fadeTime);
       const e = this.fade * (2 - this.fade);
       mix(this.pose, this.from, this.pose, e);
     }
     // In a movement the feet belong to it. Afterwards they go on from where they are then.
     if (act && speed < 0.5) for (const side of SIDES) this.giveBack(side, spot);
   }
-  /** A push arrives in the chest first, the hip comes after it, then the body straightens up again */
-  private reel(f: Fighter, spot: Spot, time: number): void {
-    const { hurt } = this;
-    if (f.state !== 'stagger') { hurt.much *= 0.8; return; }
-    const speed = Math.hypot(f.vx, f.vy);
-    if (speed > 0.8) {
-      const c = Math.cos(spot.turn), s = Math.sin(spot.turn);
-      hurt.right = (f.vx * c - f.vy * s) / speed;
-      hurt.fore = (-f.vx * s - f.vy * c) / speed;
+  /** A block that holds is felt as well. x, z: the way of the blow in the arena. */
+  jar(f: Fighter, x: number, z: number): void { this.reel.jar(x, z, this.at.turn, f.hand); }
+  /** Another state, or the same one again */
+  private changes(f: Fighter, last: string, turn: number): void {
+    const hurt = HURT.has(f.state) && !HURT.has(last) || f.state === 'dead' || f.state === 'stagger';
+    // Whoever is thrown back in the middle of their own strike has met something: their weapon is seen there
+    if (HURT.has(f.state) && last === 'strike' && this.strike) {
+      const { act, kind } = this.strike;
+      if (this.time > strikeOf(kind).windup - numbers.CLASH - numbers.STEP) sample(this.pose, act.clip, contact(act.clip, kind), act.hand);
     }
-    hurt.much = clamp(0.62 + f.lasts * 0.8, 0, 1) * smoothstep(time, -0.02, 0.07) * (1 - smoothstep(time, f.lasts * 0.45, f.lasts * 1.1));
+    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.endsWith('true')));
+    this.wait = hurt ? WAIT : 0;
+    this.struck = 0;
+    if (f.state === 'stagger') this.reel.begin(f, turn);
   }
   private begin(seconds: number): void {
     this.from.set(this.pose);
@@ -226,15 +240,10 @@ export class Figure {
     put(p, 1, turned(chestYaw * 0.28, chestPitch * 0.28, 0, qa));
     put(p, 2, turned(chestYaw * 0.34, chestPitch * 0.34, 0, qa));
     put(p, 3, turned(chestYaw * 0.38, chestPitch * 0.38, 0, qa));
-    const { much, right: hurtRight, fore: hurtFore } = this.hurt;
-    if (much > 0.01) {
-      p[0]! += hurtRight * 0.07 * much;
-      p[1]! -= 0.07 * much;
-      p[2]! -= hurtFore * 0.07 * much;
-      for (const [joint, part] of [[0, 9], [1, 11], [CHEST, 13]] as const) put(p, joint, turned(-hurtRight * part * much * 0.6, hurtFore * part * much, hurtRight * part * much, qb).multiply(get(p, joint, qa)));
-    }
-    this.look(p, 0, 3 - 12 * much * hurtFore);
+    this.reel.body(p);
+    this.look(p, this.reel.yaw, 3 + this.reel.pitch);
     for (const side of SIDES) this.carry(f, side, beat * sign, w);
+    this.reel.arms(p);
 
     this.legs.next(spot, f.vx, f.vy, f.walked, spot.turn + this.hipYaw * RAD, this.stance, seconds);
     for (const side of SIDES) this.foot(p, side, spot);
@@ -294,8 +303,23 @@ export class Figure {
     // What is thrown is not in the hand any more when it flies
     if (f.state === 'throw' && f.holds[f.hand]) this.thrown = f.holds[f.hand];
     const throws = f.state === 'throw', act = actOf(throws ? this.thrown : f.holds[f.hand], throws && !!this.thrown, f.combo, f.hand);
-    sample(this.actPose, act.clip, timeAt(act.beats, time), act.hand);
+    const at = timeAt(act.beats, time);
+    if (!throws) this.strike = { act, kind: f.holds[f.hand] };
+    sample(this.actPose, act.clip, throws ? at : this.meets(f, act.clip, at, time), act.hand);
     return act;
+  }
+  /**
+   * The rules find out whom a strike meets in the first moment of the active time, when the weapon has only begun its way. So
+   * when it meets somebody it is there two pictures later, rests in them for a moment, and only then goes on, quicker.
+   */
+  private meets(f: Fighter, clip: Clip, at: number, time: number): number {
+    if (f.struck.length > this.struck) this.met = { at: time, clip: at };
+    this.struck = f.struck.length;
+    const since = time - this.met.at;
+    if (!this.struck || since > ON) return at;
+    const there = Math.max(this.met.clip, contact(clip, f.holds[f.hand])), rests = there + 0.02 * smoothstep(since, THERE, RESTS_UNTIL);
+    if (since < THERE) return this.met.clip + (there - this.met.clip) * (since / THERE);
+    return rests + (Math.max(at, rests) - rests) * smoothstep(since, RESTS_UNTIL, ON);
   }
   /** The movement over the walking: feet go on walking if they do, and the other hand goes on holding what it holds */
   private over(f: Fighter, act: { hand: HandSide; clip?: Clip }, speed: number): void {

@@ -137,6 +137,11 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       const next = watch.next(seconds);
       if (next !== quality) grade(next);
 
+      // A shield that holds: whoever is behind it feels it. x, y of the picture are x, z.
+      for (const e of events) if (e.type === 'block' && !e.broken) {
+        const a = world.fighters[e.by], b = world.fighters[e.who]!, [dx, dy] = a ? wrapDeltaIn(arena, b.x - a.x, b.y - a.y) : [0, 0];
+        figures[e.who]?.figure.jar(b, dx, dy);
+      }
       for (const e of events) if (e.type === 'death') { last = { who: e.who, by: e.by, angle: e.angle }; stands!.cheer(world.phase === 'over' ? 3 : 1.2); }
       if (world.phase === 'over') {
         overFor += seconds;
@@ -185,7 +190,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
-    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, effects.stopped(i) ? 0 : time, blend, { wins: world.phase === 'over' && world.winner === i, other: figures[f.other]?.figure });
+    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: world.phase === 'over' && world.winner === i, other: figures[f.other]?.figure });
     twins.show(arena!, at.x, at.y);
     if (figure.ready) pen.draw(helmet(i), figure.head, colors[i]);
     const paint = PAINT.copy(colors[i]!).multiplyScalar(1.4);

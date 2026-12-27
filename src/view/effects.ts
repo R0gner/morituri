@@ -97,8 +97,6 @@ export class Effects {
     const t = Math.max(0, (this.real - s.until) / CATCH_UP), [dx, dy] = wrapDeltaIn(this.arena, now.x - s.at.x, now.y - s.at.y);
     return { x: now.x - dx * (1 - t), y: now.y - dy * (1 - t), angle: t < 0.5 ? s.at.angle : now.angle };
   }
-  /** Whether the movement of somebody stands still too */
-  stopped(who: number): boolean { return this.real < (this.stills[who]?.until ?? -1); }
   private stop(...who: number[]): void { for (const i of who) if (this.stills[i]) this.stills[i] = { until: this.real + STOP, at: null }; }
 
   /** The mark at the feet and the reach of a strike. x, z in the space of the picture. */
