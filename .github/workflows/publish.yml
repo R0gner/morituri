@@ -35,6 +35,7 @@ jobs:
       - run: npm ci
       # Small files are not written into the code: the headers do not allow to load such addresses
       - run: npx vite build --assetsInlineLimit 0
+      - run: npm run build:server
       - run: node deploy/release.mjs "$GITHUB_SHA" "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - run: node deploy/try.mjs
       - name: Wait until the tests of this commit are green

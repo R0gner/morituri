@@ -1,7 +1,8 @@
-/** node deploy/release.mjs <commit> <build>: makes release/ out of dist/, in the form in which the home server takes it. */
+/** node deploy/release.mjs <commit> <build>: makes release/ out of dist/ and dist-server/, in the form in which the home server takes it. */
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { rulesNow } from '../tools/rules.mjs';
 
 const [, , commit, build] = process.argv;
 if (!commit || !build) throw new Error('node deploy/release.mjs <commit> <build>');
@@ -29,5 +30,12 @@ const size = files().reduce((sum, f) => sum + statSync(join(WEB, f)).size, 0) / 
 if (size > 75) throw new Error(`${size.toFixed(0)} MB are too much, the home server takes 80 (30 as a zip)`);
 
 writeFileSync(join(WEB, 'version.json'), `${JSON.stringify({ build, commit })}\n`);
-writeFileSync(join(ROOT, 'release/server.mjs'), readFileSync(join(import.meta.dirname, 'server.mjs'), 'utf8').replace('__BUILD__', build));
+const server = readFileSync(join(ROOT, 'dist-server/server.mjs'), 'utf8'), parts = server.split('__BUILD__');
+if (parts.length !== 2) throw new Error(`__BUILD__ has to be in the server once, it is there ${parts.length - 1} times`);
+writeFileSync(join(ROOT, 'release/server.mjs'), parts.join(build));
+
+// Page and server can only play together with the same rules
+const rules = rulesNow();
+if (!server.includes(rules)) throw new Error(`dist-server/ was built with other rules than ${rules}`);
+if (!files().some((f) => /^assets\/.*\.js$/.test(f) && readFileSync(join(WEB, f), 'utf8').includes(rules))) throw new Error(`dist/ was built with other rules than ${rules}`);
 console.log(`release/: ${files().length} files, ${size.toFixed(1)} MB`);

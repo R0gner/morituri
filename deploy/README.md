@@ -21,10 +21,18 @@ A single file: `import url from './drums.mp3?url'`. Both work with `npm run dev`
 
 Allowed endings: html, js, css, svg, png, jpg, webp, json, wasm, woff2, txt, mp3, ogg, glb. All together at most 75 MB, 30 as a zip.
 
-## Playing online, later
+## The server for playing online
 
-`deploy/server.mjs` runs already, in a container without a network, but only says which build it is. A real server takes its place without changing the address or the way: what it has to keep stands at the head of the file.
+`server/`, built into one file with `npm run build:server`, runs in a container without a network. What it has to keep:
+
+- It is one file without node_modules and listens on the Unix socket `SOCKET`. Browsers reach it at `/ws`, allowed pages are in `ORIGINS`, everything else are files.
+- `/healthz` answers `{ build, playing }`. A new version only goes online while `playing` is 0, or after 5 hours of waiting. `build` is the one in `version.json`: `deploy/release.mjs` puts it in for `__BUILD__`.
+- If it does not answer within a few seconds with its build, the version before comes back, server and page.
+
+Page and server are swapped together, while the old server is gone and the new one is not there yet. So a page that is still open and gets `{ t: 'no', why: 'version' }` finds the new page when it loads itself again.
+
+`deploy/try.mjs` starts the finished server and lets two pretended devices (`deploy/device.mjs`) fight in one room. `node deploy/measure.mjs [address] [rooms] [devices] [seats] [seconds]` measures the way there and back.
 
 ## If something fails
 
-`npm run build && node deploy/release.mjs test test && node deploy/try.mjs` does here what GitHub does. If a test has failed only by chance: "Re-run failed jobs" of the run "Test", then of "Publish".
+`npm run build && npm run build:server && node deploy/release.mjs test test && node deploy/try.mjs` does here what GitHub does. If a test has failed only by chance: "Re-run failed jobs" of the run "Test", then of "Publish".
