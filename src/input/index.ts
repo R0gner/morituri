@@ -8,6 +8,7 @@ import { kindOf, readController, type PadKind } from './controller';
 import { Phone } from './phones';
 import { hushKeys, isLayout, keyHeld, keysHeld, listenToKeys, readKeyboard, type KeyLayout } from './keyboard';
 import { KeyWatch, PadWatch, type Command, type What } from './menu';
+import { Taps } from './taps';
 import { letGo, readFingers } from './touch';
 
 export { isWay, type Command, type What } from './menu';
@@ -35,6 +36,9 @@ export const anyPause = (): boolean => ofPage().some(({ pad }) => pad.buttons[9]
 /** The lobby knows what the controller is called, the browser shows it to this page only after the first press */
 const kindOfSeat = ({ pad, padId }: Lobby['seats'][number]): PadKind => (typeof pad === 'number' ? kindOf(padId ?? real().find((p) => p.index === pad)?.id) : 'phone');
 
+/** Nothing is pressed */
+const isFree = (pad: Pad): boolean => !pad.buttons.some((b) => b.pressed || b.value > 0.3);
+
 export class Devices {
   private readonly keys = new KeyWatch();
   private readonly watches = new Map<string, PadWatch>();
@@ -42,7 +46,10 @@ export class Devices {
   private readonly hushed = new Set<string>();
   /** Not at rest yet, and for how long nothing was pressed */
   private readonly busy = new Map<string, number>();
-  private readonly found: () => Found[];
+  /** Real controllers as they are now, phones as they were in this picture: a tap on them is there for one look only. look: this is that one. */
+  private readonly found: (look?: boolean) => Found[];
+  private readonly looked = new Map<string, Pad>();
+  private readonly taps = new Map<string, Taps>();
   private readonly down = new Set<string>();
   /** Something was pressed on any of them since the last picture */
   touched = false;
@@ -59,10 +66,10 @@ export class Devices {
       phone.heard(JSON.stringify([buttons, axes]));
     });
     lobby.on('group', ({ seats }) => { for (const device of this.phones.keys()) if (!seats.some((s) => s.pad === null && `seat-${s.person}` === device)) this.phones.delete(device); });
-    this.found = () => lobby.seats.flatMap((seat) => {
-      const pad = controllers.of(seat.person);
-      if (!pad?.connected) return [];
-      return [{ device: `seat-${seat.person}`, pad, kind: kindOfSeat(seat) }];
+    this.found = (look = false) => lobby.seats.flatMap((seat) => {
+      const device = `seat-${seat.person}`, known = look || seat.pad !== null ? undefined : this.looked.get(device), pad = known ?? controllers.of(seat.person);
+      if (look && pad) this.looked.set(device, pad);
+      return pad?.connected ? [{ device, pad, kind: kindOfSeat(seat) }] : [];
     });
   }
 
@@ -101,11 +108,13 @@ export class Devices {
       if (rested >= REST) this.busy.delete(device); else this.busy.set(device, rested);
     };
     tell(KEYBOARD, keysHeld(), this.keys.next());
-    for (const { device, pad, kind } of this.found()) {
+    for (const { device, pad, kind } of this.found(true)) {
       let watch = this.watches.get(device);
       if (!watch) this.watches.set(device, watch = new PadWatch());
       const pressed = watch.next(pad, kind === 'nintendo', seconds);
       tell(device, watch.held, pressed);
+      this.tapsOf(device).look(pad.buttons, seconds);
+      if (isFree(pad)) this.hushed.delete(device);
     }
     return out;
   }
@@ -116,15 +125,20 @@ export class Devices {
     if (device === TOUCH) return readFingers();
     const pad = this.found().find((f) => f.device === device)?.pad;
     if (!pad || this.still(device)) return emptyInput();
-    const input = readController(pad);
-    if (!this.hushed.has(device)) return input;
-    if (!pad.buttons.some((b) => b.pressed || b.value > 0.3)) this.hushed.delete(device);
-    return { ...input, hand: [false, false], throw: [false, false], roll: false, jump: false };
+    if (!this.hushed.has(device)) return readController({ ...pad, buttons: this.tapsOf(device).tell(pad.buttons) });
+    if (isFree(pad)) this.hushed.delete(device);
+    return { ...readController(pad), hand: [false, false], throw: [false, false], roll: false, jump: false };
   }
   /** What is pressed now belongs to the menu that closes, not to the fight */
   hush(): void {
     hushKeys();
     letGo();
     for (const { device } of this.found()) this.hushed.add(device);
+    for (const taps of this.taps.values()) taps.forget();
+  }
+  private tapsOf(device: string): Taps {
+    const taps = this.taps.get(device) ?? new Taps();
+    this.taps.set(device, taps);
+    return taps;
   }
 }

@@ -356,6 +356,40 @@ test('a Switch controller in the lobby: the right sign before the first press, a
   } finally { await lobby.close(); }
 });
 
+test('20 taps on a phone, each over before the next picture, are 20 strikes', async ({ browser, baseURL }) => {
+  const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'controller' }] });
+  try {
+    const frame = await lobby.frame(), person = lobby.idOf('Ada');
+    await frame.evaluate(() => window.morituri.flow.fight(true));
+    // The game says when, so that a slow machine cannot put two taps into one picture. Both messages are there before the next one.
+    await lobby.page().evaluate((id) => {
+      addEventListener('message', ({ data, source, origin }) => {
+        if (data !== 'tap') return;
+        for (const on of [1, 0]) source!.postMessage({ couchgames: 1, t: 'pad', person: id, buttons: Array.from({ length: 17 }, (_, i) => (i === 7 ? on : 0)), axes: [0, 0, 0, 0] }, { targetOrigin: origin });
+      });
+    }, person);
+    const strikes = await frame.evaluate((id) => new Promise<number>((done) => {
+      const { game, flow } = window.morituri, devices = (flow as unknown as Inside).options.devices, read = devices.read.bind(devices);
+      let count = 0, held = false, pictures = 0;
+      devices.read = (device) => {
+        const input = read(device), now = input.hand[1];
+        if (device === `seat-${id}` && now && !held) count++;
+        held = now;
+        return input;
+      };
+      const next = (): void => {
+        if (!game.world || flow.menu.open) { done(-1); return; }
+        // Whoever dies in between still presses
+        if (pictures % 4 === 0 && pictures < 80) parent.postMessage('tap', '*');
+        if (++pictures > 100) done(count); else requestAnimationFrame(next);
+      };
+      requestAnimationFrame(next);
+    }), person);
+    expect(strikes).toBe(20);
+    lobby.check();
+  } finally { await lobby.close(); }
+});
+
 test('back to the lobby with a controller alone, from every menu, and at one screen there is no server', async ({ browser, baseURL }) => {
   const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'controller', pad: 0 }, { name: 'Ben', input: 'controller' }] });
   const sockets: string[] = [];
