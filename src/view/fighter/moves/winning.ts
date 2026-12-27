@@ -44,6 +44,8 @@ const wide = (kind: WeaponKind | null, out = 0.66, up = 1.88): Hand => {
 const carry = (kind: WeaponKind | null): Hand => (kind ? MOVES[kind].carry : EMPTY).back;
 const ready = (kind: WeaponKind | null): Hand => left((kind ? MOVES[kind].carry : EMPTY).front);
 
+/** With both hands on it, on the way up: far enough in front that no arm goes through the chest */
+const BOTH = hold([0.2, 0.6, 1.3], [0.3, 0.1, 0.95], [0, 0.85, -0.5], [0.8, -0.5, -0.3]);
 const SKY = 0.6;
 function sky(main: WeaponKind | null, other: WeaponKind | null): Winning {
   // On a long pole the left hand is far below the right one: both in front of the chest, not beside the neck
@@ -54,7 +56,7 @@ function sky(main: WeaponKind | null, other: WeaponKind | null): Winning {
     length: 2.4, marks: [0, 2.4],
     hip: [[0, ...HIP], [0.3, [0, -0.02, 0.76], [-14, 10, 0]], [SKY, [0.03, 0.02, 0.945], [-10, -7, 3]], [1.05, [0.02, 0, 0.86], [4, 2, 0]], [1.5, [0, 0.02, 0.945], [14, -7, -3]], [1.95, [0.02, 0, 0.86], [0, 2, 0]], [2.4, [0.03, 0.02, 0.945], [-10, -7, 3]]],
     chest: [[0, CHEST], [0.3, [-12, 24, 0]], [SKY, [-6, -20, -7]], [1.05, [0, -2, 0]], [1.5, [6, -20, -7]], [1.95, [0, -2, 0]], [2.4, [-6, -20, -7]]], head: [[0, [0, 3]], [0.3, [0, 14]], [SKY, [-20, -22]], [1.05, [0, -6]], [1.5, [22, -22]], [1.95, [0, -6]], [2.4, [-20, -22]]],
-    right: [[0, carry(main)], [0.3, long ? hold([0.16, 0.5, 1.3], [0.28, 0.4, 0.87], [0, 0.85, -0.5], [0.8, -0.5, -0.3]) : main ? hold([0.42, 0.24, 1.12], [0.1, 0.5, 0.85], [0.1, 0.85, -0.5], [0.8, -0.5, -0.3]) : free([0.36, 0.2, 1.06], [0.7, -0.7, 0], 20, 0)], [SKY, tall], [1.05, lower], [1.5, tall], [1.95, lower], [2.4, tall]],
+    right: [[0, carry(main)], [0.3, isTwo(main) ? BOTH : main ? hold([0.42, 0.24, 1.12], [0.1, 0.5, 0.85], [0.1, 0.85, -0.5], [0.8, -0.5, -0.3]) : free([0.36, 0.2, 1.06], [0.7, -0.7, 0], 20, 0)], [SKY, tall], [1.05, lower], [1.5, tall], [1.95, lower], [2.4, tall]],
     left: [[0, ready(other)], [SKY, rest], [2.4, rest]],
     feet: [stands(-0.18, 0.08, 14, 0.12, 0.36, L), stands(0.19, -0.04, -20, 0.3, 0.52, R)],
   } };
@@ -79,7 +81,7 @@ function clang(main: WeaponKind | null, other: WeaponKind | null): Winning {
 /** So far in front of the winner is what the foot stands on, and so high */
 export const BOOT = { far: 0.6, high: 0.24, lands: 0.42 };
 function boot(main: WeaponKind | null, other: WeaponKind | null): Winning {
-  const down: Hand = main ? hold([0.42, 0.26, 1.14], [0.1, 0.7, 0.7], [0.1, 0.7, -0.7], [0.8, -0.5, -0.3]) : free([0.4, 0.2, 1.16], [0.8, -0.6, 0], 20, 0), tall: Hand = main ? hold([0.42, 0.24, 1.98], [0.34, 0.2, 0.92], [0.3, 0.9, -0.2], [0.8, -0.5, 0.1]) : free([0.4, 0.24, 2.0], [0.9, -0.3, 0], 20, 0);
+  const down: Hand = isTwo(main) ? BOTH : main ? hold([0.42, 0.26, 1.14], [0.1, 0.7, 0.7], [0.1, 0.7, -0.7], [0.8, -0.5, -0.3]) : free([0.4, 0.2, 1.16], [0.8, -0.6, 0], 20, 0), tall: Hand = isTwo(main) ? hold([0.22, 0.42, 1.98], [0.22, -0.08, 0.97], [0.2, 0.95, 0.05], [0.8, -0.5, 0.1]) : main ? hold([0.42, 0.24, 1.98], [0.34, 0.2, 0.92], [0.3, 0.9, -0.2], [0.8, -0.5, 0.1]) : free([0.4, 0.24, 2.0], [0.9, -0.3, 0], 20, 0);
   // An empty hand on the hip
   const rest = left(other ? beside(other) : free([0.27, 0.04, 1.04], [0.95, -0.3, 0.1], 60, 25)), on = [0.05, 0.12, 0.89] as const;
   return { again: 1.1, fists: false, move: {
@@ -93,7 +95,7 @@ function boot(main: WeaponKind | null, other: WeaponKind | null): Winning {
 
 const ROAR = 0.7;
 function roar(main: WeaponKind | null, other: WeaponKind | null): Winning {
-  const two = isTwo(main), across = hold([0.32, 0.14, 1.98], [0.98, 0.02, 0.1], [0, 0.5, 0.86], [0.8, -0.3, -0.4], { bend: 70 }), up = two ? across : wide(main), low = two ? hold([0.3, 0.38, 1.12], [0.9, 0.2, 0.3], [-0.1, 0.9, 0.4], [0.8, -0.5, -0.3], { bend: 70 }) : main ? hold([0.3, 0.36, 1.08], [-0.3, 0.6, 0.74], [-0.2, 0.75, -0.6], [0.8, -0.5, -0.3]) : free([0.26, 0.34, 1.06], [0.85, -0.5, 0], 30, 0);
+  const two = isTwo(main), across = hold([0.32, 0.14, 1.98], [0.98, 0.02, 0.1], [0, 0.5, 0.86], [0.8, -0.3, -0.4], { bend: 70 }), up = two ? across : wide(main), low = two ? hold([0.2, 0.6, 1.1], [0.6, 0.1, 0.75], [-0.1, 0.9, 0.4], [0.8, -0.5, -0.3], { bend: 70 }) : main ? hold([0.3, 0.36, 1.08], [-0.3, 0.6, 0.74], [-0.2, 0.75, -0.6], [0.8, -0.5, -0.3]) : free([0.26, 0.34, 1.06], [0.85, -0.5, 0], 30, 0);
   const lowLeft = left(other ? carry(other) : free([0.26, 0.34, 1.06], [0.85, -0.5, 0], 30, 0)), upLeft = left(wide(other)), more = (h: Hand, x: number, z: number): Hand => ({ ...h, p: [h.p[0] + x, h.p[1], h.p[2] + z] });
   return { again: ROAR, fists: true, move: {
     length: 3.1, marks: [0, 3.1],
@@ -108,7 +110,8 @@ function roar(main: WeaponKind | null, other: WeaponKind | null): Winning {
 /** A jump with everything in the air */
 export const JOY = 1.15;
 function joy(main: WeaponKind | null, other: WeaponKind | null): Winning {
-  const low = main ? carry(main) : free([0.36, -0.1, 0.94], [0.6, -0.8, 0], 20, 0), high = isTwo(main) ? hold([0.24, 0.16, 2.0], [0.4, 0.1, 0.9], [0.2, 0.95, 0], [0.8, -0.5, 0]) : wide(main, 0.5, 2.0), flight = [[0, 0], [0.4, 0], [0.5, 1], [0.76, 1], [0.84, 0]] as const;
+  // With both hands on it: across in front of the knees, then over the head
+  const low = isTwo(main) ? hold([0.3, 0.5, 1.0], [0.6, 0.2, 0.7], [-0.1, 0.9, 0.4], [0.8, -0.5, -0.3], { bend: 70 }) : main ? carry(main) : free([0.36, -0.1, 0.94], [0.6, -0.8, 0], 20, 0), high = isTwo(main) ? hold([0.32, 0.14, 1.98], [0.98, 0.02, 0.1], [0, 0.5, 0.86], [0.8, -0.3, -0.4], { bend: 70 }) : wide(main, 0.5, 2.0), flight = [[0, 0], [0.4, 0], [0.5, 1], [0.76, 1], [0.84, 0]] as const;
   return { again: JOY, fists: true, move: {
     length: JOY, marks: [0, JOY],
     hip: [[0, ...HIP], [0.3, [0, -0.06, 0.6], [0, 30, 0]], [0.44, [0, 0, 0.95], [0, 2, 0]], [0.62, [0, 0, 1.3], [0, -8, 0]], [0.8, [0, 0, 0.93], [0, 2, 0]], [0.92, [0, -0.03, 0.72], [0, 16, 0]], [JOY, [0, 0, 0.88], [0, 2, 0]]],
@@ -125,7 +128,7 @@ export function winningOf(way: Way | 'joy', main: WeaponKind | null, other: Weap
   const key = `${way} ${main} ${other}`, there = known.get(key);
   if (there) return there;
   const made = MAKE[way](main, isTwo(main) ? null : other), second = main && MOVES[main].second, { move } = made;
-  made.move = second ? { ...move, left: undefined, tilt: MOVES[main].tilt, second: { below: second.below, elbow: [[0, way === 'roar' ? [-0.8, -0.3, -0.4] : [-0.8, -0.3, -0.4]]] } } : { ...move, tilt: main ? MOVES[main].tilt : undefined, tiltLeft: other ? MOVES[other].tilt : undefined };
+  made.move = second ? { ...move, left: undefined, tilt: MOVES[main].tilt, second: { below: second.below, elbow: [[0, [-0.8, -0.3, -0.4]]] } } : { ...move, tilt: main ? MOVES[main].tilt : undefined, tiltLeft: other ? MOVES[other].tilt : undefined };
   known.set(key, made);
   return made;
 }

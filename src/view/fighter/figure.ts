@@ -228,6 +228,8 @@ export class Figure {
   }
   /** The weapon hurries to whoever it meets, and nothing may hold it back */
   private meeting(f: Fighter): boolean { return f.state === 'strike' && !!this.met && this.met.since < ON; }
+  /** It is in them. As soon as it goes on, arms make way for the own body again. */
+  private sticks(f: Fighter): boolean { return this.meeting(f) && this.met!.since < this.met!.there + STAYS; }
   /** Two poses far from each other may change from one picture to the next which way around is the shorter one: then a joint takes its time */
   private calm(seconds: number): void {
     const { pose, last } = this;
@@ -437,7 +439,7 @@ export class Figure {
     for (let i = 0; i < LEG[0]; i++) deep = Math.max(deep, va.y + (i === HEAD ? 0.08 : 0.04) - places[i]!.y);
     if (deep > 0) for (let i = 0; i < LEG[0]; i++) places[i]!.y += deep;
     for (const side of SIDES) this.leg(side);
-    this.room.make(f, places, turns, [gripOf(f.holds[0], 0), gripOf(f.holds[1], 1)], va.y, this.seconds, this.meeting(f) ? (isTwo(f.holds[f.hand]) ? 1 : f.hand) : null);
+    this.room.make(f, places, turns, [gripOf(f.holds[0], 0), gripOf(f.holds[1], 1)], va.y, this.seconds, this.sticks(f) ? (isTwo(f.holds[f.hand]) ? 1 : f.hand) : null);
     for (const side of SIDES) this.bends(side, va.y, !f.holds[side]);
     const { bones } = this.bones;
     for (let i = 0; i < SKIRT; i++) bones[i]!.matrixWorld.compose(places[i]!, turns[i]!, ONE);
