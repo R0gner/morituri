@@ -1,5 +1,5 @@
 /** public/models/fighter.glb on a skeleton of its own for each gladiator: one shape, one material, drawn at once. */
-import { Bone, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Skeleton, SkinnedMesh, Vector3, type InterleavedBufferAttribute } from 'three/webgpu';
+import { Bone, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FrontSide, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Skeleton, SkinnedMesh, Vector3, type InterleavedBufferAttribute } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEG, NAMES, RESTS, SKIRT } from './bones';
 import { FINGER_NAMES, FINGER_RESTS } from './fingers';
@@ -29,7 +29,7 @@ export async function anotherShape(file: string | null): Promise<void> {
 /** Roughness (green) and metalness (blue) of each material stand in one small picture for all */
 const PLACES = 16, pixels = new Uint8Array(PLACES * 4).fill(255), surface = new DataTexture(pixels, PLACES, 1);
 surface.minFilter = surface.magFilter = NearestFilter;
-const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface, side: DoubleSide });
+const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface, side: DoubleSide, shadowSide: FrontSide });
 
 const smooth = (v: number): number => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
 /** Which joints a corner of the skirt hangs on, and how much on each. At the side it belongs to one thigh, in the middle to both. In front and behind meet at the side, a little behind the thigh: it goes forward much further than back. */

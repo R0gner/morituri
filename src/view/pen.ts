@@ -6,21 +6,38 @@
  */
 import { Color, DynamicDrawUsage, InstancedMesh, Matrix4, type BufferGeometry, type MeshStandardMaterial, type Scene } from 'three/webgpu';
 import type { Arena } from '../sim';
+import { openParts } from './arenas/edges';
 import { materials, type Slot } from './models';
 
-/** How close to an edge something is drawn twice: the longest thing in a hand, and the shadow it throws */
-export const NEAR_EDGE = 3.6;
+/** How close to an edge something is drawn twice: the longest weapon or shadow crossing an open edge */
+export const NEAR_EDGE = 2.2;
 const FIRST = 24, WHITE = new Color(1, 1, 1);
+
+interface Openings { left: boolean; right: boolean; top: boolean; bottom: boolean }
+const cachedOpenings = new WeakMap<Arena, Openings>();
+function openingsOf(arena: Arena): Openings {
+  const known = cachedOpenings.get(arena);
+  if (known) return known;
+  const parts = openParts(arena);
+  const open: Openings = {
+    left: parts.some((p) => p.along === 'y' && p.low),
+    right: parts.some((p) => p.along === 'y' && !p.low),
+    top: parts.some((p) => p.along === 'x' && p.low),
+    bottom: parts.some((p) => p.along === 'x' && !p.low),
+  };
+  cachedOpenings.set(arena, open);
+  return open;
+}
 
 interface Pile { mesh: InstancedMesh; count: number; colored: boolean }
 
-/** 0,0 and wherever something at x, y must be seen once more */
+/** 0,0 and wherever something at x, y must be seen once more across an open edge */
 export function copiesOf(arena: Arena, x: number, y: number, near = NEAR_EDGE): [number, number][] {
-  const { width, height } = arena, xs = [0], ys = [0];
-  if (x < near) xs.push(width);
-  if (x > width - near) xs.push(-width);
-  if (y < near) ys.push(height);
-  if (y > height - near) ys.push(-height);
+  const { width, height } = arena, open = openingsOf(arena), xs = [0], ys = [0];
+  if (open.left && x < near) xs.push(width);
+  if (open.right && x > width - near) xs.push(-width);
+  if (open.top && y < near) ys.push(height);
+  if (open.bottom && y > height - near) ys.push(-height);
   return xs.flatMap((dx) => ys.map((dy): [number, number] => [dx, dy]));
 }
 
