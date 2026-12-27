@@ -2,15 +2,17 @@
  * The picture. Knows the state and the events, nothing of it changes the rules.
  *   settings.ts what people choose     camera.ts  above, and the last kill     effects.ts  what events look like
  *   ground.ts   sand, blood            arenas/    walls, stands, moods               pen.ts      draws solid things, edges
+ *   hatches.ts  boxes from below
  */
 import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SkinnedMesh, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
 import { numbers, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
 import { Eye, shotAt, type Shot } from './camera';
-import { Effects, lid } from './effects';
+import { Effects } from './effects';
 import { createFighter, loadFighters, type Figure } from './fighter';
 import { Ground } from './ground';
+import { Hatches } from './hatches';
 import { skyOf, Sun } from './light';
 import { arrived, modelOf, shape } from './models';
 import { Pen } from './pen';
@@ -33,7 +35,6 @@ export interface View extends Part {
   readonly now: { quality: Quality; calls: number; triangles: number; textures: number; shapes: number };
 }
 
-const crate = () => modelOf('arena/crate', () => shape([new BoxGeometry(1.4, 0.6, 0.8).translate(0, 0.3, 0), 'wood']));
 const platform = () => modelOf('arena/platform', () => shape([new BoxGeometry(1, 0.16, 1).translate(0, 0.08, 0), 'wood']));
 /** Everybody wears another one than their neighbours. The crest has the colour of the player, so it is seen from above. */
 const HELMETS = ['helmet', 'helmetFins', 'helmetLow'];
@@ -46,7 +47,7 @@ const PAINT = new Color();
 export async function createView(place: HTMLElement, which = ''): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene);
+  const renderer = await createRenderer(canvas, which), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
   let warm: 'waits' | 'cold' | 'makes' | 'ready' = 'waits', done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
@@ -128,6 +129,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       eye.back();
       effects.begin(world, ground, colors);
       things.begin(world, people);
+      hatches.begin(world);
       grade(quality);
     },
     show(frame: Frame) {
@@ -162,11 +164,12 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       const time = seconds * slow;
       pen.begin();
       effects.first(frame, eye.camera, GRADES[quality].particles);
+      hatches.next(frame, (...where) => effects.dust(...where));
       world.fighters.forEach((f, i) => fighter(f, i, frame, time));
-      things.show(frame, { pen, ground: effects.ground, air: effects.air });
-      for (const b of world.boxes) box(b.x, b.y, b.opensIn);
+      hatches.draw(frame, pen);
+      things.show(hatches.others(frame), { pen, ground: effects.ground, air: effects.air });
       effects.burn(stands!.fires);
-      effects.last(pen);
+      effects.last();
       pen.end();
       stands!.bars.visible = k > 0;
       stands!.next(seconds, quality === 'low');
@@ -183,7 +186,7 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
   function fighter(f: Fighter, i: number, { world, before, blend }: Frame, time: number): void {
     const at = effects.held(i, blended(arena!, before.fighters[i], f, blend)), x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
     pen.at(arena!, at.x, at.y);
-    let rise = 0;
+    let rise = hatches.heightAt(at.x, at.y);
     if (world.phase === 'rise') {
       const t = Math.min(1, world.time / (numbers.RISE * 0.7)), up = t * t * (3 - 2 * t);
       rise = -2.1 * (1 - up);
@@ -214,13 +217,6 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
     scene.remove(figure.object);
     forget(figure.object);
     figure.object.traverse((o) => { if (o instanceof SkinnedMesh) { o.geometry.dispose(); o.skeleton.dispose(); } });
-  }
-  /** A box comes up out of the sand and shakes before it opens */
-  function box(x: number, y: number, opensIn: number): void {
-    const px = x - arena!.width / 2, pz = y - arena!.height / 2, rattle = opensIn < 0.6 ? Math.sin(opensIn * 70) * 0.05 * (1 - opensIn / 0.6) : 0;
-    pen.at(arena!, x, y);
-    pen.draw(crate(), matrix.makeRotationY(rattle).setPosition(px, 0, pz));
-    pen.draw(lid(), matrix.makeRotationY(-rattle).setPosition(px, 0.62 + Math.abs(rattle) * 0.6, pz));
   }
   /** Whoever is hit is in the middle and falls away from the blow: on one side then stands who did it, or the weapon comes in. Across the hit. */
   function shotOf(world: World, { who, by, angle }: { who: number; by: number; angle: number }): Shot {

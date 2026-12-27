@@ -1,11 +1,10 @@
 /** What events look like: dust, sparks, blood that flies and stays, arcs of strikes, marks at the feet, a short stop for a heavy hit. */
-import { BoxGeometry, Color, Matrix4, Vector3, type Object3D } from 'three/webgpu';
+import { Color, Vector3, type Object3D } from 'three/webgpu';
 import { numbers, strikeOf, wrapDeltaIn, WEAPONS, type Arena, type Fighter, type Frame, type GameEvent, type WeaponKind, type World } from '../sim';
 import { openParts, type Side } from './arenas/edges';
 import type { Eye } from './camera';
 import type { Ground } from './ground';
-import { modelOf, shape } from './models';
-import { copiesOf, type Pen } from './pen';
+import { copiesOf } from './pen';
 import { Quads, type Field } from './quads';
 import { settings } from './settings';
 
@@ -19,7 +18,6 @@ interface Bit {
   field: Field; color: Color; x: number; y: number; z: number; vx: number; vy: number; vz: number;
   age: number; lasts: number; size: number; grows: number; alpha: number; falls: number; slows: number; long: number; turn: number; stains: number;
 }
-interface Lid { x: number; z: number; age: number; turn: number; vx: number; vz: number }
 /** Something has gone through an open edge: both sides light up there for a moment */
 interface Flash { along: 'x' | 'y'; at: number; age: number; color: Color }
 interface Pose { x: number; y: number; angle: number }
@@ -29,14 +27,11 @@ const roll = (from: number, to: number): number => from + Math.random() * (to - 
 /** The heavier, the more it shakes and the more dust there is */
 const weightOf = (kind: WeaponKind | 'fist'): number => (kind === 'fist' ? 0.25 : Math.min(1, 0.3 + WEAPONS[kind].strike.windup * 2.2));
 
-export const lid = () => modelOf('arena/crateLid', () => shape([new BoxGeometry(1.44, 0.08, 0.84).translate(0, 0.04, 0), 'wood', 1.2]));
-
 export class Effects {
   /** On the sand, below everybody, and in the air above it */
   readonly ground = new Quads({ most: 500, order: 1 });
   readonly air = new Quads({ most: 1600, order: 2 });
   private bits: Bit[] = [];
-  private lids: Lid[] = [];
   private pools: { x: number; y: number; age: number; next: number; angle: number }[] = [];
   private stills: Still[] = [];
   private open: Side[] = [];
@@ -56,7 +51,6 @@ export class Effects {
     this.sand = ground;
     this.colors = colors;
     this.bits = [];
-    this.lids = [];
     this.open = openParts(this.arena);
     this.flashes = [];
     this.places.clear();
@@ -76,15 +70,8 @@ export class Effects {
     this.edges(frame);
     for (const m of world.fighters) if (m.mark && m.state === 'dead' && world.phase === 'fight') this.mark(m.mark, this.colors[m.id]!);
   }
-  last(pen: Pen): void {
+  last(): void {
     for (const b of this.bits) this.drawBit(b);
-    for (const l of this.lids) {
-      const flight = Math.min(1, l.age / 0.5), x = l.x + l.vx * flight, z = l.z + l.vz * flight;
-      pen.at(this.arena, x + this.arena.width / 2, z + this.arena.height / 2);
-      // Thrown off, then it sinks into the sand
-      LID.makeRotationZ(flight * l.turn).setPosition(x, 0.62 + Math.sin(flight * Math.PI) * 0.9 - flight * 0.6 - Math.max(0, l.age - 1.2) * 0.3, z);
-      pen.draw(lid(), LID);
-    }
     this.ground.end();
     this.air.end();
   }
@@ -103,21 +90,21 @@ export class Effects {
   fighter(f: Fighter, x: number, z: number, angle: number, height: number, copies: readonly (readonly [number, number])[]): void {
     const still = 1 - Math.min(1, this.eye.close * 3);
     if (f.state === 'dead' || height < -0.5 || !still) return;
-    const color = this.colors[f.id]!, lies = f.state === 'down' || f.state === 'pinned';
+    const color = this.colors[f.id]!, lies = f.state === 'down' || f.state === 'pinned', on = Math.max(0, height);
     for (const [dx, dz] of copies) {
-      this.ground.flat('disc', x + dx, 0.02, z + dz, 1.9, 1.9, 0, color, (lies ? 0.2 : 0.5) * still);
-      this.ground.flat('ring', x + dx, 0.025, z + dz, 1.62, 1.62, angle, color, (lies ? 0.35 : 0.95) * still);
-      if (f.state === 'strike' && f.phase !== 'recover') this.reach(f, x + dx, z + dz, angle);
+      this.ground.flat('disc', x + dx, on + 0.02, z + dz, 1.9, 1.9, 0, color, (lies ? 0.2 : 0.5) * still);
+      this.ground.flat('ring', x + dx, on + 0.025, z + dz, 1.62, 1.62, angle, color, (lies ? 0.35 : 0.95) * still);
+      if (f.state === 'strike' && f.phase !== 'recover') this.reach(f, x + dx, on + 0.035, z + dz, angle);
     }
   }
   /** Where a strike will hit: comes up while they take a swing, bright for the moment in which it hits */
-  private reach(f: Fighter, x: number, z: number, angle: number): void {
+  private reach(f: Fighter, x: number, y: number, z: number, angle: number): void {
     const { windup, active, reach, arc } = strikeOf(f.holds[f.hand]), hits = f.phase === 'active', n = Math.max(2, Math.ceil(arc / 0.22));
     const strong = hits ? 0.42 * (1 - (f.time - windup) / active) : 0.05 + 0.2 * (f.time / windup), inner = hits ? reach * 0.45 : reach - 0.06;
     for (let i = 0; i < n; i++) {
       const a = angle - arc / 2 + (arc * i) / n, b = angle - arc / 2 + (arc * (i + 1)) / n;
-      this.ground.strip(P0.set(x + Math.cos(a) * inner, 0.035, z + Math.sin(a) * inner), P1.set(x + Math.cos(b) * inner, 0.035, z + Math.sin(b) * inner),
-        P2.set(x + Math.cos(a) * reach, 0.035, z + Math.sin(a) * reach), P3.set(x + Math.cos(b) * reach, 0.035, z + Math.sin(b) * reach), hits ? WHITE : this.colors[f.id]!, hits ? 0 : strong, strong);
+      this.ground.strip(P0.set(x + Math.cos(a) * inner, y, z + Math.sin(a) * inner), P1.set(x + Math.cos(b) * inner, y, z + Math.sin(b) * inner),
+        P2.set(x + Math.cos(a) * reach, y, z + Math.sin(a) * reach), P3.set(x + Math.cos(b) * reach, y, z + Math.sin(b) * reach), hits ? WHITE : this.colors[f.id]!, hits ? 0 : strong, strong);
     }
   }
   private mark(m: { x: number; y: number; again: number }, color: Color): void {
@@ -203,12 +190,7 @@ export class Effects {
       }
       case 'down': this.dust(x, z, 14, 2.2, 0.75); this.eye.shake(0.25); this.sand.stamp('scuff', e.x, e.y, 1.7, 1.1, world.fighters[e.who]!.angle, TROD, 0.7); break;
       case 'jump': this.dust(x, z, 6, 1.5, 0.5); break;
-      case 'box': {
-        this.dust(x, z, 18, 2.4, 0.8);
-        const a = roll(0, 6.3);
-        this.lids.push({ x, z, age: 0, turn: roll(3, 7), vx: Math.cos(a) * 1.3, vz: Math.sin(a) * 1.3 });
-        break;
-      }
+      case 'box': this.dust(x, z, 18, 2.4, 0.8); break;
       case 'stoneLands': this.dust(x, z, 16, 2.6, 0.8); this.eye.shake(0.45); this.sand.stamp('disc', e.x, e.y, 0.9, 0.9, 0, TROD, 0.6); break;
       case 'roundStart': for (const f of world.fighters) this.dust(f.x - this.arena.width / 2, f.y - this.arena.height / 2, 7, 1.6, 0.6); break;
       default: break;
@@ -218,7 +200,7 @@ export class Effects {
   private bit(field: Field, color: Color, x: number, y: number, z: number, more: Partial<Bit>): Bit {
     return { field, color, x, y, z, vx: 0, vy: 0, vz: 0, age: 0, lasts: 1, size: 0.3, grows: 0, alpha: 1, falls: 0, slows: 0, long: 1, turn: 0, stains: 0, ...more };
   }
-  private dust(x: number, z: number, count: number, speed: number, size: number, y = 0.12): void {
+  dust(x: number, z: number, count: number, speed: number, size: number, y = 0.12): void {
     for (let i = 0; i < Math.ceil(count * this.share); i++) {
       const a = roll(0, 6.3), v = speed * roll(0.3, 1);
       this.bits.push(this.bit('puff', DUST, x + Math.cos(a) * 0.15, y, z + Math.sin(a) * 0.15, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: roll(0.2, 0.7), lasts: roll(0.5, 1.1), size: size * roll(0.6, 1.2), grows: size * 1.1, alpha: 0.42, slows: 3.2, turn: roll(0, 6) }));
@@ -260,8 +242,6 @@ export class Effects {
       if (b.falls) b.age = b.lasts;
     }
     this.bits = this.bits.filter((b) => b.age < b.lasts).slice(-900);
-    for (const l of this.lids) l.age += time;
-    this.lids = this.lids.filter((l) => l.age < 2.2);
     for (const p of this.pools) {
       p.age += time;
       if (p.age < p.next || !settings.blood) continue;
@@ -280,4 +260,4 @@ export class Effects {
     this.air.facing(b.field, b.x, b.y, b.z, long, b.stains ? b.size * 1.6 : b.size, turn, b.color, alpha);
   }
 }
-const LID = new Matrix4(), P0 = new Vector3(), P1 = new Vector3(), P2 = new Vector3(), P3 = new Vector3();
+const P0 = new Vector3(), P1 = new Vector3(), P2 = new Vector3(), P3 = new Vector3();

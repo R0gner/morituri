@@ -24,6 +24,19 @@ pen.draw(slotOf('roundShield'), matrix, color);     // the part made of `team` t
 - `quads.flat()` lies on the ground, `facing()` looks to the camera, `strip()` is a piece of a trail. Colours above 1 glow. New shapes: one more field in `FIELDS`.
 - `x` and `z` of the picture are 0,0 in the middle of the arena, `x` and `y` of the rules in its upper left corner.
 
+## Hatches
+
+At every place in `arena.boxes` lies a hatch, flush with the sand, so marks and weapons lie above it and everybody walks over it. `stageAt()` in `hatches.ts` says what it looks like so many seconds before and after it opens:
+
+| seconds | |
+|---|---|
+| -1 to -0.5 | trembles, dust rises around it |
+| -0.5 to -0.1 | the box comes up, 0.5 m |
+| 0 | the rules lay the weapon there, it can be taken. The doors slide apart and it comes out |
+| 0.42 to 0.95 | the doors close below the weapon, and all of it goes down |
+
+Whoever is there is lifted (`heightAt()`), beside the box over 0.4 m as if over a step. `things/` only knows the sand: what lies on a box that is up is drawn by the hatch and left out of the frame that the things get (`others()`), so it has its bright rim only once the box is down.
+
 ## Settings
 
 `settings` from `src/view` is a plain object, the menus write into it at any time: `blood` (false: dust), `shake`, `quality`. The quality is the best that is tried. When pictures take longer than 20 ms for two seconds it goes one grade down, and up again only when somebody chooses it. Four pictures of 0.1 s in a row mean that there is no graphics chip: at once to the lowest. `view.now` says where it is.
