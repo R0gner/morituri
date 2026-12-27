@@ -54,5 +54,18 @@ async function make(canvas: HTMLCanvasElement, which: string): Promise<AnyRender
   }
   const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL: which === 'webgl' });
   await renderer.init();
+  avoidBrokenBoneUbo(renderer);
   return renderer;
+}
+
+/** On Adreno with Mesa Freedreno (OpenGL ES 3.2), indexing mat4[] bone matrices in a UBO corrupts skinned meshes
+ * across tile bands (mixing pose, T-pose, and black blocks). Lowering the limit makes three.js use a bone texture. */
+function avoidBrokenBoneUbo(renderer: WebGPURenderer): void {
+  const backend = (renderer as unknown as {
+    backend?: { isWebGLBackend?: boolean; gl?: WebGL2RenderingContext; capabilities?: { maxUniformBlockSize?: number | null } };
+  }).backend;
+  if (!backend?.isWebGLBackend || !backend.gl || !backend.capabilities) return;
+  const info = backend.gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(info ? backend.gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : backend.gl.getParameter(backend.gl.RENDERER));
+  if (/Adreno|Freedreno/i.test(name) && /OpenGL ES/i.test(name)) backend.capabilities.maxUniformBlockSize = 1024;
 }
