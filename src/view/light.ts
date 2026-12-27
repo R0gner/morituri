@@ -11,7 +11,7 @@ export class Sun extends DirectionalLight {
     this.castShadow = true;
     this.shadow.bias = -0.0006;
     this.shadow.normalBias = 0.02;
-    this.shadow.intensity = 0.92;
+    this.shadow.intensity = 0.82;
   }
   shine({ sun, light, strong }: Mood): void {
     this.from = sun;

@@ -108,17 +108,20 @@ async function load(name: string, dyed: string): Promise<Model | null> {
   const file = FILES[`/public/models/${name}.glb`];
   if (!file) return null;
   // Without it the simple shape stays: the round goes on
-  try { return fromScene((await loader.loadAsync(file)).scene, dyed); } catch { return null; }
+  try { return fromScene((await loader.loadAsync(file)).scene, dyed, name.startsWith('arena/') ? OLD_IRON : 1); } catch { return null; }
 }
 
-function fromScene(scene: Object3D, dyed: string): Model {
+/** Iron on boxes and gates is duller: the brightest thing in the arena are blades */
+const OLD_IRON = 0.34;
+
+function fromScene(scene: Object3D, dyed: string, iron: number): Model {
   const plain: Piece[] = [], team: Piece[] = [], points: Record<string, Vector3> = {};
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
     if (!(o instanceof Mesh)) { if (o.name) points[o.name] = o.getWorldPosition(new Vector3()); return; }
     const { name, color, roughness, metalness } = o.material as MeshStandardMaterial, { r, g, b } = color as Color;
-    const mine = name === dyed;
-    (mine ? team : plain).push({ geometry: o.geometry, matrix: o.matrixWorld, look: mine ? LOOKS.team : [r, g, b, roughness, metalness] });
+    const mine = name === dyed, k = name === 'iron' ? iron : 1;
+    (mine ? team : plain).push({ geometry: o.geometry, matrix: o.matrixWorld, look: mine ? LOOKS.team : [r * k, g * k, b * k, roughness, metalness] });
   });
   return { plain: melt(plain), team: melt(team), points };
 }

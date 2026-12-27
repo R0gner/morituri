@@ -102,7 +102,7 @@ export class Effects {
   /** Where a strike will hit: comes up while they take a swing, bright for the moment in which it hits */
   private reach(f: Fighter, x: number, z: number, angle: number): void {
     const { windup, active, reach, arc } = strikeOf(f.holds[f.hand]), hits = f.phase === 'active', n = Math.max(2, Math.ceil(arc / 0.22));
-    const strong = hits ? 0.6 * (1 - (f.time - windup) / active) : 0.05 + 0.2 * (f.time / windup), inner = hits ? reach * 0.45 : reach - 0.06;
+    const strong = hits ? 0.42 * (1 - (f.time - windup) / active) : 0.05 + 0.2 * (f.time / windup), inner = hits ? reach * 0.45 : reach - 0.06;
     for (let i = 0; i < n; i++) {
       const a = angle - arc / 2 + (arc * i) / n, b = angle - arc / 2 + (arc * (i + 1)) / n;
       this.ground.strip(P0.set(x + Math.cos(a) * inner, 0.035, z + Math.sin(a) * inner), P1.set(x + Math.cos(b) * inner, 0.035, z + Math.sin(b) * inner),

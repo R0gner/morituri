@@ -27,8 +27,8 @@ const MOODS: Readonly<Record<string, Mood>> = {
   sands: EVENING,
   // A clear afternoon, sun from the upper right
   gates: { ...EVENING, sun: sun(322, 40), light: new Color('#ffd7a6'), strong: 4.9, sand: new Color(0.97, 0.95, 0.9), cloth: new Color('#c08a1e') },
-  // The sun is nearly down: the columns throw their shadows through half the arena
-  columns: { ...EVENING, sun: sun(196, 23), light: new Color('#ffae74'), strong: 6.2, top: [0.62, 0.6, 1.05], rim: [1.7, 0.8, 0.42], sand: new Color(0.96, 0.92, 0.86), cloth: new Color('#5b2a6e') },
+  // The sun is nearly down: long shadows behind the columns
+  columns: { ...EVENING, sun: sun(200, 30), light: new Color('#ffae74'), strong: 6.2, top: [0.62, 0.6, 1.05], rim: [1.7, 0.8, 0.42], sand: new Color(0.96, 0.92, 0.86), cloth: new Color('#5b2a6e') },
   // After sunset, only a last light, and fire
   passage: { ...EVENING, sun: sun(158, 36), light: new Color('#b9b4e6'), strong: 2.9, top: [0.5, 0.62, 1.2], rim: [1.1, 0.6, 0.62], low: [0.2, 0.15, 0.14], soft: 0.78, sand: new Color(0.88, 0.87, 0.95), cloth: new Color('#1f3f7a') },
   // Dark sand that has drunk much

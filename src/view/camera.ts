@@ -7,8 +7,8 @@ import type { Arena } from '../sim';
 
 /** Narrow and high up, so that nobody leans at the edges */
 const ANGLE = 16, CLOSE_ANGLE = 32;
-/** So much is seen around the arena */
-export const MARGIN = 1.15;
+/** So much is seen around the arena: the first row of the stands, or sand behind an open edge */
+export const MARGIN = 0.75;
 export const RIDE = { down: 0.5, up: 0.55 };
 const CLOSE = { far: 5.2, high: 0.2, aim: 1.05, turn: 0.42 };
 

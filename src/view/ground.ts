@@ -11,7 +11,7 @@ import { Quads, type Field } from './quads';
 import type { AnyRenderer } from './renderer';
 
 /** How far the sand goes on behind the edge */
-export const BEYOND = 0.55;
+export const BEYOND = 2.8;
 const PIXELS = 2048, GRAIN = 512, GRAIN_METRES = 5;
 
 let sand: DataTexture | null = null, grain: DataTexture | null = null;

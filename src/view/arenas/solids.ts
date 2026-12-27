@@ -1,7 +1,6 @@
 /** What stands still: walls, gates and columns out of the arena, and the stands with people around it. */
 import { BoxGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3, type InstancedMesh } from 'three/webgpu';
 import type { Arena, Rect } from '../../sim';
-import { BEYOND } from '../ground';
 import { modelOf, ownShape, shape, type Model } from '../models';
 import { dice } from '../noise';
 import { still } from '../pen';
@@ -24,6 +23,10 @@ const person = (n: number) => modelOf(`arena/spectator${n}`, simplePerson, 'clot
 const simplePerson = (): Model => shape([new CylinderGeometry(0.16, 0.24, 0.75, 7).translate(0, 0.4, 0), 'team'], [new SphereGeometry(0.13, 7, 6).translate(0, 0.95, 0), 'skin']);
 
 export const TOP = 1.6;
+/** Walls throw their shadow as if they were only so high: otherwise a low sun would leave half of the arena in the dark */
+const SHADE = 0.75;
+/** Is not in the picture, only its shadow is */
+const unseen = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 export interface Side { along: 'x' | 'y'; low: boolean; from: number; to: number }
 /** The open parts of the four edges */
@@ -44,7 +47,7 @@ export function openParts(arena: Arena): Side[] {
 
 /** Everything of an arena that throws shadows and never moves */
 export function solidsOf(arena: Arena): Group {
-  const group = new Group(), cx = arena.width / 2, cy = arena.height / 2, walls: Matrix4[] = [], blocks: Matrix4[] = [], seats: Matrix4[] = [];
+  const group = new Group(), cx = arena.width / 2, cy = arena.height / 2, walls: Matrix4[] = [], blocks: Matrix4[] = [], seats: Matrix4[] = [], casters: Matrix4[] = [];
   const run = (x: number, z: number, long: number, thick: number, turn: number): void => {
     const n = Math.max(1, Math.round(long / 2)), each = long / n;
     for (let i = 0; i < n; i++) {
@@ -55,6 +58,7 @@ export function solidsOf(arena: Arena): Group {
   for (const w of arena.walls) wallOf(w);
   function wallOf({ x, y, width, height }: Rect): void {
     const mx = x + width / 2 - cx, mz = y + height / 2 - cy;
+    casters.push(put(mx, 0, mz, 0, width, SHADE, height));
     if (Math.min(width, height) <= 1.2) {
       // Its good side looks to the middle
       if (width >= height) run(mx, mz, width, height, mz > 0 ? Math.PI : 0);
@@ -75,8 +79,11 @@ export function solidsOf(arena: Arena): Group {
     const middle = (p.from + p.to) / 2, wide = (p.to - p.from) / 3, edge = (p.along === 'x' ? cy : cx) - 0.25, side = p.low ? -edge : edge;
     return p.along === 'x' ? put(middle - cx, 0, side, p.low ? 0 : Math.PI, wide, 0.8, 0.75) : put(side, 0, middle - cy, p.low ? Math.PI / 2 : -Math.PI / 2, wide, 0.8, 0.75);
   });
+  for (const g of gates) for (const side of [-1, 1]) casters.push(g.clone().multiply(put(side * 1.92, 0, 0, 0, 0.85, SHADE * 1.6, 0.8)));
   const add = (...meshes: InstancedMesh[]): void => { if (meshes.length) group.add(...meshes); };
-  add(...still(wall(), walls), ...still(block(), blocks), ...still(gate(), gates), ...still(steps(), seats, { shadow: false }));
+  const flat = { shadow: false };
+  add(...still(wall(), walls, flat), ...still(block(), blocks, flat), ...still(gate(), gates, flat), ...still(steps(), seats, flat));
+  for (const mesh of still(block(), casters)) { mesh.material = unseen; mesh.receiveShadow = false; add(mesh); }
   for (const low of [false, true]) {
     const some = arena.columns.filter((c) => c.low === low);
     add(...still(low ? broken() : column(), some.map((c, i) => put(c.x - cx, 0, c.y - cy, i * 1.3, c.radius / 0.45, 1, c.radius / 0.45))));
@@ -85,94 +92,122 @@ export function solidsOf(arena: Arena): Group {
 }
 
 const CLOTHES = ['#8d7a5c', '#a99372', '#6f5a41', '#7c4230', '#5e6250', '#8f6a3a', '#b7a78c', '#5b4a52'].map((c) => new Color(c));
-/** Higher than a gladiator: whoever leaves through an open edge vanishes below it */
-const PODIUM = 2.15, LINTEL = 1.35, DEPTH = 2.4, RISE = 1.35, TIERS = 3, SEATS = [[0.75, 0], [-0.05, 0.45], [-0.85, 0.9]] as const;
+/** Every tier is so deep and so much higher. The first one stands right behind the walls, only where there are any: an open edge is
+ *  sand up to the rim of the picture. The second one goes all around. */
+const DEPTH = 2.4, RISE = 1.35, TIERS = 3, FRONT = TOP - 0.05, LINTEL = 2;
+const SEATS = [[0.75, 0], [-0.05, 0.45], [-0.85, 0.9]] as const;
 
-/** Rows of stone around the arena, with people on them who jump when somebody falls */
+interface Life { at: Matrix4; beat: number }
+
+/** Rows of stone around the arena, with people on them who never sit quite still and jump up when somebody falls */
 export class Stands {
   readonly group = new Group();
   /** Where fire burns */
-  readonly fires: Vector3[];
-  private crowd: InstancedMesh[] = [];
-  private homes: { at: Matrix4; beat: number }[][] = [];
+  readonly fires: Vector3[] = [];
+  private crowd: { mesh: InstancedMesh; homes: Life[] }[] = [];
+  private flags: { mesh: InstancedMesh; homes: Life[] }[] = [];
   private excited = 0;
   private time = 0;
 
   constructor(arena: Arena, share: number, cloth: Color) {
-    const { group } = this, roll = dice(77), rows: Matrix4[] = [], blocks: Matrix4[] = [], front: Matrix4[] = [], people: Matrix4[][] = [[], [], []], colors: Color[][] = [[], [], []];
-    const w = arena.width / 2 + BEYOND, h = arena.height / 2 + BEYOND, base = PODIUM;
-    for (let tier = 0; tier < TIERS; tier++) {
-      const out = tier * DEPTH + DEPTH / 2, y = base + tier * RISE;
-      for (const [turn, long, far] of [[0, w, h], [Math.PI, w, h], [Math.PI / 2, h, w], [-Math.PI / 2, h, w]] as const) {
-        const all = (long + tier * DEPTH + DEPTH) * 2, n = Math.ceil(all / 4), each = all / n, sin = Math.sin(turn), cos = Math.cos(turn), back = far + out;
-        const place = (at: number, deep: number): [number, number] => [cos * at - sin * (back - deep), -sin * at - cos * (back - deep)];
-        const [bx, bz] = place(0, 0);
-        blocks.push(put(bx, tier ? -0.2 : LINTEL, bz, turn, all, tier ? y + 0.2 : y - LINTEL, DEPTH));
-        if (!tier) {
-          const [ex, ez] = place(0, DEPTH / 2 - 0.05);
-          blocks.push(put(ex, y - 0.1, ez, turn, long * 2 + 0.2, 0.3, 0.42));
-          // Blocks in front, on pillars, and dark in between
-          for (let i = 0; i < n * 2; i++) { const [px, pz] = place((i + 0.5) * each / 2 - all / 2, DEPTH / 2 - 0.13); front.push(put(px, LINTEL, pz, turn, each / 4, (y - LINTEL) / 1.6, 0.5)); }
-          for (let i = 0; i <= n; i++) { const [px, pz] = place(i * each - all / 2, DEPTH / 2 - 0.12); front.push(put(px, 0, pz, turn, 0.3, LINTEL / 1.6 + 0.01, 0.6)); }
-        }
+    const { group } = this, roll = dice(77), rows: Matrix4[] = [], blocks: Matrix4[] = [], front: Matrix4[] = [], flags: Matrix4[] = [], people: Matrix4[][] = [[], [], []], colors: Color[][] = [[], [], []];
+    const w = arena.width / 2, h = arena.height / 2, open = openParts(arena);
+    const seat = (x: number, y: number, z: number, turn: number): void => {
+      if (roll() > 0.86 * share) return;
+      const kind = Math.floor(roll() * 3);
+      people[kind]!.push(put(x, y, z, turn + (roll() - 0.5) * 0.7, 1, 0.92 + roll() * 0.2, 1));
+      colors[kind]!.push(CLOTHES[Math.floor(roll() * CLOTHES.length)]!);
+    };
+    /** Four sides, seen from the middle. `along` goes to the right of whoever sits there. */
+    for (const [turn, long, far] of [[0, w, h], [Math.PI, w, h], [Math.PI / 2, h, w], [-Math.PI / 2, h, w]] as const) {
+      const sin = Math.sin(turn), cos = Math.cos(turn), place = (along: number, out: number): [number, number] => [cos * along - sin * (far + out), -sin * along - cos * (far + out)];
+      const isOpen = (along: number): boolean => {
+        const [x, z] = place(along, 0), onX = Math.abs(cos) > 0.5;
+        return open.some((p) => (p.along === 'x') === onX && p.low === ((onX ? z : x) < 0) && (onX ? x + w : z + h) > p.from && (onX ? x + w : z + h) < p.to);
+      };
+      for (let tier = 0; tier < TIERS; tier++) {
+        const half = long + tier * DEPTH, y = FRONT + tier * RISE, n = tier ? Math.ceil((half * 2) / 4) : Math.round(half), each = (half * 2) / n, middle = tier * DEPTH + DEPTH / 2;
         for (let i = 0; i < n; i++) {
-          const [x, z] = place((i + 0.5) * each - all / 2, 0);
+          const along = (i + 0.5) * each - half;
+          if (!tier && (isOpen(along - each * 0.4) || isOpen(along + each * 0.4))) continue;
+          const [x, z] = place(along, middle), from = tier === 1 ? LINTEL : -0.2;
+          blocks.push(put(x, from, z, turn, each, y - from, DEPTH));
           rows.push(put(x, y, z, turn, each / 4, 1, 1));
-        }
-        for (const [deep, up] of SEATS) {
-          const half = long + tier * DEPTH + DEPTH / 2 - deep;
-          for (let at = -half + 0.4; at < half - 0.3; at += 0.62) {
-            if (roll() > 0.86 * share) continue;
-            const [x, z] = place(at + (roll() - 0.5) * 0.2, deep + 0.05), kind = Math.floor(roll() * 3);
-            people[kind]!.push(put(x, y + up, z, turn + (roll() - 0.5) * 0.7, 1, 0.92 + roll() * 0.2, 1));
-            colors[kind]!.push(CLOTHES[Math.floor(roll() * CLOTHES.length)]!);
-          }
+          for (const [deep, up] of SEATS) for (let at = along - each / 2 + 0.3; at < along + each / 2 - 0.1; at += 0.62) seat(...at3(place(at + (roll() - 0.5) * 0.2, middle - deep), y + up), turn);
+          if (tier !== 1) continue;
+          // Blocks in front, on pillars, and dark in between
+          for (const part of [-0.25, 0.25]) { const [bx, bz] = place(along + part * each, DEPTH + 0.13); front.push(put(bx, LINTEL, bz, turn, each / 4, (y - LINTEL) / 1.6, 0.5)); }
+          const [px, pz] = place(along - each / 2, DEPTH + 0.12);
+          front.push(put(px, 0, pz, turn, 0.3, LINTEL / 1.6 + 0.01, 0.6));
         }
       }
+      for (const along of long > h ? [-0.36 * long, 0.36 * long] : [-0.5 * long, 0.5 * long]) {
+        const [x, z] = isOpen(along) ? place(along, DEPTH + 0.2) : place(along, 0.12);
+        flags.push(put(x, isOpen(along) ? FRONT + RISE : FRONT, z, turn, 0.95, 0.8, 0.95));
+      }
     }
+    // Seats on walls that are as thick as a house
     for (const r of arena.walls) {
       if (Math.min(r.width, r.height) <= 1.2) continue;
-      const mz = r.y + r.height / 2 - arena.height / 2, turn = mz > 0 ? Math.PI : 0, part = (r.height - 1.3) / 2.4;
-      for (const [deep, up] of SEATS) for (let x = r.x + 1; x < r.x + r.width - 0.8; x += 0.62) {
-        if (roll() > 0.8) continue;
-        const kind = Math.floor(roll() * 3);
-        people[kind]!.push(put(x - arena.width / 2, TOP - 0.13 + up, mz + Math.cos(turn) * (deep * part - 0.1), turn + (roll() - 0.5) * 0.7));
-        colors[kind]!.push(CLOTHES[Math.floor(roll() * CLOTHES.length)]!);
-      }
+      const mz = r.y + r.height / 2 - h, turn = mz > 0 ? Math.PI : 0, part = (r.height - 1.3) / 2.4;
+      for (const [deep, up] of SEATS) for (let x = r.x + 1; x < r.x + r.width - 0.8; x += 0.62) seat(x - w, TOP - 0.13 + up, mz + Math.cos(turn) * (deep * part - 0.1), turn);
     }
-    group.add(...still(block(), blocks, { shadow: false }), ...still(wall(), front, { shadow: false }), ...still(steps(), rows, { shadow: false }));
+    const flat = { shadow: false };
+    group.add(...still(block(), blocks, flat), ...still(wall(), front, flat), ...still(steps(), rows, flat));
+    const alive = (home: readonly Matrix4[]): Life[] => home.map((at) => ({ at, beat: roll() * 6.28 }));
     people.forEach((matrices, i) => {
-      const meshes = still(person(i + 1), matrices, { colors: colors[i]!, shadow: false }), home = matrices.map((at) => ({ at, beat: roll() * 6 }));
-      for (const m of meshes) { group.add(m); this.crowd.push(m); this.homes.push(home); }
+      const homes = alive(matrices);
+      for (const mesh of still(person(i + 1), matrices, { colors: colors[i]!, shadow: false })) { group.add(mesh); this.crowd.push({ mesh, homes }); }
     });
-    this.fires = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new Vector3(x! * (w - 0.3), 1.72, z! * (h - 0.3)));
-    group.add(...still(torch(), this.fires.map(({ x, z }) => put(x, 0, z))));
-    const flags = [0.34, 0.66].flatMap((t) => [-1, 1].map((side) => put((t - 0.5) * 2 * w, PODIUM + 0.18, side * (h + 0.16), side < 0 ? 0 : Math.PI, 0.9, 0.75, 0.9)));
-    flags.push(...[-1, 1].map((side) => put(side * (w + 0.16), PODIUM + 0.18, 0, side < 0 ? Math.PI / 2 : -Math.PI / 2, 0.9, 0.75, 0.9)));
-    group.add(...still(banner(), flags, { colors: flags.map(() => cloth), shadow: false }));
-    // Where the sand ends at an open edge it goes into the dark below the stands
-    group.add(...doors(arena));
+    const homes = alive(flags);
+    for (const mesh of still(banner(), flags, { colors: flags.map(() => cloth), shadow: false })) { group.add(mesh); this.flags.push({ mesh, homes }); }
+    // A fire at each corner: on the wall, or beside it on the sand
+    const lights = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => {
+      const walled = arena.walls.some((r) => (x! < 0 ? r.x <= 0.1 : r.x + r.width >= arena.width - 0.1) && (z! < 0 ? r.y <= 0.1 : r.y + r.height >= arena.height - 0.1));
+      const at = walled ? put(x! * (w - 0.2), TOP - 0.75, z! * (h - 0.2)) : put(x! * (w + 0.35), 0, z! * (h + 0.35));
+      this.fires.push(new Vector3(0, 1.7, 0).applyMatrix4(at));
+      return at;
+    });
+    group.add(...still(torch(), lights, flat), ...doors(arena));
   }
 
   cheer(much: number): void { this.excited = Math.max(this.excited, much); }
-  next(seconds: number): void {
-    if (this.excited <= 0) return;
+  /** calm: only when somebody falls, to save time */
+  next(seconds: number, calm: boolean): void {
     this.time += seconds;
+    const { time } = this, wild = Math.min(1, this.excited);
     this.excited = Math.max(0, this.excited - seconds * 0.6);
-    this.crowd.forEach((mesh, i) => {
+    for (const { mesh, homes } of this.flags) {
       const { array } = mesh.instanceMatrix;
-      this.homes[i]!.forEach(({ at, beat }, n) => { array[n * 16 + 13] = at.elements[13]! + Math.max(0, Math.sin(this.time * 11 + beat)) * 0.28 * Math.min(1, this.excited); });
+      homes.forEach(({ at, beat }, n) => {
+        // The wind leans it and swings it round a little: its second row of numbers is the way up, the third its face
+        const lean = 0.05 * Math.sin(time * 1.7 + beat) + 0.03 * Math.sin(time * 4.3 + beat * 2), e = at.elements;
+        for (const k of [0, 2]) { array[n * 16 + 4 + k] = e[4 + k]! + e[8 + k]! * lean; array[n * 16 + k] = e[k]! + e[8 + k]! * lean * 2.2; }
+      });
       mesh.instanceMatrix.needsUpdate = true;
-    });
+    }
+    if (calm && !wild) return;
+    for (const { mesh, homes } of this.crowd) {
+      const { array } = mesh.instanceMatrix;
+      homes.forEach(({ at, beat }, n) => {
+        // Now and then somebody moves, not all at once
+        const stirs = Math.max(0, Math.sin(time * 0.7 + beat * 3) - 0.4), i = n * 16, e = at.elements;
+        array[i + 12] = e[12]! + Math.sin(time * 3.1 + beat) * stirs * 0.09;
+        array[i + 13] = e[13]! + Math.abs(Math.sin(time * 2.3 + beat)) * stirs * 0.06 + Math.max(0, Math.sin(time * 11 + beat)) * 0.3 * wild;
+        array[i + 14] = e[14]! + Math.cos(time * 2.7 + beat) * stirs * 0.06;
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 }
+const at3 = ([x, z]: [number, number], y: number): [number, number, number] => [x, y, z];
 
 /** Under the stands it is dark, all around */
 function doors(arena: Arena): Mesh[] {
-  const dark = new MeshBasicMaterial({ color: '#2b1a10' }), w = arena.width / 2 + BEYOND + 0.12, h = arena.height / 2 + BEYOND + 0.12;
+  const dark = new MeshBasicMaterial({ color: '#3f2717' }), w = arena.width / 2 + DEPTH + 0.4, h = arena.height / 2 + DEPTH + 0.4;
   return ([[0, -h, 0, w], [0, h, Math.PI, w], [-w, 0, Math.PI / 2, h], [w, 0, -Math.PI / 2, h]] as const).map(([x, z, turn, half]) => {
-    const mesh = new Mesh(new PlaneGeometry(half * 2, 1.7), dark);
-    mesh.position.set(x, 0.6, z);
+    const mesh = new Mesh(new PlaneGeometry(half * 2, LINTEL + 0.4), dark);
+    mesh.position.set(x, LINTEL / 2, z);
     mesh.rotation.y = turn;
     return mesh;
   });
