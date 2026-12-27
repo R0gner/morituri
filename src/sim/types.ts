@@ -159,8 +159,9 @@ export interface Brain {
   open: number;                                     // until this step the shield stays down, nobody hides for ever
   error: number;                                    // metres by which they misjudge a distance now
   slip: number;                                     // radians by which they miss
-  back: number;                                     // until this step they get out of reach after a strike
-  ready: number;                                    // from this step on somebody gentle dares to strike
+  back: number;                                     // until this step they step back after a strike
+  ready: number;                                    // from this step on they dare to strike
+  rolled: number;                                   // the step of their last roll
   noticed: { thing: number; step: number }[];       // what flies, and when they saw it first
   answer: { to: string; how: Answer; at: number } | null; // what they do about something that comes at them, so many seconds before it is there
   via: Point | null; viaUntil: number;              // the corner they walk to now
@@ -203,7 +204,7 @@ export interface Frame {
   world: World;
   before: Before;
   blend: number;                                    // 0: as in before, 1: as in world
-  slow: number;                                     // 1: real time, 0.12: after the last kill
+  slow: number;                                     // 1: real time, 0.12: after the last kill, 2: only bots are left
   seconds: number;                                  // real time since the last picture
   events: readonly GameEvent[];                     // of all steps since the last picture, often none, sometimes of several
   soon?: readonly GameEvent[];                      // has just happened in the rules and comes in `events` when the weapon is seen there

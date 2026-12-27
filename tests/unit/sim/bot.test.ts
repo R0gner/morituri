@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ARENAS, botInput, createBrain, isOpen, stepWorld, wrapDelta, type Brain, type GameEvent, type Grade } from '../../../src/sim';
+import { ARENAS, botInput, createBrain, emptyInput, isOpen, numbers, stepWorld, wrapDelta, type Brain, type GameEvent, type Grade } from '../../../src/sim';
 import { fight, go, THROW_RIGHT } from './help';
 import { atan2, cos, sin } from '../../../src/sim/math';
 import { brainsOf, playBots, start } from './many';
@@ -100,6 +100,51 @@ test.each(['easy', 'middle', 'hard'] as const)('%s bots keep moving, do not run 
   expect(against / steps).toBeLessThan(0.02);
   expect(outside / Math.max(1, closing)).toBeLessThan(0.05);
   expect(hits / swings).toBeLessThan(0.7);
+});
+
+test.each(['easy', 'middle', 'hard'] as const)('whoever walks straight at %s bots gets at them (#51)', (grade) => {
+  let soon = 0;
+  for (let seed = 0; seed < 40; seed++) {
+    const world = fight([{ x: 3, right: 'sword' }, { x: 9, angle: Math.PI, right: seed % 2 ? 'sword' : 'axe' }]), brain = createBrain(grade, seed), [me, bot] = world.fighters;
+    for (let i = 0; i < 2 * 60; i++) {
+      const [x, y] = wrapDelta(world, bot!.x - me!.x, bot!.y - me!.y), far = Math.hypot(x, y);
+      if (far < 2) { soon++; break; }
+      me!.safe = numbers.SAFE;
+      stepWorld(world, [{ ...emptyInput(), moveX: x / far, moveY: y / far }, botInput(world, 1, brain)]);
+    }
+  }
+  expect(soon).toBeGreaterThan(36);
+});
+
+test('rolling away is one answer among several, and never comes twice in a row (#51)', SLOW, () => {
+  let rolls = 0, minutes = 0;
+  for (let seed = 0; seed < 20; seed++) {
+    const world = start(4, seed), brains = world.fighters.map((f) => createBrain('hard', seed * 10 + f.id)), last = world.fighters.map(() => -Infinity);
+    while (world.phase !== 'over') {
+      const lay = world.fighters.map((f) => f.state === 'down');
+      stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)));
+      minutes += world.fighters.filter((f) => f.state !== 'dead').length / 3600;
+      for (const e of world.events) {
+        if (e.type !== 'roll') continue;
+        if (!lay[e.who]) { rolls++; expect(world.step - last[e.who]!).toBeGreaterThan(2 * 60); }
+        last[e.who] = world.step;
+      }
+    }
+  }
+  expect(rolls).toBeGreaterThan(0);
+  expect(rolls / minutes).toBeLessThan(2);          // about 0.8, it was 2.5
+});
+
+test('once only bots are left the round is soon over', SLOW, () => {
+  const lasts: number[] = [];
+  for (let seed = 0; seed < 60; seed++) {
+    const world = start(4, seed), brains = world.fighters.map((f) => createBrain('easy', seed * 10 + f.id)), alone = (): boolean => world.phase === 'fight' && world.time > 10;
+    while (world.phase !== 'over' && !alone()) stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)));
+    const from = world.step;
+    while (world.phase !== 'over') stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!, true)));
+    lasts.push((world.step - from) / 60);
+  }
+  expect(lasts.sort((a, b) => a - b)[53]).toBeLessThan(12);    // nine in ten, about 6 s
 });
 
 test('bots do everything the rules offer', SLOW, () => {
