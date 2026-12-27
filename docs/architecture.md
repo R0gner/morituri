@@ -124,6 +124,7 @@ export interface World {
   things: Thing[];
   boxes: Box[];
   stones: Stone[];                                  // on their way down
+  leaving: string[];                                // who has gone and dies at the beginning of the next step
   winner: number;                                   // -1: nobody yet, or nobody at all
   events: GameEvent[];                              // of the last step only
   nextThing: number;                                // the id of the next thing
@@ -133,7 +134,7 @@ export interface World {
 }
 ```
 
-An arena is data: `{ id, width, height, walls: Rect[], columns: Circle[], places: Point[], boxes: Point[] }`. 0,0 is its upper left corner, `x` and `y` of a `Rect` are its upper left corner as well. `places` are in the order around the middle, so that few people get places far from each other. The first of `boxes` is the middle, for the heavy things, the others lie around it, an even number. An open edge is simply an edge without a wall. Every arena has a file in `src/sim/arenas/` with a small one (up to four people) and a large one: `arenaOf(id, people)`.
+An arena is data: `{ id, width, height, walls: Rect[], columns: Column[], places: Point[], boxes: Point[] }`. 0,0 is its upper left corner, `x` and `y` of a `Rect` are its upper left corner as well. `places` are in the order around the middle, so that few people get places far from each other. The first of `boxes` is the middle, for the heavy things, the others lie around it, shields and blades by turns, and what lies opposite is half the list further. A column that is `low` is broken off: it stops feet, but neither what flies nor a strike. An open edge is simply an edge without a wall. Every arena has a file in `src/sim/arenas/` with a small one (up to four people) and a large one: `arenaOf(id, people)`.
 
 All of it is plain data without functions, so that it can be compared, copied and sent. `Rng` is only `{ state }`, the functions are in `src/sim/rng.ts`: `random(rng)`, `between`, `whole`, `pick`, `shuffled`.
 
@@ -174,6 +175,7 @@ export type GameEvent = { x: number; y: number } & (
 ```ts
 createWorld(options: { arena: Arena; people: string[]; seed: number }): World
 stepWorld(world: World, inputs: readonly Input[]): void      // changes the world, no copy
+leave(world: World, person: string): void                    // dies in the next step, killed by nobody (by -1). Newcomers play from the next round on.
 remember(world: World): Before                               // where everything is, before a step, for blending
 createBrain(grade: Grade, seed: number): Brain
 botInput(world: World, who: number, brain: Brain): Input     // may change the brain, never the world

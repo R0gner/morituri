@@ -1,8 +1,6 @@
-/** The Sands: all four sides open, nothing in the way. */
+/** The Sands: all four sides open, nothing in the way. Whatever is thrown comes back, from everywhere. */
 import { LARGE, SMALL } from '../numbers';
-import type { Arena, ArenaPlan } from '../types';
-import { places } from './ring';
+import type { ArenaPlan } from '../types';
+import { build, rows } from './build';
 
-const arena = (size: { width: number; height: number }, people: number): Arena => ({ id: 'sands', ...size, walls: [], columns: [], ...places(size, people) });
-
-export const sands: ArenaPlan = { id: 'sands', small: arena(SMALL, 4), large: arena(LARGE, 8) };
+export const sands: ArenaPlan = { id: 'sands', small: build('sands', SMALL, rows(SMALL, 4)), large: build('sands', LARGE, rows(LARGE, 8)) };

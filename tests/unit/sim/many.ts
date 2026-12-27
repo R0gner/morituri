@@ -31,17 +31,17 @@ function wrong(world: World): string | null {
   for (const t of things) {
     if (t.mode !== 'air' && world.step % 30) continue;      // it does not move, so now and then is enough
     if (!(t.x >= 0 && t.x < width && t.y >= 0 && t.y < height)) return `${t.kind} is outside: ${t.x}, ${t.y}`;
-    if (inWall(world, t.x, t.y, 0)) return `${t.kind} is in a wall: ${t.x}, ${t.y}, ${t.mode}`;
+    if (inWall(world, t.x, t.y, 0, t.mode === 'air')) return `${t.kind} is in a wall: ${t.x}, ${t.y}, ${t.mode}`;
     if (Math.hypot(t.vx, t.vy) > numbers.FLIGHT.fastest + 0.01) return `${t.kind} is too fast`;
   }
   return null;
 }
-function inWall({ arena }: World, x: number, y: number, radius: number): boolean {
+function inWall({ arena }: World, x: number, y: number, radius: number, flies = false): boolean {
   return arena.walls.some((w) => {
     const [dx, dy] = wrapDeltaIn(arena, x - w.x - w.width / 2, y - w.y - w.height / 2), ox = Math.abs(dx) - w.width / 2, oy = Math.abs(dy) - w.height / 2;
     if (ox >= radius || oy >= radius) return false;
     return (ox < 0 && oy < 0) || Math.hypot(Math.max(0, ox), Math.max(0, oy)) < radius - 0.001;
-  }) || arena.columns.some((c) => Math.hypot(...wrapDeltaIn(arena, x - c.x, y - c.y)) < c.radius + radius - 0.001);
+  }) || arena.columns.some((c) => !(flies && c.low) && Math.hypot(...wrapDeltaIn(arena, x - c.x, y - c.y)) < c.radius + radius - 0.001);
 }
 function play(world: World, inputs: () => Input[], look = true): void {
   for (let i = 0; world.phase !== 'over'; i++) {

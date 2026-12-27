@@ -5,6 +5,19 @@ What was decided with the user is in R0gner/couchgames#34. The numbers here are 
 ## The arena
 Flat, in metres, x to the right, y downwards as on the screen. **Its edges are connected** (a torus): 20 x 11.25 for up to four people, 28 x 15.75 for five to eight. Walls and columns are solid, a gate is a gap in the wall, an open edge has no wall. Whoever leaves on one side comes in on the other, the same for everything that flies. All distances are the short way around the edge.
 
+A broken column (0.9 m high) stops feet, but neither what flies nor a strike. In every arena both halves are the same, turned around the middle, and everybody rises equally far from the next shield, the next blade and the next person. The arenas, each in a small and a large size:
+
+| | | what is different there |
+|---|---|---|
+| The Sands | open on all sides, empty | everything comes back, from everywhere |
+| Four Gates | walls, a gate of 3 m in the middle of each side | whoever holds a gate can come from two sides |
+| The Columns | open, a ring of columns, some broken | cover from throws |
+| The Passage | closed above and below, walls make a lane in the middle | what is thrown along the lane comes round again and again |
+| The Pit | closed, smaller (16 x 9 and 24 x 13.5) | nothing comes back, nobody gets away |
+| The Cross | blocks in the corners, open at four ends | all ways lead through the middle or around the edge |
+
+Whoever leaves in the middle of a round dies, killed by nobody. Whoever comes plays from the next round on.
+
 ## A gladiator
 A circle of 0.4 m. Runs 4.5 m/s, with a raised shield 2.2, with a weapon held with both hands 4.0. Two hands, left and right, each empty or with something in it. Weapons for both hands take both.
 

@@ -117,9 +117,19 @@ test('a spear sticks in a wall and can be pulled out, a sword falls before it', 
 });
 
 test('a column stops what flies as well', () => {
-  const world = fight([{ x: 5, right: 'axe' }, { x: 12 }], { columns: [{ x: 9, y: 5, radius: 0.8 }] });
+  const world = fight([{ x: 5, right: 'axe' }, { x: 12 }], { columns: [{ x: 9, y: 5, radius: 0.8, low: false }] });
   expect(all(tap(world, 1, THROW_RIGHT), 'wall')).toHaveLength(1);
   expect(states(world)[1]).toBe('free');
+});
+
+test('a broken column stops feet, but neither a spear nor a sword', () => {
+  const columns = [{ x: 6.2, y: 5, radius: 0.45, low: true }];
+  const thrown = fight([{ x: 4.5, right: 'spear' }, { x: 10 }], { columns });
+  expect(all(tap(thrown, 0.6, THROW_RIGHT), 'death')).toHaveLength(1);
+  const near = fight([{ x: 5.3, right: 'sword' }, { x: 7.1 }], { columns });
+  go(near, 0.5, { moveX: 1 });
+  expect(near.fighters[0]!.x).toBeCloseTo(5.35, 3);
+  expect(all(tap(near, 0.4, RIGHT), 'death')).toHaveLength(1);
 });
 
 test('a strike whose active time meets it knocks it away, a fist does not', () => {

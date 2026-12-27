@@ -86,6 +86,7 @@ export interface World {
   things: Thing[];
   boxes: Box[];
   stones: Stone[];                                  // on their way down
+  leaving: string[];                                // who has gone and dies at the beginning of the next step
   winner: number;                                   // -1: nobody yet, or nobody at all
   events: GameEvent[];                              // of the last step only
   nextThing: number;                                // the id of the next thing
@@ -122,6 +123,8 @@ export type GameEvent = { x: number; y: number } & (
 
 export interface Point { x: number; y: number }
 export interface Circle { x: number; y: number; radius: number }
+/** low: broken off, 0.9 m high. It stops feet, but neither what flies nor a strike. */
+export interface Column extends Circle { low: boolean }
 /** x and y are the upper left corner */
 export interface Rect { x: number; y: number; width: number; height: number }
 
@@ -129,9 +132,9 @@ export interface Arena {
   id: string;
   width: number; height: number;
   walls: Rect[];
-  columns: Circle[];
+  columns: Column[];
   places: Point[];                                  // where gladiators rise, as many as people at most, in the order around the middle
-  boxes: Point[];                                   // the first one is the middle, for the heavy things. Then around it, an even number.
+  boxes: Point[];                                   // the first one is the middle, for the heavy things. Then around it: shields, blades, shields, blades ... What lies opposite is half the list further.
 }
 /** One file in src/sim/arenas/: the same arena for up to four people and for up to eight. */
 export interface ArenaPlan { id: string; small: Arena; large: Arena }

@@ -1,5 +1,5 @@
 /** One round: the order in which a step happens, its beginning and its end. */
-import { strikeAll, type After } from './blows';
+import { die, strikeAll, type After } from './blows';
 import { act, CAN, enter, keep, press } from './fighter';
 import { APART, RADIUS, RISE, STEP } from './numbers';
 import { createRng, shuffled, whole } from './rng';
@@ -25,7 +25,7 @@ export function createWorld({ arena, people, seed }: { arena: Arena; people: str
     };
   });
   return {
-    step: 0, arena, phase: 'rise', time: 0, fighters, things: [], boxes: [], stones: [], winner: -1, events: [], nextThing: 0, nextBox: 0, nextSpear: 0, rng,
+    step: 0, arena, phase: 'rise', time: 0, fighters, things: [], boxes: [], stones: [], leaving: [], winner: -1, events: [], nextThing: 0, nextBox: 0, nextSpear: 0, rng,
   };
 }
 
@@ -36,6 +36,7 @@ export function stepWorld(world: World, inputs: readonly Input[]): void {
   world.time += STEP;
   if (world.phase === 'rise' && world.time >= RISE) begin(world);
   const count = world.fighters.length, alive = living(world);
+  for (const person of world.leaving.splice(0)) goes(world, person);
   for (let i = 0; i < count; i++) {                 // another one first in every step: nobody always gets the weapon both reach for
     const f = world.fighters[(i + world.step) % count]!, input = inputs[f.id] ?? NOTHING;
     press(f, input);
@@ -55,10 +56,17 @@ export function stepWorld(world: World, inputs: readonly Input[]): void {
   if (world.phase === 'fight') judge(world, alive);
 }
 
+/** Somebody has gone in the middle of a round. Whoever comes plays from the next one on. */
+export function leave(world: World, person: string): void { world.leaving.push(person); }
+function goes(world: World, person: string): void {
+  const f = world.fighters.find((o) => o.person === person);
+  if (f && f.state !== 'dead' && world.phase !== 'over') die(world, f, -1, 'fist', f.angle);
+}
+
 function begin(world: World): void {
   world.phase = 'fight';
   world.time = 0;
-  for (const f of world.fighters) enter(f, 'free');
+  for (const f of world.fighters) if (f.state !== 'dead') enter(f, 'free');
   firstBoxes(world);
   world.events.push({ type: 'roundStart', x: world.arena.width / 2, y: world.arena.height / 2 });
 }

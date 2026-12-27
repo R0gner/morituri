@@ -174,7 +174,7 @@ test('whoever leans on a wall or a corner stands still there', () => {
 
 test('a wall and a column stop feet, an open edge does not', () => {
   const world = fight([{ x: 5, y: 5 }, { x: 5, y: 8 }, { x: 19, y: 2 }], {
-    walls: [{ x: 7, y: 4, width: 0.5, height: 2 }], columns: [{ x: 8, y: 8, radius: 1 }],
+    walls: [{ x: 7, y: 4, width: 0.5, height: 2 }], columns: [{ x: 8, y: 8, radius: 1, low: false }],
   });
   go(world, 1, { moveX: 1 }, { moveX: 1 }, { moveX: 1 });
   expect(world.fighters[0]!.x).toBeCloseTo(6.6, 3);

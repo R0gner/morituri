@@ -174,7 +174,7 @@ function walk(world: World, f: Fighter, input: Input, x: number, y: number): voi
   const far = Math.hypot(x, y);
   if (far < 0.05) return;
   const angle = Math.atan2(y, x), look = input.roll ? ROLL.far : 0.8;
-  const free = TURNS.find((turn) => !firstWall(world.arena, f.x, f.y, Math.cos(angle + turn) * look, Math.sin(angle + turn) * look, RADIUS - 0.05)) ?? 0;
+  const free = TURNS.find((turn) => !firstWall(world.arena, f.x, f.y, Math.cos(angle + turn) * look, Math.sin(angle + turn) * look, RADIUS - 0.05, true)) ?? 0;
   const much = Math.min(1, far);
   input.moveX = Math.cos(angle + free) * much;
   input.moveY = Math.sin(angle + free) * much;

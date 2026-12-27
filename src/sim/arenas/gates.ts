@@ -1,15 +1,7 @@
-/** Four Gates: walls all around, with a gate in the middle of each side. */
+/** Four Gates: walls all around, with a gate in the middle of each side. Whoever holds a gate can come from two sides. */
 import { LARGE, SMALL } from '../numbers';
-import type { Arena, ArenaPlan, Rect } from '../types';
-import { places } from './ring';
+import type { Arena, ArenaPlan } from '../types';
+import { above, beside, build, GATE, rows } from './build';
 
-const THICK = 0.5;
-
-function arena(size: { width: number; height: number }, people: number, gate: number): Arena {
-  const { width, height } = size, long = (width - gate) / 2, high = (height - gate) / 2;
-  const walls: Rect[] = [0, width - long].flatMap((x) => [0, height - THICK].map((y) => ({ x, y, width: long, height: THICK })));
-  walls.push(...[0, width - THICK].flatMap((x) => [0, height - high].map((y) => ({ x, y, width: THICK, height: high }))));
-  return { id: 'gates', width, height, walls, columns: [], ...places(size, people) };
-}
-
-export const gates: ArenaPlan = { id: 'gates', small: arena(SMALL, 4, 3), large: arena(LARGE, 8, 4) };
+const arena = (size: typeof SMALL, people: 4 | 8): Arena => build('gates', size, { walls: [...above(size, GATE), ...beside(size, GATE)], ...rows(size, people) });
+export const gates: ArenaPlan = { id: 'gates', small: arena(SMALL, 4), large: arena(LARGE, 8) };

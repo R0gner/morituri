@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { arenaOf, createWorld, numbers, WEAPONS, type World } from '../../../src/sim';
+import { arenaOf, createWorld, leave, numbers, WEAPONS, type World } from '../../../src/sim';
 import { all, fight, go, RIGHT, states, tap } from './help';
 
 const round = (people: number, seed = 1): World => {
@@ -76,6 +76,34 @@ test('after 60 s spears come from the stands, more and more, and they kill', () 
   expect(thrown[0]).toMatchObject({ from: -1, kind: 'spear' });
   expect(all(events, 'death')[0]).toMatchObject({ by: -1, kind: 'spear' });
   expect(world.phase).toBe('over');
+});
+
+test('whoever leaves dies without a killer, and what they held falls down', () => {
+  const world = fight([{ x: 5, right: 'sword' }, { x: 10 }, { x: 15 }]);
+  leave(world, 'p0');
+  leave(world, 'nobody');
+  const events = go(world, 1 / 60);
+  expect(all(events, 'death')).toMatchObject([{ who: 0, by: -1 }]);
+  expect(all(events, 'drop')).toMatchObject([{ kind: 'sword' }]);
+  expect(all(events, 'twoLeft')).toHaveLength(1);
+  leave(world, 'p1');
+  expect(all(go(world, 1 / 60), 'roundOver')).toMatchObject([{ winner: 2 }]);
+  leave(world, 'p2');                               // the winner may go, the round stays theirs
+  go(world, 0.1);
+  expect([world.winner, world.fighters[2]!.state]).toEqual([2, 'free']);
+});
+
+test('whoever sits on somebody and leaves frees them, and leaving while the platforms rise works as well', () => {
+  const world = fight([{ x: 5 }, { x: 6 }, { x: 15 }]);
+  Object.assign(world.fighters[1]!, { state: 'down', time: 0, lasts: 1 });
+  go(world, 0.3, { jump: true });
+  leave(world, 'p0');
+  go(world, 1 / 60);
+  expect(states(world).slice(0, 2)).toEqual(['dead', 'getup']);
+  const early = createWorld({ arena: arenaOf('sands', 3), people: ['a', 'b', 'c'], seed: 1 });
+  leave(early, 'b');
+  go(early, numbers.RISE + 0.1);
+  expect(states(early)).toEqual(['free', 'dead', 'free']);
 });
 
 test('no more than 24 things lie around', () => {

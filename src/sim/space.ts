@@ -29,8 +29,12 @@ const HAIR = 1e-9;
 export function outOfWalls(arena: Arena, body: Body, radius: number): void {
   for (let i = 0; i < 6; i++) if (!pushedOut(arena, body, radius)) return;
   // Deep in walls that push it from one into the other, for example on both sides of an edge: towards the middle until it is free
-  const dx = arena.width / 2 - body.x, dy = arena.height / 2 - body.y, far = Math.hypot(dx, dy) || 1;
-  for (let gone = 0; gone < far && pushedOut(arena, body, radius); gone += 0.2) place(arena, body, body.x + (dx / far) * 0.2, body.y + (dy / far) * 0.2);
+  const { x, y } = body, dx = arena.width / 2 - x, dy = arena.height / 2 - y, far = Math.hypot(dx, dy) || 1;
+  for (let gone = 0.1; gone < far; gone += 0.1) {
+    place(arena, body, x + (dx / far) * gone, y + (dy / far) * gone);
+    const at = { x: body.x, y: body.y };
+    if (!pushedOut(arena, at, radius)) return;
+  }
 }
 function pushedOut(arena: Arena, body: Body, radius: number): boolean {
   let moved = false;
@@ -73,7 +77,8 @@ export function meets(x: number, y: number, dx: number, dy: number, radius: numb
 
 /** Where a way first touches a wall or a column, and which way that one looks there */
 export interface Touch { t: number; nx: number; ny: number }
-export function firstWall(arena: Arena, x: number, y: number, dx: number, dy: number, radius: number): Touch | null {
+/** feet: also columns that are broken off, above which everything else passes */
+export function firstWall(arena: Arena, x: number, y: number, dx: number, dy: number, radius: number, feet = false): Touch | null {
   let first: Touch | null = null;
   for (const w of arena.walls) {
     const [mx, my] = wrapDeltaIn(arena, x + dx / 2 - w.x - w.width / 2, y + dy / 2 - w.y - w.height / 2);
@@ -81,6 +86,7 @@ export function firstWall(arena: Arena, x: number, y: number, dx: number, dy: nu
     if (touch && (!first || touch.t < first.t)) first = touch;
   }
   for (const c of arena.columns) {
+    if (c.low && !feet) continue;
     const [mx, my] = wrapDeltaIn(arena, x + dx / 2 - c.x, y + dy / 2 - c.y), bx = mx - dx / 2, by = my - dy / 2, least = c.radius + radius;
     const t = bx * dx + by * dy < 0 ? meets(bx, by, dx, dy, least) : null;
     if (t === null || (first && t >= first.t)) continue;
