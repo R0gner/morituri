@@ -20,6 +20,7 @@ export interface Hand {
   el: Three;                                        // where the elbow points
   seen?: 'body' | 'chest' | 'hip';                  // chest, hip: everything seen from there, p from the root of the collar bone
   bend?: number;                                    // how far the wrist may bend, in degrees. After that the blade gives way.
+  round?: boolean;                                  // a shaft: the hand turns around it as the arm wants, and it stays where it is written
   free?: { twist: number; bend: number };           // an empty hand: goes on where the arm points
 }
 type Key<T extends unknown[]> = readonly [time: number, ...T] | readonly [time: number, ...T, Ease];
@@ -39,6 +40,7 @@ export interface Move {
   gaze?: readonly (readonly [number, number])[];    // 1: the head looks where `head` says, 0: it goes along with the chest
   tilt?: number;                                    // of the handle in the fist, see gripAt()
   right: readonly Key<[Hand]>[];
+  exact?: boolean;                                  // the right arm is worked out for every picture, so the weapon takes no detours between the keys
   left?: readonly Key<[Hand]>[];
   /** The left hand holds the same handle, so far below the right one. elbow: where that one points. */
   second?: { below: number; elbow: readonly (readonly [number, Three])[] };
@@ -85,17 +87,31 @@ function placesOf(hip: Vector3, turns: Turns): { places: Vector3[]; all: Quatern
   return { places, all };
 }
 
+/** Which way an arm points and to which side of that its elbow is */
+interface Elbow { way: Vector3; side: Vector3 }
+/** The arm in the picture before. It goes on from there: the lower arm never flips over, the elbow does not jump, and a round handle stays in the hand. */
+interface Before { twist?: number; elbow?: Elbow; bent?: Elbow; around?: Vector3 }
+/** So far the elbow goes around the arm between two pictures at most */
+const ELBOW = 16 * Math.PI / 180;
+/** Where the elbow goes: towards the pole, but not all at once */
+function elbowFor(way: Vector3, pole: Vector3, last: Elbow | undefined): Vector3 {
+  const y = way.clone().normalize(), wanted = pole.clone().addScaledVector(y, -pole.dot(y)).normalize();
+  if (!last) return wanted;
+  const from = last.side.clone().applyQuaternion(new Quaternion().setFromUnitVectors(last.way, y)), turn = Math.atan2(from.clone().cross(wanted).dot(y), from.dot(wanted));
+  return from.applyAxisAngle(y, limit(turn, -ELBOW, ELBOW));
+}
 interface ArmTurns { turns: [Quaternion, Quaternion, Quaternion, Quaternion]; raw: Quaternion }
 const out = (side: HandSide): number => (side ? 1 : -1);
 /** The arm for a hand joint at `hand` with this rotation. base: the root of the collar bone, chest: how the chest is turned. */
-function armTo(side: HandSide, base: Vector3, chest: Quaternion, hand: Vector3, turn: Quaternion, pole: Vector3): ArmTurns {
+function armTo(side: HandSide, base: Vector3, chest: Quaternion, hand: Vector3, turn: Quaternion, pole: Vector3, before: Before = {}): ArmTurns {
   const s = out(side), [u, l, h] = [ARM[side] + 1, ARM[side] + 2, ARM[side] + 3] as const;
   const wanted = hand.clone().sub(base).applyQuaternion(chest.clone().invert()).normalize(), shoulder = OFFSETS[u]!.clone().applyQuaternion(chest).add(base);
   // The shoulder goes part of the way: up when the arm is up, forward when it reaches across
   const far = Math.min(1, hand.distanceTo(shoulder) / 0.45), up = limit(wanted.y * 0.62, -0.12, 0.62) * far, fore = limit((-wanted.z - 0.1) * 0.62, -0.45, 0.6) * far;
   const collar = chest.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), s * up)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), s * fore));
   shoulder.copy(OFFSETS[u]!).applyQuaternion(collar).add(base);
-  const { middle, end } = twoBones(shoulder, hand, OFFSETS[l]!.length(), OFFSETS[h]!.length(), pole);
+  const way = hand.clone().sub(shoulder).normalize(), elbow = elbowFor(way, pole, before.elbow);
+  const { middle, end } = twoBones(shoulder, hand, OFFSETS[l]!.length(), OFFSETS[h]!.length(), elbow);
   const upper = middle.clone().sub(shoulder).normalize(), lower = end.clone().sub(middle).normalize(), hinge = upper.clone().cross(lower);
   if (hinge.length() < 1e-4) hinge.copy(pole).cross(upper);
   hinge.normalize();
@@ -105,6 +121,9 @@ function armTo(side: HandSide, base: Vector3, chest: Quaternion, hand: Vector3, 
   const against = raw.clone().invert().multiply(turn);
   let twist = 2 * Math.atan2(along.x * against.x + along.y * against.y + along.z * against.z, against.w);
   twist = ((((twist + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  if (before.twist !== undefined) twist += Math.round((before.twist - twist) / (2 * Math.PI)) * 2 * Math.PI;
+  before.twist = twist;
+  before.bent = { way, side: elbow };
   const lowerTurn = raw.clone().multiply(new Quaternion().setFromAxisAngle(along, twist * 0.55));
   return { turns: [collar, upperTurn, lowerTurn, turn], raw };
 }
@@ -116,11 +135,12 @@ function handFor(side: HandSide, grip: Matrix4, tilt: number): { turn: Quaternio
 }
 
 /** The four rotations of an arm at a key, each against its parent */
-function armOf(side: HandSide, hand: Hand, base: Vector3, chest: Quaternion, hip: Quaternion, tilt: number): Quaternion[] {
+function armOf(side: HandSide, hand: Hand, base: Vector3, chest: Quaternion, hip: Quaternion, tilt: number, before?: Before): Quaternion[] {
   const space = { body: new Quaternion(), chest, hip }[hand.seen ?? 'body'], pole = direction(hand.el).applyQuaternion(space);
   const grip = frame(direction(hand.d).applyQuaternion(space), direction(hand.e).applyQuaternion(space)), p = direction(hand.p);
   if (hand.seen && hand.seen !== 'body') p.applyQuaternion(space).add(base);
-  let { turn, place } = handFor(side, grip.setPosition(p), tilt), arm = armTo(side, base, chest, place, turn, pole);
+  if (hand.round) return secondHand(side, grip.setPosition(p), 0, base, chest, pole, tilt, before);
+  let { turn, place } = handFor(side, grip.setPosition(p), tilt), arm = armTo(side, base, chest, place, turn, pole, before);
   const along = new Vector3(out(side), 0, 0);
   if (hand.free) {
     const s = out(side), twist = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -s * hand.free.twist * Math.PI / 180), bend = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -s * hand.free.bend * Math.PI / 180);
@@ -135,21 +155,25 @@ function armOf(side: HandSide, hand: Hand, base: Vector3, chest: Quaternion, hip
     const back = new Quaternion().setFromAxisAngle(palm.cross(lower).normalize(), (bent - most) * Math.PI / 180), held = lever.clone().applyQuaternion(turn).add(place);
     turn = back.multiply(turn);
     place = held.sub(lever.clone().applyQuaternion(turn));
-    arm = armTo(side, base, chest, place, turn, pole);
+    arm = armTo(side, base, chest, place, turn, pole, before);
   }
   return against(arm.turns, chest);
 }
 /** On a round handle the second hand turns as the arm wants it */
-function secondHand(side: HandSide, grip: Matrix4, below: number, base: Vector3, chest: Quaternion, pole: Vector3, tilt: number): Quaternion[] {
+function secondHand(side: HandSide, grip: Matrix4, below: number, base: Vector3, chest: Quaternion, pole: Vector3, tilt: number, before?: Before): Quaternion[] {
   const x = new Vector3(), y = new Vector3(), z = new Vector3(), p = new Vector3(0, -below, 0).applyMatrix4(grip);
   grip.extractBasis(x, y, z);
+  if (before?.around) x.copy(before.around).addScaledVector(y, -before.around.dot(y)).normalize();
   let arm: ArmTurns | null = null;
   for (let i = 0; i < 4; i++) {
     const { turn, place } = handFor(side, frame(y, x).setPosition(p), tilt);
-    arm = armTo(side, base, chest, place, turn, pole);
+    arm = armTo(side, base, chest, place, turn, pole, before);
     const lower = new Vector3(out(side), 0, 0).applyQuaternion(arm.raw);
-    x.multiplyScalar(0.35).addScaledVector(lower.addScaledVector(y, -lower.dot(y)).normalize(), 0.65);
+    // An arm along the handle says nothing about the way around it: then it stays as it is
+    lower.addScaledVector(y, -lower.dot(y));
+    x.multiplyScalar(0.35).addScaledVector(lower, 0.65 / Math.max(0.5, lower.length())).normalize();
   }
+  if (before) before.around = x;
   return against(arm!.turns, chest);
 }
 function against(turns: readonly Quaternion[], first: Quaternion): Quaternion[] {
@@ -202,6 +226,13 @@ export function solve(move: Move, rate = 60): Clip {
     much: numbers(a.much), places: new Track(a.places.map((k) => k[0]), a.places.map((k) => k.slice(1)), a.places.map(() => 'calm')),
   }));
 
+  /** Between two keys: place and directions on their own, the arm after that */
+  const between = move.exact ? (['p', 'd', 'e', 'el'] as const).map((part) => new Track(move.right.map((k) => k[0]), move.right.map((k) => (k[1] as Hand)[part]), move.right.map((k) => easeOf(k, 'pass')))) : null;
+  const before: Before = {}, other: Before = {};
+  const handAt = (t: number): Hand => {
+    const [p, d, e, el] = between!.map((track) => track.at(t) as unknown as Three);
+    return { ...(move.right[0]![1] as Hand), bend: Math.max(...move.right.map((k) => (k[1] as Hand).bend ?? 50)), p: p!, d: d!, e: e!, el: el! };
+  };
   const poseAt = (t: number): Pose => {
     const { p, turns } = torso(t), body = turns[CHEST]!, [yaw, pitch] = head.at(t) as [number, number], locals: Quaternion[] = [];
     const look = body.clone().multiply(turned(yaw, pitch)).slerp(turned(yaw, pitch), gaze.at(t)[0]!);
@@ -209,10 +240,16 @@ export function solve(move: Move, rate = 60): Clip {
     turns[HEAD] = look;
     for (const side of [1, 0] as const) {
       const tracks = arms[side];
+      if (side && between) {
+        before.elbow = before.bent;
+        armOf(1, handAt(t), placesOf(p, turns).places[ARM[1]]!, body, turns[PELVIS]!, tilt, before).forEach((q, i) => { turns[ARM[1] + i] = (i ? turns[ARM[1] + i - 1]! : body).clone().multiply(q); });
+        continue;
+      }
       if (tracks) { tracks.forEach((track, i) => { turns[ARM[side] + i] = (i ? turns[ARM[side] + i - 1]! : body).clone().multiply(new Quaternion(...(track.at(t) as [number, number, number, number]))); }); continue; }
       const { places, all } = placesOf(p, turns), hand = ARM[1] + 3;
       const held = new Matrix4().compose(places[hand]!, all[hand]!, new Vector3(1, 1, 1)).multiply(new Matrix4().makeTranslation(RESTS[hand]!.clone().negate())).multiply(grip);
-      const [cx, ...rest] = [body, ...secondHand(0, held, move.second!.below, places[ARM[0]]!, body, direction(elbow!.at(t) as unknown as Three), TILT)];
+      other.elbow = other.bent;
+      const [cx, ...rest] = [body, ...secondHand(0, held, move.second!.below, places[ARM[0]]!, body, direction(elbow!.at(t) as unknown as Three), TILT, other)];
       rest.forEach((q, i) => { turns[ARM[0] + i] = (i ? turns[ARM[0] + i - 1]! : cx!).clone().multiply(q); });
     }
     const flat = sand?.at(t)[0] ?? 0;

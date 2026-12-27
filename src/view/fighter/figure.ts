@@ -54,7 +54,7 @@ function carried(kind: WeaponKind | null, side: HandSide, front: boolean, raised
 // ---------------------------------------------------------------- where a thing sits in the fist
 const grips = new Map<string, Matrix4>();
 /** From the hand joint to the thing: its grip at 0,0,0, a blade along +Y with the edge along +X, a shield with its face along -Z */
-function gripOf(kind: WeaponKind | null, side: HandSide): Matrix4 {
+export function gripOf(kind: WeaponKind | null, side: HandSide): Matrix4 {
   const key = `${kind} ${side}`, there = grips.get(key);
   if (there) return there;
   const m = new Matrix4().makeTranslation(RESTS[ARM[side] + 3]!.clone().negate()).multiply(gripAt(side, kind ? MOVES[kind].tilt : 22)), handle = kind && MOVES[kind].handle;
@@ -75,7 +75,7 @@ function throwBeats(clip: Clip, kind: WeaponKind): Beat[] {
   const { windup = numbers.THROW.windup } = WEAPONS[kind].throw as { windup?: number }, [blow, over] = clip.marks, leaves = (blow + over) / 2, rest = over - leaves;
   return beats({ ...clip, marks: [leaves, over] }, windup, rest, numbers.THROW.recover - rest);
 }
-function actOf(kind: WeaponKind | null, throws: boolean, combo: number, hand: HandSide): Act {
+export function actOf(kind: WeaponKind | null, throws: boolean, combo: number, hand: HandSide): Act {
   const moves = throws ? [MOVES[kind!].throw] : kind ? MOVES[kind].strikes : FISTS, n = combo % moves.length, side = isTwo(kind) ? 1 : hand, key = `${kind} ${throws} ${n} ${side}`;
   let act = acts.get(key);
   if (!act) {

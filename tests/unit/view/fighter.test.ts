@@ -4,7 +4,9 @@ import { Color, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { expect, test, vi } from 'vitest';
 import { createWorld, emptyInput, numbers, stepWorld, strikeOf, WEAPON_KINDS, WEAPONS, type Arena, type WeaponKind, type World } from '../../../src/sim';
 import { NAMES, RESTS } from '../../../src/view/fighter/bones';
-import { Figure } from '../../../src/view/fighter/figure';
+import { actOf, Figure, gripOf } from '../../../src/view/fighter/figure';
+import { newPose, sample, turnOf, type Pose } from '../../../src/view/fighter/pose';
+import { handIn, HITS } from '../../../src/view/fighter/touch';
 
 // The movements need no model
 vi.mock('../../../src/view/fighter/model', async (original) => ({ ...(await original<object>()), makeMesh: () => new Promise(() => {}) }));
@@ -68,34 +70,45 @@ test('nothing breaks, whatever is held and done', () => {
   }
 });
 
-test('the point is where the rules say that it hits', () => {
-  const TIPS: Partial<Record<WeaponKind, number>> = { sword: 0.69, spear: 0.98, axe: 0.52, greatsword: 1.12, halberd: 1.6, longSpear: 1.7 };
-  const lines: string[] = [], checks: (() => void)[] = [];
-  for (const [kind, tip] of Object.entries(TIPS) as [WeaponKind, number][]) for (let combo = 0; combo < 3; combo++) {
-    const world = begin(1), f = world.fighters[0]!, figure = new Figure(new Color()), { windup, active, recover, reach, arc } = strikeOf(kind), two = WEAPONS[kind].hands === 2;
-    f.holds = two ? [kind, kind] : [null, kind];
-    f.angle = 0;
-    for (let i = 0; i < 20; i++) figure.show(f, spot(f), numbers.STEP);
-    Object.assign(f, { state: 'strike', hand: 1, combo });
-    let far = 0, from = 9, to = -9;
-    for (f.time = 0; f.time < windup + active + recover; f.time += numbers.STEP / 2) {
-      figure.show(f, spot(f), numbers.STEP / 2);
-      if (f.time < windup || f.time > windup + active) continue;
-      const p = new Vector3(0, tip, 0).applyMatrix4(figure.hands[1]), x = p.x - f.x, z = p.z - f.y, way = Math.atan2(z, x);
-      far = Math.max(far, Math.hypot(x, z));
-      if (Math.hypot(x, z) < reach * 0.7) continue;   // a blade above the head points nowhere
-      from = Math.min(from, way);
-      to = Math.max(to, way);
-    }
-    lines.push(`${kind} ${combo}: ${far.toFixed(2)} m of ${reach}, ${Math.round(((to - from) * 180) / Math.PI)} degrees of ${Math.round((arc * 180) / Math.PI)}`);
-    checks.push(() => {
-      expect(Math.abs(far - reach), `${kind} ${combo}`).toBeLessThan(0.65);
-      expect((to + from) / 2, `${kind} ${combo} looks forward`).toBeGreaterThan(-1);
-      expect((to + from) / 2, `${kind} ${combo} looks forward`).toBeLessThan(1);
-    });
+/** The furthest point of the weapon from the middle of the body: how far, and in which direction, degrees to the left */
+function furthest(pose: Pose, kind: WeaponKind | null, hand: 0 | 1): { far: number; way: number } {
+  const m = handIn(pose, hand).multiply(gripOf(kind, hand)), p = new Vector3();
+  let far = 0, way = 0;
+  for (const point of HITS[kind ?? 'fist']) {
+    p.set(...point).applyMatrix4(m);
+    if (Math.hypot(p.x, p.z) > far) { far = Math.hypot(p.x, p.z); way = (Math.atan2(-p.x, -p.z) * 180) / Math.PI; }
   }
-  console.log(lines.join('\n'));
-  for (const check of checks) check();
+  return { far, way };
+}
+const STRIKES = [...WEAPON_KINDS, null].flatMap((kind) => [0, 1, 2].map((combo) => ({ kind, combo, name: `${kind ?? 'fist'} ${combo}`, ...strikeOf(kind), act: actOf(kind, false, combo, 1) })))
+  .filter(({ kind, combo, act }) => !combo || act.clip !== actOf(kind, false, 0, 1).clip);
+
+test('what one sees reaches as far as what counts, and sweeps over the whole angle', () => {
+  const pose = newPose(), wrong: string[] = [];
+  for (const { kind, name, reach, arc, act: { clip } } of STRIKES) {
+    const [blow, over] = clip.marks, half = (arc * 90) / Math.PI;
+    let most = 0, left = -180, right = 180;
+    for (let i = 0; i <= 40; i++) {
+      sample(pose, clip, blow + ((over - blow) * i) / 40);
+      const { far, way } = furthest(pose, kind, 1);
+      most = Math.max(most, far);
+      if (far < reach * 0.6) continue;              // a blade above the head points nowhere
+      left = Math.max(left, way);
+      right = Math.min(right, way);
+    }
+    if (most < reach - 0.1 || most > reach + 0.15) wrong.push(`${name}: ${most.toFixed(2)} m of ${reach}`);
+    // Thrusts, bashes and fists sweep nothing: they are turned to whoever they meet
+    if (arc > 0.8 && !!kind && !WEAPONS[kind].shield && kind !== 'stone' && (left < half - 6 || right > 6 - half)) wrong.push(`${name}: from ${left.toFixed()} to ${right.toFixed()} of ${half.toFixed()} degrees to each side`);
+  }
+  expect(wrong).toEqual([]);
+});
+
+test('no joint of an arm jumps in a strike', () => {
+  const a = new Quaternion(), b = new Quaternion();
+  for (const { name, act: { clip } } of STRIKES) for (let i = 1; i < clip.poses.length; i++) for (let joint = 6; joint < 14; joint++) {
+    const turned = a.fromArray(clip.poses[i]!, turnOf(joint)).angleTo(b.fromArray(clip.poses[i - 1]!, turnOf(joint)));
+    if (turned > 1.5) throw new Error(`${name}: ${NAMES[joint]} turns ${((turned * 180) / Math.PI).toFixed()} degrees at ${(i / clip.rate).toFixed(2)}`);
+  }
 });
 
 test('eight at once take less than 1.5 ms', () => {
