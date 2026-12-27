@@ -30,6 +30,7 @@ export const en = {
       title: 'Settings', music: 'Music', kind: 'Style', own: 'Our own', library: 'Orchestra', credits: 'Credits', changed: 'changed', font: 'Typeface Cinzel', lab: 'Sound lab', figures: 'Figure lab', sounds: 'Sounds', crowd: 'Crowd', blood: 'Blood', shake: 'Shaking', quality: 'Picture', low: 'Simple', middle: 'Good', high: 'Best', full: 'Full screen', fullKey: 'Press F11', language: 'Language', on: 'On', off: 'Off', back: 'Back', done: 'Done',
     },
     home: { title: 'The whole screen', share: 'Tap Share in the browser, then “Add to Home Screen”.', add: 'Opened from there, Morituri has the whole screen.' },
+    upright: { hold: 'Please hold it sideways', fill: 'Sideways in full screen' },
     how: {
       title: 'How to play', move: 'Walk', look: 'Look', handLeft: 'Left hand', handRight: 'Right hand', hand: 'pick up, strike, shield', throwLeft: 'Throw left', throwRight: 'Throw right', roll: 'Roll', names: 'Show names', jump: 'Jump on', jumpOn: 'who is down',
       one: 'One hit kills', edge: 'Open edges lead to the other side', dead: 'The dead throw stones', close: 'Got it',
