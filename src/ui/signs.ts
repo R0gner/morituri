@@ -5,15 +5,17 @@ import { numbers, WEAPONS, wrapDeltaIn, type Fighter, type Frame, type Part, typ
 import { fill, icon, make } from './dom';
 import { glyph, type Action } from './glyph';
 
-/** Seconds of a fight: whoever is new sees what their hands do, after that how to throw and roll. In their first rounds only. */
-const LESSON = { hands: 9, throws: 14, rounds: 2 };
-/** So often somebody is told that they can jump on whoever is down */
-const JUMPS = 2;
-/** Seconds: names above the heads, and what the dead can do */
-const NAMES = { from: 0.5, fight: 3 }, STONES = 7;
+/**
+ * What a button does is said for a moment, where the name of this person stands: so it never covers more of the field than the name.
+ * Seconds: how long, and when in a fight throwing and rolling are told. Whoever has done it so often is not told again, and nobody
+ * is told the same for ever.
+ */
+const LESSON = { lasts: 2.5, dead: 5, throws: 6, roll: 10, done: 2, most: 6 };
+/** Seconds: names above the heads */
+const NAMES = { from: 0.5, fight: 3 };
 const HEAD = 2.1;
-/** Metres: so close to the edge somebody may be behind the names, if these cover so much of the field */
-const BEHIND = 1, COVERED = 0.2;
+/** Metres: how high somebody is, and in hundredths of the window: how high the bar is, and how wide each name in it */
+const TALL = 1.8, BAR = { high: 6, wide: 26, many: 21.6 };
 
 export interface SignsOptions {
   winsOf(person: string): number;
@@ -23,8 +25,23 @@ export interface SignsOptions {
   /** Where something is on the screen, in pixels. null: nothing is drawn. */
   spot(x: number, y: number, height: number): { x: number; y: number } | null;
 }
-interface Chip { person: string; element: HTMLElement; sign: HTMLElement; said: string; head: HTMLElement; kind: DeviceKind | null; dead: boolean; deadFor: number }
-interface Pupil { rounds: number; jumps: number }
+interface Chip {
+  person: string; element: HTMLElement; sign: HTMLElement; head: HTMLElement; kind: DeviceKind | null; dead: boolean; raised: boolean;
+  /** What stands there instead of the name, and for how long still */
+  said: string; left: number;
+  /** What comes after it */
+  next: string[];
+  /** What the two hands did in the last picture */
+  does: string;
+  /** Throwing and rolling were told in this round */
+  told: Set<Word>;
+}
+type Word = 'walk' | 'pick' | 'strike' | 'shield' | 'throws' | 'roll' | 'jump' | 'stones';
+/** How often somebody has done something, and was told it */
+type Pupil = Record<'done' | 'heard', Partial<Record<Word, number>>>;
+/** Buttons of a hand and what they do: a line like 'handLeft:pick' */
+const wordOf = (line: string): Word => line.split(':')[1] as Word;
+const ofHands = (line: string): boolean => line.startsWith('hand');
 
 export class Signs implements Part {
   readonly element = make('div.fight', { hidden: true });
@@ -34,24 +51,22 @@ export class Signs implements Part {
   private readonly heads = make('div.heads');
   private readonly banner = make('div.banner');
   private readonly score = make('div.score', { hidden: true });
-  private readonly waiting = make('div.waiting', { hidden: true });
   private chips: Chip[] = [];
+  /** Who does not fight, and why */
+  private waiting: readonly { person: Person; text: string }[] = [];
   private bannerFor = 0;
   /** What everybody has seen already */
   private readonly pupils = new Map<string, Pupil>();
 
-  constructor(private readonly options: SignsOptions) { this.element.append(this.heads, this.bar, this.banner, this.waiting, this.score); }
+  constructor(private readonly options: SignsOptions) { this.element.append(this.heads, this.bar, this.banner, this.score); }
 
   begin(world: World, people: readonly Person[]): void {
     this.score.hidden = true;
     this.bar.classList.remove('away', 'faint');
     this.say('', 0);
     this.chips = world.fighters.map((f) => this.chipOf(people.find((p) => p.id === f.person)!));
-    this.bar.replaceChildren(...this.chips.map((c) => c.element));
     this.heads.replaceChildren(...this.chips.map((c) => c.head));
-    this.element.classList.toggle('many', world.fighters.length > 6);
-    if (this.element.hidden) return;
-    for (const { person, kind } of this.chips) if (kind) { const p = this.pupils.get(person) ?? { rounds: 0, jumps: 0 }; p.rounds++; this.pupils.set(person, p); }
+    this.fill();
   }
   show({ world, seconds, events }: Frame): void {
     if (this.element.hidden) return;
@@ -59,23 +74,33 @@ export class Signs implements Part {
     if (this.bannerFor <= 0) this.banner.classList.remove('there');
     for (const e of events) if (e.type === 'twoLeft' && world.fighters.length > 2) this.say(t().ui.round.two, 1.8);
     const { phase, time } = world, named = (phase === 'rise' && time >= NAMES.from) || (phase === 'fight' && (time < NAMES.fight || this.options.names()));
-    let signs = 0;
     this.heads.hidden = !named;
+    this.count(world, events);
     world.fighters.forEach((f, i) => {
       const chip = this.chips[i]!, dead = f.state === 'dead';
       if (named) this.place(chip.head, f.x, f.y, dead);
-      if (chip.dead !== dead) { chip.dead = dead; chip.deadFor = 0; chip.element.classList.toggle('dead', dead); }
-      chip.deadFor += seconds;
-      this.sign(chip, this.signFor(world, f, chip));
-      if (chip.said) signs++;
+      if (chip.dead !== dead) { chip.dead = dead; chip.element.classList.toggle('dead', dead); Object.assign(chip, { next: dead && chip.kind ? ['move handRight:stones'] : [], left: 0, does: '' }); }
+      if (chip.kind && phase !== 'over') this.teach(world, f, chip);
+      this.go(chip, seconds, phase !== 'over');
     });
-    // One after the other: whoever fights comes first
-    this.waiting.hidden = !this.waiting.childElementCount || signs > 0;
     if (phase !== 'over') this.bar.classList.toggle('faint', this.isBehind(world));
   }
-  /** Whoever does not fight, and why. Seen as soon as nobody else is told something. */
+  /** Whoever does not fight, and why: in their own place in the bar, or in a new one behind the others */
   wait(people: readonly { person: Person; text: string }[]): void {
-    this.waiting.replaceChildren(...people.map(({ person, text }) => make('span', {}, icon('shield', person.color), `${person.name}: ${text}`)));
+    this.waiting = people;
+    this.fill();
+  }
+  private fill(): void {
+    const { chips, waiting } = this, others = waiting.filter((w) => !chips.some((c) => c.person === w.person.id));
+    const words = ({ person, text }: { person: Person; text: string }): HTMLElement => make('div.why', {}, make('span', {}, person.name), make('span', {}, text));
+    for (const chip of chips) {
+      const why = waiting.find((w) => w.person.id === chip.person);
+      chip.element.querySelector('.why')?.remove();
+      chip.element.classList.toggle('waits', !!why);
+      if (why) chip.element.append(words(why));
+    }
+    this.bar.replaceChildren(...chips.map((c) => c.element), ...others.map((w) => make('div.chip.waits', {}, make('div.shield', {}, icon('shield', w.person.color)), words(w))));
+    this.element.classList.toggle('many', this.bar.childElementCount > 6);
   }
   /** '': nothing to say */
   tell(text: string): void {
@@ -106,46 +131,90 @@ export class Signs implements Part {
     const wins = make('b', {}, String(this.options.winsOf(person.id))), sign = make('div.sign', { hidden: true });
     const element = make('div.chip', {}, make('div.shield', {}, icon('shield', person.color), wins), make('span.name', {}, person.name), sign), head = make('div.tag', {}, person.name);
     head.style.color = person.color;
-    return { person: person.id, element, sign, said: '', head, kind: this.options.kindOf(person.id), dead: false, deadFor: 0 };
+    return { person: person.id, element, sign, head, kind: this.options.kindOf(person.id), dead: false, raised: false, said: '', left: 0, next: [], does: '', told: new Set() };
   }
 
-  /** What somebody at this screen should be told now: lines of signs and a word, or '' */
-  private signFor(world: World, f: Fighter, chip: Chip): string {
-    const { kind } = chip, pupil = this.pupils.get(chip.person), { phase, time } = world;
-    if (!kind || !pupil || phase === 'over') return '';
-    if (chip.dead) return chip.deadFor < STONES ? 'move handRight:stones' : '';
-    const keys = kind.startsWith('keys'), jumps = 'jump:jump';
-    if (f.state === 'free' && (chip.said === jumps || pupil.jumps < JUMPS) && world.fighters.some((o) => o !== f && o.state === 'down' && near(world, f, o, numbers.JUMP.reach))) {
-      if (chip.said !== jumps) pupil.jumps++;
-      return jumps;
+  private pupil(person: string): Pupil {
+    const known = this.pupils.get(person) ?? { done: {}, heard: {} };
+    this.pupils.set(person, known);
+    return known;
+  }
+  private knows({ person }: Chip, word: Word): boolean { const { done, heard } = this.pupil(person); return (done[word] ?? 0) >= LESSON.done || (heard[word] ?? 0) >= LESSON.most; }
+  /** What everybody can do by now */
+  private count(world: World, events: Frame['events']): void {
+    const did = (who: number, word: Word, much = 1): void => { const chip = this.chips[who]; if (chip?.kind) { const { done } = this.pupil(chip.person); done[word] = (done[word] ?? 0) + much; } };
+    for (const e of events) switch (e.type) {
+      case 'step': did(e.who, 'walk', 0.5); break;
+      case 'swing': did(e.who, 'strike'); break;
+      case 'pickup': did(e.who, 'pick'); break;
+      case 'throw': did(e.who, 'throws'); break;
+      case 'roll': did(e.who, 'roll'); break;
+      case 'jump': did(e.who, 'jump');
     }
-    if (pupil.rounds > LESSON.rounds || time > LESSON.throws) return '';
-    if (phase === 'rise') return keys && time >= NAMES.from ? 'move:walk' : '';
-    if (time > LESSON.hands) return 'throwLeft throwRight:throws|roll:roll';
+    for (const [i, f] of world.fighters.entries()) {
+      const chip = this.chips[i]!, raised = f.state === 'raise';
+      if (raised && !chip.raised) did(i, 'shield');
+      chip.raised = raised;
+    }
+  }
+  /** Puts what somebody at this screen should be told now in front, and forgets what is not true any more */
+  private teach(world: World, f: Fighter, chip: Chip): void {
+    const { phase, time } = world, { told } = chip, once = (word: Word, line: string): void => { if (!told.has(word)) { told.add(word); chip.next.push(line); } };
+    if (chip.dead) return;
+    if (phase === 'rise') { if (chip.kind!.startsWith('keys') && time >= NAMES.from) once('walk', 'move:walk'); return; }
+    if (f.state === 'free' && (chip.said === 'jump:jump' || !this.knows(chip, 'jump')) && world.fighters.some((o) => o !== f && o.state === 'down' && near(world, f, o, numbers.JUMP.reach))) {
+      if (chip.said !== 'jump:jump') Object.assign(chip, { next: ['jump:jump', ...chip.next.filter((l) => l !== 'jump:jump')], left: 0 });
+      return;
+    }
     const does = f.holds.map((held) => {
       if (held) return WEAPONS[held].shield ? 'shield' : 'strike';
       return world.things.some((o) => o.mode !== 'air' && near(world, f, o, numbers.PICKUP_REACH)) ? 'pick' : 'strike';
     });
-    return does[0] === does[1] ? `handLeft handRight:${does[0]!}` : `handLeft:${does[0]!}|handRight:${does[1]!}`;
+    if (chip.does !== does.join()) {
+      const before = chip.does.split(','), [left, right] = [0, 1].map((i) => before[i] !== does[i]);
+      const lines = left && right && does[0] === does[1] ? [`handLeft handRight:${does[0]!}`] : [...(left ? [`handLeft:${does[0]!}`] : []), ...(right ? [`handRight:${does[1]!}`] : [])];
+      chip.does = does.join();
+      // Whatever else was said comes again after it
+      chip.next = [...lines, ...[chip.said, ...chip.next].filter((l) => l && !ofHands(l))];
+      chip.left = 0;
+    }
+    const armed = f.holds[1] ? 'throwRight' : f.holds[0] && 'throwLeft';
+    if (armed && time > LESSON.throws) once('throws', `${armed}:throws`);
+    if (time > LESSON.roll) once('roll', 'roll:roll');
   }
-  private sign(chip: Chip, text: string): void {
-    if (chip.said === text) return;
-    chip.said = text;
-    chip.sign.hidden = !text;
-    const words = t().ui.round;
-    chip.sign.replaceChildren(...text.split('|').filter(Boolean).map((line) => {
-      const [signs, word] = line.split(':') as [string, keyof typeof words];
-      return make('span', {}, ...signs.split(' ').map((s) => glyph(chip.kind!, s as Action)), words[word]);
+  /** One after the other, and then the name again */
+  private go(chip: Chip, seconds: number, on: boolean): void {
+    chip.left -= seconds;
+    if (on && chip.left > 0) return;
+    let line = '';
+    while (on && !line && chip.next.length) {
+      const first = chip.next.shift()!, word = wordOf(first), { heard } = this.pupil(chip.person);
+      if (this.knows(chip, word)) continue;
+      heard[word] = (heard[word] ?? 0) + 1;
+      line = first;
+    }
+    chip.left = line ? LESSON[chip.dead ? 'dead' : 'lasts'] : 0;
+    this.sign(chip, line);
+  }
+  private sign(chip: Chip, line: string): void {
+    if (chip.said === line) return;
+    chip.said = line;
+    chip.sign.hidden = !line;
+    chip.element.classList.toggle('told', !!line);
+    if (!line) return;
+    const { kind } = chip, { round, phone } = t().ui, signs = line.split(':')[0]!.split(' ') as Action[];
+    // The buttons of a phone have words on them, and two of them have no room
+    const pictures = kind === 'phone' && signs.length > 1 && ofHands(line) ? [make('kbd', {}, phone['hands']!)] : signs.map((s) => glyph(kind!, s));
+    chip.sign.replaceChildren(...pictures, make('span', {}, round[wordOf(line)]));
+  }
+  /** In arenas without a wall below, and in gates, people walk behind the names */
+  private isBehind({ fighters }: World): boolean {
+    const top = document.body.classList.contains('touch'), unit = Math.min(innerHeight / 100, innerWidth * 0.005625), count = this.bar.childElementCount;
+    const wide = (count * (count > 6 ? BAR.many : BAR.wide) * unit) / 2, high = BAR.high * unit;
+    return fighters.some((f) => f.state !== 'dead' && [0, TALL].some((up) => {
+      const at = this.options.spot(f.x, f.y + (top ? -1 : 1) * numbers.RADIUS, up);
+      return !!at && Math.abs(at.x - innerWidth / 2) < wide && (top ? at.y < high : at.y > innerHeight - high);
     }));
-  }
-  /** In arenas without a wall below people walk behind the names */
-  private isBehind({ arena, fighters }: World): boolean {
-    const top = document.body.classList.contains('touch'), unit = Math.min(innerHeight / 100, innerWidth * 0.005625), high = 6 * unit;
-    if (!fighters.some((f) => (top ? f.y : arena.height - f.y) < BEHIND)) return false;
-    const edge = this.options.spot(arena.width / 2, top ? 0 : arena.height, 0), inside = this.options.spot(arena.width / 2, top ? 1 : arena.height - 1, 0);
-    if (!edge || !inside) return false;
-    const covered = top ? high - edge.y : edge.y - (innerHeight - high);
-    return covered > COVERED * Math.abs(edge.y - inside.y);
   }
 }
 const near = ({ arena }: World, a: { x: number; y: number }, b: { x: number; y: number }, far: number): boolean => {

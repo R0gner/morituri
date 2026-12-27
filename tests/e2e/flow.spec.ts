@@ -89,7 +89,7 @@ test('signs: what the hands do, one after the other, names on a button, and a ne
   await started(page);
   for (const i of [0, 1]) { await pads.plug(i); await pads.press(i, YES); }
   await page.evaluate(() => { window.morituri.flow.fight(true); window.morituri.game.step(160); });
-  const signs = page.locator('.sign:visible'), waiting = page.locator('.waiting');
+  const signs = page.locator('.sign:visible'), waiting = page.locator('.why');
   await expect(signs).toHaveCount(2);
   await expect(signs.first()).toHaveText('schlagen');
   // A sword at the feet: the same button picks it up. Then a shield in the other hand.
@@ -100,12 +100,18 @@ test('signs: what the hands do, one after the other, names on a button, and a ne
   });
   await expect(signs.first()).toHaveText('aufheben');
   await page.evaluate(() => { const { game } = window.morituri; game.world!.fighters.find((f) => f.person === 'p1')!.holds = ['roundShield', 'sword']; game.step(1); });
-  await expect(signs.first()).toHaveText('Schild haltenschlagen');
+  await expect(signs.first()).toHaveText('Schild halten');
+  // For a moment only, then the other hand, then the name again. And whoever has done it twice is not told any more.
+  const later = (steps_: number): Promise<void> => page.evaluate((n) => { const { game } = window.morituri; for (const f of game.world!.fighters) f.state = 'free'; game.step(n); }, steps_);
+  await later(155);
+  await expect(signs.first()).toHaveText('schlagen');
+  await expect(page.locator('.chip.told .name').first()).toBeHidden();
 
   await pads.plug(2);
   await pads.press(2, YES);
-  await expect(waiting).toHaveText('Crixus: Nächste Runde');
-  await expect(waiting).toBeHidden();
+  await expect(waiting).toHaveText('CrixusNächste Runde');
+  // Not in the place of anybody else
+  await expect(waiting).toBeVisible();
   const colors = await page.evaluate(() => { const { flow, game } = window.morituri; return [flow.roster.people()[2]!.color, ...game.inRound.map((p) => p.color)]; });
   expect(new Set(colors).size).toBe(5);
 
@@ -113,9 +119,8 @@ test('signs: what the hands do, one after the other, names on a button, and a ne
   const names = page.locator('.heads');
   await expect(names).toBeVisible();
   // Nobody dies while we look at signs
-  await page.evaluate(() => { const { game } = window.morituri; game.world!.time = 20; game.step(1); });
+  await page.evaluate(() => { const { game } = window.morituri; game.world!.time = 20; for (let i = 0; i < 8; i++) { for (const f of game.world!.fighters) if (f.state !== 'dead') { f.state = 'free'; f.spared = 9; } game.step(100); } });
   await expect(names).toBeHidden();
-  await expect(signs).toHaveCount(0);
   await expect(waiting).toBeVisible();
   await pads.hold(0, 3);
   await expect(names).toBeVisible();

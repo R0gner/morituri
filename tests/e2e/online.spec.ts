@@ -59,7 +59,7 @@ test('two devices: the same fight, a line that breaks, somebody who comes late, 
     expect(await lobby.join({ name: 'Cem', input: 'keyboard' })).toBe(true);
     const cem = await lobby.frame('Cem');
     await expect.poll(() => cem.evaluate(() => window.morituri?.flow.state)).toBe('fight');
-    await expect(lobby.game('Ada').locator('.waiting')).toHaveText('Cem: Nächste Runde');
+    await expect(lobby.game('Ada').locator('.why')).toHaveText('CemNächste Runde');
 
     expect([(await sure(ada)).differed, (await sure(again)).differed]).toEqual([0, 0]);
     // The end of it is the end for all

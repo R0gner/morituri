@@ -74,7 +74,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 /* Above the fight */
 .fight, .heads { position: absolute; inset: 0; pointer-events: none; }
 .chips { position: absolute; left: 0; right: 0; bottom: calc(.5 * var(--u)); display: flex; justify-content: center; gap: calc(1 * var(--u)); }
-.chip { position: relative; display: flex; align-items: center; gap: .3em; box-sizing: border-box; padding-right: .4em; width: calc(25 * var(--u)); background: rgba(24, 12, 5, .6); border-radius: calc(3 * var(--u)); }
+.chip { position: relative; display: flex; align-items: center; gap: .3em; box-sizing: border-box; padding-right: .4em; width: calc(25 * var(--u)); min-width: 0; background: rgba(24, 12, 5, .6); border-radius: calc(3 * var(--u)); }
 .many .chip { width: calc(20.6 * var(--u)); }
 .chip .icon { filter: drop-shadow(0 1px 3px #000); }
 .chips.away { visibility: hidden; }
@@ -82,23 +82,24 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .chip .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; font-size: calc(3 * var(--u)); text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 .chip.dead .shield, .chip.dead .name { opacity: .38; }
 .chip.dead .name { text-decoration: line-through; }
-/* Above the name: what the buttons of this person do now. As wide as the name, so that nobody covers their neighbour. */
-.sign { position: absolute; left: 0; bottom: 108%; display: flex; flex-direction: column; gap: .15em; padding: .2em .35em; box-sizing: border-box; max-width: 100%; font-size: calc(2.5 * var(--u)); letter-spacing: -.01em; background: rgba(20, 10, 4, .72); border-radius: .3em; }
-.sign > span { display: flex; flex-wrap: wrap; align-items: center; column-gap: .3em; white-space: nowrap; }
+/* In place of the name for a moment: what a button of this person does now, or why they do not fight. Never higher than the bar, so it covers nothing else. */
+.chip.told .name, .chip.waits .name, .chip.waits .sign { display: none; }
+.sign, .why { flex: 1; min-width: 0; max-height: calc(5.4 * var(--u)); display: flex; flex-wrap: wrap; align-items: center; column-gap: .35em; line-height: 1; white-space: nowrap; font-size: calc(2.5 * var(--u)); letter-spacing: -.01em; color: var(--light); text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 .sign .glyph { display: inline-flex; align-items: center; }
-.sign kbd { font-size: .66em; }
-.many .sign { font-size: calc(2.1 * var(--u)); }
-.many .sign kbd { font-size: .58em; }
+.sign kbd { font-size: .74em; line-height: 1.15; text-shadow: none; }
+.chip.told { padding-right: 0; }
+.why { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; font-size: calc(2.3 * var(--u)); }
+.why span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+.why span + span { color: #cda66a; }
+.many .sign { font-size: calc(1.74 * var(--u)); letter-spacing: -.02em; }
+.many .why { font-size: calc(2 * var(--u)); }
 .chips { transition: opacity .15s, transform .15s; transform-origin: bottom; }
 .chips.faint { opacity: .32; transform: scale(.82); }
 .tag { position: absolute; left: 0; top: 0; font-weight: 900; font-size: calc(3.4 * var(--u)); text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000; }
 .banner { position: absolute; top: calc(1.2 * var(--u)); left: 50%; transform: translateX(-50%); font-size: calc(4.4 * var(--u)); color: var(--light); text-shadow: 0 0 5px #000, 0 2px 3px #000; white-space: nowrap; opacity: 0; transition: opacity .25s; }
 .banner.there { opacity: 1; }
-.waiting { position: absolute; left: 50%; bottom: calc(8 * var(--u)); transform: translateX(-50%); display: flex; gap: .4em; align-items: center; white-space: nowrap; padding: .25em .7em; background: rgba(20, 10, 4, .75); border-radius: .4em; }
 .note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); white-space: nowrap; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
 .menu.deaf .plate { opacity: .45; }
-.waiting span { display: inline-flex; align-items: center; gap: .3em; }
-.touch .waiting { bottom: auto; top: calc(15 * var(--u)); }
 .score { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(5 * var(--u)) 0 calc(4 * var(--u)); display: grid; justify-items: center; gap: calc(2.4 * var(--u)); background: linear-gradient(transparent, rgba(12, 6, 2, .82) 30%); }
 .score .shield .icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
 .score .shield b { font-size: calc(7 * var(--u)); }
@@ -175,5 +176,4 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .jump { right: 24px; bottom: 10px; }
 /* The thumbs are at the bottom, so the signs go to the top */
 .touch .chips { transform-origin: top; bottom: auto; top: calc(.5 * var(--u)); }
-.touch .sign { bottom: auto; top: 108%; }
 .touch .banner { top: calc(8 * var(--u)); }

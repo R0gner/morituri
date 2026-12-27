@@ -1,0 +1,77 @@
+/** The names and signs at the edge never hide where somebody can stand, measured in the real picture. */
+import { expect, test } from '@playwright/test';
+import { numbers } from '../../src/sim';
+import { started } from './helpers';
+
+/** With a wall below. In the others people walk up to the edge of the window: there the bar goes pale. */
+const WALLED = ['pit', 'passage'];
+interface Seen { arena: string; high: number; outside: string[]; hides: number; faint: boolean; signs: number }
+
+for (const [width, height] of [[1280, 720], [1920, 1080]] as const) test(`eight people with phones in all arenas, ${width} x ${height}`, async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(() => { localStorage.setItem('morituri', JSON.stringify({ quality: 'low', fill: 8 })); });
+  await page.goto('/?seed=4&language=de&renderer=old');
+  await started(page);
+  await page.evaluate(() => document.fonts.ready);
+  const all = await page.evaluate((radius) => {
+    const { flow, game, view } = window.morituri as unknown as { flow: import('../../src/flow').Flow; game: import('../../src/game').Game; view: { spot(x: number, y: number, h: number): { x: number; y: number } } };
+    const inside = flow as unknown as { options: { arena: string; devices: { kind(): string } }; page: { has(): boolean; missing(): unknown[] } };
+    inside.options.devices.kind = () => 'phone';
+    inside.page.has = () => true;
+    for (const d of ['keys', 'pad-0', 'pad-1', 'pad-2', 'pad-3', 'pad-4', 'pad-5', 'pad-6']) flow.join(d);
+    inside.page.missing = () => [];
+    return ['sands', 'gates', 'columns', 'passage', 'pit', 'cross'].map((arena): Seen => {
+      inside.options.arena = arena;
+      flow.fight(true);
+      while (game.world!.phase !== 'fight') game.step(20);
+      const world = game.world!, { walls } = world.arena;
+      const chips = [...document.querySelectorAll<HTMLElement>('.chip')], box = (e: Element): DOMRect => e.getBoundingClientRect(), outside: string[] = [];
+      let signs = 0;
+      const inBar = (flow as unknown as { signs: { pupils: Map<string, unknown>; chips: { left: number; next: string[]; kind: string }[] } }).signs;
+      const look = (): void => {
+        game.step(1);
+        for (const chip of chips) {
+          const sign = chip.querySelector<HTMLElement>('.sign:not([hidden])'), a = box(chip);
+          if (!sign) continue;
+          signs++;
+          for (const e of [sign, ...sign.querySelectorAll('*')]) { const b = box(e); if (b.width && (b.top < a.top - 1 || b.bottom > a.bottom + 1 || b.left < a.left - 1 || b.right > a.right + 1)) outside.push(`${sign.textContent} ${Math.round(b.width)} x ${Math.round(b.height)}`); }
+        }
+        for (const c of inBar.chips) c.left = 0;
+      };
+      // Everything a sign can say, for everybody
+      inBar.pupils.clear();
+      for (const holds of [[null, null], ['roundShield', 'sword'], ['sword', 'largeShield'], ['greatsword', 'greatsword']] as const) {
+        for (const f of world.fighters) { f.holds = [...holds]; f.state = 'free'; }
+        look();
+        look();
+      }
+      for (const kind of ['phone', 'pad', 'keys', 'keys-right']) for (const line of ['handLeft handRight:pick', 'handLeft:shield', 'throwLeft:throws', 'throwRight:throws', 'roll:roll', 'jump:jump', 'move handRight:stones', 'move:walk']) {
+        inBar.pupils.clear();
+        for (const c of inBar.chips) Object.assign(c, { kind, next: [line] });
+        look();
+      }
+      for (const c of inBar.chips) c.kind = 'phone';
+      // The lowest place for feet below which nobody comes, for every name
+      const top = Math.min(...chips.map((c) => box(c).top));
+      let hides = -Infinity;
+      for (let x = radius; x < world.arena.width - radius; x += 0.25) for (let y = world.arena.height - radius; y > world.arena.height / 2; y -= 0.05) {
+        if (walls.some((w) => x > w.x - radius && x < w.x + w.width + radius && y > w.y - radius && y < w.y + w.height + radius)) continue;
+        for (const [far, up] of [[radius, 0], [radius, 1.8]] as const) hides = Math.max(hides, view.spot(x, y + far, up).y - top);
+        break;
+      }
+      const me = world.fighters[0]!;
+      Object.assign(me, { x: world.arena.width / 2, y: world.arena.height - radius });
+      game.step(1);
+      return { arena, high: Math.max(...chips.map((c) => box(c).height)), outside, hides: Math.round(hides), faint: document.querySelector('.chips')!.classList.contains('faint'), signs };
+    });
+  }, numbers.RADIUS);
+  for (const seen of all) {
+    expect(seen.outside, seen.arena).toEqual([]);
+    expect(seen.signs, seen.arena).toBeGreaterThan(200);
+    // Not higher than before there were signs
+    expect(seen.high, seen.arena).toBeLessThan(height * 0.06);
+    if (WALLED.includes(seen.arena)) expect(seen.hides, seen.arena).toBeLessThanOrEqual(0);
+    expect(seen.faint, seen.arena).toBe(seen.hides > 0);
+  }
+});
