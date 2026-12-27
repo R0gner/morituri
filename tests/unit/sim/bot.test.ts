@@ -135,6 +135,29 @@ test('rolling away is one answer among several, and never comes twice in a row (
   expect(rolls / minutes).toBeLessThan(2);          // about 0.8, it was 2.5
 });
 
+test.each(['easy', 'middle', 'hard'] as const)('%s bots seldom jump onto somebody who has fallen, never next to a blade, and get up when one comes', (grade) => {
+  const jumps = (guard: number): number => {
+    let count = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const world = fight([{ x: 5 }, { x: 7 }, { x: guard, right: 'sword' }]), brain = { ...createBrain(grade, seed), foe: 1, until: 9999 };
+      Object.assign(world.fighters[1]!, { state: 'down', lasts: numbers.DOWN });
+      for (let i = 0; i < 150 && world.fighters[0]!.state === 'free'; i++) stepWorld(world, [botInput(world, 0, brain)]);
+      if (world.fighters[0]!.state === 'jump') count++;
+    }
+    return count;
+  };
+  expect(jumps(14)).toBeGreaterThan(4);
+  expect(jumps(14)).toBeLessThan(70);
+  expect(jumps(8)).toBe(0);
+  const sits = (guard: number): boolean => {
+    const world = fight([{ x: 5 }, { x: 5 }, { x: guard, right: 'sword' }]);
+    Object.assign(world.fighters[0]!, { state: 'pin', other: 1, lasts: numbers.PIN.every, time: 1 });
+    Object.assign(world.fighters[1]!, { state: 'pinned', other: 0 });
+    return botInput(world, 0, { ...createBrain(grade, 1), foe: 1, until: 9999 }).jump;
+  };
+  expect([sits(14), sits(7)]).toEqual([false, true]);
+});
+
 test('once only bots are left the round is soon over', SLOW, () => {
   const lasts: number[] = [];
   for (let seed = 0; seed < 60; seed++) {

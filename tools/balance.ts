@@ -31,7 +31,7 @@ export interface Result { id: number; people: number; name: string; seconds: num
 const PIECE = 20;
 /** A stone from the stands has decided a round if the last one to die still suffered from it, or had only been free for so many seconds */
 const DECIDES = 0.5;
-const SUFFERS: readonly string[] = ['stagger', 'down', 'getup', 'pinned'];
+const SUFFERS: readonly string[] = ['stagger', 'down', 'missed', 'getup', 'pinned'];
 export function jobsOf({ feel, beginner, rounds, people, grades, seed, arenas, duels, only }: Options): Job[] | FeelJob[] {
   if (feel) return feelJobs(rounds, grades, seed);
   const jobs: Job[] = [], add = (count: number, more: Pick<Job, 'people' | 'grades' | 'sets'>): void => {
@@ -81,7 +81,7 @@ function playRound({ people, grades, sets, arenas, seed, beginner }: Job, i: num
     for (const e of world.events) {
       if (e.type === 'hit' && e.kind === 'stone' && world.fighters[e.by]?.state === 'dead') { stoned[e.who] = world.step; add(out.events, 'stones from the stands that hit'); }
       if (e.type !== 'death') continue;
-      if (e.by >= 0) add(out.victims, were[e.who]!);
+      if (e.by >= 0) { add(out.victims, were[e.who]!); if (were[e.who] === 'on the ground') add(out.events, `killed on the ground ${were[e.by] === 'sitting on somebody' ? 'by whoever sits on them' : 'by a strike'}`); }
       if (first < 0) first = world.step;
       last = e.who;
       if (beginner && !e.who) lived = world.step;
@@ -106,7 +106,7 @@ function playRound({ people, grades, sets, arenas, seed, beginner }: Job, i: num
 }
 /** What somebody was doing, for those who are killed in the next step */
 function conditionOf(f: Fighter): string {
-  if (['down', 'getup', 'pinned'].includes(f.state)) return 'on the ground';
+  if (['down', 'missed', 'getup', 'pinned'].includes(f.state)) return 'on the ground';
   if (f.state === 'stagger') return 'staggering';
   if (f.state === 'pin') return 'sitting on somebody';
   if (f.phase === 'recover') return 'after an own strike or throw';
@@ -136,7 +136,8 @@ function count(world: World, had: Set<WeaponKind>[], out: Result): void {
     case 'catch': add(out.events, 'catches'); break;
     case 'throw': add(out.events, 'throws'); break;
     case 'roll': add(out.events, 'rolls'); break;
-    case 'jump': add(out.events, 'jumps on'); break;
+    case 'jump': add(out.events, 'jumps'); break;
+    case 'lands': if (e.on >= 0) add(out.events, 'jumps that meet somebody'); break;
     case 'down': add(out.events, 'knocked down'); break;
     case 'stoneThrown': if (e.from >= 0) add(out.events, 'stones from the stands'); break;
     case 'edge': add(out.events, 'edges'); break;

@@ -67,7 +67,7 @@ export function fingersAt(side: HandSide, open: number): readonly Matrix4[] {
 /** An empty hand in each state: the one that is busy, and the other one */
 const EMPTY: Record<Fighter['state'], readonly [busy: number, other: number]> = {
   rising: [RELAXED, RELAXED], free: [RELAXED, RELAXED], raise: [RELAXED, RELAXED], strike: [0, 0.35], throw: [0.9, 0.75], roll: [0.8, 0.8], stagger: [1, 1],
-  down: [1, 1], getup: [1, 1], jump: [0.9, 0.9], pin: [0, 0.4], pinned: [0.85, 0.85], dead: [1, 1],
+  down: [1, 1], missed: [1, 1], getup: [1, 1], jump: [0.9, 0.9], pin: [0, 0.4], pinned: [0.85, 0.85], dead: [1, 1],
 };
 /** A dead hand goes limp after so many seconds */
 const LIMP = 0.7;

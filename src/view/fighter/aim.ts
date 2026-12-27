@@ -14,11 +14,11 @@ export interface Meets { who: number; since: number; there: number; x: number; z
 export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, world: World, by: number, at: { x: number; y: number }): Meets | null {
   const m = meets.get(by) ?? foreseen(arena, world, by), o = m && world.fighters[m.who];
   if (!m || !o) return null;
-  const [x, z] = wrapDeltaIn(arena, o.x - at.x, o.y - at.y), lies = o.state === 'down' || o.state === 'pinned' || o.state === 'dead';
+  const [x, z] = wrapDeltaIn(arena, o.x - at.x, o.y - at.y), lies = o.state === 'down' || o.state === 'missed' || o.state === 'pinned' || o.state === 'dead';
   return { who: m.who, since: m.since, there: m.there, x, z, how: meets.get(m.who)?.who === by && o.state === 'strike' ? 'clash' : o.state === 'raise' ? 'shield' : lies ? 'lies' : 'stands' };
 }
 
-const LIES = new Set(['down', 'pinned']);
+const LIES = new Set(['down', 'missed', 'pinned']);
 /** So long before the blow somebody looks for whom it will meet, in seconds, and steps towards them */
 const LOOKS = 0.3;
 /** Whom the strike will meet if both go on as they do: then since is negative */
