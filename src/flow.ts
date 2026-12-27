@@ -68,6 +68,8 @@ export class Flow {
   private readonly fresh = new Map<string, number>();
   /** Who holds the button that begins the fight, and for how long */
   private holds: { device: string; time: number } | null = null;
+  /** The device that wanted the pause: it chooses at once, all others only after they have rested */
+  private paused: string | undefined;
   /** The pause has opened by itself, and closes by itself once everybody is back */
   private waits = false;
   /** Whether to go on without somebody */
@@ -130,9 +132,9 @@ export class Flow {
     this.menu.element.classList.toggle('deaf', this.menu.deaf);
     const { menu } = this, fights = !menu.open;
     for (const command of this.options.devices.commands(seconds)) {
+      // What others press in the picture in which the pause opens belongs to the fight. Whoever wanted it may be quicker than the pictures.
+      if (fights && menu.open && command.device !== this.paused) continue;
       this.command(command);
-      // Whatever else was pressed in the picture in which the pause opens belongs to the fight
-      if (fights && menu.open) break;
     }
     this.holdOn(seconds);
     this.look();
@@ -223,7 +225,8 @@ export class Flow {
     if (this.state !== 'fight' || this.menu.open) return;
     this.open(this.pauseScreen());
     // With two at one keyboard one of them still fights
-    this.guard(0, by === KEYBOARD && (this.page?.keyboards ?? 1) > 1 ? undefined : by);
+    this.paused = by === KEYBOARD && (this.page?.keyboards ?? 1) > 1 ? undefined : by;
+    this.guard(0, this.paused);
   }
   /** To begin takes a moment, and shows how long still */
   private holdOn(seconds: number): void {

@@ -215,6 +215,19 @@ test.describe('while everybody rolls all the time', () => {
   });
 });
 
+test('on a slow machine nothing is lost: to pause, to choose and to press Enter in one picture', async ({ page }) => {
+  await page.goto('/?draw=off&seed=2&language=en#play=keys');
+  await started(page);
+  const seen = await page.evaluate(() => {
+    const { flow } = window.morituri, press = (...codes: string[]): void => { for (const code of codes) for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code })); }, out: string[] = [];
+    press('Escape'); flow.picture(0.1); out.push(`${flow.state} ${flow.menu.open}`);
+    press('Enter'); flow.picture(0.1); out.push(`${flow.state} ${flow.menu.open}`);
+    press('Escape', 'ArrowUp', 'Enter'); flow.picture(0.1); out.push(`${flow.state} ${flow.menu.open}`);
+    return out;
+  });
+  expect(seen).toEqual(['fight true', 'fight false', 'menu true']);
+});
+
 test('with the keyboard alone, and a second one at it', async ({ page }) => {
   await page.goto('/?draw=off&seed=2&language=en');
   await started(page);
@@ -229,6 +242,8 @@ test('with the keyboard alone, and a second one at it', async ({ page }) => {
   await expect(page.getByText('Pause')).toBeVisible();
   // Enter is how the second one rolls: it closes nothing before the keyboard has rested
   await page.keyboard.press('Enter');
+  // Not before a picture has seen it
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
   await expect(page.getByText('Pause')).toBeVisible();
   await deaf(page, 0);
   await page.keyboard.press('ArrowUp');
