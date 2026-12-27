@@ -50,15 +50,15 @@ The shadows are only drawn when somebody says `sun.fresh()`: for every picture o
 
 ## Speed
 
-`node tools/speed.mjs` measures a page that is running. Eight gladiators, 20 things more, 1920 x 1080, built-in graphics (Radeon 680M), 27 December 2026. Milliseconds for half, 95 and 99 of 100 pictures. 60 per second need less than 16.7. **The machine was very busy with other work (load about 27), so take these as an upper limit** and measure again on a calm one.
+`node tools/speed.mjs` measures a page that is running. Eight gladiators, 20 things more, 1920 x 1080, built-in graphics (Radeon 680M), 27 December 2026. Milliseconds for half, 95 and 99 of 100 pictures. 60 per second need less than 16.7. The machine was busy with other work (load 22 to 24), on a calm one it is less.
 
 | | picture | of it the processor |
 |---|---|---|
-| WebGPU | 7.5 / 18.0 / 32.3 | 6.7 / 16.1 / 25.4 |
-| WebGL 2, new renderer | 6.4 / 11.4 / 24.0 | 5.8 / 10.3 / 18.8 |
-| WebGL 2, old renderer | 5.0 / 11.5 / 19.6 | 4.5 / 9.8 / 18.5 |
+| WebGPU | 4.0 / 5.9 / 7.0 | 3.7 / 5.5 / 6.4 |
+| WebGL 2, new renderer | 5.7 / 10.3 / 15.1 | 5.0 / 8.9 / 12.8 |
+| WebGL 2, old renderer | 3.7 / 6.2 / 9.0 | 3.3 / 5.3 / 8.5 |
 
-At a load of about 10, with simple figures instead of the gladiators, 95 of 100 pictures took less than 6.7 ms in all three. Nearly all of it is the processor, not the graphics chip. In Four Gates with eight bots at the usual 60 pictures per second the processor worked 6 ms for each: 4 in three.js (1 of them shadows), 0.5 for the crowd, the rest for figures, things and effects. About 65 objects are drawn, however much lies around. Not measured: phones.
+Nearly all of it is the processor, not the graphics chip, and most of that is three.js itself. About 65 objects are drawn, however much lies around. The crowd moves with every third picture. Not measured: phones.
 
 ## Looking at it with a script
 
