@@ -15,7 +15,7 @@ export default defineConfig({
   // Drawn by the processor, and the graphics chip is not even opened: a test must never be able to take down the machine it runs on
   use: {
     channel: 'chrome', baseURL: `http://localhost:${port}`, trace: 'retain-on-failure',
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--render-node-override=/dev/null', '--disable-accelerated-video-decode', '--disable-accelerated-video-encode'] },
+    launchOptions: { args: ['--render-node-override=/dev/null', '--disable-accelerated-video-decode', '--disable-accelerated-video-encode'] },
   },
   webServer: {
     // --bypass-lock: Vite allows one preview for each project, here every run has its own port and folder
