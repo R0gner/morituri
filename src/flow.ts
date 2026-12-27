@@ -83,7 +83,6 @@ export class Flow {
     lobby?.on('group', () => this.changed());
     lobby?.on('pause', () => this.still());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight') this.pause(); });
-    this.toMenu();
   }
 
   /** For every picture */
@@ -119,7 +118,7 @@ export class Flow {
     this.game.start({ goal: { kind: 'first', rounds: 999 }, arenas: arena ? [arena] : ARENAS.map((a) => a.id), seed: seed ?? Date.now() }, withBots([], people));
     this.still();
   }
-  /** Only bots, with signs and without a menu, for looking at them */
+  /** Only bots, with signs and without a menu, for looking at them. */
   watch(people: number): void {
     this.state = 'fight';
     this.close();

@@ -36,8 +36,11 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   });
   const { game } = flow;
   game.speed = Number(wanted.get('speed') ?? 1);
-  if (wanted.get('play') === 'bots') flow.watch(Math.min(8, Math.max(1, Number(wanted.get('people') ?? 4))));
-  if (wanted.get('play') === 'keys') { flow.join(KEYBOARD); flow.fight(true); }
+  switch (wanted.get('play')) {
+    case 'bots': flow.watch(Math.min(8, Math.max(1, Number(wanted.get('people') ?? 4)))); break;
+    case 'keys': flow.join(KEYBOARD); flow.fight(true); break;
+    default: flow.toMenu();
+  }
 
   if (TESTS) {
     Object.assign(window, {
