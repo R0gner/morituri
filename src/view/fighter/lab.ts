@@ -1,10 +1,12 @@
 /** Every movement with a slider, from above and from the side. Played with the real rules, so the times are those of the game. */
-import { Color, Group, type Scene as Stage, type SkinnedMesh } from 'three/webgpu';
+import { Color, Group, SphereGeometry, type Scene as Stage, type SkinnedMesh } from 'three/webgpu';
 import type { LabItem } from '../../labitem';
-import { createWorld, emptyInput, numbers, remember, stepWorld, type Arena, type Fighter, type FighterState, type Input, type WeaponKind, type World } from '../../sim';
+import { createWorld, emptyInput, numbers, remember, stepWorld, strikeOf, type Arena, type Fighter, type FighterState, type GameEvent, type Input, type WeaponKind, type World } from '../../sim';
 import { onStage, type Moving } from '../labstage';
+import { modelOf, shape } from '../models';
 import { Pen } from '../pen';
-import { slotOf } from '../things';
+import { Quads } from '../quads';
+import { slotOf, Things } from '../things';
 import { createFighter, type Figure } from './index';
 
 const ARENA: Arena = { id: 'lab', width: 12, height: 12, walls: [], columns: [], places: [{ x: 6, y: 6 }, { x: 6, y: 4.9 }], boxes: [] };
@@ -20,6 +22,7 @@ interface Demo {
   begin?(world: World): void;
   each?(world: World, time: number): void;
   wins?: boolean;
+  helmet?: boolean;
   two?: boolean;                                    // somebody else is there
   follow?: boolean;                                 // whoever walks stays in the middle of the picture
 }
@@ -27,11 +30,17 @@ interface Demo {
 class Played implements Moving {
   readonly object = new Group();
   private readonly pen = new Pen(this.object as unknown as Stage);
+  private readonly ground = new Quads({ most: 400, order: 1 });
+  private readonly air = new Quads({ most: 4000, order: 3 });
+  private readonly things = new Things(this.object);
   private world!: World;
   private before!: ReturnType<typeof remember>;
   private figures: Figure[] = [];
 
-  constructor(private readonly demo: Demo) { this.again(); }
+  constructor(private readonly demo: Demo) {
+    this.object.add(this.ground.mesh, this.air.mesh);
+    this.again();
+  }
   private again(): void {
     this.world = createWorld({ arena: ARENA, people: this.demo.two ? ['a', 'b'] : ['a'], seed: 1 });
     this.world.phase = 'fight';
@@ -42,6 +51,7 @@ class Played implements Moving {
     if (other) other.angle = Math.PI / 2;
     this.demo.begin?.(this.world);
     this.before = remember(this.world);
+    this.things.begin(this.world, this.world.fighters.map((f, i) => ({ id: f.person, name: f.person, color: `#${COLORS[i]!.getHexString()}`, bot: false })));
     for (const f of this.figures) this.object.remove(f.object);
     this.figures = this.world.fighters.map((_, i) => createFighter(COLORS[i]!));
     for (const f of this.figures) this.object.add(f.object);
@@ -50,27 +60,34 @@ class Played implements Moving {
     const steps = Math.max(1, Math.ceil(time / numbers.STEP));
     if (steps < this.world.step) this.again();
     do {
-      const { world, demo } = this;
-      if (world.step < steps) {
+      const { world, demo } = this, plays = world.step < steps;
+      if (plays) {
         const now = world.step * numbers.STEP;
         demo.each?.(world, now);
         this.before = remember(world);
         stepWorld(world, world.fighters.map((f, i) => ({ ...emptyInput(), ...(i ? demo.other?.(now) : demo.press?.(now, f)) })));
       }
-      this.draw(world.step < steps ? 1 : 1 - (steps - time / numbers.STEP));
+      this.draw(plays ? world.events : [], world.step < steps ? 1 : 1 - (steps - time / numbers.STEP));
     } while (this.world.step < steps);
   };
-  private draw(blend: number): void {
+  private draw(events: readonly GameEvent[], blend: number): void {
     const { pen, world, before } = this, mix = (a: number, b: number): number => a + (b - a) * blend;
     pen.begin();
+    this.ground.begin();
+    this.air.begin();
+    // What has been thrown
+    if (!this.demo.follow) this.things.show({ world, before, blend: Math.min(1, Math.max(0, blend)), slow: 1, seconds: numbers.STEP, events }, { pen, ground: this.ground, air: this.air });
     pen.copies = [[0, 0]];
     world.fighters.forEach((f, i) => {
       const b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
       figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins, other: this.figures[f.other], enemy: enemyOf(world, i) });
       if (this.demo.follow) toMiddle(figure, mix(before.fighters[0]!.x, world.fighters[0]!.x) - 6, mix(before.fighters[0]!.y, world.fighters[0]!.y) - 6);
+      if (this.demo.helmet) pen.draw(modelOf('helmet', () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, COLORS[i], figure.crest);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], COLORS[i]!); });
     });
     pen.end();
+    this.ground.end();
+    this.air.end();
   }
 }
 /** Only for looking at it. In the game the bones say where in the arena somebody is. */
@@ -112,7 +129,14 @@ const meet = (id: string, right: WeaponKind | null, right2: WeaponKind | null, f
     begin({ fighters: [f, o] }) { f!.y = 6 + far / 2; o!.y = 6 - far / 2; o!.holds = [id.startsWith('block') ? 'roundShield' : null, right2]; o!.held = [1, 1]; } });
 };
 
+/** All that something can do, one after the other: its whole row of strikes, then the throw */
+const show = (name: string, left: WeaponKind | null, right: WeaponKind | null, strikes: number): LabItem => {
+  const side = left && !right ? 0 : 1, kind = side ? right : left, { windup, active, recover } = strikeOf(kind), each = windup + active + recover, last = 0.4 + strikes * (each + 0.03), one = (on: boolean): [boolean, boolean] => (side ? [false, on] : [on, false]);
+  return demo(`show-${name}`, last + 1, { helmet: true, holds: [left, right], begin({ fighters: [f] }) { f!.y = 6.6; }, press: (t) => ({ hand: one(t > 0.3 && t < last - each && (t - 0.3) % (each + 0.03) < 0.05), throw: one(!!kind && t > last && t < last + 0.05) }) });
+};
 export const items: LabItem[] = [
+  show('fists', null, null, 3), show('sword', null, 'sword', 3), show('axe', null, 'axe', 2), show('spear', null, 'spear', 2), show('stone', null, 'stone', 1), show('roundShield', 'roundShield', null, 1), show('largeShield', 'largeShield', null, 1),
+  ...(['greatsword', 'halberd', 'longSpear'] as const).map((kind) => show(kind, kind, kind, 2)),
   ...HELD.map(([name, left, right]) => demo(`roll-${name}`, 1.2, { holds: [left, right], follow: true, press: (t) => ({ moveY: -1, lookY: -1, roll: t > 0.2 && t < 0.25 }) })),
   demo('roll-sideways', 1.2, { holds: ['roundShield', 'sword'], follow: true, press: (t) => ({ moveX: t < 0.7 ? 1 : 0, lookY: -1, roll: t > 0.2 && t < 0.25 }) }),
   demo('roll-up', 2, { follow: true, press: (t) => ({ moveX: t < 1.3 ? 1 : 0, lookY: -1, roll: t > 0.8 && t < 0.85 }), each: pushed(180, numbers.PUSH.down, 'down', numbers.DOWN) }),

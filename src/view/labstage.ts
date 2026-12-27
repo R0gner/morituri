@@ -74,6 +74,7 @@ export function onStage({ id, group, length, make }: OnStage): LabItem {
           // Each renderer has a sun of its own: they cannot share a shadow
           for (const [i, s, c] of [[0, above, top], [1, near, camera]] as const) {
             suns.forEach((sun, k) => { sun.visible = k === i; });
+            suns[i]!.fresh();
             s.renderer.render(scene, c);
           }
         },
