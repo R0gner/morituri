@@ -34,10 +34,10 @@ export class Pen {
   begin(): void { for (const p of this.piles.values()) p.count = 0; }
   at(arena: Arena, x: number, y: number): void { this.copies = copiesOf(arena, x, y); }
 
-  /** The model at this place, in the space of the picture. `color` is for its team part. */
-  draw({ model }: Slot, matrix: Matrix4, color: Color = WHITE): void {
+  /** The model at this place, in the space of the picture. `color` is for its team part, which may have a place of its own. */
+  draw({ model }: Slot, matrix: Matrix4, color: Color = WHITE, team = matrix): void {
     if (model.plain) this.put(model.plain, materials.plain, matrix, null);
-    if (model.team) this.put(model.team, materials.team, matrix, color);
+    if (model.team) this.put(model.team, materials.team, team, color);
   }
 
   private put(geometry: BufferGeometry, material: MeshStandardMaterial, matrix: Matrix4, color: Color | null): void {

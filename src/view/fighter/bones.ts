@@ -23,6 +23,8 @@ export const RESTS = JOINTS.map(([, , x, y, z]) => new Vector3(x, y, z));
 /** From the parent to the joint */
 export const OFFSETS = RESTS.map((p, i) => (PARENTS[i]! < 0 ? p.clone() : p.clone().sub(RESTS[PARENTS[i]!]!)));
 
+/** One more, which the model does not have: where the pelvis is, and it swings. See model.ts. */
+export const SKIRT = JOINTS.length;
 export const PELVIS = 0, CHEST = 3, HEAD = 5;
 /** The first joint of an arm and of a leg */
 export const ARM = [6, 10] as const, LEG = [14, 18] as const;

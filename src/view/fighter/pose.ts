@@ -16,7 +16,14 @@ export const newPose = (): Pose => new Float32Array(SIZE);
 /** Rotations next to each other, from the first to the last place, the short way */
 function mixTurns(out: Float32Array, a: Float32Array, b: Float32Array, from: number, to: number, w: number): void {
   for (let i = from; i < to; i += 4) {
-    const s = a[i]! * b[i]! + a[i + 1]! * b[i + 1]! + a[i + 2]! * b[i + 2]! + a[i + 3]! * b[i + 3]! < 0 ? -w : w, v = 1 - w;
+    const same = a[i]! * b[i]! + a[i + 1]! * b[i + 1]! + a[i + 2]! * b[i + 2]! + a[i + 3]! * b[i + 3]!, sign = same < 0 ? -1 : 1;
+    let s = w * sign, v = 1 - w;
+    // Far from each other the straight way would be quick in the middle and slow at both ends
+    if (same * sign < 0.8) {
+      const angle = Math.acos(Math.min(1, same * sign)), k = 1 / Math.sin(angle);
+      s = Math.sin(w * angle) * k * sign;
+      v = Math.sin(v * angle) * k;
+    }
     const x = a[i]! * v + b[i]! * s, y = a[i + 1]! * v + b[i + 1]! * s, z = a[i + 2]! * v + b[i + 2]! * s, q = a[i + 3]! * v + b[i + 3]! * s;
     const k = 1 / Math.sqrt(x * x + y * y + z * z + q * q || 1);
     out[i] = x * k;

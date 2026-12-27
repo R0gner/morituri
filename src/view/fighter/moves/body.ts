@@ -99,6 +99,9 @@ export const PUNCH: Move = {
 /** The same with a blade, straight down */
 const HIGH = hold([0.24, 0.16, 1.42], [0.05, 0.42, -0.9], [0, 0.9, 0.42], [0.9, -0.4, 0.1], { bend: 70 }), LOW = hold([0.08, 0.36, 0.82], [0, 0.3, -0.95], [0, 0.95, 0.3], [0.9, -0.3, 0.2], { bend: 70 });
 export const STAB: Move = { ...PUNCH, right: [[0, HIGH], [0.05, LOW], [0.14, LOW], [0.26, HIGH], [0.35, HIGH]] };
+/** A long pole upright, its lower end comes down */
+const LIFTED = hold([0.12, 0.42, 1.62], [0.04, -0.12, 0.99], [0, 0.99, 0.12], [0.9, -0.3, -0.2], { bend: 70 }), DOWN_ON = hold([0.06, 0.52, 1.22], [0.02, -0.16, 0.98], [0, 0.98, 0.16], [0.9, -0.3, -0.2], { bend: 70 });
+export const BUTT: Move = { ...PUNCH, right: [[0, LIFTED], [0.05, DOWN_ON], [0.14, DOWN_ON], [0.26, LIFTED], [0.35, LIFTED]] };
 /** Below: arms in front of the face, turning from side to side. Begins again from the front. */
 const shield = (side: 1 | -1, x: number, y: number): ReturnType<typeof free> => free([side * 0.1 + x, -0.52 + y, 0.4], [side * 0.8, 0.5, 0.2], 40, 0);
 export const BELOW: Move = {

@@ -1,9 +1,10 @@
 /** What the whole body does by the state of the rules: rolling, falling, lying, getting up, sitting on somebody, dying, rising, winning */
 import { MathUtils, Quaternion } from 'three/webgpu';
-import { numbers, WEAPONS, type Fighter, type HandSide } from '../../sim';
-import { HEAD, turned } from './bones';
+import { numbers, WEAPONS, type Fighter, type HandSide, type WeaponKind } from '../../sim';
+import { ARM, HEAD, turned } from './bones';
 import { clipOf } from './clips';
-import { BELOW, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_FACE, LEAP, PUNCH, REPEAT, RISING, ROLL, STAB, UP_BACK, UP_FACE, WINNING } from './moves/body';
+import { MOVES } from './moves';
+import { BELOW, BUTT, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_FACE, LEAP, PUNCH, REPEAT, RISING, ROLL, STAB, UP_BACK, UP_FACE, WINNING } from './moves/body';
 import { mirrorArm, newPose, sample, turnOf, type Pose } from './pose';
 import type { Move } from './solve';
 
@@ -19,6 +20,8 @@ export class Whole {
   headed = 0;
   /** The rules let go at once when somebody below dies: the blow that did it is still played */
   last = false;
+  /** Face down, somebody jumps on them and turns them on their back */
+  turnsOver = false;
   private under: Whole | undefined;
   private was = '';
   private face = false;                             // lies on it
@@ -37,7 +40,7 @@ export class Whole {
     this.punches = f.punches;
     this.jolt = Math.max(0, this.jolt - seconds * 5);
     if (f.state === 'pin') this.under = on;
-    this.last = this.sat && this.under?.was === 'dead' && f.time < LAST;
+    this.last = this.sat && this.under?.was === 'dead' && this.under.punches >= numbers.PIN.kills && f.time < LAST;
     this.turn = this.looks(f, turn, on);
   }
   private looks(f: Fighter, turn: number, on: Whole | undefined): number {
@@ -53,7 +56,8 @@ export class Whole {
     this.was = f.state;
     this.sat = f.state === 'getup' && sat;
     this.won = 0;
-    if (f.state === 'pinned' && this.face) {          // turned over on the back, the head stays where it is
+    this.turnsOver = f.state === 'pinned' && this.face;
+    if (this.turnsOver) {          // turned over on the back, the head stays where it is
       this.face = false;
       this.dir += Math.PI;
     }
@@ -79,7 +83,7 @@ export class Whole {
   pose(out: Pose, f: Fighter, time: number, seconds: number, wins: boolean): HandSide | null {
     switch (f.state) {
       case 'roll': return this.roll(out, f, time);
-      case 'down': return play(out, this.face ? FALL_FACE : FALL_BACK, time);
+      case 'down': return this.lies(out, time);
       case 'pinned': return this.below(out, time);
       case 'dead': return play(out, this.death, this.death === FALL_FACE ? 1 : time, this.side);
       case 'getup': return this.sat ? this.finish(out, f, time) : play(out, this.face ? UP_FACE : UP_BACK, (time / f.lasts) * UP_BACK.length);
@@ -98,6 +102,16 @@ export class Whole {
     if (!right) mirrorArm(out, half, 0);
     return 1;
   }
+  /** Out of breath, and they try to move */
+  private lies(out: Pose, time: number): HandSide {
+    play(out, this.face ? FALL_FACE : FALL_BACK, time);
+    const much = smoothstep(time, 0.4, 0.8), breath = Math.sin(time * 9) * much;
+    nudge(out, 2, 0, -3 * breath);
+    nudge(out, HEAD, 9 * Math.sin(time * 5) * much, 4 * breath);
+    nudge(out, ARM[0] + 2, 0, 8 * Math.sin(time * 7) * much);
+    nudge(out, ARM[1] + 2, 0, 8 * Math.sin(time * 6 + 2) * much);
+    return 1;
+  }
   private below(out: Pose, time: number): HandSide {
     sample(out, clipOf(BELOW), time % BELOW.length);
     const way = this.punches % 2 ? 1 : -1;
@@ -114,14 +128,27 @@ export class Whole {
   private win(out: Pose, f: Fighter, seconds: number): HandSide {
     this.won += seconds;
     const again = WINNING.length - REPEAT, t = this.won < WINNING.length ? this.won : REPEAT + ((this.won - REPEAT) % again);
-    return play(out, WINNING, t, f.holds[0] && !f.holds[1] ? 0 : 1);
+    return play(out, withBoth(WINNING, f.holds[1]), t, f.holds[0] && !f.holds[1] ? 0 : 1);
   }
 }
 /** So long the last blow is seen, in seconds */
 const LAST = 0.17;
+const both = new Map<string, Move>();
+/** The same with the second hand on the handle, if it is a weapon for two */
+function withBoth(move: Move, kind: WeaponKind | null): Move {
+  const second = kind && MOVES[kind].second;
+  if (!second) return move;
+  const key = `${[WINNING, STAB, BUTT].indexOf(move)} ${kind}`, there = both.get(key);
+  if (there) return there;
+  const made: Move = { ...move, left: undefined, tilt: MOVES[kind].tilt, second: { below: second.below, elbow: [[0, [-0.8, -0.3, -0.4]]] } };
+  both.set(key, made);
+  return made;
+}
 function blowOf(f: Fighter): Move {
   const kind = f.holds[f.hand];
-  return kind && WEAPONS[kind].strike.effect === 'kill' ? STAB : PUNCH;
+  if (!kind || WEAPONS[kind].strike.effect !== 'kill') return PUNCH;
+  // Whatever is on a long pole is too long for that: the other end
+  return withBoth(WEAPONS[kind].hands === 2 && MOVES[kind].leads ? BUTT : STAB, kind);
 }
 function play(out: Pose, move: Move, time: number, hand: HandSide = 1): HandSide {
   sample(out, clipOf(move), time, hand);

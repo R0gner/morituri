@@ -66,7 +66,7 @@ class Played implements Moving {
     pen.copies = [[0, 0]];
     world.fighters.forEach((f, i) => {
       const b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
-      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins, other: this.figures[f.other] });
+      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins, other: this.figures[f.other], enemy: enemyOf(world, i) });
       if (this.demo.follow) toMiddle(figure, mix(before.fighters[0]!.x, world.fighters[0]!.x) - 6, mix(before.fighters[0]!.y, world.fighters[0]!.y) - 6);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], COLORS[i]!); });
     });
@@ -78,6 +78,7 @@ function toMiddle({ object, hands, head }: Figure, x: number, z: number): void {
   const mesh = object.children[0] as SkinnedMesh | undefined;
   for (const m of [...(mesh?.skeleton.bones.map((b) => b.matrixWorld) ?? []), ...hands, head]) { m.elements[12]! -= x; m.elements[14]! -= z; }
 }
+const enemyOf = ({ fighters }: World, i: number): number | null => { const f = fighters[i]!, o = fighters[1 - i]; return o ? -Math.atan2(o.y - f.y, o.x - f.x) - Math.PI / 2 : null; };
 const WHOLE = new Set<WeaponKind>(['greatsword', 'halberd', 'longSpear']);
 const demo = (id: string, length: number, what: Demo): LabItem => onStage({ id, group: 'fighter', length, make: () => new Played(what) });
 
@@ -122,7 +123,7 @@ export const items: LabItem[] = [
   ]),
   demo('pin-back', 4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [t > 1, t > 1] }))),
   demo('pin-face', 3, pinned(0, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1 && t < 1.8], roll: t > 2.2 && t < 2.25 }))),
-  demo('pin-sword', 2.4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1.2] }), [null, 'sword'])),
+  ...(['sword', 'greatsword', 'halberd'] as const).map((kind) => demo(`pin-${kind}`, 2.4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1.2] }), [WHOLE.has(kind) ? kind : null, kind]))),
   // Two against each other: what meets, and how it is felt
   ...(['', 'sword', 'axe', 'greatsword', 'halberd'] as const).map((kind) => meet(`hit-${kind || 'fists'}`, kind || null, null)),
   meet('hit-spear', 'spear', null, 1.75),
@@ -135,6 +136,7 @@ export const items: LabItem[] = [
   ...HELD.map(([name, left, right]) => demo(`win-${name}`, 3.6, { holds: [left, right], wins: true })),
   ...HELD.map(([name, left, right]) => demo(`stand-${name}`, 3, { holds: [left, right] })),
   ...HELD.map(([name, left, right]) => demo(`walk-${name}`, 19.2, { holds: [left, right], press: walkAround, follow: true })),
+  demo('look', 6, { two: true, holds: ['roundShield', 'sword'], press: () => ({ lookY: -1 }), begin({ fighters: [, o] }) { o!.x = 3.5; }, other: (t) => ({ moveX: t > 1 && t < 2.2 ? 1 : 0 }) }),
   demo('turn', 4, { holds: ['roundShield', 'sword'], press: (t) => ({ lookX: Math.cos(UP + Math.floor(t) * 2.2), lookY: Math.sin(UP + Math.floor(t) * 2.2) }) }),
   ...HELD.map(([name, left, right]) => demo(`strike-${name}`, 3, { holds: [left, right], press: (t) => ({ hand: [name === 'left' && t % 1.5 < 0.05, name !== 'left' && (t % 0.5 < 0.05) && t < 1.6] }) })),
   ...HELD.filter(([, , right]) => right).map(([name, left, right]) => demo(`throw-${name}`, 1.2, { holds: [left, right], press: (t) => ({ throw: [false, t > 0.18 && t < 0.24] }) })),

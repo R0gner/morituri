@@ -190,14 +190,24 @@ export async function createView(place: HTMLElement, which = ''): Promise<View> 
       if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
-    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: world.phase === 'over' && world.winner === i, other: figures[f.other]?.figure });
+    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: world.phase === 'over' && world.winner === i, other: figures[f.other]?.figure, enemy: enemyOf(world, f) });
     twins.show(arena!, at.x, at.y);
-    if (figure.ready) pen.draw(helmet(i), figure.head, colors[i]);
+    if (figure.ready) pen.draw(helmet(i), figure.head, colors[i], figure.crest);
     const paint = PAINT.copy(colors[i]!).multiplyScalar(1.4);
     const [left, right] = f.holds, heavy = !!left && WEAPONS[left].hands === 2;
     if (left && !heavy) pen.draw(slotOf(left), figure.hands[0], left.endsWith('Shield') ? paint : colors[i]);
     if (right) pen.draw(slotOf(right), figure.hands[1], right.endsWith('Shield') ? paint : colors[i]);
     effects.fighter(f, x, z, at.angle, rise, pen.copies);
+  }
+  /** Where the nearest one who still fights is, radians as the figures turn */
+  function enemyOf(world: World, f: Fighter): number | null {
+    let near = 64, angle: number | null = null;
+    for (const o of world.fighters) {
+      if (o === f || o.state === 'dead') continue;
+      const [dx, dy] = wrapDeltaIn(arena!, o.x - f.x, o.y - f.y), far = dx * dx + dy * dy;
+      if (far < near) { near = far; angle = -Math.atan2(dy, dx) - Math.PI / 2; }
+    }
+    return angle;
   }
   function leave(figure: Figure, twins: Twins): void {
     twins.close();

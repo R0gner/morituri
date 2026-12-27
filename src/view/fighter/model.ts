@@ -1,12 +1,14 @@
 /** public/models/fighter.glb on a skeleton of its own for each gladiator: one shape, one material, drawn at once. */
 import { Bone, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Skeleton, SkinnedMesh, Vector3, type InterleavedBufferAttribute } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { NAMES, RESTS } from './bones';
+import { NAMES, RESTS, SKIRT } from './bones';
 
 interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array }
 
 /** Its address with the hash, see deploy/README.md */
 const ADDRESS = Object.values(import.meta.glob<string>('/public/models/fighter.glb', { query: '?url', import: 'default', eager: true }))[0]!;
+/** Moves with the body only */
+const SKIN = new Set(['skin', 'hair']);
 let shape: Promise<Shape> | null = null;
 /** Loads it once. Asked for early, it is there when the round begins. */
 export const loadShape = (): Promise<Shape> => (shape ??= new GLTFLoader().loadAsync(ADDRESS).then(({ scene }) => melt(scene)));
@@ -42,6 +44,18 @@ function melt(scene: import('three/webgpu').Object3D): Shape {
     for (let i = 0; i < g.index!.count; i++) index.push(first + g.index!.getX(i));
     first += at.count;
   });
+  // The skirt hangs on a joint of its own, the more the nearer to the hem: only what is no skin, between belt and knee
+  for (let k = 0; k < count; k++) {
+    const x = position[k * 3]!, y = position[k * 3 + 1]!, skin = SKIN.has((parts[Math.floor(uv[k * 2]! * PLACES)]!.material as MeshStandardMaterial).name);
+    if (skin || y > 1.012 || y < 0.68 || Math.abs(x) > 0.36) continue;
+    const loose = 0.6 * ((1.012 - y) / 0.3), at = k * 4;
+    let least = 0;
+    for (let i = 1; i < 4; i++) if (weights[at + i]! < weights[at + least]!) least = i;
+    const rest = 1 - weights[at + least]! || 1;
+    for (let i = 0; i < 4; i++) weights[at + i]! *= (1 - loose) / rest;
+    weights[at + least] = loose;
+    bones[at + least] = SKIRT;
+  }
   surface.needsUpdate = true;
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(position, 3));
@@ -56,7 +70,10 @@ function melt(scene: import('three/webgpu').Object3D): Shape {
 /** Bones that are only told where they are in the arena, so the mesh itself always stays at 0,0,0 */
 export function makeBones(): Skeleton {
   const bones = NAMES.map((name) => { const b = new Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
-  return new Skeleton(bones, RESTS.map((p: Vector3) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
+  const skirt = bones[0]!.clone(false);
+  skirt.name = 'skirt';
+  bones.push(skirt);
+  return new Skeleton(bones, [...RESTS, RESTS[0]!].map((p: Vector3) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
 }
 export async function makeMesh(skeleton: Skeleton, color: Color): Promise<SkinnedMesh> {
   const { geometry, team: [from, to], base } = await loadShape(), mine = new BufferGeometry(), colors = base.slice();

@@ -4,7 +4,7 @@
  */
 import { Color, MathUtils, Matrix4, Object3D, Quaternion, Vector3 } from 'three/webgpu';
 import { numbers, strikeOf, WEAPONS, type Fighter, type HandSide, type WeaponKind } from '../../sim';
-import { ARM, CHEST, frame, gripAt, HEAD, LEG, NAMES, OFFSETS, PARENTS, RESTS, turned } from './bones';
+import { ARM, CHEST, frame, gripAt, HEAD, LEG, NAMES, OFFSETS, PARENTS, RESTS, SKIRT, turned } from './bones';
 import { beats, clipOf, timeAt, type Beat } from './clips';
 import { Legs, type Place } from './legs';
 import { makeBones, makeMesh } from './model';
@@ -12,12 +12,15 @@ import { EMPTY, FISTS, MOVES } from './moves';
 import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixArm, mixFeet, newPose, sample, spin, turnOf, type Clip, type Pose } from './pose';
 import { Reel } from './reel';
 import { solve, type Hand, type Move } from './solve';
+import { Swing } from './swing';
 import { Whole } from './whole';
 
 export interface Spot extends Place { rise: number }
 /** Everything that is not in the state of the fighter */
 export interface Scene {
   wins?: boolean;
+  /** Where the nearest enemy is, radians as `turn`: whoever stands or walks looks there */
+  enemy?: number | null;
   other?: Figure;                                   // of the one below or above, `f.other`: they fit together then
 }
 
@@ -98,7 +101,8 @@ const THERE = 0.034, RESTS_UNTIL = 0.095, ON = 0.22, WAIT = 0.034;
 /** When the weapon is where the other one stands: a sweep in its middle, a thrust near its end */
 const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number => blow + (over - blow) * (kind && strikeOf(kind).arc > 0.8 && !WEAPONS[kind].shield ? 0.5 : 0.85);
 /** How long the last pose goes over into what comes now */
-function fadeInto(f: Fighter, last: string, killed: boolean): number {
+function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean): number {
+  if (over) return 0.25;
   if (killed || (last === 'pin' && f.state !== 'pin')) return 0.3;
   if (last === 'down' && f.state === 'roll') return 0.16;
   if (HURT.has(f.state)) return 0.07;
@@ -112,6 +116,8 @@ export class Figure {
   readonly hands: [Matrix4, Matrix4] = [new Matrix4(), new Matrix4()];
   /** Where a helmet sits */
   readonly head = new Matrix4();
+  /** The same for its crest, which swings */
+  readonly crest = new Matrix4();
   ready = false;
 
   private readonly bones = makeBones();
@@ -138,6 +144,9 @@ export class Figure {
   private readonly reel = new Reel();
   private wait = 0;                                 // whoever is hit stays so long as they were, until the weapon is there
   private struck = 0;                               // so many this strike has met
+  private gaze = 0;
+  private readonly skirt = new Swing(0.055, 0.3, 260, 11);
+  private readonly comb = new Swing(0.11, 0.42, 420, 12);
   private met = { at: 0, clip: 0 };                 // when it met the last one, and how far the movement was
   private readonly turns = NAMES.map(() => new Quaternion());
   private readonly places = NAMES.map(() => new Vector3());
@@ -156,6 +165,7 @@ export class Figure {
     at.turn = this.whole.turn;
     if (seconds > 0 || !this.shown) this.think(f, at, before, seconds, Math.max(0, f.time - (1 - blend) * numbers.STEP), scene);
     this.place(f, at);
+    this.swing(seconds);
     this.shown = true;
   }
 
@@ -172,7 +182,7 @@ export class Figure {
     if (this.fade < 1 && before !== spot.turn) spin(this.from, before - spot.turn);
     this.reel.next(seconds, this.wait > 0);
 
-    const speed = this.walk(f, spot, seconds), act = this.act(f, time, seconds, scene);
+    const speed = this.walk(f, spot, seconds, scene.enemy ?? null), act = this.act(f, time, seconds, scene);
     if (!act) this.pose.set(this.walkPose);
     else this.over(f, act, speed);
     if (this.fade < 1) {
@@ -193,7 +203,7 @@ export class Figure {
       const { act, kind } = this.strike;
       if (this.time > strikeOf(kind).windup - numbers.CLASH - numbers.STEP) sample(this.pose, act.clip, contact(act.clip, kind), act.hand);
     }
-    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.endsWith('true')));
+    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.endsWith('true'), this.whole.turnsOver));
     this.wait = hurt ? WAIT : 0;
     this.struck = 0;
     if (f.state === 'stagger') this.reel.begin(f, turn);
@@ -214,7 +224,7 @@ export class Figure {
   }
 
   /** Fills walkPose, gives how much of it is walking: 0 to 1 */
-  private walk(f: Fighter, spot: Spot, seconds: number): number {
+  private walk(f: Fighter, spot: Spot, seconds: number, enemy: number | null): number {
     const p = this.walkPose, speed = Math.hypot(f.vx, f.vy), moves = ['free', 'strike', 'raise', 'throw'].includes(f.state), w = moves ? smoothstep(speed, 0.3, 1.8) : 0, quick = 1 - Math.exp(-seconds * 14);
     this.stance = this.wantedStance(f);
     this.raised = clamp(this.raised + (f.state === 'raise' ? seconds : -seconds) * 14, 0, 1);
@@ -228,21 +238,26 @@ export class Figure {
     this.slow.z += kz * (1 - Math.exp(-seconds * 9));
     const pushRight = kx * c - kz * s, pushFore = -kx * s - kz * c;
 
-    const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w, sign = back ? -1 : 1, low = this.raised * (MOVES[f.holds[f.hand] ?? 'sword'].raise?.low ?? 0.07), breath = Math.sin(this.breath * 1.9) * (1 - w);
+    const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w, sign = back ? -1 : 1, low = this.raised * (MOVES[f.holds[f.hand] ?? 'sword'].raise?.low ?? 0.07), breath = Math.sin(this.breath * 1.9) * (1 - w * 0.6), shift = (Math.sin(this.breath * 0.83) + 0.5 * Math.sin(this.breath * 0.37 + 1)) * (1 - w);
     const bob = Math.cos(2 * Math.PI * (phase - 0.2)) * w * Math.min(1, speed / 4);
-    p[0] = 0.02 * this.stance * (1 - w) + 0.012 * beat;
-    p[1] = MathUtils.lerp(0.832, 0.872, w) - 0.03 * bob - low + breath * 0.004;
-    p[2] = 0.04 * (1 - w);
+    p[0] = 0.02 * this.stance * (1 - w) + 0.012 * beat + 0.022 * shift;
+    p[1] = MathUtils.lerp(0.832, 0.872, w) - 0.03 * bob - low + breath * 0.006 - 0.006 * Math.abs(shift);
+    p[2] = 0.04 * (1 - w) + 0.012 * shift * this.stance;
     const pitch = MathUtils.lerp(5, 5 + fore * 1.2, w) + pushFore * 1.6, roll = right * 1.1 * w + pushRight * 1.6, hipYaw = this.hipYaw - 8 * beat * sign;
-    put(p, 0, turned(hipYaw, pitch, roll, qa));
+    put(p, 0, turned(hipYaw + 1.6 * shift, pitch, roll + 1.4 * shift, qa));
     // The chest looks where the eyes look, whatever the hip does
-    const chestYaw = MathUtils.lerp(-34 * this.stance, -13 * this.stance, w) + 9 * beat * sign - hipYaw, chestPitch = 13 - 3 * w + pushFore * 0.8 + breath * 0.8;
+    const chestYaw = MathUtils.lerp(-34 * this.stance, -13 * this.stance, w) + 9 * beat * sign - hipYaw, chestPitch = 13 - 3 * w + pushFore * 0.8 - breath * 2;
     put(p, 1, turned(chestYaw * 0.28, chestPitch * 0.28, 0, qa));
     put(p, 2, turned(chestYaw * 0.34, chestPitch * 0.34, 0, qa));
     put(p, 3, turned(chestYaw * 0.38, chestPitch * 0.38, 0, qa));
     this.reel.body(p);
-    this.look(p, this.reel.yaw, 3 + this.reel.pitch);
+    // Whoever is too far around is not looked at: the eyes stay in front
+    const seen = enemy === null || this.reel.much ? 0 : Math.atan2(Math.sin(enemy - spot.turn), Math.cos(enemy - spot.turn)) / RAD, wanted = Math.abs(seen) > 120 ? 0 : clamp(seen, -62, 62);
+    this.gaze += (wanted - this.gaze) * (1 - Math.exp(-seconds * 9));
+    this.look(p, this.gaze + this.reel.yaw, 3 + this.reel.pitch + breath);
     for (const side of SIDES) this.carry(f, side, beat * sign, w);
+    // Shoulders go up with the breath
+    for (const side of SIDES) put(p, ARM[side], turned(0, 0, (side ? -2.2 : 2.2) * breath, qb).multiply(get(p, ARM[side], qa)));
     this.reel.arms(p);
 
     this.legs.next(spot, f.vx, f.vy, f.walked, spot.turn + this.hipYaw * RAD, this.stance, seconds);
@@ -351,9 +366,25 @@ export class Figure {
     if (deep > 0) for (let i = 0; i < LEG[0]; i++) places[i]!.y += deep;
     for (const side of SIDES) this.leg(side);
     const { bones } = this.bones;
-    for (let i = 0; i < bones.length; i++) bones[i]!.matrixWorld.compose(places[i]!, turns[i]!, ONE);
+    for (let i = 0; i < SKIRT; i++) bones[i]!.matrixWorld.compose(places[i]!, turns[i]!, ONE);
     for (const side of SIDES) this.hands[side].multiplyMatrices(bones[ARM[side] + 3]!.matrixWorld, gripOf(f.holds[side], side));
     this.head.multiplyMatrices(bones[HEAD]!.matrixWorld, HELMET);
+  }
+  /** The skirt comes after the hip, the crest after the head */
+  private swing(seconds: number): void {
+    const { skirt, comb } = this, hip = this.places[0]!, turn = this.turns[0]!;
+    skirt.next(hip, seconds);
+    // Only while it hangs. It turns around what lies across the way of the hem.
+    const hangs = Math.max(0, va.set(0, 1, 0).applyQuaternion(turn).y), far = Math.hypot(skirt.x, skirt.z);
+    qb.identity();
+    if (far > 1e-4) qb.setFromAxisAngle(va.set(-skirt.z / far, 0, skirt.x / far), Math.min(0.4, far) * hangs);
+    this.bones.bones[SKIRT]!.matrixWorld.compose(hip, qb.multiply(turn), ONE);
+    comb.next(va.setFromMatrixPosition(this.head), seconds);
+    // Seen from the helmet: the higher a hair is, the further it goes
+    qa.setFromRotationMatrix(this.head).invert();
+    va.set(comb.x, 0, comb.z).applyQuaternion(qa);
+    const { x, z } = va;
+    this.crest.copy(this.head).multiply(m4.set(1, x, 0, -x * ROOT, 0, 1, 0, 0, 0, z, 1, -z * ROOT, 0, 0, 0, 1));
   }
   /** Hip and ankle are given, the knee follows. qa and va: how the body stands in the arena. */
   private leg(side: HandSide): void {
@@ -387,6 +418,8 @@ export class Figure {
     places[j + 3]!.copy(OFFSETS[j + 3]!).applyQuaternion(turns[j + 2]!).add(ankle);
   }
 }
+/** So high above the middle of the helmet the crest begins */
+const ROOT = 0.1;
 const HELMET = new Matrix4().makeTranslation(new Vector3(0, 1.7, -0.006).sub(RESTS[HEAD]!)), bx = new Vector3(), by = new Vector3(), bz = new Vector3();
 /** frame() of bones.ts without garbage */
 function basis(up: Vector3, to: Vector3, out: Matrix4): Matrix4 {
