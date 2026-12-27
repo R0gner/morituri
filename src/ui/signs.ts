@@ -172,7 +172,7 @@ export class Signs implements Part {
     const { phase, time } = world, { told } = chip, once = (word: Word, line: string): void => { if (!told.has(word)) { told.add(word); chip.next.push(line); } };
     if (chip.dead) return;
     if (phase === 'rise') { if ((chip.kind === 'mouse' || chip.kind!.startsWith('keys')) && time >= NAMES.from) once('walk', 'move:walk'); return; }
-    if (f.state === 'free' && (chip.said === 'jump:jump' || !this.knows(chip, 'jump')) && world.fighters.some((o) => o !== f && o.state === 'down' && near(world, f, o, numbers.JUMP.reach))) {
+    if (f.state === 'free' && (chip.said === 'jump:jump' || !this.knows(chip, 'jump')) && world.fighters.some((o) => o !== f && o.state === 'down' && near(world, f, o, numbers.JUMP.far + numbers.JUMP.near))) {
       if (chip.said !== 'jump:jump') Object.assign(chip, { next: ['jump:jump', ...chip.next.filter((l) => l !== 'jump:jump')], left: 0 });
       return;
     }

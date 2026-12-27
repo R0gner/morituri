@@ -103,7 +103,7 @@ export class Effects {
   fighter(f: Fighter, x: number, z: number, angle: number, height: number, copies: readonly (readonly [number, number])[]): void {
     const still = 1 - Math.min(1, this.eye.close * 3);
     if (f.state === 'dead' || height < -0.5 || !still) return;
-    const color = this.colors[f.id]!, rim = this.rims[f.id], lies = f.state === 'down' || f.state === 'pinned', on = Math.max(0, height);
+    const color = this.colors[f.id]!, rim = this.rims[f.id], lies = f.state === 'down' || f.state === 'missed' || f.state === 'pinned', on = Math.max(0, height);
     for (const [dx, dz] of copies) {
       this.ground.flat('disc', x + dx, on + 0.02, z + dz, 1.9, 1.9, 0, color, (lies ? 0.2 : 0.5) * still);
       if (rim) this.ground.flat('rim', x + dx, on + 0.022, z + dz, 1.62, 1.62, angle, rim, (lies ? 0.35 : 0.9) * still);
@@ -203,6 +203,7 @@ export class Effects {
       }
       case 'down': this.dust(x, z, 14, 2.2, 0.75); this.eye.shake(0.25); this.sand.stamp('scuff', e.x, e.y, 1.7, 1.1, world.fighters[e.who]!.angle, TROD, 0.7); break;
       case 'jump': this.dust(x, z, 6, 1.5, 0.5); break;
+      case 'lands': this.dust(x, z, 10, 1.8, 0.6); break;
       case 'box': this.dust(x, z, 18, 2.4, 0.8); break;
       case 'stoneLands': this.dust(x, z, 16, 2.6, 0.8); this.eye.shake(0.45); this.sand.stamp('disc', e.x, e.y, 0.9, 0.9, 0, TROD, 0.6); break;
       case 'roundStart': for (const f of world.fighters) this.dust(f.x - this.arena.width / 2, f.y - this.arena.height / 2, 7, 1.6, 0.6); break;

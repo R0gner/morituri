@@ -2,7 +2,8 @@
 import { atan2, cos, hypot, sin } from './math';
 import { EARLY, GETUP, GRIP, PICKUP, RADIUS, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STRIDE, TAP, THROW, TURN, WALK } from './numbers';
 import { awaits, pickUp } from './hands';
-import { jumpOn, onTop, whileJumping } from './ground';
+import { lies } from './blows';
+import { beginJump, onTop, whileJumping } from './ground';
 import { place, turnTo, wrapDelta } from './space';
 import { aim } from './stands';
 import { throwIt } from './things';
@@ -23,6 +24,7 @@ export const CAN: Readonly<Record<FighterState, Can>> = {
   down: can(false, false, false, true),
   getup: can(false, true, false, true),
   jump: can(false, false, true, true),
+  missed: can(false, false, false, true),
   pin: can(false, false, true, true),
   pinned: can(false, false, false, false),          // whoever sits on them is in the way of everything
   dead: can(false, false, false, false),
@@ -101,6 +103,7 @@ const WHILE: Record<FighterState, (world: World, f: Fighter, input: Input) => vo
   },
   getup: untilOver('free'),
   jump: whileJumping,
+  missed: (_, f) => { if (f.time >= f.lasts) enter(f, 'getup', GETUP); },
   pin: onTop,
   pinned: nothing,
   dead: (world, f, input) => aim(world, f, input),
@@ -140,7 +143,7 @@ function whileThrowing(world: World, f: Fighter): void {
 /** What was pressed, the most urgent first. The rest waits, or runs out. */
 function choose(world: World, f: Fighter, input: Input): void {
   if (f.early.roll && !f.rollAgain) { beginRoll(world, f, input); return; }
-  if (f.early.jump && jumpOn(world, f)) return;
+  if (f.early.jump) { beginJump(world, f); return; }
   for (const hand of HANDS) if (f.early[THROW_BUTTON[hand]] && f.holds[hand]) { beginThrow(f, hand); return; }
   for (const hand of HANDS) {
     const left = f.early[HAND_BUTTON[hand]];
@@ -168,7 +171,7 @@ function useHand(world: World, f: Fighter, hand: HandSide, input: Input, left: n
 function punches(world: World, f: Fighter, left: number): boolean {
   if (left <= PICKUP.early - EARLY) return false;
   const near = RADIUS + FIST.reach + PICKUP.foe;
-  return world.fighters.some((o) => o !== f && CAN[o.state].hit && o.state !== 'down' && hypot(...wrapDelta(world, o.x - f.x, o.y - f.y)) < near) || !awaits(world, f);
+  return world.fighters.some((o) => o !== f && CAN[o.state].hit && !lies(o) && hypot(...wrapDelta(world, o.x - f.x, o.y - f.y)) < near) || !awaits(world, f);
 }
 function raise(f: Fighter, hand: HandSide): void {
   enter(f, 'raise');

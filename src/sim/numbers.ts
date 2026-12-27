@@ -75,12 +75,15 @@ export const BACK = 1.25;
 /** What does not fly any more: how long it falls, how fast after a wall, a body, a strike (m/s), out of a hand (m/s) */
 export const FALL = { time: 0.35, wall: 0.3, body: 0.15, struck: 9, hand: 1.6 };
 
-export const DOWN = 1.2;
+/** Long enough for somebody close by to come, aim and jump on */
+export const DOWN = 2.6;
 /** Whoever is down can roll away after so many seconds, and is up with it */
-export const ROLL_UP = 0.45;
+export const ROLL_UP = 1.4;
 export const GETUP = 0.4;
-export const JUMP = { reach: 1.4, time: 0.2, off: 0.5 };
-export const PIN = { every: 0.35, kills: 6, longest: 6 };
+/** The throw forward onto the ground: always as far, in the time. near: whoever lies so near to where one lands is met. missed: so long one lies there oneself. off: getting up from somebody. */
+export const JUMP = { far: 1.6, time: 1 / 3, near: 0.9, missed: 0.7, off: 0.5 };
+/** slide: until one sits right on them. stays: whoever hammers on the button does not get up again at once. */
+export const PIN = { every: 0.35, kills: 6, longest: 6, slide: 0.1, stays: 0.25 };
 
 export const RISE = 2.5;
 /** first: blades, shields, something heavy. heavy: the share of heavy things later. ahead: a later box stands there so long before it opens. */

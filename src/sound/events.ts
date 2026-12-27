@@ -337,6 +337,10 @@ const HANDLERS: { [T in GameEvent['type']]: Handler<T> } = {
     };
   },
 
+  lands(e, _w, pan) {
+    return { triggers: [trigger('down', 'down', { material: 'flesh', secondary: 'sand', weight: 0.8, force: 1.0 }, pan)], crowd: e.on < 0 ? 'groan' : 'excitement' };
+  },
+
   punch(e, _w, pan) {
     const fatal = e.left <= 0;
     const progress = 1 - Math.max(0, Math.min(8, e.left)) / 8;
