@@ -34,11 +34,14 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const [picture, sound, music] = await Promise.all([wanted.get('draw') === 'off' ? null : import('./view'), import('./sound'), import('./music')]);
   const view = picture && await picture.createView(stage, wanted.get('renderer'));
   if (view) parts.push(view);
+  // Or nothing is drawn, but it can be measured where it would be
+  const measure = TESTS && wanted.has('measure') ? (await import('./view/measure')).createMeasure() : null;
+  if (measure) parts.push(measure);
   parts.push(sound.createSound(), music.createMusic(() => flow.state));
   // Everybody on their own device. At one screen there is no server at all.
   const line = lobby?.start.mode === 'own' ? new (await import('./line')).Line(lobby) : null;
   const flow = new Flow({
-    place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: view?.spot ?? null,
+    place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: (view ?? measure)?.spot ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
     credits: music.credits,
     // In the lobby a page that is gone for long looks broken
@@ -69,7 +72,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   if (TESTS) {
     Object.assign(window, {
       morituri: {
-        game, flow, line, view,
+        game, flow, line, view, measure,
         /** Holds this for somebody until it is called with null */
         hold(person: string, input: Input | null) { if (input) held.set(person, input); else held.delete(person); },
       },

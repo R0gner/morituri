@@ -1,4 +1,4 @@
-/** The names and signs at the edge never hide where somebody can stand, measured in the real picture. */
+/** The names and signs at the edge never hide where somebody can stand, measured with the real camera. Nothing is drawn: the machines at GitHub have no graphics chip. */
 import { expect, test } from '@playwright/test';
 import { numbers } from '../../src/sim';
 import { started } from './helpers';
@@ -8,14 +8,13 @@ const WALLED = ['pit', 'passage'];
 interface Seen { arena: string; high: number; outside: string[]; hides: number; faint: boolean; signs: number }
 
 for (const [width, height] of [[1280, 720], [1920, 1080]] as const) test(`eight people with phones in all arenas, ${width} x ${height}`, async ({ page }) => {
-  test.setTimeout(120_000);
   await page.setViewportSize({ width, height });
-  await page.addInitScript(() => { localStorage.setItem('morituri', JSON.stringify({ quality: 'low', fill: 8 })); });
-  await page.goto('/?seed=4&language=de&renderer=old');
+  await page.addInitScript(() => { localStorage.setItem('morituri', JSON.stringify({ fill: 8 })); });
+  await page.goto('/?seed=4&language=de&draw=off&measure=on');
   await started(page);
   await page.evaluate(() => document.fonts.ready);
   const all = await page.evaluate((radius) => {
-    const { flow, game, view } = window.morituri as unknown as { flow: import('../../src/flow').Flow; game: import('../../src/game').Game; view: { spot(x: number, y: number, h: number): { x: number; y: number } } };
+    const { flow, game, measure: view } = window.morituri as unknown as { flow: import('../../src/flow').Flow; game: import('../../src/game').Game; measure: { spot(x: number, y: number, h: number): { x: number; y: number } } };
     const inside = flow as unknown as { options: { arena: string; devices: { kind(): string } }; page: { has(): boolean; missing(): unknown[] } };
     inside.options.devices.kind = () => 'phone';
     inside.page.has = () => true;
@@ -77,13 +76,12 @@ for (const [width, height] of [[1280, 720], [1920, 1080]] as const) test(`eight 
 });
 
 test('playing with fingers: whoever stands below a button is seen through it, wherever the round begins', async ({ browser, baseURL }) => {
-  test.setTimeout(120_000);
   const context = await browser.newContext({ baseURL: baseURL!, viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true }), page = await context.newPage();
-  await page.addInitScript(() => { localStorage.setItem('morituri', JSON.stringify({ quality: 'low', fill: 4 })); });
-  await page.goto('/?seed=4&renderer=old&arena=sands');
+  await page.addInitScript(() => { localStorage.setItem('morituri', JSON.stringify({ fill: 4 })); });
+  await page.goto('/?seed=4&draw=off&measure=on&arena=sands');
   await started(page);
   const seen = await page.evaluate(() => {
-    const { flow, game, view } = window.morituri as unknown as { flow: import('../../src/flow').Flow; game: import('../../src/game').Game; view: { spot(x: number, y: number, h: number): { x: number; y: number } } };
+    const { flow, game, measure: view } = window.morituri as unknown as { flow: import('../../src/flow').Flow; game: import('../../src/game').Game; measure: { spot(x: number, y: number, h: number): { x: number; y: number } } };
     flow.join('touch');
     flow.fight(true);
     game.step(10);
