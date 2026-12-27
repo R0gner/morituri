@@ -5,6 +5,7 @@
  */
 import { lies } from './blows';
 import { HANDS, strikeOf } from './fighter';
+import { atan2, cos, hypot, sin } from './math';
 import { CATCH, DOWN, FLIGHT, JUMP, PERFECT, PICKUP_REACH, PIN, RADIUS, REST, ROLL_UP, STEP, STEPS_PER_SECOND, TURNS } from './numbers';
 import { firstOnTheWay } from './paths';
 import { between, createRng, random } from './rng';
@@ -34,7 +35,7 @@ export const createBrain = (grade: Grade, seed: number): Brain => ({
 });
 
 type Way = [number, number];
-const length = ([x, y]: Way): number => Math.hypot(x, y);
+const length = ([x, y]: Way): number => hypot(x, y);
 const toward = (world: World, a: Point, b: Point): Way => wrapDelta(world, b.x - a.x, b.y - a.y);
 const between2 = (world: World, a: Point, b: Point): number => length(toward(world, a, b));
 const isBlade = (kind: WeaponKind | null): boolean => !!kind && !WEAPONS[kind].shield && kind !== 'stone';
@@ -117,7 +118,7 @@ function thingComes(world: World, f: Fighter, brain: Brain, skill: Skill, input:
     if ((world.step - step) * STEP < skill.delay) continue;
     const t = world.things.find((o) => o.id === thing)!;
     if ((t.owner === f.id && !t.crossed) || t.passed.includes(f.id)) continue;
-    const [dx, dy] = toward(world, t, f), speed = Math.hypot(t.vx, t.vy), along = (dx * t.vx + dy * t.vy) / speed;
+    const [dx, dy] = toward(world, t, f), speed = hypot(t.vx, t.vy), along = (dx * t.vx + dy * t.vy) / speed;
     const left = (along - RADIUS - FLIGHT.radius) / speed;
     if (along <= 0 || left > 0.7 || Math.abs(dx * t.vy - dy * t.vx) / speed > 1 || !sees(world.arena, t, f)) continue;
     const { how, at } = decide(brain, skill, `t${thing}.${t.crossed}`, answersToThing(f, t, skill));
@@ -143,7 +144,7 @@ function strikeComes(world: World, f: Fighter, brain: Brain, skill: Skill, input
   for (const o of world.fighters) {
     if (o === f || o.state !== 'strike' || o.phase === 'recover' || o.time < skill.delay) continue;
     const kind = o.holds[o.hand], strike = strikeOf(kind), way = toward(world, f, o), far = length(way);
-    if (far > strike.reach + RADIUS + 0.5 || Math.abs(turnTo(o.angle, Math.atan2(-way[1], -way[0]))) > strike.arc / 2 + 0.4) continue;
+    if (far > strike.reach + RADIUS + 0.5 || Math.abs(turnTo(o.angle, atan2(-way[1], -way[0]))) > strike.arc / 2 + 0.4) continue;
     const left = strike.windup - o.time, started = world.step - Math.round(o.time * STEPS_PER_SECOND);
     const { how, at } = decide(brain, skill, `s${o.id}.${started}`, answersToStrike(f, kind, far, skill));
     if (how === 'nothing') continue;
@@ -165,7 +166,7 @@ function answersToStrike(f: Fighter, kind: WeaponKind | null, far: number, { fin
 
 /** Across a direction, to one side */
 const side = (x: number, y: number, which: number, much: number): Way => {
-  const far = Math.hypot(x, y) || 1;
+  const far = hypot(x, y) || 1;
   return [(-y / far) * which * much, (x / far) * which * much];
 };
 const press = (f: Fighter, input: Input, hand: HandSide): void => { input.hand[hand] = !f.before.hand[hand]; };
@@ -173,7 +174,7 @@ const press = (f: Fighter, input: Input, hand: HandSide): void => { input.hand[h
 const ANSWERS: Record<Answer, (world: World, f: Fighter, brain: Brain, input: Input, way: Way) => void> = {
   roll(world, f, brain, input, [x, y]) {            // to the side and a little away, but not into a wall
     const free = ([mx, my]: Way): boolean => !firstWall(world.arena, f.x, f.y, mx * 2, my * 2, RADIUS - 0.05, true);
-    const far = Math.hypot(x, y) || 1, ways = [brain.side, -brain.side].map((s): Way => { const [sx, sy] = side(x, y, s, 0.9); return [sx - (x / far) * 0.4, sy - (y / far) * 0.4]; });
+    const far = hypot(x, y) || 1, ways = [brain.side, -brain.side].map((s): Way => { const [sx, sy] = side(x, y, s, 0.9); return [sx - (x / far) * 0.4, sy - (y / far) * 0.4]; });
     [input.moveX, input.moveY] = ways.find(free) ?? ways[0]!;
     input.roll = !f.before.roll;
   },
@@ -195,7 +196,7 @@ function fromAbove(world: World, f: Fighter, foe: Fighter, input: Input): Input 
 function rollUp(world: World, f: Fighter, brain: Brain, skill: Skill, input: Input): Input {
   if (f.time < ROLL_UP + skill.delay / 2 || random(brain.rng) > skill.answer * 0.2) return input;
   const from = world.fighters.reduce((sum: Way, o): Way => {
-    const [x, y] = toward(world, f, o), far = Math.hypot(x, y) || 1;
+    const [x, y] = toward(world, f, o), far = hypot(x, y) || 1;
     return o === f || o.state === 'dead' || far > 4 ? sum : [sum[0] + x / far / far, sum[1] + y / far / far];
   }, [0, 0]);
   if (from[0] || from[1]) ANSWERS.roll(world, f, brain, input, from);
@@ -240,7 +241,7 @@ function away(world: World, f: Fighter, foe: Fighter | null): Way {
   const bare = !armed(f);
   for (const o of world.fighters) {
     if (o === f || o === foe || o.state === 'dead' || lies(o)) continue;
-    const [dx, dy] = toward(world, f, o), far = Math.hypot(dx, dy) || 1, flees = bare && armed(o), near = range(o) + (flees ? 2 : 0.8) - far, much = near * (flees ? 1.5 : 0.8);
+    const [dx, dy] = toward(world, f, o), far = hypot(dx, dy) || 1, flees = bare && armed(o), near = range(o) + (flees ? 2 : 0.8) - far, much = near * (flees ? 1.5 : 0.8);
     if (near > 0) { x -= (dx / far) * much; y -= (dy / far) * much; }
   }
   return [x, y];
@@ -284,9 +285,9 @@ function attack(world: World, f: Fighter, foe: Fighter, way: Way, brain: Brain, 
   }
 
   const uses = blade ?? shield ?? 1, kind = f.holds[uses], reach = strikeOf(kind).reach + RADIUS, theirs = range(foe);
-  const aims = Math.abs(turnTo(f.angle, Math.atan2(way[1], way[0]))) < 0.2;
+  const aims = Math.abs(turnTo(f.angle, atan2(way[1], way[0]))) < 0.2;
   // A shield in front of them: only what breaks or tears it makes sense, or going around
-  const covered = known && foe.state === 'raise' && Math.abs(turnTo(foe.angle, Math.atan2(-way[1], -way[0]))) < WEAPONS[foe.holds[foe.hand]!].shield!.arc / 2;
+  const covered = known && foe.state === 'raise' && Math.abs(turnTo(foe.angle, atan2(-way[1], -way[0]))) < WEAPONS[foe.holds[foe.hand]!].shield!.arc / 2;
   if (tryThrow(f, foe, way, weak, covered, brain, skill, input)) return [0, 0];
   const useful = covered && !(kind && (WEAPONS[kind].breaksBlock || WEAPONS[kind].tearsShield)) ? 0.1 : 1, hits = strikeOf(kind).effect === 'kill' || !lies(foe);
   const resting = world.step < brain.back && !weak, bold = !resting && (brain.bold || weak) && !(armed(foe) && blade === undefined && !weak);
@@ -308,8 +309,8 @@ function tryThrow(f: Fighter, foe: Fighter, way: Way, weak: boolean, covered: bo
   if (hand === undefined || f.state !== 'free' || lies(foe) || !(brain.throws || ((weak || covered) && spare !== undefined)) || far < (covered ? 1.3 : 2.5) || far > 9) return false;
   const kind = f.holds[hand]!;
   if (skill.fine > 0.15 && !covered && isBlade(kind) && !bladeFirst(kind, far)) return false;
-  const ahead = (far / WEAPONS[kind].throw.speed) * (1 - skill.error * 2), angle = Math.atan2(way[1] + foe.vy * ahead, way[0] + foe.vx * ahead) + brain.slip;
-  [input.lookX, input.lookY] = [Math.cos(angle), Math.sin(angle)];
+  const ahead = (far / WEAPONS[kind].throw.speed) * (1 - skill.error * 2), angle = atan2(way[1] + foe.vy * ahead, way[0] + foe.vx * ahead) + brain.slip;
+  [input.lookX, input.lookY] = [cos(angle), sin(angle)];
   if (Math.abs(turnTo(f.angle, angle)) > 0.1) return false;
   input.throw[hand] = !f.before.throw[hand];
   brain.throws = false;
@@ -319,10 +320,10 @@ function tryThrow(f: Fighter, foe: Fighter, way: Way, weak: boolean, covered: bo
 const BENDS = [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
 /** Around what is in the way right now */
 function walk(world: World, f: Fighter, brain: Brain, input: Input, x: number, y: number): void {
-  const far = Math.hypot(x, y);
+  const far = hypot(x, y);
   if (far < 0.05) return;
-  const angle = Math.atan2(y, x), much = Math.min(1, far * 2);
-  const bend = BENDS.find((b) => !firstWall(world.arena, f.x, f.y, Math.cos(angle + b * brain.side) * 0.5, Math.sin(angle + b * brain.side) * 0.5, RADIUS - 0.05, true)) ?? 0;
-  input.moveX = Math.cos(angle + bend * brain.side) * much;
-  input.moveY = Math.sin(angle + bend * brain.side) * much;
+  const angle = atan2(y, x), much = Math.min(1, far * 2);
+  const bend = BENDS.find((b) => !firstWall(world.arena, f.x, f.y, cos(angle + b * brain.side) * 0.5, sin(angle + b * brain.side) * 0.5, RADIUS - 0.05, true)) ?? 0;
+  input.moveX = cos(angle + bend * brain.side) * much;
+  input.moveY = sin(angle + bend * brain.side) * much;
 }

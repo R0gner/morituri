@@ -2,7 +2,7 @@
  * Sine, cosine and arc tangent that give the same last digit in every browser. The language leaves it open for Math.sin and its like,
  * and one digit is enough to make two devices see different fights. Only + - * / and Math.sqrt are used, which are exact by standard.
  * The polynomials are those of FreeBSD's msun (fdlibm, Copyright 1993 Sun Microsystems, free to use with this notice).
- * Meant for src/sim/math.ts: it moves there as soon as the rules use it.
+ * The rules use nothing else for this, a test looks for it.
  */
 export const hypot = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
@@ -62,3 +62,10 @@ export function atan2(y: number, x: number): number {
   return below ? -upper : upper;
 }
 export const asin = (x: number): number => atan2(x, Math.sqrt(Math.max(0, 1 - x * x)));
+/** base to the power of n, not below 0: exact for whole n, a straight line in between */
+export function power(base: number, n: number): number {
+  const whole = Math.floor(n);
+  let much = 1;
+  for (let i = 0; i < whole; i++) much *= base;
+  return much * (1 - (1 - base) * (n - whole));
+}

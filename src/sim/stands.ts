@@ -1,6 +1,7 @@
 /** What comes into the arena: boxes, the stones of the dead, and spears when a round takes too long. */
 import { hurt, type After } from './blows';
 import { CAN } from './fighter';
+import { atan2, cos, hypot, power, sin } from './math';
 import { BOXES, MARK, MOST_THINGS, RADIUS, SPEARS, SPEARS_AFTER, STEP, STONE } from './numbers';
 import { between, pick, random } from './rng';
 import { place, wrap, wrapDelta } from './space';
@@ -48,7 +49,7 @@ function moreBoxes(world: World): void {
 /** The dead move their mark and throw with any hand button */
 export function aim(world: World, f: Fighter, input: Input): void {
   if (world.phase !== 'fight') return;
-  const mark = (f.mark ??= { x: f.x, y: f.y, again: STONE.first }), far = Math.max(1, Math.hypot(input.moveX, input.moveY));
+  const mark = (f.mark ??= { x: f.x, y: f.y, again: STONE.first }), far = Math.max(1, hypot(input.moveX, input.moveY));
   place(world.arena, mark, mark.x + (input.moveX / far) * MARK * STEP, mark.y + (input.moveY / far) * MARK * STEP);
   mark.again = Math.max(0, mark.again - STEP);
   const { early } = f;
@@ -67,11 +68,11 @@ function fromTheStands(world: World, stone: Stone): void {
 export function spears(world: World): void {
   if (world.time < world.nextSpear) return;
   const { rng, arena } = world, late = world.nextSpear - SPEARS_AFTER;
-  world.nextSpear += Math.max(SPEARS.least, SPEARS.every * SPEARS.quicker ** late);
+  world.nextSpear += Math.max(SPEARS.least, SPEARS.every * power(SPEARS.quicker, late));
   const f = pick(rng, world.fighters.filter((o) => o.state !== 'dead')), ahead = random(rng) * STONE.shadow;
   const angle = between(rng, 0, Math.PI * 2), far = random(rng) * SPEARS.beside;
   fromTheStands(world, {
-    x: wrap(f.x + f.vx * ahead + Math.cos(angle) * far, arena.width), y: wrap(f.y + f.vy * ahead + Math.sin(angle) * far, arena.height),
+    x: wrap(f.x + f.vx * ahead + cos(angle) * far, arena.width), y: wrap(f.y + f.vy * ahead + sin(angle) * far, arena.height),
     from: -1, landsIn: STONE.shadow, kind: 'spear',
   });
 }
@@ -84,8 +85,8 @@ export function landStones(world: World, after: After): void {
     world.events.push({ type: 'stoneLands', from, kind, x, y });
     if (world.phase === 'fight') for (const f of world.fighters) {
       const [dx, dy] = wrapDelta(world, f.x - x, f.y - y);
-      if (!CAN[f.state].hit || Math.hypot(dx, dy) > STONE.radius[kind] + RADIUS) continue;
-      const angle = dx || dy ? Math.atan2(dy, dx) : f.angle;
+      if (!CAN[f.state].hit || hypot(dx, dy) > STONE.radius[kind] + RADIUS) continue;
+      const angle = dx || dy ? atan2(dy, dx) : f.angle;
       after.push(() => hurt(world, f, { by: from, kind, effect: WEAPONS[kind].throw.effect, angle, thrown: true }));
     }
     layDown(world, newThing(world, kind, s, between(world.rng, -Math.PI, Math.PI)));

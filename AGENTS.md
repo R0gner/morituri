@@ -33,7 +33,7 @@ Tests lie in `tests/unit/<folder>/` and belong to whoever has the folder. `src/i
 - Visible text only in `src/i18n/`, in English and German from the start.
 - No emojis and no symbol characters (arrows, check marks) in code or text. Own icons as SVG.
 - Who may import what stands in `docs/architecture.md`, `tests/unit/imports.test.ts` checks it. From outside, `src/sim/` is only imported through `src/sim/index.ts`.
-- `src/sim/` has no DOM, no engine, no clock, no `Math.random()`. Chance comes from `world.rng`. The world is plain data without functions.
+- `src/sim/` has no DOM, no engine, no clock, no `Math.random()`. Chance comes from `world.rng`. Sine, arc tangent, lengths and powers come from `src/sim/math.ts`, never from `Math`: browsers differ in the last digit, and online all need the same. The world is plain data without functions.
 - Numbers of the rules only in `src/sim/weapons.ts` and `src/sim/numbers.ts`, the same as in `docs/rules.md`.
 - Whoever reacts to something in the fight reads the events and does not compare states.
 - No `else if` chains: tables, `switch` or early returns. A test looks for them.

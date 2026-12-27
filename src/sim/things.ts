@@ -2,6 +2,7 @@
 import { covers, faces, hurt, perfect, tear, type After } from './blows';
 import { CAN, enter, HANDS } from './fighter';
 import { empty, hold } from './hands';
+import { atan2, cos, hypot, sin } from './math';
 import { BACK, CATCH, CATCH_ARC, FALL, FLIGHT, RADIUS, STEP } from './numbers';
 import { firstWall, meets, outOfWalls, place, sees, turnTo, wrapDelta, type Touch } from './space';
 import type { Fighter, HandSide, Thing, WeaponKind, World } from './types';
@@ -24,8 +25,8 @@ export function throwIt(world: World, f: Fighter): void {
   const kind = empty(f, f.hand);
   if (!kind) return;
   const { speed, spin } = WEAPONS[kind].throw, t = newThing(world, kind, f, f.angle);
-  t.vx = Math.cos(f.angle) * speed;
-  t.vy = Math.sin(f.angle) * speed;
+  t.vx = cos(f.angle) * speed;
+  t.vy = sin(f.angle) * speed;
   t.spin = spin;
   t.owner = f.id;
   world.events.push({ type: 'throw', who: f.id, thing: t.id, kind, x: f.x, y: f.y });
@@ -45,7 +46,7 @@ const mayMeet = (t: Thing, f: Fighter): boolean => CAN[f.state].aloft && (f.id !
 function fly(world: World, t: Thing, after: After): void {
   if (world.phase === 'fight') steer(world, t);
   const dx = t.vx * STEP, dy = t.vy * STEP, wall = firstWall(world.arena, t.x, t.y, dx, dy, FLIGHT.radius);
-  t.angle = WEAPONS[t.kind].throw.way === 'point' ? Math.atan2(t.vy, t.vx) : turnTo(0, t.angle + t.spin * STEP);
+  t.angle = WEAPONS[t.kind].throw.way === 'point' ? atan2(t.vy, t.vx) : turnTo(0, t.angle + t.spin * STEP);
   const met = world.phase === 'fight' ? firstMet(world, t, dx, dy, wall ? wall.t : 1) : null;
   if (met) {
     place(world.arena, t, t.x + dx * met.at, t.y + dy * met.at);
@@ -61,19 +62,19 @@ function fly(world: World, t: Thing, after: After): void {
 
 /** Towards the nearest one in front, a little */
 function steer(world: World, t: Thing): void {
-  const way = Math.atan2(t.vy, t.vx);
+  const way = atan2(t.vy, t.vx);
   let turn = 0, least = FLIGHT.steerFar;
   for (const f of world.fighters) {
     if (!mayMeet(t, f)) continue;
-    const [dx, dy] = wrapDelta(world, f.x - t.x, f.y - t.y), far = Math.hypot(dx, dy), to = turnTo(way, Math.atan2(dy, dx));
+    const [dx, dy] = wrapDelta(world, f.x - t.x, f.y - t.y), far = hypot(dx, dy), to = turnTo(way, atan2(dy, dx));
     if (far >= least || Math.abs(to) > FLIGHT.steerAngle || !sees(world.arena, t, f)) continue;
     least = far;
     turn = to;
   }
   if (!turn) return;
-  const most = FLIGHT.steerSpeed * STEP, angle = way + Math.max(-most, Math.min(most, turn)), speed = Math.hypot(t.vx, t.vy);
-  t.vx = Math.cos(angle) * speed;
-  t.vy = Math.sin(angle) * speed;
+  const most = FLIGHT.steerSpeed * STEP, angle = way + Math.max(-most, Math.min(most, turn)), speed = hypot(t.vx, t.vy);
+  t.vx = cos(angle) * speed;
+  t.vy = sin(angle) * speed;
 }
 
 interface Met { who: Fighter; at: number; struck: boolean }
@@ -101,13 +102,13 @@ function struckAt(f: Fighter, x: number, y: number, dx: number, dy: number): num
 }
 function knockAway(world: World, t: Thing, by: Fighter): void {
   world.events.push({ type: 'deflect', who: by.id, thing: t.id, x: t.x, y: t.y });
-  comeDown(t, Math.cos(by.angle) * FALL.struck, Math.sin(by.angle) * FALL.struck);
+  comeDown(t, cos(by.angle) * FALL.struck, sin(by.angle) * FALL.struck);
 }
 
 /** It has reached a body: caught, stopped by a shield, or a hit */
 function arrive(world: World, t: Thing, f: Fighter, after: After): void {
   if (caught(world, t, f)) return;
-  const angle = Math.atan2(t.vy, t.vx), by = t.owner, { kind } = t;
+  const angle = atan2(t.vy, t.vx), by = t.owner, { kind } = t;
   if (covers(f, -t.vx, -t.vy)) {
     const inTime = perfect(f);
     world.events.push({ type: 'block', who: f.id, by, kind, perfect: inTime, broken: false, x: f.x, y: f.y });
@@ -125,10 +126,10 @@ function effectNow(world: World, t: Thing, f: Fighter): Effect {
   const { way, effect } = WEAPONS[t.kind].throw;
   if (way !== 'turning') return effect;
   const [dx, dy] = wrapDelta(world, f.x - t.x, f.y - t.y);
-  return Math.abs(turnTo(t.angle, Math.atan2(dy, dx))) < Math.PI / 2 ? effect : 'down';
+  return Math.abs(turnTo(t.angle, atan2(dy, dx))) < Math.PI / 2 ? effect : 'down';
 }
 function sendBack(t: Thing, by: Fighter): void {
-  const speed = Math.hypot(t.vx, t.vy), faster = -Math.min(BACK, FLIGHT.fastest / speed);
+  const speed = hypot(t.vx, t.vy), faster = -Math.min(BACK, FLIGHT.fastest / speed);
   t.vx *= faster;
   t.vy *= faster;
   t.owner = by.id;
@@ -160,7 +161,7 @@ function crossEdge(world: World, t: Thing): void {
   world.events.push({ type: 'edge', thing: t.id, x: t.x, y: t.y });
   t.crossed++;
   t.passed = [];
-  const speed = Math.hypot(t.vx, t.vy), faster = Math.min(FLIGHT.faster, FLIGHT.fastest / speed);
+  const speed = hypot(t.vx, t.vy), faster = Math.min(FLIGHT.faster, FLIGHT.fastest / speed);
   t.vx *= faster;
   t.vy *= faster;
   if (t.crossed < FLIGHT.edges) return;
@@ -181,7 +182,7 @@ function fall(world: World, t: Thing): void {
   t.angle = turnTo(0, t.angle + t.spin * STEP);
   t.falls -= STEP;
   const left = Math.max(0, t.falls / FALL.time);
-  t.height = FLIGHT.height * (1 - (1 - left) ** 2);
+  t.height = FLIGHT.height * (1 - (1 - left) * (1 - left));
   if (t.falls > 0) return;
   layDown(world, t);
   world.events.push({ type: 'land', thing: t.id, kind: t.kind, x: t.x, y: t.y });

@@ -1,6 +1,7 @@
 /** Close to what Math says here, and the same bits everywhere. */
 import { expect, test } from 'vitest';
-import * as own from '../../../src/net/math';
+import * as own from '../../../src/sim/math';
+import { filesIn, read } from '../../files';
 
 const angles = Array.from({ length: 4001 }, (_, i) => (i - 2000) * 0.0137);
 
@@ -30,3 +31,16 @@ test('the same bits as on the machine where this was written', () => {
   expect(sum).toBe(SUM);
 });
 const SUM = 2676863351;
+
+test('a power is exact for whole numbers and close in between', () => {
+  for (let n = 0; n < 100; n += 0.25) expect(Math.abs(own.power(0.95, n) / 0.95 ** n - 1)).toBeLessThan(5e-4);
+  expect(own.power(0.5, 3)).toBe(0.125);
+});
+
+/** All of Math that the standard does not describe to the last bit, and powers */
+const UNSURE = /\bMath\b(?!\.(?:abs|ceil|floor|imul|max|min|PI|round|sign|sqrt|trunc)\b)|\*\*/;
+test('the rules use only what is the same in every browser', () => {
+  for (const bad of ['Math.sin(1)', 'Math.hypot(1, 2)', '2 ** 3', 'const { cos } = Math;']) expect(bad).toMatch(UNSURE);
+  const wrong = filesIn('src/sim', /\.ts$/).filter((file) => UNSURE.test(read(file).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')));
+  expect(wrong).toEqual([]);
+});

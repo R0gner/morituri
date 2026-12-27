@@ -1,6 +1,7 @@
 /** One round: the order in which a step happens, its beginning and its end. */
 import { die, strikeAll, type After } from './blows';
 import { act, CAN, enter, keep, press } from './fighter';
+import { atan2, hypot } from './math';
 import { APART, RADIUS, RISE, STEP } from './numbers';
 import { createRng, shuffled, whole } from './rng';
 import { outOfWalls, place, wrapDelta } from './space';
@@ -19,7 +20,7 @@ export function createWorld({ arena, people, seed }: { arena: Arena; people: str
   const fighters = people.map((person, id): Fighter => {
     const { x, y } = places[id]!;
     return {
-      id, person, x, y, vx: 0, vy: 0, angle: Math.atan2(arena.height / 2 - y, arena.width / 2 - x), state: 'rising', time: 0, lasts: 0, phase: null,
+      id, person, x, y, vx: 0, vy: 0, angle: atan2(arena.height / 2 - y, arena.width / 2 - x), state: 'rising', time: 0, lasts: 0, phase: null,
       hand: 1, combo: 0, row: 0, struck: [], holds: [null, null], low: false, other: -1, punches: 0, fists: 0, fistsFor: 0, rollAgain: 0, walked: 0,
       before: emptyInput(), early: { roll: 0, jump: 0, throw0: 0, throw1: 0, hand0: 0, hand1: 0 }, held: [9, 9], fresh: [false, false], mark: null,
     };
@@ -92,7 +93,7 @@ function apart(world: World): void {
     if (!CAN[a.state].stands || !CAN[b.state].stands) continue;
     const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y);
     if (Math.abs(dx) >= RADIUS * 2 || Math.abs(dy) >= RADIUS * 2) continue;
-    const far = Math.hypot(dx, dy), much = Math.min(APART, RADIUS - far / 2);
+    const far = hypot(dx, dy), much = Math.min(APART, RADIUS - far / 2);
     if (much <= 0) continue;
     const nx = far ? dx / far : 1, ny = far ? dy / far : 0;
     place(arena, a, a.x - nx * much, a.y - ny * much);

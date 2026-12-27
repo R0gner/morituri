@@ -1,4 +1,5 @@
 /** What the hands hold: picking up and dropping. */
+import { cos, hypot, sin } from './math';
 import { FALL, PICKUP_REACH } from './numbers';
 import { sees, wrapDelta } from './space';
 import { newThing } from './things';
@@ -24,7 +25,7 @@ export function pickUp(world: World, f: Fighter, hand: HandSide): boolean {
   let best: Thing | null = null, least = Infinity;
   for (const t of world.things) {
     if (t.mode === 'air') continue;
-    const [dx, dy] = wrapDelta(world, t.x - f.x, t.y - f.y), far = Math.hypot(dx, dy);
+    const [dx, dy] = wrapDelta(world, t.x - f.x, t.y - f.y), far = hypot(dx, dy);
     if (far > PICKUP_REACH || (t.mode === 'ground' && !sees(world.arena, f, t))) continue;
     const order = far + (WEAPONS[t.kind].hands === 2 && f.holds[other] ? PICKUP_REACH : 0);
     if (order < least) { best = t; least = order; }
@@ -43,8 +44,8 @@ export function drop(world: World, f: Fighter, hand: HandSide): void {
   if (!kind) return;
   const side = f.angle + (hand ? 1 : -1) * Math.PI / 2;
   const t = newThing(world, kind, f, side);
-  t.vx = Math.cos(side) * FALL.hand;
-  t.vy = Math.sin(side) * FALL.hand;
+  t.vx = cos(side) * FALL.hand;
+  t.vy = sin(side) * FALL.hand;
   t.falls = FALL.time;
   world.events.push({ type: 'drop', who: f.id, kind, x: f.x, y: f.y });
 }

@@ -2,6 +2,7 @@
 import { CAN, enter, push, shieldIn, strikeOf } from './fighter';
 import { letGo } from './ground';
 import { drop, dropAll } from './hands';
+import { asin, atan2, hypot } from './math';
 import { CLASH, DOWN, PERFECT, PUNCHES, PUSH, RADIUS, STAGGER } from './numbers';
 import { sees, turnTo, wrapDelta } from './space';
 import type { Fighter, WeaponKind, World } from './types';
@@ -17,14 +18,14 @@ const strikesSoon = (f: Fighter): boolean => f.state === 'strike' && f.phase ===
 
 /** Whether the strike of a, as they stand, reaches b */
 function reaches(world: World, a: Fighter, b: Fighter, reach: number): boolean {
-  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), far = Math.hypot(dx, dy);
+  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), far = hypot(dx, dy);
   return far - RADIUS <= reach && faces(a, dx, dy, strikeOf(a.holds[a.hand]).arc, RADIUS) && sees(world.arena, a, b);
 }
 /** Whether something so wide in this direction is within an angle in front */
 export function faces(f: Fighter, dx: number, dy: number, arc: number, wide = 0): boolean {
-  const far = Math.hypot(dx, dy);
+  const far = hypot(dx, dy);
   if (far <= wide) return true;
-  return Math.abs(turnTo(f.angle, Math.atan2(dy, dx))) <= arc / 2 + Math.asin(wide / far);
+  return Math.abs(turnTo(f.angle, atan2(dy, dx))) <= arc / 2 + asin(wide / far);
 }
 
 export function strikeAll(world: World, after: After): void {
@@ -41,7 +42,7 @@ function strikeOne(world: World, a: Fighter, b: Fighter, after: After): void {
   if (effect !== 'kill' && lies(b)) return;
   a.struck.push(b.id);
   if (b.state === 'pin') a.struck.push(b.other);    // the strike that frees somebody does not hit them as well
-  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = dx || dy ? Math.atan2(dy, dx) : a.angle;
+  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = dx || dy ? atan2(dy, dx) : a.angle;
   if (covers(b, -dx, -dy)) { blockStrike(world, a, b, angle, after); return; }
   after.push(() => hurt(world, b, { by: a.id, kind: kind ?? 'fist', effect, angle, thrown: false }));
 }
@@ -56,7 +57,7 @@ function clashes(world: World, a: Fighter, b: Fighter): boolean {
 function clash(world: World, a: Fighter, b: Fighter, after: After): void {
   a.struck.push(b.id);
   b.struck.push(a.id);
-  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = Math.atan2(dy, dx);
+  const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = atan2(dy, dx);
   world.events.push({ type: 'clash', a: a.id, b: b.id, x: a.x + dx / 2, y: a.y + dy / 2 });
   after.push(() => {
     stagger(a, STAGGER.clash, angle + Math.PI, PUSH.clash);

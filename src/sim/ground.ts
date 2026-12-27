@@ -1,6 +1,7 @@
 /** On the ground: jumping on somebody who is down, sitting on them, getting off. `other` is the one below or above. */
 import { die } from './blows';
 import { enter, HAND_BUTTON, HANDS } from './fighter';
+import { atan2, hypot } from './math';
 import { GETUP, JUMP, PIN, STAGGER, STEP } from './numbers';
 import { place, sees, wrapDelta } from './space';
 import type { Fighter, HandSide, Input, World } from './types';
@@ -13,7 +14,7 @@ export function jumpOn(world: World, f: Fighter): boolean {
   let best: Fighter | null = null, least = JUMP.reach;
   for (const o of world.fighters) {
     if (o.state !== 'down') continue;
-    const [dx, dy] = wrapDelta(world, o.x - f.x, o.y - f.y), far = Math.hypot(dx, dy);
+    const [dx, dy] = wrapDelta(world, o.x - f.x, o.y - f.y), far = hypot(dx, dy);
     if (far <= least && sees(world.arena, f, o)) { best = o; least = far; }
   }
   if (!best) return false;
@@ -28,7 +29,7 @@ export function whileJumping(world: World, f: Fighter): void {
   const o = world.fighters[f.other]!, left = f.lasts - f.time, [dx, dy] = wrapDelta(world, o.x - f.x, o.y - f.y);
   const part = Math.min(1, STEP / Math.max(STEP, left + STEP));
   place(world.arena, f, f.x + dx * part, f.y + dy * part);
-  if (dx || dy) f.angle = Math.atan2(dy, dx);
+  if (dx || dy) f.angle = atan2(dy, dx);
   f.vx = f.vy = 0;
   if (left > 0) return;
   if (!below(o)) {                                  // somebody else was quicker, or they are up already

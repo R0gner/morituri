@@ -1,4 +1,5 @@
 /** The way on foot around walls and columns, for bots. Corners one can walk around are worked out once for each arena. */
+import { hypot } from './math';
 import { RADIUS } from './numbers';
 import { firstWall, outOfWalls, wrapDeltaIn } from './space';
 import type { Arena, Point } from './types';
@@ -28,7 +29,7 @@ function netOf(arena: Arena): Net {
     outOfWalls(arena, at, RADIUS);
     return at.x === p.x && at.y === p.y;
   });
-  const far = corners.map((a) => corners.map((b) => (walkable(arena, a, b) ? Math.hypot(...way(arena, a, b)) : Infinity)));
+  const far = corners.map((a) => corners.map((b) => (walkable(arena, a, b) ? hypot(...way(arena, a, b)) : Infinity)));
   corners.forEach((_, k) => far.forEach((line) => line.forEach((d, j) => { line[j] = Math.min(d, line[k]! + far[k]![j]!); })));
   const net = { corners, far };
   nets.set(arena, net);
@@ -38,10 +39,10 @@ function netOf(arena: Arena): Net {
 /** Where to walk first to get there: the place itself, or a corner before it */
 export function firstOnTheWay(arena: Arena, from: Point, to: Point): Point {
   if (walkable(arena, from, to)) return to;
-  const { corners, far } = netOf(arena), last = corners.map((c) => (walkable(arena, c, to) ? Math.hypot(...way(arena, c, to)) : Infinity));
+  const { corners, far } = netOf(arena), last = corners.map((c) => (walkable(arena, c, to) ? hypot(...way(arena, c, to)) : Infinity));
   let best = to, least = Infinity;
   corners.forEach((c, i) => {
-    const near = Math.hypot(...way(arena, from, c));
+    const near = hypot(...way(arena, from, c));
     if (near < 0.3 || near >= least) return;
     const all = near + Math.min(...last.map((d, j) => d + far[i]![j]!));
     if (all >= least || !walkable(arena, from, c)) return;

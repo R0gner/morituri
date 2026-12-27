@@ -1,4 +1,5 @@
 /** The arena is connected at its edges: every distance is the short way around. Walls and columns stand in it. */
+import { hypot } from './math';
 import type { Arena, World } from './types';
 
 type Size = { width: number; height: number };
@@ -29,7 +30,7 @@ const HAIR = 1e-9;
 export function outOfWalls(arena: Arena, body: Body, radius: number): void {
   for (let i = 0; i < 6; i++) if (!pushedOut(arena, body, radius)) return;
   // Deep in walls that push it from one into the other, for example on both sides of an edge: towards the middle until it is free
-  const { x, y } = body, dx = arena.width / 2 - x, dy = arena.height / 2 - y, far = Math.hypot(dx, dy) || 1;
+  const { x, y } = body, dx = arena.width / 2 - x, dy = arena.height / 2 - y, far = hypot(dx, dy) || 1;
   for (let gone = 0.1; gone < far; gone += 0.1) {
     place(arena, body, x + (dx / far) * gone, y + (dy / far) * gone);
     const at = { x: body.x, y: body.y };
@@ -49,13 +50,13 @@ function pushedOut(arena: Arena, body: Body, radius: number): boolean {
       moved = true;
       continue;
     }
-    const far = Math.hypot(ox, oy);                 // at a corner
+    const far = hypot(ox, oy);                 // at a corner
     if (far >= radius - HAIR) continue;
     place(arena, body, body.x + (Math.sign(dx) * ox * (radius - far)) / far, body.y + (Math.sign(dy) * oy * (radius - far)) / far);
     moved = true;
   }
   for (const c of arena.columns) {
-    const [dx, dy] = wrapDeltaIn(arena, body.x - c.x, body.y - c.y), far = Math.hypot(dx, dy), least = c.radius + radius;
+    const [dx, dy] = wrapDeltaIn(arena, body.x - c.x, body.y - c.y), far = hypot(dx, dy), least = c.radius + radius;
     if (far >= least - HAIR) continue;
     place(arena, body, body.x + (far ? dx / far : 1) * (least - far), body.y + (far ? dy / far : 0) * (least - far));
     moved = true;
@@ -90,7 +91,7 @@ export function firstWall(arena: Arena, x: number, y: number, dx: number, dy: nu
     const [mx, my] = wrapDeltaIn(arena, x + dx / 2 - c.x, y + dy / 2 - c.y), bx = mx - dx / 2, by = my - dy / 2, least = c.radius + radius;
     const t = bx * dx + by * dy < 0 ? meets(bx, by, dx, dy, least) : null;
     if (t === null || (first && t >= first.t)) continue;
-    const nx = bx + dx * t, ny = by + dy * t, far = Math.hypot(nx, ny) || 1;
+    const nx = bx + dx * t, ny = by + dy * t, far = hypot(nx, ny) || 1;
     first = { t, nx: nx / far, ny: ny / far };
   }
   return first;

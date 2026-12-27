@@ -1,4 +1,5 @@
 /** What a gladiator does with their buttons: walk, turn, begin and end a state. Whom they hit stands in blows.ts. */
+import { atan2, cos, hypot, sin } from './math';
 import { EARLY, GETUP, GRIP, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STRIDE, TAP, THROW, TURN, WALK } from './numbers';
 import { pickUp } from './hands';
 import { jumpOn, onTop, whileJumping } from './ground';
@@ -178,7 +179,7 @@ function beginThrow(f: Fighter, hand: HandSide): void {
   f.phase = 'windup';
 }
 function beginRoll(world: World, f: Fighter, input: Input): void {
-  const angle = input.moveX || input.moveY ? Math.atan2(input.moveY, input.moveX) : f.angle;
+  const angle = input.moveX || input.moveY ? atan2(input.moveY, input.moveX) : f.angle;
   f.early.roll = 0;
   enter(f, 'roll');
   f.low = true;
@@ -212,29 +213,29 @@ function move(world: World, f: Fighter, input: Input): void {
   const speed = speedOf(f), looks = input.lookX || input.lookY, walks = input.moveX || input.moveY;
   const [lx, ly] = looks ? [input.lookX, input.lookY] : [input.moveX, input.moveY];
   if (looks || walks) {
-    const most = turnOf(f) * STEP, turn = turnTo(f.angle, Math.atan2(ly, lx));
+    const most = turnOf(f) * STEP, turn = turnTo(f.angle, atan2(ly, lx));
     f.angle = turnTo(0, f.angle + Math.max(-most, Math.min(most, turn)));
   }
   if (f.state === 'roll') {
     const v = (ROLL.far / ROLL.time) * (1.4 - (0.8 * f.time) / ROLL.time);
-    f.vx = Math.cos(f.angle) * v;
-    f.vy = Math.sin(f.angle) * v;
+    f.vx = cos(f.angle) * v;
+    f.vy = sin(f.angle) * v;
   } else {
-    const far = Math.max(1, Math.hypot(input.moveX, input.moveY));
+    const far = Math.max(1, hypot(input.moveX, input.moveY));
     const dx = (input.moveX / far) * speed - f.vx, dy = (input.moveY / far) * speed - f.vy;
-    const much = Math.hypot(dx, dy), most = (speed ? GRIP.feet : GRIP.slide) * STEP, part = much > most ? most / much : 1;
+    const much = hypot(dx, dy), most = (speed ? GRIP.feet : GRIP.slide) * STEP, part = much > most ? most / much : 1;
     f.vx += dx * part;
     f.vy += dy * part;
   }
   place(world.arena, f, f.x + f.vx * STEP, f.y + f.vy * STEP);
   if (!speed) return;
   const before = Math.floor(f.walked / STRIDE);
-  f.walked += Math.hypot(f.vx, f.vy) * STEP;
+  f.walked += hypot(f.vx, f.vy) * STEP;
   if (Math.floor(f.walked / STRIDE) > before) world.events.push({ type: 'step', who: f.id, x: f.x, y: f.y });
 }
 
 /** m/s in a direction */
 export function push(f: Fighter, angle: number, speed: number): void {
-  f.vx = Math.cos(angle) * speed;
-  f.vy = Math.sin(angle) * speed;
+  f.vx = cos(angle) * speed;
+  f.vy = sin(angle) * speed;
 }
