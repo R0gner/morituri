@@ -12,7 +12,11 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   outputDir: `test-results/${port}`,
   // The Chrome that is installed. Without this line: npx playwright install chromium
-  use: { channel: 'chrome', baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
+  // Drawn by the processor, and the graphics chip is not even opened: a test must never be able to take down the machine it runs on
+  use: {
+    channel: 'chrome', baseURL: `http://localhost:${port}`, trace: 'retain-on-failure',
+    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--render-node-override=/dev/null', '--disable-accelerated-video-decode', '--disable-accelerated-video-encode'] },
+  },
   webServer: {
     // --bypass-lock: Vite allows one preview for each project, here every run has its own port and folder
     command: `npx vite build --mode test --logLevel warn --outDir dist-test/${port} && npx vite preview --port ${port} --strictPort --bypass-lock --outDir dist-test/${port}`,

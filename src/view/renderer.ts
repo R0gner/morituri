@@ -4,7 +4,7 @@
  */
 import { ACESFilmicToneMapping, PCFShadowMap, SkinnedMesh, WebGPURenderer, type BufferAttribute, type Object3D } from 'three/webgpu';
 import type { WebGLRenderer } from 'three';
-import type { Trouble } from './lasting';
+import type { Trouble, Way } from './lasting';
 
 export type AnyRenderer = WebGPURenderer | WebGLRenderer;
 
@@ -15,6 +15,17 @@ export async function createRenderer(canvas: HTMLCanvasElement, which = '', trou
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   return renderer;
+}
+
+export const wayOf = (renderer: AnyRenderer): Way => ((renderer as { backend?: { isWebGPUBackend?: boolean } }).backend?.isWebGPUBackend ? 'webgpu' : 'webgl');
+
+/** What is most likely to stay after this was lost: the other way to the chip, so another part of the driver. From WebGL that is WebGPU, if
+ * there is a real one. Without it, and from WebGPU, the older renderer: it goes through WebGL as well, but hands its numbers over in
+ * another way than the new one does. */
+export async function instead(lost: Way): Promise<string> {
+  if (lost === 'webgpu') return 'old';
+  const adapter = await (navigator.gpu as GPU | undefined)?.requestAdapter().catch(() => null);
+  return adapter && !adapter.info.isFallbackAdapter ? '' : 'old';
 }
 
 /** WebGPU makes large numbers out of those of the bones, in the shape itself. The old renderer cannot read them any more: nothing of the body is seen.

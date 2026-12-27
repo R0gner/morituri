@@ -14,20 +14,20 @@ import { Effects } from './effects';
 import { createFighter, loadFighters, meetingOf, type Figure } from './fighter';
 import { Ground } from './ground';
 import { Hatches } from './hatches';
-import { lasting, type LastingView, type Trouble } from './lasting';
+import { lasting, type LastingView, type Trouble, type Way } from './lasting';
 import { skyOf, Sun } from './light';
 import { arrived, modelOf, shape } from './models';
 import { clothOf } from './colors';
 import { marks } from './marks';
 import { Pen } from './pen';
-import { createRenderer, readable } from './renderer';
+import { createRenderer, instead, readable, wayOf } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
 import { blended } from './space';
 import { slotOf, Things } from './things';
 import { Triumph, TRIUMPH } from './triumph';
 import { forget, Twins } from './twins';
 
-export type { Health, LastingView } from './lasting';
+export type { Health, LastingView, Way } from './lasting';
 export { settings, type Quality } from './settings';
 
 export interface View extends Part {
@@ -37,6 +37,7 @@ export interface View extends Part {
   readonly ready: Promise<void>;
   /** Calls this for every picture, null: no more. The only loop there should be: the renderer has one of its own that a second one would run next to. */
   loop(picture: ((now: number) => void) | null): void;
+  readonly way: Way;
   /** For measuring: what is drawn now, and at which quality */
   readonly now: { quality: Quality; calls: number; triangles: number; textures: number; shapes: number };
   /** Another one takes its place */
@@ -51,8 +52,9 @@ const helmet = (i: number) => modelOf(HELMETS[i % HELMETS.length]!, () => shape(
 /** Shields are painted a little brighter than cloth, so that they say from afar whose they are */
 const PAINT = new Color();
 
-/** Draws into this element, as large as it is, and begins anew by itself when the graphics device gets lost */
-export const createView = (place: HTMLElement, which = ''): Promise<LastingView> => lasting((now, trouble) => createOnce(place, now, trouble), which);
+/** Draws into this element, as large as it is, and begins anew by itself when the graphics device gets lost. lost: what this device has lost today. */
+export const createView = async (place: HTMLElement, which: string | undefined, lost: Way | null): Promise<LastingView> =>
+  lasting((now, trouble) => createOnce(place, now, trouble), instead, which ?? (lost ? await instead(lost) : ''), lost);
 
 async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
@@ -116,6 +118,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
 
   return {
     ready,
+    way: wayOf(renderer),
     loop(picture) { void renderer.setAnimationLoop(picture); },
     close() {
       sizes.disconnect();

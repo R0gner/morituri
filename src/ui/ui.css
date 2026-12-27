@@ -105,7 +105,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 #signs .dark { text-shadow: 0 0 2px #fff0d0, 0 0 3px #fff0d0, 0 0 4px #fff0d0, 0 0 7px rgba(255, 240, 208, .7); }
 .banner { position: absolute; top: calc(1.2 * var(--u)); left: 50%; transform: translateX(-50%); font-size: calc(4.4 * var(--u)); color: var(--light); text-shadow: 0 0 5px #000, 0 2px 3px #000; white-space: nowrap; opacity: 0; transition: opacity .25s; }
 .banner.there { opacity: 1; }
-.note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); white-space: nowrap; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
+.note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); width: max-content; max-width: 92%; box-sizing: border-box; text-align: center; text-wrap: balance; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
 .menu.deaf .plate { opacity: .55; position: relative; }
 /* Nothing counts yet, for as long as it takes to fill them */
 .menu.deaf .plate::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: rgba(255, 206, 120, .3); transform: scaleX(var(--ready, 0)); transform-origin: left; }

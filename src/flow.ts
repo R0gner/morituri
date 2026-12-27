@@ -38,7 +38,7 @@ export interface FlowOptions {
   credits: readonly Credit[];
   /** Opens the sounds of #lab */
   lab: (() => void) | null;
-  /** The picture does not come back on this page: loads it again and goes on there. false: that was of no use. */
+  /** The picture has not come back for longer than any browser refuses it: loads the page again and goes on there. false: that was of no use. */
   anew(kept: Kept): boolean;
   /** Held by tests */
   held: ReadonlyMap<string, Input>;
@@ -414,8 +414,14 @@ export class Flow {
     this.told = now;
     this.signs.wait(news);
     // On the start screen the button says it
-    const others = this.state === 'end' ? awaited : '', picture = drawn === 'fine' ? others : t().ui.picture[drawn];
+    const others = this.state === 'end' ? awaited : '', picture = drawn === 'fine' ? others : this.noPicture(drawn);
     this.signs.tell(state === 'fine' || state === 'moved' ? picture : words[state]);
+  }
+  /** Nobody can do anything about it, so it says that it comes by itself, and what happens to the fight meanwhile */
+  private noPicture(drawn: Exclude<Health, 'fine'>): string {
+    const { picture } = t().ui, says = picture[drawn];
+    if (drawn === 'lost' || this.state !== 'fight') return says;
+    return `${says} ${this.game.online ? picture.goesOn : picture.stands}`;
   }
   /** The menu below all others, drawn anew */
   private refresh(): void {

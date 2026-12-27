@@ -79,9 +79,11 @@ The new renderer has a loop of its own. `view.loop(picture)` puts ours into it, 
 
 The driver starts anew, the computer slept, another program took it down: everything on the chip is gone. `lasting.ts` stands between the game and the view and makes a new one (`device.lost`, `webglcontextlost`, or ten pictures in a row with an error):
 
-1. The same renderer again. That takes 0.1 s with a graphics chip.
-2. Lost once more within a minute after it came back, or it cannot be made: the old renderer.
-3. That one as well: the page loads itself again (`src/kept.ts`), at most once a minute. After that a sign asks people to do it.
+1. At once, in another way than the one that was lost (`instead()` in `renderer.ts`): WebGPU after WebGL, if the browser has a real one, otherwise the older renderer. Both go through another part of the driver, or hand their numbers over in another way.
+2. That does not work, or the same way is lost again within a minute: it is tried every 10 s. After 150 s the page loads itself again (`src/kept.ts`), at most once in ten minutes, and from then on it is tried every 30 s.
+3. For twelve hours this device begins in the other way (`lostToday()`).
+
+Why so patient: Chrome counts lost pictures by the name of the server. After the second one within two minutes it gives no WebGL and no WebGPU to any page of this name until the two minutes are over, and after three resets to no page at all (`Are3DAPIsBlockedAtTime` in `gpu_data_manager_impl_private.cc`). Two pages of the game in one browser that are lost together are two already. Only a navigation that begins in the browser itself ends it sooner, and only for the name in the address bar: a button in the page, `location.reload()` and a reload of the lobby around us are of no use. So there is no button, and the sign says that it comes by itself.
 
 `Flow.drawing()` stops the fight meanwhile, says so, and counts 3, 2, 1 before it goes on. Online it goes on without waiting. A new view begins in the middle of a round: it is told once more who has died, so that they lie in blood and the last kill is seen from close by. All other marks on the sand are gone. A new page has the same people, points and settings, and begins the round anew; a round that was won is counted.
 

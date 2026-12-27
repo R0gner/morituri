@@ -1,9 +1,10 @@
 /** The beginning: the lobby first, everything else is loaded after that. */
 import { address } from './address';
 import { setLanguage } from './i18n';
-import { loadAgain, takeKept } from './kept';
+import { loadAgain, lostToday, pictureLost, takeKept } from './kept';
 import { findLobby, type Lobby } from './lobby';
 import type { Input, Part } from './sim';
+import type { Way } from './view';
 
 const TESTS = import.meta.env.DEV || import.meta.env.MODE === 'test';
 const stage = document.getElementById('stage')!, signs = document.getElementById('signs')!;
@@ -32,7 +33,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const parts: Part[] = [], held = new Map<string, Input>();
   // Tests switch the drawing off: the machines at GitHub have no graphics chip
   const [picture, sound, music] = await Promise.all([wanted.get('draw') === 'off' ? null : import('./view'), import('./sound'), import('./music')]);
-  const view = picture && await picture.createView(stage, wanted.get('renderer'));
+  const view = picture && await picture.createView(stage, wanted.get('renderer'), lostToday() as Way | null);
   if (view) parts.push(view);
   // Or nothing is drawn, but it can be measured where it would be
   const measure = TESTS && wanted.has('measure') ? (await import('./view/measure')).createMeasure() : null;
@@ -58,7 +59,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   });
   const { game } = flow;
   game.speed = Number(wanted.get('speed') ?? 1);
-  if (view) view.turned = (state) => flow.drawing(state);
+  if (view) view.turned = (state) => { if (state === 'lost' && view.lost) pictureLost(view.lost); flow.drawing(state); };
   const kept = takeKept(), begins = (): void => {
     switch (wanted.get('play')) {
       case 'bots': flow.watch(Math.min(8, Math.max(1, Number(wanted.get('people') ?? 4)))); break;
