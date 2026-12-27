@@ -1,0 +1,53 @@
+# Rules of Morituri, first version
+
+What was decided with the user is in R0gner/couchgames#34. The numbers here are a start, they are found by playing. They live in `src/sim/weapons.ts` and `src/sim/numbers.ts`, nowhere else.
+
+## The arena
+Flat, in metres, x to the right, y downwards as on the screen. **Its edges are connected** (a torus): 20 x 11.25 for up to four people, 28 x 15.75 for five to eight. Walls and columns are solid, a gate is a gap in the wall, an open edge has no wall. Whoever leaves on one side comes in on the other, the same for everything that flies. All distances are the short way around the edge.
+
+## A gladiator
+A circle of 0.4 m. Runs 4.5 m/s, with a raised shield 2.2, with a weapon held with both hands 4.0. Two hands, left and right, each empty or with something in it. Weapons for both hands take both.
+
+States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `throw`, `roll`, `stagger`, `down`, `getup`, `pin` (sits on somebody), `pinned`, `dead`. What can be done in which state is one table.
+
+**Buttons:** move, look (if there is no second stick: where one walks), left hand, right hand, throw left, throw right, roll, jump on.
+- **A hand button** with something in the hand: strike, or raise the shield as long as it is held (a short tap is a bash). With an empty hand: picks up what lies in reach, into that hand. If nothing lies there: a punch.
+- **Throw** throws what is in that hand, from an empty hand nothing.
+- **Roll:** 0.45 s, 2.6 m, low for the first 0.32 s, then 0.55 s until the next one. Low means: what flies passes above.
+- **Jump on:** somebody who is down, within 1.2 m.
+
+## Weapons
+| | hands | windup / active / recover (s) | reach (m) | arc (deg) | hit | throw (m/s) |
+|---|---|---|---|---|---|---|
+| fist | 1 | 0.08 / 0.08 / 0.18 | 0.95 | 60 | push, the third within 1.5 s knocks down | |
+| sword | 1 | 0.12 / 0.10 / 0.22 | 1.5 | 110 | kills | 14, turns |
+| short spear | 1 | 0.14 / 0.08 / 0.28 | 2.1 | 20 | kills | 18, point first |
+| axe | 1 | 0.18 / 0.10 / 0.30 | 1.3 | 90 | kills, tears a shield out of the hand | 13, turns |
+| round shield | 1 | bash 0.10 / 0.10 / 0.25 | 0.95 | 70 | knocks down, blocks 120 deg | 13, flat like a disc, knocks down |
+| large shield | 1 | bash 0.16 / 0.10 / 0.32 | 0.95 | 80 | knocks down, blocks 170 deg, walks slower | 9, knocks down |
+| greatsword | 2 | 0.32 / 0.16 / 0.50 | 2.1 | 200 | kills, breaks a block | 11, turns |
+| halberd | 2 | 0.28 / 0.12 / 0.45 | 2.5 | 90 | kills, breaks a block | 11, turns |
+| long spear | 2 | 0.22 / 0.08 / 0.40 | 3.0 | 15 | kills | 17, point first |
+
+Two weapons that meet in their active time bounce off each other, both stagger 0.2 s. A strike against a raised shield from the front is stopped, the one who struck staggers 0.3 s. Heavy ones (greatsword, halberd) break the block: the one behind the shield goes down.
+
+## What flies
+- At chest height. Hits the first gladiator it touches who is not low, not on the ground and not the thrower. **Once it has crossed an edge it can hit the thrower as well.**
+- **Steers** towards the nearest target within 35 degrees to each side in front and 12 m, by at most 80 degrees per second. So it never turns round, and a roll always helps. After passing somebody who rolled it does not steer to them again until the next edge.
+- Every edge makes it 8 % faster, up to 24 m/s. After five edges it comes down within 3 m and lies there.
+- **Turning weapons** (sword, axe, greatsword, halberd) turn about three times per second. At the moment of the hit the angle decides: the blade half kills, the other half knocks down. No dice.
+- Spears stick in walls and columns, everything else bounces off and falls. What lies on the ground can be picked up.
+- **Answers:** roll. Or a strike or bash whose active time meets it: knocked away, hard. Or the hand button of an empty hand within 0.08 s before it arrives: caught. Or raise a shield within 0.10 s before it arrives: sent back to where it came from, faster. **A shield that was up already** saves the life, but is torn out of the hand, with a stagger of 0.4 s.
+
+## On the ground
+- `down` lasts 1.2 s, then `getup` 0.4 s. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above.
+- **Jumping on** takes 0.25 s. Then the one below cannot do anything, the one above strikes with the hand buttons, one punch every 0.35 s, eight kill. Getting off takes 0.5 s (roll button). Whoever hits the one above frees the one below. After 6 s without a kill both are apart by themselves.
+
+## A round
+1. 2.5 s: the platforms rise, bare fists, nobody can hit yet.
+2. Boxes open after 3, 7 and 12 s, then one every 8 s as long as fewer things lie around than people are alive. The places are symmetrical. The first ones have one-handed weapons and shields, heavy ones come later and in the middle.
+3. **Out:** those who are dead choose a place with a mark that all can see and throw a stone from the stands, 0.8 s of shadow before it lands, knocks down, one every 5 s.
+4. After 60 s spears come from the stands too, more and more, each with a shadow before.
+5. One is left: the time slows down to 0.12, the camera rides to the last hit, 2.6 s, then who has how many. If the last two die in the same step nobody gets the round.
+
+**The game:** whoever has five rounds first. Or a fixed number of rounds, and one more between those who are level. Every round in another arena, none twice before all have been there.
