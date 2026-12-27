@@ -2,7 +2,7 @@
 import { t } from '../i18n';
 import type { DeviceKind } from '../input';
 import type { Person } from '../sim';
-import { fill, icon, make } from './dom';
+import { fill, icon, inColor, make } from './dom';
 import { glyph } from './glyph';
 import { plate, type Screen } from './menu';
 
@@ -66,7 +66,7 @@ export interface Row { person: Person; wins: number }
 export interface EndState { winner: Person | null; rows: readonly Row[]; deeds: readonly { label: string; value: string }[]; kind: DeviceKind }
 export function endScreen({ winner, rows, deeds, kind }: EndState, ways: Ways): Screen {
   const words = t().ui.end, again = plate('again', words.again, ways.fight, glyph(kind, 'ok')), title = make('h2', {}, winner ? fill(words.wins, { name: winner.name }) : t().ui.round.nobody);
-  if (winner) title.style.color = winner.color;
+  if (winner) inColor(title, winner.color);
   again.classList.add('big');
   return {
     first: again,

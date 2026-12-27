@@ -2,7 +2,7 @@
 import { t } from '../i18n';
 import type { DeviceKind } from '../input';
 import { numbers, WEAPONS, wrapDeltaIn, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
-import { fill, icon, make } from './dom';
+import { fill, icon, inColor, make } from './dom';
 import { glyph, type Action } from './glyph';
 
 /**
@@ -130,7 +130,7 @@ export class Signs implements Part {
   private chipOf(person: Person): Chip {
     const wins = make('b', {}, String(this.options.winsOf(person.id))), sign = make('div.sign', { hidden: true });
     const element = make('div.chip', {}, make('div.shield', {}, icon('shield', person.color), wins), make('span.name', {}, person.name), sign), head = make('div.tag', {}, person.name);
-    head.style.color = person.color;
+    inColor(head, person.color);
     return { person: person.id, element, sign, head, kind: this.options.kindOf(person.id), dead: false, raised: false, said: '', left: 0, next: [], does: '', told: new Set() };
   }
 

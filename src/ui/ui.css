@@ -99,6 +99,8 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .chips { transition: opacity .15s, transform .15s; transform-origin: bottom; }
 .chips.faint { opacity: .32; transform: scale(.82); }
 .tag { position: absolute; left: 0; top: 0; font-weight: 900; font-size: calc(3.4 * var(--u)); text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000; }
+/* A name in a dark colour, see inColor() */
+#signs .dark { text-shadow: 0 0 2px #fff0d0, 0 0 3px #fff0d0, 0 0 4px #fff0d0, 0 0 7px rgba(255, 240, 208, .7); }
 .banner { position: absolute; top: calc(1.2 * var(--u)); left: 50%; transform: translateX(-50%); font-size: calc(4.4 * var(--u)); color: var(--light); text-shadow: 0 0 5px #000, 0 2px 3px #000; white-space: nowrap; opacity: 0; transition: opacity .25s; }
 .banner.there { opacity: 1; }
 .note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); white-space: nowrap; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
