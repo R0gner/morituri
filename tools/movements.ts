@@ -32,13 +32,17 @@ const PAIRS: readonly (readonly [number, number, number])[] = (() => {
   return all;
 })();
 
-/** As thick as the thicker thigh of both figures really is under the skirt */
-const SKIN = 0.1;
-/** Corners of the skirt, around it at its hem and higher up, as they are in the model, and the joints they hang on */
-const CLOTH = [[0.712, 0.25, 0.218], [0.76, 0.238, 0.206], [0.81, 0.222, 0.19]].flatMap(([y, wide, deep], row) => Array.from({ length: 24 }, (_, i) => {
+/**
+ * Corners of the skirt, around it at its hem and higher up, and the joints they hang on. As measured on the figures: the one of the game
+ * and detailA are alike, detail has thicker thighs and a wider skirt. skin: how thick a thigh is under it.
+ */
+const CLOTH = [
+  { skin: 0.102, rings: [[0.712, 0.241, 0.216], [0.76, 0.232, 0.203], [0.81, 0.222, 0.194]] },
+  { skin: 0.109, rings: [[0.712, 0.254, 0.247], [0.76, 0.245, 0.237], [0.81, 0.239, 0.227]] },
+].flatMap(({ skin, rings }) => rings.flatMap(([y, wide, deep], row) => Array.from({ length: 24 }, (_, i) => {
   const at = new Vector3(wide! * Math.cos((i * Math.PI) / 12), y, 0.028 + deep! * Math.sin((i * Math.PI) / 12));
-  return { at, hem: !row, on: hangsOn(at.x, at.y, at.z) };
-}));
+  return { at, skin, hem: !row, on: hangsOn(at.x, at.y, at.z) };
+})));
 const p1 = new Vector3(), p2 = new Vector3(), u = new Vector3(), v = new Vector3();
 
 // ---------------------------------------------------------------- what is found
@@ -125,10 +129,10 @@ class Watch {
     const ahead = new Vector3(0, 0, -1).applyQuaternion(turn), way = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-ahead.x, -ahead.z));
     const lifted = thighs.map(({ a, b }) => b.clone().sub(a).normalize()).filter(({ x, z }) => Math.hypot(x, z) > 0.35);
     let through = 0, stands = 0;
-    for (const { at, hem, on } of CLOTH) {
+    for (const { at, skin, hem, on } of CLOTH) {
       const now = p1.set(0, 0, 0);
       for (const [bone, w] of on) now.addScaledVector(p2.copy(at).applyMatrix4(boneInverses[bone]!).applyMatrix4(bones[bone]!.matrixWorld), w);
-      const far = Math.min(...thighs.map(({ a, b }) => apart(now, p2.copy(now).setY(now.y + 0.001), a, b) - SKIN));
+      const far = Math.min(...thighs.map(({ a, b }) => apart(now, p2.copy(now).setY(now.y + 0.001), a, b) - skin));
       through = Math.max(through, -far);
       const out = p2.copy(at).sub(RESTS[0]!).setY(0).applyQuaternion(way), most = out.length();
       // A thigh is near that is lifted towards this side
