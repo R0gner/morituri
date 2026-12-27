@@ -54,11 +54,12 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   }
   let last = performance.now();
   const next = (now: number): void => {
-    flow.picture((now - last) / 1000);
+    flow.picture(Math.max(0, now - last) / 1000);
     last = now;
-    requestAnimationFrame(next);
   };
-  requestAnimationFrame(next);
+  // One loop only: the renderer has its own, and a second one next to it misses pictures
+  const alone = (now: number): void => { next(now); requestAnimationFrame(alone); };
+  if (view) view.loop(next); else requestAnimationFrame(alone);
   lobby?.ready();
 }
 
