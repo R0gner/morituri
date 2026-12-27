@@ -37,14 +37,14 @@ A button pressed up to 0.12 s too early still counts. A strike cannot be broken 
 | | hands | windup / active / recover (s) | reach (m) | arc (deg) | hit | throw (m/s) | before a throw (s) |
 |---|---|---|---|---|---|---|---|
 | fist | 1 | 0.10 / 0.08 / 0.20 | 0.95 | 60 | push, the third within 1.5 s knocks down |  |  |
-| sword | 1 | 0.18 / 0.10 / 0.24 | 1.6 | 120 | kills | 14, turns | 0.16 |
-| short spear | 1 | 0.26 / 0.08 / 0.44 | 1.9 | 20 | kills | 13, point first | 0.24 |
-| axe | 1 | 0.20 / 0.12 / 0.26 | 1.6 | 110 | kills, tears a shield out of the hand | 13, turns | 0.16 |
+| sword | 1 | 0.18 / 0.10 / 0.22 | 1.7 | 120 | kills | 14, turns | 0.16 |
+| short spear | 1 | 0.28 / 0.08 / 0.44 | 1.9 | 20 | kills | 13, point first | 0.24 |
+| axe | 1 | 0.20 / 0.12 / 0.22 | 1.7 | 120 | kills, tears a shield out of the hand | 15, turns | 0.16 |
 | round shield | 1 | bash 0.12 / 0.10 / 0.30 | 0.95 | 70 | knocks down, blocks 120 deg | 13, flat like a disc, knocks down | 0.16 |
 | large shield | 1 | bash 0.18 / 0.10 / 0.34 | 0.95 | 80 | knocks down, blocks 170 deg, walks slower | 9, knocks down | 0.16 |
-| greatsword | 2 | 0.34 / 0.16 / 0.46 | 2.1 | 200 | kills, breaks a block | 11, turns | 0.26 |
+| greatsword | 2 | 0.34 / 0.16 / 0.42 | 2.2 | 200 | kills, breaks a block | 11, turns | 0.26 |
 | halberd | 2 | 0.34 / 0.12 / 0.48 | 2.3 | 90 | kills, breaks a block | 11, turns | 0.26 |
-| long spear | 2 | 0.36 / 0.08 / 0.55 | 2.4 | 15 | kills | 12, point first | 0.30 |
+| long spear | 2 | 0.38 / 0.08 / 0.58 | 2.3 | 15 | kills | 12, point first | 0.30 |
 | stone | 1 | 0.16 / 0.08 / 0.26 | 0.95 | 60 | knocks down | 15, knocks down | 0.14 |
 
 The large shield: 4.0 m/s when carried, 1.8 when raised.

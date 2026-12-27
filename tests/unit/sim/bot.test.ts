@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { botInput, createBrain, stepWorld } from '../../../src/sim';
+import { botInput, createBrain, stepWorld, type Brain, type GameEvent, type Grade } from '../../../src/sim';
+import { fight, go, THROW_RIGHT } from './help';
 import { playBots, start } from './many';
 
 test('the same seed twice is exactly the same round', () => {
@@ -26,4 +27,47 @@ test('a round of eight takes little time', () => {
   for (let seed = 10; seed < 30; seed++) playBots(start(8, seed), seed, false);
   // Under 50 ms is the aim, about 20 at home. GitHub is slower, and others work beside it.
   expect((process.cpuUsage().user - before) / 1000 / 20).toBeLessThan(150);
+});
+
+const DELAYS: [Grade, number][] = [['easy', 0.45], ['middle', 0.28], ['hard', 0.18]];
+test.each(DELAYS)('%s bots see a strike only after %f s', (grade, delay) => {
+  const inputAt = (time: number, state: 'strike' | 'free', seed: number) => {
+    const world = fight([{ x: 5, right: 'roundShield' }, { x: 6.8, angle: Math.PI, both: 'greatsword' }]);
+    Object.assign(world.fighters[1]!, state === 'strike' ? { state, time, phase: 'windup' } : { state, time });
+    return botInput(world, 0, { ...createBrain(grade, seed), foe: 1, until: 999 });
+  };
+  const seeds = Array.from({ length: 40 }, (_, i) => i);
+  for (const seed of seeds) expect(inputAt(delay - 0.02, 'strike', seed)).toEqual(inputAt(delay - 0.02, 'free', seed));
+  expect(seeds.some((seed) => JSON.stringify(inputAt(delay + 0.02, 'strike', seed)) !== JSON.stringify(inputAt(delay + 0.02, 'free', seed)))).toBe(true);
+});
+
+test.each(DELAYS)('%s bots do nothing about a throw before %f s have gone since the arm went back', (grade, delay) => {
+  for (let seed = 0; seed < 20; seed++) {
+    const world = fight([{ x: 3, right: 'spear' }, { x: 12, angle: Math.PI }]), brain: Brain = createBrain(grade, seed);
+    for (let i = 0; i / 60 < delay - 0.02; i++) {
+      const input = botInput(world, 1, brain);
+      expect(brain.answer).toBe(null);
+      go(world, 1 / 60, THROW_RIGHT, input);
+    }
+  }
+});
+
+test('the better grade wins most duels', () => {
+  const wins: Record<string, number> = { easy: 0, middle: 0, hard: 0 };
+  const duel = (a: Grade, b: Grade, seed: number): void => {
+    const world = start(2, seed), grades = seed % 2 ? [a, b] : [b, a], brains = grades.map((g, i) => createBrain(g, seed * 10 + i));
+    while (world.phase !== 'over') stepWorld(world, brains.map((brain, i) => botInput(world, i, brain)));
+    if (world.winner >= 0) wins[grades[world.winner]!]!++;
+  };
+  for (let seed = 0; seed < 80; seed++) duel('easy', 'hard', seed);
+  expect(wins.hard).toBeGreaterThan(wins.easy! * 2);
+});
+
+test('bots do everything the rules offer', () => {
+  const seen = new Set<string>();
+  for (let seed = 0; seed < 30; seed++) {
+    const world = start(8, seed), brains = world.fighters.map((f) => createBrain('hard', seed * 10 + f.id)), look = (e: GameEvent): string => (e.type === 'block' && e.perfect ? 'perfect' : e.type);
+    while (world.phase !== 'over') { stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!))); for (const e of world.events) seen.add(look(e)); }
+  }
+  for (const what of ['throw', 'block', 'perfect', 'catch', 'deflect', 'clash', 'roll', 'jump', 'punch', 'edge', 'stoneThrown']) expect(seen, what).toContain(what);
 });

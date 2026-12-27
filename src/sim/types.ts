@@ -151,6 +151,8 @@ export interface Brain {
   side: 1 | -1;                                     // which way they walk around somebody
   bold: boolean;                                    // they go for them, else they keep away and wait
   throws: boolean;                                  // they look for a moment to throw
+  dozes: boolean;                                   // a moment without an idea: they only walk about
+  open: number;                                     // until this step the shield stays down, nobody hides for ever
   error: number;                                    // metres by which they misjudge a distance now
   slip: number;                                     // radians by which they miss
   back: number;                                     // until this step they get out of reach after a strike
