@@ -93,7 +93,7 @@ export class Flow {
   constructor(private readonly options: FlowOptions) {
     const { lobby, line, devices, place } = options;
     this.page = lobby ? null : new PageRoster((d) => devices.has(d));
-    this.roster = this.page ?? (line ? new OnlineRoster(lobby!) : new LobbyRoster(lobby!, (d) => devices.gone(d)));
+    this.roster = this.page ?? (line ? new OnlineRoster(lobby!) : new LobbyRoster(lobby!, devices));
     if (this.roster instanceof LobbyRoster) this.roster.plays = (p) => this.state === 'fight' && !!this.game.match?.people.includes(p);
     this.signs = new Signs({
       winsOf: (p) => this.game.match?.wins[p] ?? 0,

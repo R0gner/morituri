@@ -66,11 +66,11 @@ export class LobbyRoster implements Roster {
   private readonly choice = new Map<string, { looks: string; since: number }>();
   /** Whether this one is in the match that goes on: then they stay in it, whatever they choose meanwhile */
   plays: (person: string) => boolean = () => false;
-  /** gone: a device that says nothing, sooner than the lobby knows it */
-  constructor(private readonly lobby: Lobby, private readonly gone: (device: string) => boolean = () => false) {
+  /** has: a controller this page can see. gone: a phone that says nothing, sooner than the lobby knows it. */
+  constructor(private readonly lobby: Lobby, private readonly devices: { has(device: string): boolean; gone(device: string): boolean } = { has: () => false, gone: () => false }) {
     lobby.on('group', () => this.look());
     this.look();
-    lobby.on('group', () => { for (const p of lobby.group.people) if (p.here && !this.gone(this.deviceOf(p.id) ?? '')) this.out.delete(p.id); });
+    lobby.on('group', () => this.returns());
   }
   people(): Person[] { return peopleOf(this.lobby).slice(0, MOST).filter((p) => !this.out.has(p.id) && (!this.choice.has(p.id) || this.plays(p.id))); }
   /** They have a place, but nobody can fight there yet */
@@ -99,13 +99,21 @@ export class LobbyRoster implements Roster {
     return this.lobby.seats.find((s) => deviceOf(s) === device)?.person ?? null;
   }
   missing(): Person[] {
-    const asleep = new Set(this.lobby.group.people.filter((p) => !p.here).map((p) => p.id));
-    return this.people().filter((p) => asleep.has(p.id) || this.gone(this.deviceOf(p.id) ?? ''));
+    const there = new Set(this.lobby.group.people.filter((p) => this.there(p)).map((p) => p.id));
+    return this.people().filter((p) => !there.has(p.id));
+  }
+  /** `here` is about their phone as well. Whoever plays with something else can have it in their pocket. */
+  private there({ id, here }: Lobby['group']['people'][number]): boolean {
+    const seat = this.lobby.seats.find((s) => s.person === id);
+    if (!seat) return here;
+    if (seat.input !== 'controller') return true;
+    const device = deviceOf(seat);
+    return seat.pad === null ? here && !this.devices.gone(device) : here || this.devices.has(device);
   }
   without(person: string): void { this.out.add(person); }
   /** Whoever the others went on without, and whose phone says something again. The lobby may never have noticed. false: nobody. */
   returns(): boolean {
-    const back = this.lobby.group.people.filter((p) => p.here && this.out.has(p.id) && !this.gone(this.deviceOf(p.id) ?? ''));
+    const back = this.lobby.group.people.filter((p) => this.out.has(p.id) && this.there(p));
     for (const p of back) this.out.delete(p.id);
     return back.length > 0;
   }

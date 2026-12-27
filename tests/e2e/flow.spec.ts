@@ -367,6 +367,35 @@ test('a phone that is a controller is closed: still at once, a pause after two s
   } finally { await lobby.close(); }
 });
 
+test('nobody looks at the phones: a controller on a phone is gone, whoever plays with something else goes on', async ({ browser, baseURL }) => {
+  const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'controller' }, { name: 'Cem', input: 'controller', pad: 0 }] });
+  try {
+    const frame = await lobby.frame(), paused = (): Promise<boolean> => frame.evaluate(() => window.morituri.game.paused), gone = lobby.game().getByText(': Controller weg');
+    await expect(lobby.game().getByText('Ada')).toBeVisible();
+    await frame.evaluate(() => { window.morituri.flow.fight(true); window.morituri.game.step(200); window.morituri.game.auto = true; });
+    // The keyboard and the controller are at the screen, wherever the phones are
+    await frame.evaluate(() => { const list = navigator.getGamepads().slice(); Object.defineProperty(navigator, 'getGamepads', { value: () => list, configurable: true }); });
+    await lobby.sleep('Ada');
+    await lobby.sleep('Cem');
+    await expect.poll(() => frame.evaluate(() => (window.morituri.flow as unknown as { options: { lobby: { group: { people: { here: boolean }[] } } } }).options.lobby.group.people.filter((p) => !p.here).length)).toBe(2);
+    await lobby.page().waitForTimeout(300);
+    expect(await paused()).toBe(false);
+    // The lobby says it as soon as it knows
+    await lobby.sleep('Ben');
+    await expect(gone).toHaveText('Ben: Controller weg');
+    expect(await paused()).toBe(true);
+    await lobby.wake('Ben');
+    await expect(gone).toBeHidden();
+    await expect(lobby.game().getByText('3', { exact: true })).toBeVisible();
+    expect(await paused()).toBe(true);
+    await expect.poll(paused).toBe(false);
+    // Unplugged
+    await frame.evaluate(() => { Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true }); });
+    await expect(gone).toHaveText('Cem: Controller weg');
+    lobby.check();
+  } finally { await lobby.close(); }
+});
+
 test('whoever still chooses a figure has a place but does not fight, and nobody begins without them, but not for ever', async ({ browser, baseURL }) => {
   const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'controller' }] });
   try {
