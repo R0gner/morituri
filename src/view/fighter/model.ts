@@ -5,9 +5,11 @@ import { NAMES, RESTS } from './bones';
 
 interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array }
 
+/** Its address with the hash, see deploy/README.md */
+const ADDRESS = Object.values(import.meta.glob<string>('/public/models/fighter.glb', { query: '?url', import: 'default', eager: true }))[0]!;
 let shape: Promise<Shape> | null = null;
 /** Loads it once. Asked for early, it is there when the round begins. */
-export const loadShape = (): Promise<Shape> => (shape ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/fighter.glb`).then(({ scene }) => melt(scene)));
+export const loadShape = (): Promise<Shape> => (shape ??= new GLTFLoader().loadAsync(ADDRESS).then(({ scene }) => melt(scene)));
 
 /** Roughness (green) and metalness (blue) of each material stand in one small picture for all */
 const PLACES = 16, pixels = new Uint8Array(PLACES * 4).fill(255), surface = new DataTexture(pixels, PLACES, 1);
