@@ -58,7 +58,7 @@ export interface Air { much: readonly (readonly [number, number])[]; places: rea
 export const hold = (p: Three, d: Three, e: Three, el: Three, more: Partial<Hand> = {}): Hand => ({ p, d, e, el, ...more });
 export const free = (p: Three, el: Three, twist = 0, bend = 12, seen: Hand['seen'] = 'body'): Hand => ({ p, d: [0, 0, 1], e: [0, 1, 0], el, free: { twist, bend }, seen });
 
-const TILT = 22, SPINE = [0.28, 0.34, 0.38] as const;
+const NECK = 90 * Math.PI / 180, TILT = 22, SPINE = [0.28, 0.34, 0.38] as const;
 const joints = NAMES.length, isEase = (x: unknown): x is Ease => typeof x === 'string';
 /** The angle a key has at its end, or this one */
 const easeOf = (key: readonly unknown[], other: Ease): Ease => { const last = key[key.length - 1]; return isEase(last) ? last : other; };
@@ -93,7 +93,7 @@ function placesOf(hip: Vector3, turns: Turns): { places: Vector3[]; all: Quatern
 /** Which way an arm points and to which side of that its elbow is */
 interface Elbow { way: Vector3; side: Vector3 }
 /** The arm in the picture before. It goes on from there: the lower arm never flips over, the elbow does not jump, and a round handle stays in the hand. */
-interface Before { twist?: number; elbow?: Elbow; bent?: Elbow; around?: Vector3 }
+export interface Before { twist?: number; elbow?: Elbow; bent?: Elbow; around?: Vector3 }
 /** So far the elbow goes around the arm between two pictures at most */
 const ELBOW = 16 * Math.PI / 180;
 /** Where the elbow goes: towards the pole, but not all at once */
@@ -162,6 +162,8 @@ function armOf(side: HandSide, hand: Hand, base: Vector3, chest: Quaternion, hip
   }
   return against(arm.turns, chest);
 }
+/** The left arm once more, for a weapon that is somewhere else now: held is the grip of the right hand */
+export const regrip = (held: Matrix4, below: number, base: Vector3, chest: Quaternion, pole: Vector3, before: Before): Quaternion[] => secondHand(0, held, below, base, chest, pole, TILT, before);
 /** On a round handle the second hand turns as the arm wants it */
 function secondHand(side: HandSide, grip: Matrix4, below: number, base: Vector3, chest: Quaternion, pole: Vector3, tilt: number, before?: Before): Quaternion[] {
   const x = new Vector3(), y = new Vector3(), z = new Vector3(), p = new Vector3(0, -below, 0).applyMatrix4(grip);
@@ -238,6 +240,9 @@ export function solve(move: Move, rate = 60): Clip {
   const poseAt = (t: number): Pose => {
     const { p, turns } = torso(t), body = turns[CHEST]!, [yaw, pitch] = head.at(t) as [number, number], locals: Quaternion[] = [];
     const look = body.clone().multiply(turned(yaw, pitch)).slerp(turned(yaw, pitch), gaze.at(t)[0]!);
+    // Nobody looks over their own back: the neck goes so far, then the eyes have to do
+    const far = body.angleTo(look);
+    if (far > NECK) look.copy(body.clone().slerp(look, NECK / far));
     turns[4] = body.clone().slerp(look, 0.45);
     turns[HEAD] = look;
     for (const side of [1, 0] as const) {
@@ -284,5 +289,5 @@ export function solve(move: Move, rate = 60): Clip {
     return pose;
   };
   const count = Math.max(2, Math.round(T * rate) + 1);
-  return { length: T, rate: (count - 1) / T, poses: Array.from({ length: count }, (_, i) => poseAt((i / (count - 1)) * T)), marks: move.marks, both: !!move.second };
+  return { length: T, rate: (count - 1) / T, poses: Array.from({ length: count }, (_, i) => poseAt((i / (count - 1)) * T)), marks: move.marks, both: !!move.second, below: move.second?.below ?? 0 };
 }

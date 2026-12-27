@@ -4,9 +4,10 @@
  */
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { WEAPONS, type Fighter, type HandSide, type WeaponKind } from '../../sim';
-import { ARM, LEG, OFFSETS, PARENTS } from './bones';
+import { ARM, CHEST, LEG, OFFSETS, PARENTS } from './bones';
 import { gripOf } from './grips';
 import { newPose, turnOf, type Clip } from './pose';
+import { regrip, type Before } from './solve';
 import { apart, BOARD, BODY, nearest, RODS, type Stick } from './shapes';
 
 const SIDES: readonly HandSide[] = [0, 1], clamp = MathUtils.clamp;
@@ -174,13 +175,23 @@ export function cleared(clip: Clip, holds: Holds, does: 'strike' | 'throw' | nul
       return wants(i / clip.rate < leaves ? holds : [holds[0], null], side, clip.both, places, turns, grips, 0, false, 10);
     });
     if (wanted.every(({ shift, bends }) => !shift.lengthSq() && !bends[0].lengthSq() && !bends[1].lengthSq())) break;
-    for (const one of clip.both ? SIDES : [side]) {
+    for (const one of clip.both ? [1 as const, 0 as const] : [side]) {
       const ahead = does ? AHEAD : 2 * AHEAD, shifts = calm(wanted.map((w) => w.shift), ahead), bends = calm(wanted.map((w) => w.bends[one]), ahead);
       if (does === 'strike') shifts.forEach((v, i) => { const t = i / clip.rate, far = Math.max(clip.marks[0] - t, t - clip.marks[1], 0); v.clampLength(0, IN_BLOW / ROUNDS + far * 4); });
       for (const all of [shifts, bends]) meet(all, Math.round(again * clip.rate));
       let around = 0;
+      const before: Before = {};
       poses.forEach((pose, i) => {
         const { places, turns } = worlds[i]!, a = ARM[one];
+        if (clip.both && !one && !does) {
+          // It turns around the handle as its arm wants, instead of bending the wrist
+          const held = new Matrix4().compose(places[ARM[1] + 3]!, turns[ARM[1] + 3]!, ONE).multiply(grips[1]);
+          way.subVectors(places[a + 3]!, places[a + 1]!).normalize();
+          push.subVectors(places[a + 2]!, places[a + 1]!).add(bends[i]!);
+          before.elbow = before.bent;
+          regrip(held, clip.below, places[a]!, turns[CHEST]!, push.addScaledVector(way, -push.dot(way)).clone(), before).forEach((t, k) => t.toArray(pose, turnOf(a + k)));
+          return;
+        }
         around = reach(one, places, turns, shifts[i]!, bends[i]!, around, i ? 0.25 : 9);
         for (let j = a + 1; j < a + 4; j++) q.copy(turns[j - 1]!).invert().multiply(turns[j]!).toArray(pose, turnOf(j));
       });

@@ -27,7 +27,7 @@ test('corners of the body at the same place hang on the same bones, whatever the
   const places = new Map<string, { name: string; hangs: number[] }[]>();
   made.forEach((name, i) => {
     if (!['skin', 'hair', 'cloth'].includes(name)) return;
-    const hangs = Array.from({ length: 48 }, () => 0), key = [at.getX(i), at.getY(i), at.getZ(i)].map((v) => v.toFixed(4)).join();
+    const hangs = Array.from({ length: 64 }, () => 0), key = [at.getX(i), at.getY(i), at.getZ(i)].map((v) => v.toFixed(4)).join();
     for (let k = 0; k < 4; k++) hangs[bones.getComponent(i, k)]! += weights.getComponent(i, k);
     places.set(key, [...(places.get(key) ?? []), { name, hangs }]);
   });
@@ -36,7 +36,7 @@ test('corners of the body at the same place hang on the same bones, whatever the
     if (other.name !== first!.name) seams++;
     worst = Math.max(worst, ...first!.hangs.map((w, i) => Math.abs(w - other.hangs[i]!)));
   }
-  expect(seams).toBeGreaterThan(50);
+  expect(seams).toBeGreaterThan(20);
   expect(worst).toBeLessThan(0.01);
 });
 

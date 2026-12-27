@@ -10,7 +10,7 @@ import { beats, clipOf, timeAt, type Beat } from './clips';
 import { fingersAt, Hands, PER_HAND } from './fingers';
 import { gripOf } from './grips';
 import { Legs, type Place } from './legs';
-import { makeBones, makeMesh } from './model';
+import { makeBones, makeMesh, SKIRTS } from './model';
 import { EMPTY, FISTS, MOVES } from './moves';
 import { mainHand } from './moves/winning';
 import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixArm, mixFeet, newPose, sample, spin, TURNS, turnOf, type Clip, type Pose } from './pose';
@@ -78,7 +78,7 @@ export function actOf(kind: WeaponKind | null, throws: boolean, combo: number, h
 }
 
 const footTurn = new Quaternion(), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion(), va = new Vector3(), vb = new Vector3(), vc = new Vector3(), vd = new Vector3(), m4 = new Matrix4(), ONE = new Vector3(1, 1, 1);
-const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
+const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 const BACK_OF_FOOT = SIDES.map((s) => RESTS[LEG[s] + 2]!.clone().sub(RESTS[LEG[s] + 3]!)), THIGH = OFFSETS[LEG[0] + 1]!.length(), CALF = OFFSETS[LEG[0] + 2]!.length();
 /** The knee bends backwards: around this axis in the rest */
 const HINGE = new Vector3(-1, 0, 0), restThigh = new Matrix4(), restCalf = new Matrix4();
@@ -401,6 +401,11 @@ export class Figure {
       p[2]! *= 1 - speed * 0.35;
     }
     if (f.state !== 'roll' && f.state !== 'free' && !act.clip?.both && f.holds[other] && !isTwo(f.holds[other])) mixArm(p, p, this.walkPose, other, 1);
+    // What was thrown is gone, and the arms go back to how empty hands are held, not to where the handle was
+    if (f.state === 'throw' && !f.holds[act.hand]) {
+      const gone = smoothstep(this.time, numbers.THROW.windup + 0.12, numbers.THROW.windup + 0.28);
+      for (const side of SIDES) mixArm(p, p, this.walkPose, side, gone);
+    }
     if (f.state === 'strike' && this.met?.aim) apply(p, this.actPose, this.met.aim, Math.min(1, this.met.since / this.met.there) * (1 - smoothstep(this.met.since - this.met.there, STAYS, BACK)));
   }
 
@@ -451,15 +456,24 @@ export class Figure {
       turn.premultiply(qb.setFromAxisAngle(vc.normalize(), Math.asin(clamp((ON_SAND - high) / long, -1, 1)) - Math.asin(least / long)));
     }
   }
-  /** The skirt comes after the hip, the crest after the head */
+  /** The skirt comes after the hip and lies on a lifted thigh, the crest comes after the head */
   private swing(seconds: number): void {
     const { skirt, comb } = this, hip = this.places[0]!, turn = this.turns[0]!;
     skirt.next(hip, seconds);
-    // Only while it hangs. It turns around what lies across the way of the hem.
-    const hangs = Math.max(0, va.set(0, 1, 0).applyQuaternion(turn).y), far = Math.hypot(skirt.x, skirt.z);
-    qb.identity();
-    if (far > 1e-4) qb.setFromAxisAngle(va.set(-skirt.z / far, 0, skirt.x / far), Math.min(0.4, far) * hangs);
-    this.bones.bones[SKIRT]!.matrixWorld.compose(hip, qb.multiply(turn), ONE);
+    // Only while it hangs. Seen from the hip: how far the hem swings forward and to the right.
+    const hangs = Math.max(0, va.set(0, 1, 0).applyQuaternion(turn).y);
+    qc.copy(turn).invert();
+    va.set(skirt.x, 0, skirt.z).applyQuaternion(qc).multiplyScalar(hangs);
+    const swingsFore = clamp(-va.z, -0.4, 0.4), swingsRight = clamp(va.x, -0.4, 0.4);
+    for (const side of SIDES) {
+      const j = LEG[side], way = vb.set(0, -1, 0).applyQuaternion(this.turns[j]!).applyQuaternion(qc), fore = Math.atan2(-way.z, Math.max(-way.y, -0.2)), right = Math.asin(clamp(way.x, -1, 1));
+      // In front the cloth goes as far forward as the thigh or as it swings, whatever is more. Behind it is the other way around.
+      for (const back of SIDES) {
+        const pitch = (back ? Math.min : Math.max)(fore, swingsFore), aside = side ? Math.max(right, swingsRight) : Math.min(right, swingsRight);
+        qa.setFromAxisAngle(Z, aside).multiply(qb.setFromAxisAngle(X, pitch)).premultiply(turn);
+        this.bones.bones[SKIRTS[back][side]]!.matrixWorld.compose(this.places[j]!, qa, ONE);
+      }
+    }
     comb.next(va.setFromMatrixPosition(this.head), seconds);
     // Seen from the helmet: the higher a hair is, the further it goes
     qa.setFromRotationMatrix(this.head).invert();

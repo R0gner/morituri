@@ -83,8 +83,8 @@ export function mirror(out: Pose, a: Pose): void {
   }
 }
 
-/** A movement worked out in advance, picture by picture */
-export interface Clip { length: number; rate: number; poses: Pose[]; marks: readonly [number, number]; both: boolean }
+/** A movement worked out in advance, picture by picture. both: with both hands on one handle, the left one so far below the right one. */
+export interface Clip { length: number; rate: number; poses: Pose[]; marks: readonly [number, number]; both: boolean; below: number }
 const half = newPose();
 /** The pose at this time. As it was written the right hand does it, for the left hand it is mirrored. */
 export function sample(out: Pose, clip: Clip, time: number, hand: HandSide = 1): void {

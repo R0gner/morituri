@@ -1,11 +1,13 @@
 /** public/models/fighter.glb on a skeleton of its own for each gladiator: one shape, one material, drawn at once. */
 import { Bone, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Skeleton, SkinnedMesh, Vector3, type InterleavedBufferAttribute } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { NAMES, RESTS, SKIRT } from './bones';
+import { LEG, NAMES, RESTS, SKIRT } from './bones';
 import { FINGER_NAMES, FINGER_RESTS } from './fingers';
 
-/** Joints of the body, the skirt, then the fingers */
-const ALL = [...NAMES, 'skirt', ...FINGER_NAMES];
+/** Joints of the body, the skirt, then the fingers, and the rest of the skirt */
+const ALL = [...NAMES, 'skirt', ...FINGER_NAMES, 'skirt2', 'skirt3', 'skirt4'], MORE = ALL.length - 3;
+/** The skirt: in front of the left and the right thigh, behind the left and the right one */
+export const SKIRTS = [[SKIRT, MORE], [MORE + 1, MORE + 2]] as const;
 
 interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array }
 
@@ -29,6 +31,7 @@ const PLACES = 16, pixels = new Uint8Array(PLACES * 4).fill(255), surface = new 
 surface.minFilter = surface.magFilter = NearestFilter;
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface, side: DoubleSide });
 
+const smooth = (v: number): number => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
 export function melt(scene: import('three/webgpu').Object3D): Shape {
   const parts: SkinnedMesh[] = [];
   scene.traverse((o) => { if (o instanceof SkinnedMesh) parts.push(o); });
@@ -55,17 +58,15 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
     for (let i = 0; i < g.index!.count; i++) index.push(first + g.index!.getX(i));
     first += at.count;
   });
-  // The skirt hangs on a joint of its own, the more the nearer to the hem: only what the body wears, between belt and knee
+  // The skirt hangs on joints of its own at the hips, one for each thigh in front and behind: only what the body wears, between belt and knee
   for (let k = 0; k < count; k++) {
-    const x = position[k * 3]!, y = position[k * 3 + 1]!, body = BODY.has((parts[Math.floor(uv[k * 2]! * PLACES)]!.material as MeshStandardMaterial).name);
+    const x = position[k * 3]!, y = position[k * 3 + 1]!, z = position[k * 3 + 2]!, body = BODY.has((parts[Math.floor(uv[k * 2]! * PLACES)]!.material as MeshStandardMaterial).name);
     if (body || y > 1.012 || y < 0.68 || Math.abs(x) > 0.36) continue;
-    const loose = 0.6 * ((1.012 - y) / 0.3), at = k * 4;
-    let least = 0;
-    for (let i = 1; i < 4; i++) if (weights[at + i]! < weights[at + least]!) least = i;
-    const rest = 1 - weights[at + least]! || 1;
-    for (let i = 0; i < 4; i++) weights[at + i]! *= (1 - loose) / rest;
-    weights[at + least] = loose;
-    bones[at + least] = SKIRT;
+    // At the side a corner belongs to one thigh, in the middle to both. In front and behind meet at the side.
+    const loose = 0.97 * smooth((1.012 - y) / 0.17), right = smooth((x + 0.07) / 0.14), behind = smooth((z + 0.06) / 0.12), at = k * 4, all = [[0, 1 - loose]];
+    for (const back of [0, 1]) for (const side of [0, 1]) all.push([SKIRTS[back]![side]!, loose * (back ? behind : 1 - behind) * (side ? right : 1 - right)]);
+    const four = all.sort((a, b) => b[1]! - a[1]!).slice(0, 4), sum = four.reduce((n, [, w]) => n + w!, 0);
+    four.forEach(([bone, w], i) => { bones[at + i] = bone!; weights[at + i] = w! / sum; });
   }
   surface.needsUpdate = true;
   const geometry = new BufferGeometry();
@@ -78,10 +79,11 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
   return { geometry, team: [team, count], base };
 }
 
+const HIPS = LEG.map((j) => RESTS[j]!);
 /** Bones that are only told where they are in the arena, so the mesh itself always stays at 0,0,0 */
 export function makeBones(): Skeleton {
   const bones = ALL.map((name) => { const b = new Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
-  return new Skeleton(bones, [...RESTS, RESTS[0]!, ...FINGER_RESTS].map((p: Vector3) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
+  return new Skeleton(bones, [...RESTS, HIPS[0]!, ...FINGER_RESTS, HIPS[1]!, ...HIPS].map((p: Vector3) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
 }
 export async function makeMesh(skeleton: Skeleton, color: Color): Promise<SkinnedMesh> {
   const { geometry, team: [from, to], base } = await loadShape(), mine = new BufferGeometry(), colors = base.slice();

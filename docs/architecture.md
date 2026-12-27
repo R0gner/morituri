@@ -272,5 +272,6 @@ It reads `Fighter` and changes nothing, and nothing in it knows about effects. E
 - **A foot on the sand never slides** (`steps` in `figure.ts`): whatever wants it somewhere else, it is lifted and gets there in a step.
 - **Nothing jumps**: no joint turns further than 34 degrees from one picture to the next, except in the blow of a strike, which has to be where the rules say (`calm` in `figure.ts`).
 - Whoever walks sideways or backwards takes flat steps and the hip turns along. A roll is one file, `moves/roll.ts`, with a place close to the chest for each weapon.
+- **The skirt has four joints** (`SKIRTS` in `model.ts`): in front and behind, for the left and the right thigh. In front it goes as far forward as the thigh, behind as far back, so no thigh comes through it.
 - `#lab=walk-sword`, `#lab=strike-axe` and so on play the real rules. A new movement belongs in `lab.ts`.
 - `npm run moves` plays every movement with everything that can be held and lists what is wrong with it, worst first, with the time for `&t=`: limbs in limbs, weapons in bodies, sand, sliding feet, joints beyond what people can do, sudden turns and jumps. `-- --only roll --kind weapon,sand --most 20` makes it shorter. `moves.test.ts` holds all of it at what is reached: whoever repairs something lowers the numbers there.

@@ -247,16 +247,13 @@ for i, w in enumerate(bones):
             (gear.vertex_groups.get(n) or gear.vertex_groups.new(name=n)).add([i], k, 'REPLACE')
 
 # ---------------------------------------------------------------- the skin: hair, and it gives way under belt and skirt
-for m in ('hair', 'cloth'):
-    me.materials.append(material(m))
+me.materials.append(material('hair'))
 me.materials[0] = material('skin')
 for p in me.polygons:
     c = p.center
     hairy = c.z > 1.712 + max(0, c.y - 0.02) * 0.42 and not (c.y > 0.075 and c.z < 1.765) or (c.z > 1.655 and c.y < -0.035)
     if hairy and len(own[p.vertices[0]]) and own[p.vertices[0]].get('Head', 0) > 0.5:
         p.material_index = 1
-    elif 0.72 < c.z < 1.02 and abs(c.x) < 0.25:
-        p.material_index = 2
 for v in me.vertices:
     if abs(v.co.x) < 0.26 and 0.72 < v.co.z < 1.09:
         k = soft(0.72, 0.84, v.co.z) * (1 - soft(1.05, 1.09, v.co.z))
@@ -276,6 +273,13 @@ for ob in (gear, body):
         ob.data.color_attributes.active_color = layer
         bpy.context.view_layer.objects.active = ob
         bpy.ops.geometry.color_attribute_convert(domain='CORNER', data_type='FLOAT_COLOR')
+# what is worn under the skirt is the skin in a dark brown: a colour for each corner, so its edge is soft and lies in the shadow of the hem
+colors = me.color_attributes[0].data
+for loop in me.loops:
+    p = me.vertices[loop.vertex_index].co
+    if abs(p.x) < 0.26 and 0.74 < p.z < 1.09:
+        k, c = soft(0.74, 0.80, p.z), colors[loop.index].color
+        colors[loop.index].color = (c[0] * (1 - 0.90 * k), c[1] * (1 - 0.88 * k), c[2] * (1 - 0.86 * k), c[3])
 bpy.context.view_layer.objects.active = body
 bpy.ops.object.join()
 body.name = body.data.name = NAME
