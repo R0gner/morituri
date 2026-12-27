@@ -78,3 +78,20 @@ test('the server is gone and comes back: it says so, and the next match is playe
     await expect.poll(() => state(ada)).toBe('fight');
   } finally { await lobby.close(); }
 });
+
+test('two at one device, and somebody with fingers', async ({ browser }) => {
+  const lobby = await openLobby(browser, { game: `http://localhost:${server.port}/?draw=off`, mode: 'own', shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Cem', input: 'controller', with: 'Ada' }, { name: 'Ben', input: 'touch' }] });
+  try {
+    const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben'), cem = lobby.idOf('Cem');
+    await lobby.game('Ben').getByRole('button', { name: 'Kämpfen' }).tap();
+    for (const f of [ada, ben]) await expect.poll(() => state(f)).toBe('fight');
+    await expect.poll(() => ben.evaluate(() => window.morituri.game.world!.phase)).toBe('fight');
+    const before = (await sure(ben)).x[cem]!;
+    lobby.hold('Cem', { left: [1, 0] });
+    await expect.poll(async () => Math.abs((await sure(ben)).x[cem]! - before)).toBeGreaterThan(0.5);
+    // Only whoever plays with fingers has buttons on the picture
+    await expect(lobby.game('Ben').locator('.finger.roll')).toBeVisible();
+    await expect(lobby.game('Ada').locator('.finger.roll')).toHaveCount(0);
+    lobby.check();
+  } finally { await lobby.close(); }
+});
