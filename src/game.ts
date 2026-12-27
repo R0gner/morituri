@@ -5,7 +5,7 @@
 import { Landing } from './landing';
 import { Local } from './net/local';
 import { pack, type Source } from './net/stage';
-import { numbers, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Part, type Person, type World } from './sim';
+import { numbers, wonBy, type GameEvent, type Grade, type Input, type Match, type MatchOptions, type Part, type Person, type World } from './sim';
 
 export { SCORE_TIME } from './net/stage';
 
@@ -100,8 +100,9 @@ export class Game {
   private show(seconds: number, missed: boolean, pretended: readonly GameEvent[] = []): void {
     const events = this.source.happened(), shown = this.source.shown();
     if (!shown) return;
-    const { world, before, blend, slow } = shown;
-    const frame = this.landing.next({ world, before, blend, slow, seconds, events: missed ? [] : [...events, ...pretended] });
+    const { world, before, blend, slow, stage: { match, round, counted } } = shown;
+    const end = world.phase === 'over' && match ? { end: { seed: match.options.seed + round * 7919, match: counted ? !!match.winner : wonBy(match, world) } } : {};
+    const frame = this.landing.next({ world, before, blend, slow, seconds, events: missed ? [] : [...events, ...pretended], ...end });
     for (const part of this.options.parts) part.show(frame);
   }
 }

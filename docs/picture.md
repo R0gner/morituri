@@ -51,6 +51,16 @@ Whoever is there is lifted (`heightAt()`), beside the box over 0.4 m as if over 
 
 `Eye` in `camera.ts` has one formula from above to close by, and one number between 0 and 1 that goes there and back. So there is no cut, whatever happens in between. `shotAt()` tries 24 sides, both ways round and two distances. Best is what looks across the line of the hit, so that both of them and the blade are seen, with no wall or column in between for as long as it circles. Whoever is hit is in the middle: a thrown weapon comes in from the side. It is above again before the next round begins.
 
+## The winner
+
+When it is decided the rules let nobody move any more. What the winner does then is only in the picture (`triumph.ts`), in real time and not in the slow one:
+
+1. 1.3 s after the last kill, when whoever was hit is falling, the camera glides on to the winner. It is above again half a second before the next round.
+2. One of four ways (`fighter/moves/winning.ts`): the weapon to the sky, weapon and shield struck together, a boot on whoever lies there, both arms and a roar. `waysWith()` says which of them go with what is in the hands, always at least two. The boot is only there when the loser lies within 3.4 m and nothing is in between: the winner walks there.
+3. `chosen()` takes one by `frame.end.seed`, the seed of the match and the number of the round, so every device shows the same, and never the same twice in a row for one person. A page that has been loaded anew in between does not know the last one.
+
+`frame.end.match` says that the match is won with it: then it begins with a jump, goes on with a slow turn around to all stands, and the camera stays there, with the winner to the right of the menu, until the next match.
+
 ## The first picture and the loop
 
 Shaders are made at the side as soon as a round is shown for the first time, behind the menu for example. Until then the canvas is transparent and the rules go on. `view.ready` says when it is done: 0.4 to 0.9 s with a graphics chip, 10 s and more without one, most of which is the first drawing itself.

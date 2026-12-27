@@ -15,6 +15,8 @@ import { loadShape } from './model';
 
 export { meetingOf } from './aim';
 export type { Figure, Scene, Spot } from './figure';
+export { BOOT, JOY, waysWith, type Way } from './moves/winning';
+export type { Wins } from './whole';
 export const createFighter = (color: string | Color): Figure => new Figure(new Color(color));
 /** Early, so that the model is there when the first round begins */
 export const loadFighters = (): Promise<unknown> => loadShape();

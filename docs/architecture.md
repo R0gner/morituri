@@ -220,6 +220,7 @@ export interface Frame {
   seconds: number;                                  // real time since the last picture
   events: readonly GameEvent[];                     // of all steps since the last picture
   soon?: readonly GameEvent[];                      // has just happened in the rules and comes in `events` when the weapon is seen there
+  end?: { seed: number; match: boolean };           // once it is decided: the same number for everybody, and whether the match is won as well
   meets?: ReadonlyMap<number, Meeting>;             // by who strikes: whom they have met, and since when
 }
 ```

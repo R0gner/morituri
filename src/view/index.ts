@@ -22,6 +22,7 @@ import { createRenderer, readable } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
 import { blended } from './space';
 import { slotOf, Things } from './things';
+import { Triumph, TRIUMPH } from './triumph';
 import { forget, Twins } from './twins';
 
 export type { Health, LastingView } from './lasting';
@@ -54,7 +55,7 @@ export const createView = (place: HTMLElement, which = ''): Promise<LastingView>
 async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing();
+  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), triumph = new Triumph();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
   let warm: 'waits' | 'cold' | 'makes' | 'ready' = 'waits', done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
@@ -145,6 +146,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       things.begin(world, people);
       hatches.begin(world);
       closing.begin();
+      triumph.begin();
       grade(quality);
     },
     show(frame: Frame) {
@@ -166,13 +168,15 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
         overFor += seconds;
         if (overFor === seconds && last) eye.ride(shotOf(world, last));
         // Back up in time, so that the next round begins from above
-        if (overFor > numbers.LAST_KILL.time - 0.6) eye.back();
+        triumph.next(frame, last?.who, (i) => drawnAt(i, frame), (i) => figures[i]!.figure.chest, eye);
+        eye.aside = triumph.aside;
+        if (overFor > TRIUMPH.until && !triumph.stays) eye.back();
       }
       eye.next(seconds, settings.shake);
       const k = eye.close;
       if (k > 0) {
         // Closer: the shadows of a smaller piece of ground, so they are sharper
-        const near = Math.min(1, k * 1.4), wide = arena.width + 3, high = arena.height + 3;
+        const near = Math.min(1, k * 1.4), focus = eye.middle, wide = arena.width + 3, high = arena.height + 3;
         sun.cover(focus.x * near, focus.z * near, wide + (13 - wide) * near, high + (13 - high) * near);
       } else sun.whole(arena);
 
@@ -201,8 +205,10 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     },
   };
 
-  function fighter(f: Fighter, i: number, { world, before, blend, meets }: Frame, time: number): void {
-    const at = effects.held(i, blended(arena!, before.fighters[i], f, blend)), x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
+  /** Where somebody is in this picture */
+  function drawnAt(i: number, { world, before, blend }: Frame): { x: number; y: number; angle: number } { return effects.held(i, blended(arena!, before.fighters[i], world.fighters[i]!, blend)); }
+  function fighter(sure: Fighter, i: number, frame: Frame, slowed: number): void {
+    const { world, blend, meets } = frame, won = triumph.shown(sure), f = won?.f ?? sure, at = won?.at ?? drawnAt(i, frame), time = won?.seconds ?? slowed, x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
     pen.at(arena!, at.x, at.y);
     let rise = hatches.heightAt(at.x, at.y);
     if (world.phase === 'rise') {
@@ -211,7 +217,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
-    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: world.phase === 'over' && world.winner === i, other: figures[f.other]?.figure, enemy: enemyOf(world, f), meets: meets && meetingOf(arena!, meets, world, i, at) });
+    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: won?.wins, other: figures[f.other]?.figure, enemy: enemyOf(world, f), meets: won ? null : meets && meetingOf(arena!, meets, world, i, at) });
     twins.show(arena!, at.x, at.y);
     if (figure.ready) pen.draw(helmet(i), figure.head, colors[i], figure.crest);
     const paint = PAINT.copy(colors[i]!).multiplyScalar(1.4);

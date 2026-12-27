@@ -29,6 +29,7 @@ export interface Steps {
   steps: readonly (readonly [number, number, readonly [number, number]])[];
   lift?: number | readonly number[];                // how high it swings
   yaw: readonly (readonly [number, number])[];
+  up?: readonly (readonly [number, number])[];      // what it stands on is so high above the sand
   heel?: readonly (readonly [number, number])[];    // degrees: how far the heel is up while the ball stands. Negative: on the heel.
 }
 export interface Move {
@@ -39,6 +40,7 @@ export interface Move {
   head: readonly (readonly [number, readonly [number, number]])[];  // yaw and pitch of the gaze, seen from the body
   gaze?: readonly (readonly [number, number])[];    // 1: the head looks where `head` says, 0: it goes along with the chest
   tilt?: number;                                    // of the handle in the fist, see gripAt()
+  tiltLeft?: number;                                // the same for the left hand, if it holds something else
   right: readonly Key<[Hand]>[];
   exact?: boolean;                                  // the right arm is worked out for every picture, so the weapon takes no detours between the keys
   left?: readonly Key<[Hand]>[];
@@ -182,16 +184,17 @@ function against(turns: readonly Quaternion[], first: Quaternion): Quaternion[] 
 
 interface Stand { ball: Vector3; yaw: number; heel: number; low: boolean }
 /** Where a foot is */
-function footOf({ steps, lift = 0.07, yaw, heel = [[0, 0]] }: Steps): (t: number) => Stand {
-  const yaws = numbers(yaw), heels = numbers(heel);
+function footOf({ steps, lift = 0.07, yaw, heel = [[0, 0]], up = [[0, 0]] }: Steps): (t: number) => Stand {
+  const yaws = numbers(yaw), heels = numbers(heel), ups = numbers(up);
+  const on = (t: number, stand: Stand): Stand => { stand.ball.y += ups.at(t)[0]!; return stand; };
   return (t) => {
     const last = steps.length - 1, turn = { yaw: yaws.at(t)[0]!, heel: heels.at(t)[0]! };
     let i = steps.findIndex(([, to]) => t <= to);
     if (i < 0) i = last;
     const [from, , place] = steps[i]!;
-    if (t >= from || i === 0) return { ball: at(place[0], place[1], 0), ...turn, low: true };
+    if (t >= from || i === 0) return on(t, { ball: at(place[0], place[1], 0), ...turn, low: true });
     const [, left, start] = steps[i - 1]!, x = (t - left) / (from - left), e = x * x * (3 - 2 * x), high = typeof lift === 'number' ? lift : lift[i - 1]!;
-    return { ball: at(start[0] + (place[0] - start[0]) * e, start[1] + (place[1] - start[1]) * e, high * Math.sin(Math.PI * x ** 0.85) ** 1.3), ...turn, low: false };
+    return on(t, { ball: at(start[0] + (place[0] - start[0]) * e, start[1] + (place[1] - start[1]) * e, high * Math.sin(Math.PI * x ** 0.85) ** 1.3), ...turn, low: false });
   };
 }
 const numbers = (keys: readonly (readonly [number, number])[]): Track => new Track(keys.map((k) => k[0]), keys.map((k) => [k[1]]), keys.map(() => 'calm'));
@@ -217,7 +220,7 @@ export function solve(move: Move, rate = 60): Clip {
   const armTracks = (side: HandSide, keys: readonly Key<[Hand]>[]): Track[] => {
     const solved = keys.map((k) => {
       const { p, turns } = torso(k[0]), { places } = placesOf(p, turns);
-      return armOf(side, k[1] as Hand, places[ARM[side]]!, turns[CHEST]!, turns[PELVIS]!, tilt);
+      return armOf(side, k[1] as Hand, places[ARM[side]]!, turns[CHEST]!, turns[PELVIS]!, side ? tilt : move.tiltLeft ?? tilt);
     });
     return [0, 1, 2, 3].map((i) => new Track(keys.map((k) => k[0]), solved.map((q) => list(q[i]!)), keys.map((k) => easeOf(k, 'pass')), true));
   };

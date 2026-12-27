@@ -11,16 +11,17 @@ import { fingersAt, Hands, PER_HAND } from './fingers';
 import { Legs, type Place } from './legs';
 import { makeBones, makeMesh } from './model';
 import { EMPTY, FISTS, MOVES } from './moves';
+import { mainHand } from './moves/winning';
 import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixArm, mixFeet, newPose, sample, spin, turnOf, type Clip, type Pose } from './pose';
 import { Reel } from './reel';
 import { solve, type Hand, type Move } from './solve';
 import { Swing } from './swing';
-import { Whole } from './whole';
+import { Whole, type Wins } from './whole';
 
 export interface Spot extends Place { rise: number }
 /** Everything that is not in the state of the fighter */
 export interface Scene {
-  wins?: boolean;
+  wins?: Wins | null;
   /** Where the nearest enemy is, radians as `turn`: whoever stands or walks looks there */
   enemy?: number | null;
   /** Whom their strike has met: the weapon goes there */
@@ -104,9 +105,14 @@ const HURT = new Set(['stagger', 'down', 'dead']);
 const STAYS = 0.06, ON = 0.19, BACK = 0.31;
 /** When the weapon is where the other one stands: a sweep in its middle, a thrust near its end. For two weapons that meet. */
 const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number => blow + (over - blow) * (kind && strikeOf(kind).arc > 0.8 && !WEAPONS[kind].shield ? 0.5 : 0.85);
+/** An empty hand of a winner: a fist where it is strong, otherwise relaxed */
+function palmsOf({ holds }: Fighter, { way }: Wins): [number, number] {
+  const side = mainHand(holds), other = way === 'roar' || way === 'joy' ? 0 : 0.5;
+  return side ? [other, 0] : [0, other];
+}
 /** How long the last pose goes over into what comes now */
-function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean): number {
-  if (over) return 0.25;
+function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean, wins: boolean): number {
+  if (over || (f.state === 'free' && wins)) return 0.25;
   if (killed || (last === 'pin' && f.state !== 'pin')) return 0.3;
   if (last === 'down' && f.state === 'roll') return 0.16;
   if (HURT.has(f.state)) return 0.07;
@@ -146,6 +152,7 @@ export class Figure {
   private readonly at: Spot = { x: 0, z: 0, turn: 0, rise: 0 };
   private readonly reel = new Reel();
   private readonly palms = new Hands();
+  private wins: Wins | null = null;
   private gaze = 0;
   private readonly skirt = new Swing(0.055, 0.3, 260, 11);
   private readonly comb = new Swing(0.11, 0.42, 420, 12);
@@ -166,14 +173,15 @@ export class Figure {
     at.rise = spot.rise;
     at.turn = this.whole.turn;
     if (seconds > 0 || !this.shown) this.think(f, at, before, seconds, Math.max(0, f.time - (1 - blend) * numbers.STEP), scene);
-    this.palms.next(f, this.shown ? seconds : 9, null);
+    this.palms.next(f, this.shown ? seconds : 9, scene.wins ? palmsOf(f, scene.wins) : null);
     this.place(f, at);
     this.swing(seconds);
     this.shown = true;
   }
 
   private think(f: Fighter, spot: Spot, before: number, seconds: number, time: number, scene: Scene): void {
-    const held = `${f.holds[0]} ${f.holds[1]}`, state = `${f.state} ${f.hand} ${f.state === 'strike' ? f.combo : ''} ${this.whole.last}`, last = this.state.split(' ')[0] ?? '';
+    const held = `${f.holds[0]} ${f.holds[1]}`, state = `${f.state} ${f.hand} ${f.state === 'strike' ? f.combo : ''} ${this.whole.last} ${scene.wins?.way ?? ''}`, last = this.state.split(' ')[0] ?? '';
+    this.wins = scene.wins ?? null;
     if (!this.shown) { this.stance = this.wantedStance(f); this.legs.reset(spot, this.stance); }
     if (this.shown && (state !== this.state || f.time < this.time - 0.001)) this.changes(f, last, before);
     if (this.shown && state === this.state && held !== this.held && f.state !== 'throw') this.begin(0.14);
@@ -185,7 +193,7 @@ export class Figure {
     if (this.fade < 1 && before !== spot.turn) spin(this.from, before - spot.turn);
     this.reel.next(seconds);
 
-    const speed = this.walk(f, spot, seconds, scene.enemy ?? null), act = this.act(f, spot, time, seconds, scene);
+    const speed = this.walk(f, spot, seconds, scene.enemy ?? null), act = this.act(f, spot, time, scene);
     if (!act) this.pose.set(this.walkPose);
     else this.over(f, act, speed);
     if (this.fade < 1) {
@@ -196,11 +204,13 @@ export class Figure {
     // In a movement the feet belong to it. Afterwards they go on from where they are then.
     if (act && speed < 0.5) for (const side of SIDES) this.giveBack(side, spot);
   }
+  /** Where the chest is, in the arena */
+  get chest(): Readonly<Vector3> { return this.places[CHEST]!; }
   /** A block that holds is felt as well. x, z: the way of the blow in the arena. */
   jar(f: Fighter, x: number, z: number): void { this.reel.jar(x, z, this.at.turn, f.hand); }
   /** Another state, or the same one again */
   private changes(f: Fighter, last: string, turn: number): void {
-    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.endsWith('true'), this.whole.turnsOver));
+    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins));
     if (f.state !== 'strike' || last !== 'strike' || f.time < 0.03) this.met = null;
     if (f.state === 'stagger') this.reel.begin(f, turn);
   }
@@ -307,8 +317,8 @@ export class Figure {
   }
 
   /** The movement of the state into actPose. null: only walking. */
-  private act(f: Fighter, spot: Spot, time: number, seconds: number, scene: Scene): Pick<Act, 'hand'> & { clip?: Clip } | null {
-    const hand = this.whole.pose(this.actPose, f, time, seconds, !!scene.wins);
+  private act(f: Fighter, spot: Spot, time: number, scene: Scene): Pick<Act, 'hand'> & { clip?: Clip } | null {
+    const hand = this.whole.pose(this.actPose, f, time, scene.wins ?? null);
     if (hand !== null) return { hand };
     if (f.state !== 'strike' && f.state !== 'throw') return null;
     // What is thrown is not in the hand any more when it flies
@@ -344,7 +354,7 @@ export class Figure {
       p[0]! *= 1 - speed * 0.7;
       p[2]! *= 1 - speed * 0.35;
     }
-    if (f.state !== 'roll' && !act.clip?.both && f.holds[other] && !isTwo(f.holds[other])) mixArm(p, p, this.walkPose, other, 0.85);
+    if (f.state !== 'roll' && f.state !== 'free' && !act.clip?.both && f.holds[other] && !isTwo(f.holds[other])) mixArm(p, p, this.walkPose, other, 0.85);
     if (f.state === 'strike' && this.met?.aim) apply(p, this.actPose, this.met.aim, Math.min(1, this.met.since / this.met.there) * (1 - smoothstep(this.met.since - this.met.there, STAYS, BACK)));
   }
 

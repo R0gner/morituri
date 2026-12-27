@@ -8,6 +8,7 @@ import { modelOf, shape } from '../models';
 import { Pen } from '../pen';
 import { Quads } from '../quads';
 import { slotOf, Things } from '../things';
+import { JOY, waysWith, type Way } from './moves/winning';
 import { createFighter, meetingOf, type Figure } from './index';
 
 const ARENA: Arena = { id: 'lab', width: 12, height: 12, walls: [], columns: [], places: [{ x: 6, y: 6 }, { x: 6, y: 4.9 }], boxes: [] };
@@ -22,7 +23,7 @@ interface Demo {
   /** Before the first step, and before each of the others */
   begin?(world: World): void;
   each?(world: World, time: number): void;
-  wins?: boolean;
+  wins?: Way | 'joy';
   helmet?: boolean;
   two?: boolean;                                    // somebody else is there
   follow?: boolean;                                 // whoever walks stays in the middle of the picture
@@ -83,7 +84,7 @@ class Played implements Moving {
     pen.copies = [[0, 0]];
     world.fighters.forEach((f, i) => {
       const b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
-      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins, other: this.figures[f.other], enemy: enemyOf(world, i), meets: meetingOf(ARENA, meets, world, i, f) });
+      figure.show(f, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, numbers.STEP, blend, { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], enemy: enemyOf(world, i), meets: meetingOf(ARENA, meets, world, i, f) });
       if (this.demo.follow) toMiddle(figure, mix(before.fighters[0]!.x, world.fighters[0]!.x) - 6, mix(before.fighters[0]!.y, world.fighters[0]!.y) - 6);
       if (this.demo.helmet) pen.draw(modelOf('helmet', () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, COLORS[i], figure.crest);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], COLORS[i]!); });
@@ -170,7 +171,7 @@ export const items: LabItem[] = [
   meet('block-axe', 'axe', null, 1.5, null, (t) => ({ hand: [t > 0.05, false] })),
   meet('block-perfect', 'sword', null, 1.5, null, (t) => ({ hand: [t > 0.44, false] })),
   demo('rising', 3, { begin: ({ fighters: [f] }) => { f!.state = 'rising'; }, each: ({ fighters: [f] }, t) => { if (t >= numbers.RISE && f!.state === 'rising') Object.assign(f!, { state: 'free', time: 0 }); } }),
-  ...HELD.map(([name, left, right]) => demo(`win-${name}`, 3.6, { holds: [left, right], wins: true })),
+  ...HELD.flatMap(([name, left, right]) => [...waysWith([left, right], true), 'joy' as const].map((way) => demo(`win-${way}-${name}`, way === 'joy' ? JOY : 5, { holds: [left, right], wins: way, helmet: true }))),
   ...HELD.map(([name, left, right]) => demo(`stand-${name}`, 3, { holds: [left, right] })),
   ...HELD.map(([name, left, right]) => demo(`walk-${name}`, 19.2, { holds: [left, right], press: walkAround, follow: true })),
   demo('look', 6, { two: true, holds: ['roundShield', 'sword'], press: () => ({ lookY: -1 }), begin({ fighters: [, o] }) { o!.x = 3.5; }, other: (t) => ({ moveX: t > 1 && t < 2.2 ? 1 : 0 }) }),

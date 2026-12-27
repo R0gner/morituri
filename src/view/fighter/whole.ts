@@ -4,7 +4,8 @@ import { numbers, WEAPONS, type Fighter, type HandSide, type WeaponKind } from '
 import { ARM, HEAD, turned } from './bones';
 import { clipOf } from './clips';
 import { MOVES } from './moves';
-import { BELOW, BUTT, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_FACE, LEAP, PUNCH, REPEAT, RISING, ROLL, STAB, UP_BACK, UP_FACE, WINNING } from './moves/body';
+import { BELOW, BUTT, DIE_BACK, DIE_BELOW, DIE_FACE, DIE_SIDE, FALL_BACK, FALL_FACE, LEAP, PUNCH, RISING, ROLL, STAB, UP_BACK, UP_FACE } from './moves/body';
+import { mainHand, winningOf, type Way } from './moves/winning';
 import { mirrorArm, newPose, sample, turnOf, type Pose } from './pose';
 import type { Move } from './solve';
 
@@ -12,6 +13,9 @@ const { clamp, smoothstep } = MathUtils, around = (a: number): number => Math.at
 const LIES = new Set(['down', 'pinned', 'dead']), q = new Quaternion(), half = newPose();
 /** Turns one joint a little further, in degrees */
 const nudge = (p: Pose, joint: number, yaw: number, pitch: number): void => { const i = turnOf(joint); q.fromArray(p, i).multiply(turned(yaw, pitch, 0)).toArray(p, i); };
+
+/** How somebody wins, and for how long already: seconds, real ones. joy: the jump before it. */
+export interface Wins { way: Way | 'joy'; since: number }
 
 export class Whole {
   /** Where the body looks, in the arena. Whoever lies stays as they fell, whoever sits on somebody looks at their head. */
@@ -30,7 +34,6 @@ export class Whole {
   private side: HandSide = 1;
   private punches = 0;
   private jolt = 0;
-  private won = 0;
   private sat = false;
 
   /** Before everything else. Whether something new begins. */
@@ -55,7 +58,6 @@ export class Whole {
     const lay = LIES.has(this.was), sat = this.was === 'pin';
     this.was = f.state;
     this.sat = f.state === 'getup' && sat;
-    this.won = 0;
     this.turnsOver = f.state === 'pinned' && this.face;
     if (this.turnsOver) {          // turned over on the back, the head stays where it is
       this.face = false;
@@ -80,7 +82,7 @@ export class Whole {
   }
 
   /** The pose of this moment into out. Gives the hand that does it, or null: nothing of this kind. */
-  pose(out: Pose, f: Fighter, time: number, seconds: number, wins: boolean): HandSide | null {
+  pose(out: Pose, f: Fighter, time: number, wins: Wins | null): HandSide | null {
     switch (f.state) {
       case 'roll': return this.roll(out, f, time);
       case 'down': return this.lies(out, time);
@@ -90,7 +92,7 @@ export class Whole {
       case 'jump': return play(out, LEAP, (time / f.lasts) * LEAP.length, f.hand);
       case 'pin': return this.punch(out, f, time);
       case 'rising': return play(out, RISING, time);
-      case 'free': return wins ? this.win(out, f, seconds) : null;
+      case 'free': return wins ? this.win(out, f, wins) : null;
       default: return null;
     }
   }
@@ -125,10 +127,9 @@ export class Whole {
     const since = time - (f.lasts - numbers.PIN.every), first = f.lasts <= numbers.PIN.every + 0.001;
     return play(out, blowOf(f), first ? PUNCH.length : clamp(since, 0, PUNCH.length), f.hand);
   }
-  private win(out: Pose, f: Fighter, seconds: number): HandSide {
-    this.won += seconds;
-    const again = WINNING.length - REPEAT, t = this.won < WINNING.length ? this.won : REPEAT + ((this.won - REPEAT) % again);
-    return play(out, withBoth(WINNING, f.holds[1]), t, f.holds[0] && !f.holds[1] ? 0 : 1);
+  private win(out: Pose, f: Fighter, { way, since }: Wins): HandSide {
+    const side = mainHand(f.holds), { move, again } = winningOf(way, f.holds[side], f.holds[side ? 0 : 1]);
+    return play(out, move, since < move.length || again >= move.length ? since : again + ((since - again) % (move.length - again)), side);
   }
 }
 /** So long the last blow is seen, in seconds */
@@ -138,7 +139,7 @@ const both = new Map<string, Move>();
 function withBoth(move: Move, kind: WeaponKind | null): Move {
   const second = kind && MOVES[kind].second;
   if (!second) return move;
-  const key = `${[WINNING, STAB, BUTT].indexOf(move)} ${kind}`, there = both.get(key);
+  const key = `${[STAB, BUTT].indexOf(move)} ${kind}`, there = both.get(key);
   if (there) return there;
   const made: Move = { ...move, left: undefined, tilt: MOVES[kind].tilt, second: { below: second.below, elbow: [[0, [-0.8, -0.3, -0.4]]] } };
   both.set(key, made);

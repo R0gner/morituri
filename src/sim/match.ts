@@ -34,6 +34,12 @@ export function endRound(match: Match, world: World): void {
   if (!match.winner) nextArena(match);
 }
 
+/** Whether the match is won with this round, which is over but not counted yet */
+export function wonBy(match: Match, world: World): boolean {
+  const winner = world.fighters[world.winner]?.person;
+  return !!winner && !!winnerOf({ ...match, round: match.round + 1, wins: { ...match.wins, [winner]: (match.wins[winner] ?? 0) + 1 } });
+}
+
 const leaders = (match: Match): string[] => {
   const most = Math.max(...match.people.map((p) => match.wins[p] ?? 0));
   return match.people.filter((p) => (match.wins[p] ?? 0) === most);
