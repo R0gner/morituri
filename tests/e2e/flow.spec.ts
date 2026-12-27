@@ -1,12 +1,13 @@
 /** From the page into the fight and back, with a controller alone, with the keyboard alone, and from the lobby. */
 import { expect, test, type Frame, type Page } from '@playwright/test';
 import { openLobby, type Button } from 'couchgames-sdk/playwright';
+import type { Input } from '../../src/sim';
 import { choose, controllers, started, steps, until } from './helpers';
 
 const SHORT = { goal: { kind: 'first', rounds: 2 }, grade: 'hard' };
 /** On a Nintendo controller the right button says yes */
 const YES = 1, DOWN = 13;
-type Inside = { deaf: number; joined: number; menu: { open: boolean }; options: { devices: { rested(): void } } };
+type Inside = { deaf: number; joined: number; menu: { open: boolean }; options: { devices: { rested(): void; read(device: string): Input; kind(device: string): string } } };
 /** Seconds in which presses do not count, without waiting for the clock of a slow machine. 0: at once, from every device. */
 const deaf = (page: Page | Frame, seconds: number): Promise<void> => page.evaluate((s) => {
   const flow = window.morituri.flow as unknown as Inside;
@@ -280,6 +281,77 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
     await deaf(frame, 0);
     await lobby.press('Ben', 'a');
     await expect.poll(state).toBe('fight');
+    lobby.check();
+  } finally { await lobby.close(); }
+});
+
+/** A Pro Controller as a browser shows it that does not know it: the order of the Linux kernel, and the cross is two axes */
+const unknown = (w: Page | Frame, axes: number[], ...pressed: number[]): Promise<void> => w.evaluate(([a, on]) => {
+  const pad = { index: 0, id: '057e-2009-Pro Controller', connected: true, mapping: '', axes: a, buttons: Array.from({ length: 14 }, (_, i) => ({ pressed: on.includes(i), value: Number(on.includes(i)) })) };
+  Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true });
+}, [axes, pressed] as const);
+const REST = [0, 0, 0, 0, 0, 0];
+/** Shoulders, triggers and cross do what they do on every other controller */
+async function allButtons(w: Page | Frame, device: string): Promise<void> {
+  const read = (): Promise<Input> => w.evaluate((d) => (window.morituri.flow as unknown as Inside).options.devices.read(d), device);
+  // Let go once: what was held when the fight began does not count
+  await unknown(w, REST);
+  await read();
+  for (const [button, expected] of [[5, { throw: [true, false] }], [6, { throw: [false, true] }], [7, { hand: [true, false] }], [8, { hand: [false, true] }]] as const) {
+    await unknown(w, REST, button);
+    expect(await read()).toMatchObject({ hand: [false, false], throw: [false, false], ...expected });
+  }
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    await unknown(w, [0, 0, 0, 0, x, y]);
+    expect(await read()).toMatchObject({ moveX: x, moveY: y });
+  }
+  // Minus does nothing, plus pauses
+  const open = (): Promise<boolean> => w.evaluate(() => { window.morituri.flow.picture(0.1); return window.morituri.flow.menu.open; });
+  for (const [button, pauses] of [[9, false], [10, true]] as const) {
+    await unknown(w, REST);
+    await open();
+    await unknown(w, REST, button);
+    expect(await open()).toBe(pauses);
+  }
+  // The cross goes through the menu
+  await deaf(w, 0);
+  await unknown(w, REST);
+  await open();
+  const at = (): Promise<string | null> => w.evaluate(() => window.morituri.flow.menu.at);
+  expect(await at()).toBe('on');
+  await unknown(w, [0, 0, 0, 0, 0, 1]);
+  await open();
+  expect(await at()).toBe('how');
+}
+
+test('a Switch controller the browser does not know, without a lobby', async ({ page }) => {
+  await page.goto('/?draw=off&seed=3');
+  await started(page);
+  await unknown(page, REST, 1);
+  await expect.poll(() => page.evaluate(() => window.morituri.flow.roster.people().length)).toBe(1);
+  await page.evaluate(() => window.morituri.flow.fight(true));
+  await allButtons(page, 'pad-0');
+});
+
+test('a Switch controller in the lobby: the right sign before the first press, and all buttons without the standard mapping', async ({ browser, baseURL }) => {
+  const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'controller', pad: 0 }] });
+  try {
+    // The lobby of the tests does not say what the controller is called, and the browser shows nothing before the first press
+    await lobby.page().addInitScript(() => {
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true });
+      addEventListener('message', (e: MessageEvent<{ seats?: { padId?: string }[] }>) => { for (const s of e.data?.seats ?? []) s.padId = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)'; }, true);
+    });
+    await lobby.reload();
+    const frame = await lobby.frame(), id = lobby.idOf('Ada');
+    /** Which of the four buttons is lit */
+    const lit = (within: string): Promise<string | undefined> => lobby.game().locator(`${within} .glyph circle[r="8.5"]`).first().evaluate((e) => `${e.getAttribute('cx')} ${e.getAttribute('cy')}`);
+    expect(await lit('[data-go=fight]')).toBe('38 24');
+    await frame.evaluate(() => window.morituri.flow.fight(true));
+    await frame.evaluate(() => window.morituri.flow.pause());
+    expect(await lit('[data-go=on]')).toBe('38 24');
+    expect(await frame.evaluate((d) => (window.morituri.flow as unknown as Inside).options.devices.kind(d), `seat-${id}`)).toBe('nintendo');
+    await frame.evaluate(() => { (window.morituri.flow as unknown as { goOn(): void }).goOn(); });
+    await allButtons(frame, `seat-${id}`);
     lobby.check();
   } finally { await lobby.close(); }
 });
