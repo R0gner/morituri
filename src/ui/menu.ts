@@ -1,6 +1,7 @@
 /** Screens above the picture, one on top of the other. All that can be chosen has data-go: a direction leads there, one button does it, a finger or the mouse as well. */
 import type { What } from '../input';
 import { make } from './dom';
+import { Mouse } from './mouse';
 
 export interface Screen {
   element: HTMLElement;
@@ -21,12 +22,16 @@ export class Menu {
   private screens: Screen[] = [];
   private chosen: HTMLElement | null = null;
 
+  private readonly mouse = new Mouse((below) => {
+    const to = this.element.contains(below) ? below.closest<HTMLElement>('[data-go]') : null;
+    if (to && to !== this.chosen) this.choose(to);
+  });
+
   /** Taps do not count now */
   deaf = false;
 
   constructor() {
     this.element.addEventListener('click', (e) => { if (this.deaf && e.isTrusted) e.stopPropagation(); }, true);
-    this.element.addEventListener('pointerover', (e) => { const to = (e.target as HTMLElement).closest<HTMLElement>('[data-go]'); if (to && e.pointerType === 'mouse') this.choose(to); });
     // The keyboard goes its own way through the menu, the browser must not have one as well
     this.element.addEventListener('pointerup', () => { (document.activeElement as HTMLElement | null)?.blur(); });
   }
@@ -35,6 +40,14 @@ export class Menu {
 
   /** What is chosen, by its data-go */
   get at(): string | null { return this.chosen?.dataset['go'] ?? null; }
+  /** Somebody presses something that is no mouse */
+  pressed(): void { this.mouse.rest(); }
+  /** For so long nothing counts. ready: how much of it is over, 0 to 1. The plates are pale and fill up. */
+  waits(deaf: boolean, ready: number): void {
+    this.deaf = deaf;
+    this.element.classList.toggle('deaf', deaf);
+    if (deaf) this.element.style.setProperty('--ready', ready.toFixed(3));
+  }
   /** How much of the ring on it is full, 0 to 1 */
   ring(part: number): void { this.chosen?.style.setProperty('--held', String(part)); }
 

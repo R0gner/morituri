@@ -64,6 +64,8 @@ export class Flow {
   private kind: DeviceKind = 'keys';
   private used = false;
   private deaf = 0;
+  /** How long it was at the beginning */
+  private deafFor = 1;
   /** Seconds in which only the fight does not begin */
   private joined = 0;
   /** By device: seconds until they may begin */
@@ -139,14 +141,14 @@ export class Flow {
     if (this.roster instanceof LobbyRoster) this.roster.pass(seconds);
     this.deaf -= seconds;
     this.joined -= seconds;
-    this.menu.deaf = this.deaf > 0;
-    this.menu.element.classList.toggle('deaf', this.menu.deaf);
+    this.menu.waits(this.deaf > 0, Math.min(1, Math.max(0, 1 - this.deaf / this.deafFor)));
     const { menu } = this, fights = !menu.open;
     for (const command of this.options.devices.commands(seconds)) {
       // What others press in the picture in which the pause opens belongs to the fight. Whoever wanted it may be quicker than the pictures.
       if (fights && menu.open && command.device !== this.paused) continue;
       this.command(command);
     }
+    if (this.options.devices.touched) menu.pressed();
     this.holdOn(seconds);
     this.look();
     this.countDown(seconds);
@@ -262,6 +264,7 @@ export class Flow {
   /** This menu has opened in the middle of a fight, where everybody presses something */
   private guard(seconds: number, besides?: string): void {
     this.deaf = seconds;
+    this.deafFor = seconds || 1;
     this.options.devices.rest(besides);
   }
   private askWithout(): void {

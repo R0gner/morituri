@@ -8,6 +8,8 @@
 #signs h1, #signs h2, #signs p, #signs ol, #signs dl, #signs dd { margin: 0; padding: 0; }
 #signs [hidden] { display: none !important; }
 #signs button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; min-height: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; outline: none; }
+/* See mouse.ts */
+.no-mouse, .no-mouse * { cursor: none !important; }
 .icon, .icon svg { display: block; }
 .icon { width: 1.5em; height: 1.5em; flex: none; }
 .icon.wide { width: 2.3em; }
@@ -104,7 +106,10 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .banner { position: absolute; top: calc(1.2 * var(--u)); left: 50%; transform: translateX(-50%); font-size: calc(4.4 * var(--u)); color: var(--light); text-shadow: 0 0 5px #000, 0 2px 3px #000; white-space: nowrap; opacity: 0; transition: opacity .25s; }
 .banner.there { opacity: 1; }
 .note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); white-space: nowrap; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
-.menu.deaf .plate { opacity: .45; }
+.menu.deaf .plate { opacity: .55; position: relative; }
+/* Nothing counts yet, for as long as it takes to fill them */
+.menu.deaf .plate::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: rgba(255, 206, 120, .3); transform: scaleX(var(--ready, 0)); transform-origin: left; }
+.menu.deaf .plate.on::after { background: rgba(255, 240, 200, .65); }
 .score { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(5 * var(--u)) 0 calc(4 * var(--u)); display: grid; justify-items: center; gap: calc(2.4 * var(--u)); background: linear-gradient(transparent, rgba(12, 6, 2, .82) 30%); }
 .score .shield .icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
 .score .shield b { font-size: calc(7 * var(--u)); }
@@ -115,7 +120,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 
 /* Small and always there: pause, and the way back to the lobby */
 .corner { position: absolute; top: calc(.6 * var(--u)); left: max(calc(1 * var(--u)), env(safe-area-inset-left)); display: flex; gap: calc(1 * var(--u)); opacity: .6; }
-.corner:hover { opacity: 1; }
+:root:not(.no-mouse) .corner:hover { opacity: 1; }
 .corner button { width: calc(5.4 * var(--u)); height: calc(5.4 * var(--u)); display: grid !important; place-items: center; filter: drop-shadow(0 1px 3px #000); }
 @media (pointer: coarse) { .corner button { width: 44px; height: 44px; } }
 

@@ -208,9 +208,15 @@ test.describe('while everybody rolls all the time', () => {
   });
   test('for three seconds nobody chooses anything at the end, however calm they are', async ({ page }) => {
     expect(await until(page, 'end')).toBe(true);
-    await mash(page, [], 2.5, ROLL);
+    // The plates fill up meanwhile
+    const full = (): Promise<number> => page.evaluate(() => { const e = document.querySelector('.menu.deaf [data-go=again]'); return e ? new DOMMatrix(getComputedStyle(e, '::after').transform).a : -1; });
+    await mash(page, [], 1.5, ROLL);
+    expect(await full()).toBeCloseTo(0.5, 1);
+    await mash(page, [], 1, ROLL);
+    expect(await full()).toBeCloseTo(0.83, 1);
     expect((await mash(page, [0], 0.1, ROLL)).states).toEqual(['end']);
     await mash(page, [], 0.6, ROLL);
+    expect(await full()).toBe(-1);
     expect((await mash(page, [0], 0.2, ROLL)).states).toContain('fight');
   });
 });
@@ -307,6 +313,40 @@ test('back to the lobby with a controller alone, from every menu, and at one scr
     expect(sockets.filter((s) => new URL(s).pathname === '/ws' && s.includes(new URL(baseURL!).port))).toEqual([]);
     lobby.check();
   } finally { await lobby.close(); }
+});
+
+test('a mouse that only lies there chooses nothing and is not seen, one that is moved does', async ({ page }) => {
+  const pads = await controllers(page);
+  await choose(page, SHORT);
+  await page.goto('/?draw=off&seed=3');
+  await started(page);
+  await pads.plug(0);
+  await pads.press(0, YES);
+  const at = (): Promise<string | null> => page.evaluate(() => (window.morituri.flow as unknown as { menu: { at: string | null } }).menu.at), hidden = (): Promise<boolean> => page.evaluate(() => getComputedStyle(document.querySelector('.menu')!).cursor === 'none');
+  const middle = async (go: string): Promise<{ x: number; y: number }> => { const r = (await page.locator(`[data-go="${go}"]`).boundingBox())!; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+  await expect(page.locator('[data-go=rules]')).toBeVisible();
+  await deaf(page, 0);
+  const rules = await middle('rules');
+  await page.mouse.move(5, 5);
+  await page.mouse.move(rules.x, rules.y, { steps: 5 });
+  expect([await at(), await hidden()]).toEqual(['rules', false]);
+  // Under the pointer another menu appears, and everything in it is drawn anew with every change
+  await pads.press(0, YES);
+  await expect(page.locator('[data-go=rules]')).toHaveCount(0);
+  const begin = (await at())!, all = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.menu [data-go]')).map((e) => e.dataset['go']!));
+  const other = all.find((go) => go !== begin)!, there = await middle(other);
+  await page.mouse.move(there.x, there.y, { steps: 5 });
+  expect(await at()).toBe(other);
+  await pads.press(0, DOWN);
+  const chosen = await at();
+  expect([chosen === other, await hidden()]).toEqual([false, true]);
+  await page.evaluate(() => { (window.morituri.flow as unknown as { refresh(): void }).refresh(); });
+  await page.mouse.move(there.x + 2, there.y + 1);
+  await page.mouse.move(there.x, there.y);
+  await page.waitForTimeout(100);
+  expect([await at(), await hidden()]).toEqual([chosen, true]);
+  await page.mouse.move(there.x + 14, there.y);
+  expect([await at(), await hidden()]).toEqual([other, false]);
 });
 
 test('the sound lab and back, and what was chosen there stays', async ({ page }) => {

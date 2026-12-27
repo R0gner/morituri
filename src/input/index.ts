@@ -39,6 +39,9 @@ export class Devices {
   /** Not at rest yet, and for how long nothing was pressed */
   private readonly busy = new Map<string, number>();
   private readonly found: () => Found[];
+  private readonly down = new Set<string>();
+  /** Something was pressed on any of them since the last picture */
+  touched = false;
   /** Phones that are controllers, by device */
   private readonly phones = new Map<string, Phone>();
 
@@ -83,7 +86,10 @@ export class Devices {
   commands(seconds: number): Command[] {
     // While the lobby asks something the phones talk to the lobby
     if (!this.lobby?.paused) for (const phone of this.phones.values()) phone.pass(seconds);
+    this.touched = false;
     const out: Command[] = [], tell = (device: string, held: boolean, pressed: readonly What[]): void => {
+      if (pressed.length || (held && !this.down.has(device))) this.touched = true;
+      if (held) this.down.add(device); else this.down.delete(device);
       const quiet = this.busy.get(device), busy = quiet !== undefined;
       out.push(...pressed.map((what) => ({ device, what, busy })));
       if (!busy) return;
