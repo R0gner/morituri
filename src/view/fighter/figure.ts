@@ -501,7 +501,7 @@ export class Figure {
       // the cloth behind less when it is lifted forward as well, and the other way around
       for (const back of SIDES) {
         const pitch = back ? -Math.max(-downFore, pushes(-fore, ROOM_FORE)) : Math.max(downFore, pushes(fore, ROOM_FORE)), room = ROOM_SIDE + 0.55 * Math.max(0, back ? fore : -fore), aside = side ? Math.max(downRight, pushes(right, room)) : -Math.max(-downRight, pushes(-right, room));
-        qa.setFromAxisAngle(Z, aside).multiply(qb.setFromAxisAngle(X, pitch)).premultiply(turn);
+        qa.setFromAxisAngle(X, pitch).multiply(qb.setFromAxisAngle(Z, aside)).premultiply(turn);
         this.bones.bones[SKIRTS[back][side]]!.matrixWorld.compose(this.places[j]!, qa, ONE);
       }
     }
