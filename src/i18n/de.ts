@@ -19,6 +19,7 @@ export const de: Texts = {
     settings: {
       title: 'Einstellungen', music: 'Musik', kind: 'Musikstil', own: 'Eigene', library: 'Orchester', credits: 'Mitwirkende', changed: 'bearbeitet', font: 'Schrift Cinzel', lab: 'Klanglabor', sounds: 'Geräusche', crowd: 'Publikum', blood: 'Blut', shake: 'Wackeln', quality: 'Bild', low: 'Einfach', middle: 'Gut', high: 'Beste', full: 'Vollbild', fullKey: 'F11 drücken', language: 'Sprache', on: 'An', off: 'Aus', back: 'Zurück', done: 'Fertig',
     },
+    home: { title: 'Ganzer Bildschirm', share: 'Tippe im Browser auf Teilen, dann auf „Zum Home-Bildschirm“.', add: 'Von dort geöffnet hat Morituri den ganzen Bildschirm.' },
     how: {
       title: 'Steuerung', move: 'Laufen', look: 'Blicken', handLeft: 'Linke Hand', handRight: 'Rechte Hand', hand: 'aufheben, schlagen, Schild', throwLeft: 'Links werfen', throwRight: 'Rechts werfen', roll: 'Rolle', names: 'Namen zeigen', jump: 'Draufspringen', jumpOn: 'wenn jemand liegt',
       one: 'Ein Treffer tötet', edge: 'Offene Ränder führen auf die andere Seite', dead: 'Tote werfen Steine', close: 'Alles klar',

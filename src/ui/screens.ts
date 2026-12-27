@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import type { DeviceKind } from '../input';
 import type { Person } from '../sim';
 import { fill, icon, inColor, make } from './dom';
+import { fullState, type Full } from './choices';
 import { glyph } from './glyph';
 import { plate, type Screen } from './menu';
 
@@ -16,6 +17,8 @@ export interface Ways {
   rules(): void;
   settings(): void;
   how(): void;
+  /** How the game gets onto the home screen */
+  home(): void;
   /** null: there is no lobby */
   leave: (() => void) | null;
   join(touch: boolean): void;
@@ -29,7 +32,7 @@ export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 const away = (ways: Ways): HTMLElement | null => ways.leave && plate('leave', t().back, ways.leave, icon('leave'));
 
 /** choosing: they have a place, but no figure yet. awaited: those of them nobody begins without. */
-export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; second: boolean; most: number; kind: DeviceKind }
+export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean }
 export function startScreen(state: StartState, ways: Ways): Screen {
   const { people, choosing, awaited, bots, fixed, most, kind } = state, words = t().ui.start;
   const places = make('div.places', {}, ...people.map((p) => placeOf(p, !fixed, ways)), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
@@ -52,6 +55,7 @@ export function startScreen(state: StartState, ways: Ways): Screen {
       fight && make('div.row', {}, fight),
       make('div.row', {},
         plate('rules', words.rules, ways.rules), plate('how', words.how, ways.how), plate('settings', words.settings, ways.settings),
+        state.full && plate('full', `${t().ui.settings.full}: ${fullState(state.full)}`, state.full.toggle), state.home && plate('home', t().ui.settings.full, ways.home),
         state.second && plate('second', words.second, ways.second), away(ways))),
   };
 }
@@ -87,6 +91,11 @@ export function withoutScreen(missing: readonly Person[], yes: () => void, no: (
     first: wait, back: no,
     element: make('section.pause', {}, make('h2', {}, fill(words.sure, { name })), make('p.gone', {}, fill(words.dies, { name })), make('div.column', {}, wait, plate('yes', fill(words.without, { name }), yes))),
   };
+}
+/** iPhones give the whole screen only to what is on the home screen */
+export function homeScreen(close: () => void): Screen {
+  const words = t().ui.home, done = plate('done', t().ui.settings.done, close);
+  return { first: done, back: close, element: make('section.pause', {}, make('h2', {}, words.title), make('p', {}, words.share), make('p', {}, words.add), done) };
 }
 /** The same people have opened the game a second time */
 export function movedScreen(here: () => void): Screen {

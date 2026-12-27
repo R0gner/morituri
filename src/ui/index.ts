@@ -1,12 +1,12 @@
 /** Everything around the fight: menus and signs, plain DOM. What the menus do is said by src/flow.ts. */
 import './ui.css';
 
-export { creditsScreen, rulesScreen, settingsScreen, type Credit } from './choices';
+export { creditsScreen, rulesScreen, settingsScreen, type Credit, type Full } from './choices';
 export { Deeds } from './deeds';
 export { make, icon, fill } from './dom';
 export { howScreen } from './how';
 export { Menu, type Screen } from './menu';
 export { choose, onOptions, options, type Options } from './options';
-export { endScreen, isTouch, movedScreen, pauseScreen, startScreen, waitsFor, type Row, type StartState, type Ways, withoutScreen } from './screens';
+export { endScreen, homeScreen, isTouch, movedScreen, pauseScreen, startScreen, waitsFor, type Row, type StartState, type Ways, withoutScreen } from './screens';
 export { Signs } from './signs';
 export { showBelow, touchButtons } from './touch';

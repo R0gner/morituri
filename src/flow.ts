@@ -1,5 +1,6 @@
 /** From the page into the fight and back: which menu is open, who plays, what happens when somebody comes, leaves or presses pause. */
 import { Game } from './game';
+import { FullScreen } from './fullscreen';
 import { setLanguage, t } from './i18n';
 import { isWay, KEYBOARD, TOUCH, type Command, type Devices, type DeviceKind } from './input';
 import type { Kept } from './kept';
@@ -7,7 +8,7 @@ import type { Line } from './line';
 import type { Lobby } from './lobby';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, creditsScreen, Deeds, endScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Options, type Row, type Screen, type Ways } from './ui';
+import { choose, creditsScreen, Deeds, endScreen, homeScreen, howScreen, icon, isTouch, make, Menu, movedScreen, onOptions, options, pauseScreen, rulesScreen, withoutScreen, settingsScreen, showBelow, Signs, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -54,7 +55,7 @@ export class Flow {
   private readonly corner: HTMLElement;
   private readonly fingers: HTMLElement | null = null;
   /** The browser wants a key or the mouse for it, a controller is not enough */
-  private noFull = false;
+  private readonly whole: FullScreen | null;
   private readonly deeds = new Deeds();
   private readonly page: PageRoster | null;
   private readonly ways: Ways;
@@ -110,10 +111,12 @@ export class Flow {
       roundOver: (m, world) => this.roundOver(m, world),
       over: (m) => this.over(m),
     });
+    this.whole = lobby ? null : new FullScreen(() => this.refresh());
     this.ways = {
-      fight: () => this.fight(), toMenu: () => this.toMenu(), goOn: () => this.goOn(), without: () => this.askWithout(),
+      fight: () => { this.whole?.begin(); this.fight(); }, toMenu: () => this.toMenu(), goOn: () => this.goOn(), without: () => this.askWithout(),
       rules: () => this.above((redraw, close) => rulesScreen(ARENAS.map((a) => a.id), redraw, close)),
-      settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, credits: () => this.credits(), lab: options.lab, language: lobby ? null : () => this.otherLanguage(redraw), full: lobby || !document.fullscreenEnabled ? null : { on: !!document.fullscreenElement, forbidden: this.noFull, toggle: () => this.full(redraw) } })),
+      settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, credits: () => this.credits(), lab: options.lab, language: lobby ? null : () => this.otherLanguage(redraw), full: this.full(redraw) })),
+      home: () => this.above((_, close) => homeScreen(close)),
       how: () => this.above((_, close) => howScreen(this.kind, close)),
       leave: lobby ? () => lobby.leave() : null,
       join: (touch) => this.join(touch ? TOUCH : KEYBOARD),
@@ -462,15 +465,14 @@ export class Flow {
     choose({ language });
     redraw();
   }
-  private full(redraw: () => void): void {
-    this.noFull = false;
-    const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-    done.catch(() => { this.noFull = true; }).finally(redraw);
+  private full(redraw: () => void): Full | null {
+    const { whole } = this;
+    return whole?.way === 'switch' ? { on: whole.on, forbidden: whole.refused, toggle: () => { void whole.toggle().finally(redraw); } } : null;
   }
 
   private startScreen(): Screen {
     const people = this.roster.people(), { page, choosing, awaited } = this;
-    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind }, this.ways);
+    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home' }, this.ways);
   }
   private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.options.line ? { ...this.ways, toMenu: () => this.options.line!.client.stop() } : this.ways); }
 

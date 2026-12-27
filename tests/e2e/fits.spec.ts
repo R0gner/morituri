@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { started } from './helpers';
 
-const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 780, height: 360 }];
+const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 780, height: 360 }, { width: 915, height: 412 }, { width: 832, height: 320 }];
 
 /** What is wider or higher than its box, or lies outside of the window, or over another thing that can be chosen */
 const wrong = (page: Page): Promise<string[]> => page.evaluate(() => {
