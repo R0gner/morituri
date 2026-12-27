@@ -11,11 +11,11 @@ export const settings: { blood: boolean; shake: boolean; quality: Quality; own(p
 export interface Grade { pixels: number; most: number; shadows: number; every: number; particles: number; crowd: number; tiers: number }
 /** every: so many pictures share one drawing of the shadows. On the best each has its own, they would jerk behind somebody who rolls.
  * tiers: rows of stands. pixels: of the picture for one of the screen, at most. most: pixels of the whole picture, in millions,
- * however large the page is: a television with 4K gets the same as a screen of 1790 x 1005, only the signs above it are sharper. */
+ * however large the page is: a television with 4K gets the same as a screen of 1930 x 1085, only the signs above it are sharper. */
 export const GRADES: Readonly<Record<Quality, Grade>> = {
   low: { pixels: 1, most: 1, shadows: 1024, every: 2, particles: 0.35, crowd: 0.5, tiers: 2 },
   middle: { pixels: 1, most: 1.5, shadows: 2048, every: 2, particles: 0.7, crowd: 1, tiers: 3 },
-  high: { pixels: 2, most: 1.8, shadows: 2048, every: 1, particles: 1, crowd: 1, tiers: 3 },
+  high: { pixels: 2, most: 2.1, shadows: 2048, every: 1, particles: 1, crowd: 1, tiers: 3 },
 };
 const ORDER: readonly Quality[] = ['low', 'middle', 'high'];
 const SLOW = 0.020, FOR = 2;

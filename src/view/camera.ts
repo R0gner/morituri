@@ -30,6 +30,12 @@ export function heightFor(arena: Arena, aspect: number): number {
   return Math.max(arena.height + above * 2, (arena.width + beside * 2) / aspect) / 2 / half(ANGLE);
 }
 
+/** Whether something at this place, x and z from the middle of the arena and `y` high, is in the picture from above, or less than `more` metres beside it */
+export function inPicture(high: number, aspect: number, x: number, y: number, z: number, more: number): boolean {
+  const reach = (high - y) * half(ANGLE);
+  return Math.abs(x) < reach * aspect + more && Math.abs(z) < reach + more;
+}
+
 /** round: from which side. turn: how fast it circles, and which way. far: from how far away. */
 export interface Shot { x: number; z: number; round: number; turn: number; far: number }
 
@@ -56,6 +62,8 @@ export class Eye {
     this.camera.aspect = width / height;
     this.high = heightFor(arena, this.camera.aspect);
   }
+  /** How high it hangs while it is above */
+  get height(): number { return this.high; }
   ride(shot: Shot): void { this.shot = shot; this.from = null; this.aside = 0; this.going = true; this.since = 0; }
   /** Down there already: on to something else, in one movement */
   glide(shot: Shot): void {

@@ -6,24 +6,28 @@
  */
 import { Color, DynamicDrawUsage, InstancedMesh, Matrix4, type BufferGeometry, type MeshStandardMaterial, type Scene } from 'three/webgpu';
 import type { Arena } from '../sim';
+import { moodOf } from './arenas';
 import { openParts } from './arenas/edges';
+import { MARGIN } from './camera';
 import { materials, type Slot } from './models';
 
-/** How close to an edge something is drawn twice: the longest weapon or shadow crossing an open edge */
-export const NEAR_EDGE = 2.2;
+/** What sticks out farthest from where somebody stands, in metres and how high that is: a long weapon that strikes, and one held up */
+const FARTHEST = [[2.4, 1.3], [0.9, 2.6]] as const;
 const FIRST = 24, WHITE = new Color(1, 1, 1);
 
-interface Openings { left: boolean; right: boolean; top: boolean; bottom: boolean }
+/** The sides that are open anywhere, and how close to each something is drawn twice. A low sun throws long shadows, but only to one side. */
+interface Openings { left: number; right: number; top: number; bottom: number }
 const cachedOpenings = new WeakMap<Arena, Openings>();
 function openingsOf(arena: Arena): Openings {
   const known = cachedOpenings.get(arena);
   if (known) return known;
-  const parts = openParts(arena);
+  const parts = openParts(arena), { sun } = moodOf(arena.id);
+  /** `falls`: how far the shadow of something one metre high reaches towards this side */
+  const near = (along: 'x' | 'y', low: boolean, falls: number): number =>
+    parts.some((p) => p.along === along && p.low === low) ? MARGIN.open + Math.max(...FARTHEST.map(([out, high]) => out + high * Math.max(0, falls))) : 0;
   const open: Openings = {
-    left: parts.some((p) => p.along === 'y' && p.low),
-    right: parts.some((p) => p.along === 'y' && !p.low),
-    top: parts.some((p) => p.along === 'x' && p.low),
-    bottom: parts.some((p) => p.along === 'x' && !p.low),
+    left: near('y', true, sun.x / sun.y), right: near('y', false, -sun.x / sun.y),
+    top: near('x', true, sun.z / sun.y), bottom: near('x', false, -sun.z / sun.y),
   };
   cachedOpenings.set(arena, open);
   return open;
@@ -31,13 +35,13 @@ function openingsOf(arena: Arena): Openings {
 
 interface Pile { mesh: InstancedMesh; count: number; colored: boolean }
 
-/** 0,0 and wherever something at x, y must be seen once more across an open edge */
-export function copiesOf(arena: Arena, x: number, y: number, near = NEAR_EDGE): [number, number][] {
+/** 0,0 and wherever something at x, y must be seen once more across an open edge. `near`: how far it reaches, if it is not a body with its shadow. */
+export function copiesOf(arena: Arena, x: number, y: number, near?: number): [number, number][] {
   const { width, height } = arena, open = openingsOf(arena), xs = [0], ys = [0];
-  if (open.left && x < near) xs.push(width);
-  if (open.right && x > width - near) xs.push(-width);
-  if (open.top && y < near) ys.push(height);
-  if (open.bottom && y > height - near) ys.push(-height);
+  if (open.left && x < (near ?? open.left)) xs.push(width);
+  if (open.right && x > width - (near ?? open.right)) xs.push(-width);
+  if (open.top && y < (near ?? open.top)) ys.push(height);
+  if (open.bottom && y > height - (near ?? open.bottom)) ys.push(-height);
   return xs.flatMap((dx) => ys.map((dy): [number, number] => [dx, dy]));
 }
 

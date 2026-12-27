@@ -114,7 +114,7 @@ The shadows are only drawn when somebody says `sun.fresh()`: for every picture o
 
 **On any device: `#lab=speed`** (the button "Speed" in the lab). Always the same fight of eight bots for half a minute, then the numbers of this section as a text to be copied, with renderer, chip, browser and rate of the screen, and a warning if the browser draws without a chip. It can also compare the renderers and the bodies in `public/models/versions/fighter`, each on a page of its own. Nothing is sent. Names above the heads are not in it. `?renderer=old#lab=speed&seconds=10` measures one renderer, for ten seconds.
 
-`node tools/speed.mjs` measures a page that is running. Eight gladiators, 20 things more, 1920 x 1080, built-in graphics (Radeon 680M), 27 December 2026. Milliseconds for half, 95 and 99 of 100 pictures. 60 per second need less than 16.7. The machine was busy with other work (load 22 to 24), on a calm one it is less.
+`node tools/speed.mjs` measures a page that is running, in Chrome or in what `BROWSER_CHANNEL` says (`msedge`, empty for the browser of Playwright). Eight gladiators, 20 things more, 1920 x 1080, built-in graphics (Radeon 680M), 27 December 2026. Milliseconds for half, 95 and 99 of 100 pictures. 60 per second need less than 16.7. The machine was busy with other work (load 22 to 24), on a calm one it is less.
 
 | | picture | of it the processor |
 |---|---|---|
@@ -124,7 +124,7 @@ The shadows are only drawn when somebody says `sun.fresh()`: for every picture o
 
 On a calm machine (load 4), with the hatches: 3.2 / 4.9 / 6.1 with WebGPU and 3.1 / 5.7 / 9.5 with WebGL 2. While the edge closes, at its longest line: 5.1 / 6.7 / 9.3 and 3.8 / 6.8 / 9.8.
 
-**Large screens.** The field is never drawn with more than 2.5 million pixels (`most` in `GRADES`, 2108 x 1185 at 16:9), however large the page is. Names and signs are text of the page and stay sharp. The same measurement on the same day at three sizes, with a load of 17 to 24 on 16 threads:
+**Large screens.** The field is never drawn with more than 2.1 million pixels (`most` in `GRADES`, 1932 x 1087 at 16:9; 1.5 million at the middle grade), however large the page is. It must not be less at the highest grade: full HD has 2.07 million, and a picture that is made only a little larger is blurred. Names and signs are text of the page and stay sharp. The same measurement on the same day at three sizes, when the limit was 2.5 million, with a load of 17 to 24 on 16 threads:
 
 | page | field | WebGPU | WebGL 2, new renderer |
 |---|---|---|---|
@@ -135,6 +135,10 @@ On a calm machine (load 4), with the hatches: 3.2 / 4.9 / 6.1 with WebGPU and 3.
 What the limit is good for, 4K with WebGPU, one after the other at a load of 18: 5.6 / 9.0 / 15.3 with it, 7.3 / 11.1 / 13.6 with 2564 x 1442, 9.9 / 18.3 / 31.1 with all pixels. Waiting for a screen of 60 Hz, eight bots at 4K got 60 pictures per second, 5 of 358 came late with WebGPU and 12 of 362 with WebGL 2. How busy the processor is matters more than the size of the page: at a load of 28 to 37 all of them were half as slow again up to twice as slow. All of this without a window, so what a real television adds is not in it.
 
 Nearly all of it is the processor, not the graphics chip, and most of that is three.js itself. About 65 objects are drawn, however much lies around. The crowd moves with every third picture. Not measured: phones.
+
+**What is left out because nobody sees it.** From above only the first rows of the crowd are in the picture, and around an open arena nothing of the stands at all, so only what is seen is moved and drawn (`Stands.seenFrom`). All of it is there as soon as the camera comes down, and it is drawn twice at the start so that its shaders are ready. Close to an open edge everything is drawn twice, and how close depends on the side: a low sun throws the shadow of a raised sword more than 5 m, but only to one side (`copiesOf` in `pen.ts`).
+
+Eight bots in the sands with WebGL 2 at a load of 10, `drawArrays` and its like taken out so that only the scripts count, 600 pictures, twice in turn: 42,139 draws instead of 51,863, 2.65 and 2.94 ms for a picture on average instead of 3.19 and 3.15. About two thirds of it is three.js itself, some 0.02 ms for each thing it draws, so what counts is how many there are. The eight gladiators cost 0.1 ms each, and that depends on the bones only: the detailed one (13,993 triangles) costs the scripts no more than the light one (7,488).
 
 ## Looking at it with a script
 

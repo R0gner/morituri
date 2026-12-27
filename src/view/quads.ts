@@ -151,13 +151,16 @@ export class Quads {
     this.quad('solid', color, from, to, a0.x + dx, a0.y, a0.z + dz, a1.x + dx, a1.y, a1.z + dz, b1.x + dx, b1.y, b1.z + dz, b0.x + dx, b0.y, b0.z + dz);
   }
 
-  private quad(field: Field, { r, g, b }: Color, from: number, to: number, ...corners: number[]): void {
+  /** For every mark and spark of every picture, so it writes the numbers where they belong and makes no lists on the way */
+  private quad(field: Field, { r, g, b }: Color, from: number, to: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, x3: number, y3: number, z3: number): void {
     if (this.count >= this.most) return;
-    const i = this.count++, n = FIELDS[field], pad = field === 'solid' ? 0.3 : 0.01;
+    const i = this.count++, n = FIELDS[field], pad = field === 'solid' ? 0.3 : 0.01, { at, colors, uvs } = this;
     const u0 = ((n % SIDE) + pad) / SIDE, u1 = ((n % SIDE) + 1 - pad) / SIDE, v0 = (Math.floor(n / SIDE) + pad) / SIDE, v1 = (Math.floor(n / SIDE) + 1 - pad) / SIDE;
-    this.at.set(corners, i * 12);
-    this.colors.set([r, g, b, from, r, g, b, to, r, g, b, to, r, g, b, from], i * 16);
-    this.uvs.set([u0, v0, u1, v0, u1, v1, u0, v1], i * 8);
+    const p = i * 12, u = i * 8;
+    at[p] = x0; at[p + 1] = y0; at[p + 2] = z0; at[p + 3] = x1; at[p + 4] = y1; at[p + 5] = z1;
+    at[p + 6] = x2; at[p + 7] = y2; at[p + 8] = z2; at[p + 9] = x3; at[p + 10] = y3; at[p + 11] = z3;
+    for (let k = 0, c = i * 16; k < 4; k++, c += 4) { colors[c] = r; colors[c + 1] = g; colors[c + 2] = b; colors[c + 3] = k === 1 || k === 2 ? to : from; }
+    uvs[u] = u0; uvs[u + 1] = v0; uvs[u + 2] = u1; uvs[u + 3] = v0; uvs[u + 4] = u1; uvs[u + 5] = v1; uvs[u + 6] = u0; uvs[u + 7] = v1;
   }
   dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

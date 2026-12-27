@@ -1,6 +1,7 @@
 /** What stands still: walls, gates and columns out of the arena, and the stands with people around it. */
-import { BoxGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3, type InstancedMesh } from 'three/webgpu';
+import { Box3, BoxGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3, InstancedMesh, type Object3D } from 'three/webgpu';
 import type { Arena, Rect } from '../../sim';
+import { inPicture } from '../camera';
 import { modelOf, ownShape, shape, type Model } from '../models';
 import { dice } from '../noise';
 import { still } from '../pen';
@@ -86,7 +87,9 @@ const FARTHER = 3.4;
 const DEPTH = 2.4, RISE = 1.35, FRONT = TOP - 0.05, LINTEL = 2;
 const SEATS = [[0.75, 0], [-0.05, 0.45], [-0.85, 0.9]] as const;
 
-interface Life { at: Matrix4; beat: number }
+interface Life { at: Matrix4; beat: number; color: Color }
+/** Metres beside the picture: as wide as somebody is, and as far as a hit shakes the camera */
+const BESIDE = 1.5;
 
 /** Rows of stone around the arena, with people on them who never sit quite still and jump up when somebody falls */
 export class Stands {
@@ -95,7 +98,13 @@ export class Stands {
   readonly bars = new Group();
   /** Where fire burns */
   readonly fires: Vector3[] = [];
-  private crowd: { mesh: InstancedMesh; homes: Life[] }[] = [];
+  /** Those who are seen from above come first, and are so many (`few`) */
+  private crowd: { meshes: InstancedMesh[]; homes: Life[]; few: number }[] = [];
+  /** Everything else around the field, and whether any of it is seen from above */
+  private readonly around: { mesh: Mesh; seen: boolean }[] = [];
+  private above = false;
+  /** Pictures from above. The first ones show everything, so that no shader has to be made in the middle of the way down. */
+  private pictures = 0;
   private flags: { mesh: InstancedMesh; homes: Life[] }[] = [];
   private excited = 0;
   /** 1: they have been told to stand, stands: how far they are up */
@@ -103,7 +112,7 @@ export class Stands {
   private standing = 0;
   private time = 0;
   private waited = 0;
-  private pictures = 0;
+  private turns = 0;
 
   constructor(arena: Arena, { crowd: share, tiers }: Pick<Grade, 'crowd' | 'tiers'>, cloth: Color) {
     const { group } = this, roll = dice(77), rows: Matrix4[] = [], blocks: Matrix4[] = [], front: Matrix4[] = [], flags: Matrix4[] = [], bars: Matrix4[] = [], people: Matrix4[][] = [[], [], []], colors: Color[][] = [[], [], []];
@@ -154,12 +163,13 @@ export class Stands {
     const flat = { shadow: false };
     group.add(...still(block(), blocks, flat), ...still(wall(), front, flat), ...still(steps(), rows, flat), this.bars);
     this.bars.add(...still(portcullis(), bars, flat));
-    const alive = (home: readonly Matrix4[]): Life[] => home.map((at) => ({ at, beat: roll() * 6.28 }));
+    const alive = (home: readonly Matrix4[], colors: readonly Color[]): Life[] => home.map((at, i) => ({ at, beat: roll() * 6.28, color: colors[i] ?? cloth }));
     people.forEach((matrices, i) => {
-      const homes = alive(matrices);
-      for (const mesh of still(person(i + 1), matrices, { colors: colors[i]!, shadow: false })) { group.add(mesh); this.crowd.push({ mesh, homes }); }
+      const homes = alive(matrices, colors[i]!), meshes = still(person(i + 1), matrices, { colors: colors[i]!, shadow: false });
+      group.add(...meshes);
+      this.crowd.push({ meshes, homes, few: homes.length });
     });
-    const homes = alive(flags);
+    const homes = alive(flags, []);
     for (const mesh of still(banner(), flags, { colors: flags.map(() => cloth), shadow: false })) { group.add(mesh); this.flags.push({ mesh, homes }); }
     // A fire on the wall at each corner. Where a corner is open nothing stands in the way.
     const lights = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, z]) => {
@@ -170,16 +180,42 @@ export class Stands {
       return [at];
     });
     group.add(...still(torch(), lights, flat), ...doors(arena, gaps));
+    const crowd = new Set<Object3D>(this.crowd.flatMap((c) => c.meshes));
+    for (const o of group.children) if (o instanceof Mesh && !crowd.has(o)) this.around.push({ mesh: o, seen: true });
   }
 
   /** All stand up, and stay up for as long as this is called for every picture */
   rise(): void { this.up = 1; this.cheer(0.45); }
   cheer(much: number): void { this.excited = Math.max(this.excited, much); }
-  /** calm: only when somebody falls, to save time */
-  next(passed: number, calm: boolean): void {
+  /** From above only the first rows are in the picture, if any. The others are neither moved nor drawn until the camera comes down. */
+  seenFrom(high: number, aspect: number): void {
+    for (const c of this.crowd) {
+      const seen = ({ at: { elements: e } }: Life): boolean => inPicture(high, aspect, e[12]!, e[13]! + 1, e[14]!, BESIDE);
+      const first = c.homes.filter(seen);
+      c.few = first.length;
+      c.homes = [...first, ...c.homes.filter((h) => !seen(h))];
+      for (const mesh of c.meshes) {
+        c.homes.forEach(({ at, color }, i) => { mesh.setMatrixAt(i, at); if (mesh.instanceColor) mesh.setColorAt(i, color); });
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    for (const a of this.around) a.seen = boxesOf(a.mesh).some((box) => inPicture(high, aspect, beside(box.min.x, box.max.x), box.min.y, beside(box.min.z, box.max.z), 0.5));
+    this.show(this.above);
+  }
+  private show(above: boolean): void {
+    this.above = above;
+    for (const { meshes, few, homes } of this.crowd) for (const mesh of meshes) { mesh.count = above ? few : homes.length; mesh.visible = mesh.count > 0; }
+    for (const { mesh, seen } of this.around) mesh.visible = seen || !above;
+  }
+  /** calm: only when somebody falls, to save time. above: seen from high up, not from down there. */
+  next(passed: number, calm: boolean, above: boolean): void {
+    const far = above && ++this.pictures > 2, turned = far !== this.above;
+    if (turned) this.show(far);
     // Every third picture is enough for people far away, and each time all of them are written and sent anew
     this.waited += passed;
-    if (++this.pictures % 3) return;
+    if (++this.turns % 3 && !turned) return;
     const seconds = this.waited;
     this.waited = 0;
     this.time += seconds;
@@ -196,20 +232,33 @@ export class Stands {
       });
       mesh.instanceMatrix.needsUpdate = true;
     }
-    if (calm && !wild && this.standing < 0.01) return;
-    for (const { mesh, homes } of this.crowd) {
-      const { array } = mesh.instanceMatrix;
-      homes.forEach(({ at, beat }, n) => {
+    if (calm && !wild && this.standing < 0.01 && !turned) return;
+    for (const { meshes, homes } of this.crowd) for (const mesh of meshes) {
+      const { array } = mesh.instanceMatrix, { count } = mesh;
+      for (let n = 0; n < count; n++) {
+        const { at, beat } = homes[n]!;
         // Now and then somebody moves, not all at once
         const stirs = Math.max(0, Math.sin(time * 0.7 + beat * 3) - 0.4), i = n * 16, e = at.elements;
         array[i + 12] = e[12]! + Math.sin(time * 3.1 + beat) * stirs * 0.09;
         array[i + 13] = e[13]! + Math.abs(Math.sin(time * 2.3 + beat)) * stirs * 0.06 + Math.max(0, Math.sin(time * 11 + beat)) * 0.3 * wild + this.standing * 0.28;
         array[i + 14] = e[14]! + Math.cos(time * 2.7 + beat) * stirs * 0.06;
-      });
+      }
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, count * 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
 }
+/** Where a mesh is, or each one of many */
+function boxesOf(mesh: Mesh): Box3[] {
+  mesh.geometry.computeBoundingBox();
+  const box = mesh.geometry.boundingBox!, at = new Matrix4();
+  if (mesh instanceof InstancedMesh) return Array.from({ length: mesh.count }, (_, i) => { mesh.getMatrixAt(i, at); return box.clone().applyMatrix4(at); });
+  mesh.updateMatrix();
+  return [box.clone().applyMatrix4(mesh.matrix)];
+}
+/** What is nearest to the middle between two places */
+const beside = (from: number, to: number): number => Math.max(from, -to, 0);
 const at3 = ([x, z]: [number, number], y: number): [number, number, number] => [x, y, z];
 
 /** Under the stands it is dark, all around */

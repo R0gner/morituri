@@ -101,11 +101,16 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   const drawn = { calls: 0, triangles: 0 };
   const focus = { x: 0, z: 0 }, matrix = new Matrix4(), spot = new Vector3();
 
+  /** Where the picture is on the page, asked once for each picture: every name asks for it, and each time the browser may lay out the page anew */
+  let onPage: DOMRect | null = null;
+  const whereabouts = (): DOMRect => onPage ??= canvas.getBoundingClientRect();
   const fit = (): void => {
+    onPage = null;
     const w = place.clientWidth, h = place.clientHeight, { pixels, most } = GRADES[quality];
     if (!arena || !w || !h) return;
     const ratio = Math.min(pixels, devicePixelRatio, Math.sqrt((most * 1e6) / (w * h))), now = `${w} ${h} ${ratio}`;
     eye.fit(arena, w, h);
+    stands?.seenFrom(eye.height, w / h);
     if (now === size) return;
     size = now;
     renderer.setPixelRatio(ratio);
@@ -123,6 +128,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     solids = solidsOf(arena!);
     stands = new Stands(arena!, GRADES[quality], moodOf(arena!.id).cloth);
     scene.add(solids, stands.group);
+    stands.seenFrom(eye.height, eye.camera.aspect);
   };
   const grade = (next: Quality): void => {
     const other = GRADES[next].tiers !== GRADES[quality].tiers;
@@ -145,11 +151,11 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     get now() { const { memory } = renderer.info; return { quality, ...drawn, textures: memory.textures, shapes: memory.geometries }; },
     spot(x, y, height = 0) {
       spot.set(x - arena!.width / 2, height, y - arena!.height / 2).project(eye.camera);
-      const { left, top, width, height: high } = canvas.getBoundingClientRect();
+      const { left, top, width, height: high } = whereabouts();
       return { x: left + ((spot.x + 1) / 2) * width, y: top + ((1 - spot.y) / 2) * high };
     },
     place(x, y, height = 0) {
-      const { left, top, width, height: high } = canvas.getBoundingClientRect();
+      const { left, top, width, height: high } = whereabouts();
       return arena && width && high ? below(eye.camera, arena, ((x - left) / width) * 2 - 1, 1 - ((y - top) / high) * 2, height) : null;
     },
     begin(world: World, people: readonly Person[]) {
@@ -181,6 +187,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     show(frame: Frame) {
       const { world, seconds, slow, events, soon = [] } = frame;
       if (!arena || !ground || world.arena !== arena) return;
+      onPage = null;
       if (built !== arrived.count) build();
       const next = watch.next(seconds);
       if (next !== quality) grade(next);
@@ -225,7 +232,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       effects.last();
       pen.end();
       stands!.bars.visible = k > 0;
-      stands!.next(seconds, quality === 'low');
+      stands!.next(seconds, quality === 'low', k === 0 && warm === 'ready');
       // A model that never arrives is no reason to show nothing at all
       if (warm === 'cold' && (figures.every(({ figure }) => figure.ready) || (coldFor += seconds) > PATIENCE)) void make();
       if (warm !== 'ready' && warm !== 'hidden') return;

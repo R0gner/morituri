@@ -74,6 +74,12 @@ test('near an edge there is a copy, in a corner there are three', () => {
   expect(copiesOf(sands, 0.5, 8)).toEqual([[0, 0], [28, 0]]);
   expect(copiesOf(sands, 0.5, 15)).toHaveLength(4);
 });
+test('where the shadow falls there is a copy earlier, as long as the sun is low', () => {
+  // In the sands the sun stands on the left, so the shadows fall to the right
+  expect(copiesOf(sands, 3, 8)).toEqual([[0, 0]]);
+  expect(copiesOf(sands, 28 - 3, 8)).toEqual([[0, 0], [-28, 0]]);
+  expect(copiesOf(sands, 28 - 3, 8, 2)).toEqual([[0, 0]]);
+});
 
 test('the open parts of the edges', () => {
   expect(openParts(sands)).toHaveLength(4);
