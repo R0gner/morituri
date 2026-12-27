@@ -4,6 +4,7 @@
  */
 import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, RepeatWrapping, Scene, SRGBColorSpace, Vector2 } from 'three/webgpu';
 import type { Arena } from '../sim';
+import type { Mood } from './arenas';
 import { dice, noise } from './noise';
 import { copiesOf } from './pen';
 import { Quads, type Field } from './quads';
@@ -63,7 +64,7 @@ export class Ground {
   private readonly base: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private fresh = true;
 
-  constructor(private readonly arena: Arena, tint: Color = new Color(1, 1, 1)) {
+  constructor(private readonly arena: Arena, { sand: tint, old }: Pick<Mood, 'sand' | 'old'>) {
     const { width, height } = arena, wide = width + BEYOND * 2, high = height + BEYOND * 2;
     this.target = new RenderTarget(PIXELS, Math.round((PIXELS * height) / width), { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 8 });
     const plane = new PlaneGeometry(wide, high).rotateX(-Math.PI / 2), uv = plane.getAttribute('uv');
@@ -81,11 +82,11 @@ export class Ground {
     this.camera.lookAt(0, 0, 0);
     this.scene.add(this.base, this.stamps.mesh);
     this.stamps.begin();
-    this.older();
+    this.older(old);
   }
 
   /** What was here before them: footprints and scuffs all over, a little old blood where it is darkest */
-  private older(): void {
+  private older(blood: number): void {
     const roll = dice(Math.round(this.arena.width * 100) + this.arena.walls.length), { width, height } = this.arena, trod = new Color(0.22, 0.13, 0.065), old = new Color(0.14, 0.035, 0.02);
     for (let i = 0; i < 34; i++) {
       let x = roll() * width, y = roll() * height, way = roll() * 6.3;
@@ -98,7 +99,7 @@ export class Ground {
       }
     }
     for (let i = 0; i < 40; i++) this.stamp('scuff', roll() * width, roll() * height, 0.8 + roll() * 1.8, 0.5 + roll() * 0.6, roll() * 6.3, trod, 0.35 + roll() * 0.4);
-    for (let i = 0; i < 5; i++) this.stamp('splat1', roll() * width, roll() * height, 0.6 + roll() * 0.9, 0.6 + roll() * 0.6, roll() * 6.3, old, 0.3 + roll() * 0.2);
+    for (let i = 0; i < blood; i++) this.stamp('splat1', roll() * width, roll() * height, 0.6 + roll() * 0.9, 0.6 + roll() * 0.6, roll() * 6.3, old, 0.3 + roll() * 0.2);
   }
 
   /** x and y of the rules. Is seen from the next picture on. */

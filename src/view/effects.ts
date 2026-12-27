@@ -117,7 +117,7 @@ export class Effects {
   /** Flames, without a memory: every picture somewhere else on their way up */
   burn(fires: readonly Vector3[]): void {
     fires.forEach(({ x, y, z }, n) => {
-      this.air.facing('disc', x, y + 0.1, z, 1.5, 1.5, 0, FIRE, 0.2 + 0.05 * Math.sin(this.real * 13 + n));
+      this.air.facing('disc', x, y + 0.1, z, 0.95, 0.95, 0, FIRE, 0.28 + 0.05 * Math.sin(this.real * 13 + n));
       for (let i = 0; i < 5; i++) {
         const way = (this.real * (1.3 + i * 0.13) + i * 0.37 + n * 0.21) % 1, a = i * 2.4 + n;
         this.air.facing('puff', x + Math.cos(a + this.real * 2) * 0.09, y + way * 0.75, z + Math.sin(a + this.real * 3) * 0.09, 0.5 * (1 - way * 0.6), 0.5 * (1 - way * 0.6), a + way * 2, way < 0.4 ? FLAME : FIRE, Math.sin(way * Math.PI));

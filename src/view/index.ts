@@ -1,87 +1,184 @@
-/** The picture. For now sand, light and simple shapes: everything else comes with issue #3. */
-import { BoxGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene } from 'three/webgpu';
-import { numbers, type Arena, type Frame, type Part, type Person, type World } from '../sim';
+/**
+ * The picture. Knows the state and the events, nothing of it changes the rules.
+ *   settings.ts what people choose     camera.ts  above, and the last kill     effects.ts  what events look like
+ *   ground.ts   sand, blood            arenas/    walls, stands, moods               pen.ts      draws solid things, edges
+ */
+import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
+import { numbers, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
+import { moodOf } from './arenas';
+import { openParts, solidsOf, Stands } from './arenas/solids';
+import { Eye, sideFor } from './camera';
+import { Effects, lid } from './effects';
+import { BEYOND, Ground } from './ground';
+import { skyOf, Sun } from './light';
+import { arrived, modelOf, shape } from './models';
+import { Pen } from './pen';
+import { Quads } from './quads';
 import { createRenderer } from './renderer';
-import { blended, put } from './space';
+import { GRADES, settings, Watch, type Quality } from './settings';
+import { SimpleFigure } from './simple';
+import { blended } from './space';
+import { Things } from './things';
 
-const VIEW_ANGLE = 30, MARGIN = 0.5;
+export { settings, type Quality } from './settings';
+
+export interface View extends Part {
+  /** Where something is on the screen, in pixels of the page, for signs above the picture */
+  spot(x: number, y: number, height?: number): { x: number; y: number };
+  /** For measuring: what is drawn now, and at which quality */
+  readonly now: { quality: Quality; calls: number; triangles: number; textures: number; shapes: number };
+}
+
+const crate = () => modelOf('arena/crate', () => shape([new BoxGeometry(1.4, 0.6, 0.8).translate(0, 0.3, 0), 'wood']));
+const platform = () => modelOf('arena/platform', () => shape([new BoxGeometry(1, 0.16, 1).translate(0, 0.08, 0), 'wood']));
+
+const DARK = new Color(0.012, 0.006, 0.003);
 
 /** Draws into this element, as large as it is */
-export async function createView(place: HTMLElement, which = ''): Promise<Part> {
-  const canvas = document.createElement('canvas');
-  place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which), camera = new PerspectiveCamera(VIEW_ANGLE, 1, 0.5, 200);
-  let scene = new Scene(), fighters: Group[] = [], arena: Arena | null = null;
+export async function createView(place: HTMLElement, which = ''): Promise<View> {
+  const canvas = document.createElement('canvas'), shade = document.createElement('div');
+  // A little darker towards the corners, as in the evening
+  Object.assign(shade.style, { position: 'absolute', inset: '0', pointerEvents: 'none', background: 'radial-gradient(ellipse at 45% 42%, transparent 55%, rgba(20, 8, 2, 0.5) 125%)' });
+  place.replaceChildren(canvas, shade);
+  const renderer = await createRenderer(canvas, which), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), dusk = new Quads({ most: 16 });
+  // Under and behind everything, where nothing is built
+  const nothing = new Mesh(new PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#140c07' }));
+  nothing.position.y = -0.3;
+  scene.add(sun, sun.target, nothing, dusk.mesh);
 
-  // Straight above the middle, and all of the arena fits
+  let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: SimpleFigure[] = [], colors: Color[] = [];
+  let size = '', last: { who: number; by: number } | null = null, overFor = 0;
+  const focus = { x: 0, z: 0 }, matrix = new Matrix4(), spot = new Vector3();
+
   const fit = (): void => {
-    if (!arena || !place.clientWidth || !place.clientHeight) return;
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-    renderer.setSize(place.clientWidth, place.clientHeight, false);
-    camera.aspect = place.clientWidth / place.clientHeight;
-    const high = Math.max(arena.height + MARGIN, (arena.width + MARGIN) / camera.aspect);
-    camera.position.set(0, high / 2 / Math.tan((VIEW_ANGLE * Math.PI) / 360), 0);
-    camera.up.set(0, 0, -1);
-    camera.lookAt(0, 0, 0);
-    camera.updateProjectionMatrix();
+    const w = place.clientWidth, h = place.clientHeight, { pixels, most } = GRADES[quality];
+    if (!arena || !w || !h) return;
+    const ratio = Math.min(pixels, devicePixelRatio, Math.sqrt((most * 1e6) / (w * h))), now = `${w} ${h} ${ratio}`;
+    eye.fit(arena, w, h);
+    if (now === size) return;
+    size = now;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
   };
   new ResizeObserver(fit).observe(place);
 
+  /** Walls and stands, anew when more models have arrived */
+  const build = (): void => {
+    built = arrived.count;
+    scene.remove(solids, ...(stands ? [stands.group] : []));
+    clear(solids);
+    if (stands) clear(stands.group);
+    solids = solidsOf(arena!);
+    stands = new Stands(arena!, GRADES[quality].crowd, moodOf(arena!.id).cloth);
+    scene.add(solids, stands.group);
+    // Behind an open edge it goes into the dark
+    dusk.begin();
+    for (const p of openParts(arena!)) {
+      const w = arena!.width / 2, h = arena!.height / 2, side = p.low ? -1 : 1, along = p.along === 'x', deep = (along ? h : w) * side, a = p.from - (along ? w : h), b = p.to - (along ? w : h);
+      const [p0, p1, p2, p3] = [[a, deep - 0.3 * side], [b, deep - 0.3 * side], [a, deep + (BEYOND + 0.05) * side], [b, deep + (BEYOND + 0.05) * side]].map(([u, v]) => new Vector3(along ? u! : v!, 0.02, along ? v! : u!));
+      dusk.strip(p0!, p1!, p2!, p3!, DARK, 0, 0.985);
+    }
+    dusk.end();
+  };
+  const grade = (next: Quality): void => {
+    quality = next;
+    sun.size(GRADES[quality].shadows);
+    fit();
+  };
+
   return {
-    begin(world: World, people: readonly Person[]) {
-      release(scene);
-      arena = world.arena;
-      scene = sceneOf(arena);
-      fighters = world.fighters.map((f) => fighterOf(people.find((p) => p.id === f.person)?.color ?? '#888888'));
-      scene.add(...fighters);
-      fit();
+    get now() { const { render, memory } = renderer.info; return { quality, calls: (render as { drawCalls?: number }).drawCalls ?? render.calls, triangles: render.triangles, textures: memory.textures, shapes: memory.geometries }; },
+    spot(x, y, height = 0) {
+      spot.set(x - arena!.width / 2, height, y - arena!.height / 2).project(eye.camera);
+      const { left, top, width, height: high } = canvas.getBoundingClientRect();
+      return { x: left + ((spot.x + 1) / 2) * width, y: top + ((1 - spot.y) / 2) * high };
     },
-    show({ world, before, blend }: Frame) {
-      for (const f of world.fighters) put(fighters[f.id]!, world.arena, blended(world.arena, before.fighters[f.id], f, blend));
-      renderer.render(scene, camera);
+    begin(world: World, people: readonly Person[]) {
+      const same = arena === world.arena;
+      arena = world.arena;
+      if (ground) { scene.remove(ground.mesh); ground.dispose(); }
+      const mood = moodOf(arena.id);
+      sun.shine(mood);
+      scene.background = scene.environment = skyOf(mood);
+      scene.environmentIntensity = mood.soft;
+      ground = new Ground(arena, mood);
+      scene.add(ground.mesh);
+      if (!same) build();
+      colors = world.fighters.map((f) => new Color(people.find((p) => p.id === f.person)?.color ?? '#888888'));
+      figures = colors.map((c) => new SimpleFigure(c));
+      last = null;
+      overFor = 0;
+      eye.back();
+      effects.begin(world, ground, colors);
+      things.begin(world, people);
+      grade(quality);
+    },
+    show(frame: Frame) {
+      const { world, seconds, slow, events } = frame;
+      if (!arena || !ground || world.arena !== arena) return;
+      if (built !== arrived.count) build();
+      const next = watch.next(seconds);
+      if (next !== quality) grade(next);
+
+      for (const e of events) if (e.type === 'death') { last = { who: e.who, by: e.by }; stands!.cheer(world.phase === 'over' ? 3 : 1.2); }
+      if (world.phase === 'over') {
+        overFor += seconds;
+        if (overFor === seconds && last) eye.ride(shotOf(world, last.who, last.by));
+        // Back up in time, so that the next round begins from above
+        if (overFor > numbers.LAST_KILL.time - 0.6) eye.back();
+      }
+      eye.next(seconds, settings.shake);
+      const k = eye.close;
+      if (k > 0) {
+        // Closer: the shadows of a smaller piece of ground, so they are sharper
+        const near = Math.min(1, k * 1.4), wide = arena.width + 3, high = arena.height + 3;
+        sun.cover(focus.x * near, focus.z * near, wide + (13 - wide) * near, high + (13 - high) * near);
+      } else sun.whole(arena);
+
+      const time = seconds * slow;
+      pen.begin();
+      effects.first(frame, eye.camera, GRADES[quality].particles);
+      world.fighters.forEach((f, i) => fighter(f, i, frame, time));
+      things.show(frame, { pen, ground: effects.ground, air: effects.air });
+      for (const b of world.boxes) box(b.x, b.y, b.opensIn);
+      effects.burn(stands!.fires);
+      effects.last(pen);
+      pen.end();
+      stands!.next(seconds);
+      ground.paint(renderer);
+      void renderer.render(scene, eye.camera);
     },
   };
-}
 
-function sceneOf(arena: Arena): Scene {
-  const scene = new Scene();
-  scene.background = new Color('#1c130c');
-  const sun = new DirectionalLight('#ffd9a0', 4), reach = arena.width * 0.6;
-  sun.position.set(-14, 12, -8);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 60 });
-  const sand = new Mesh(new PlaneGeometry(arena.width, arena.height).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#c9a56b', roughness: 1 }));
-  sand.receiveShadow = true;
-  scene.add(sun, new HemisphereLight('#cfe0ff', '#8a6a40', 1.2), sand);
-  const stone = new MeshStandardMaterial({ color: '#9a8f80', roughness: 0.9 });
-  for (const w of arena.walls) solid(new BoxGeometry(w.width, 2, w.height), w.x + w.width / 2, w.y + w.height / 2);
-  for (const c of arena.columns) solid(new CylinderGeometry(c.radius, c.radius, 3, 24), c.x, c.y);
-  function solid(geometry: BoxGeometry | CylinderGeometry, x: number, y: number): void {
-    const mesh = new Mesh(geometry, stone);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.position.set(x - arena.width / 2, 1, y - arena.height / 2);
-    scene.add(mesh);
+  function fighter(f: Fighter, i: number, { world, before, blend }: Frame, time: number): void {
+    const at = effects.held(i, blended(arena!, before.fighters[i], f, blend)), x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
+    pen.at(arena!, at.x, at.y);
+    let rise = 0;
+    if (world.phase === 'rise') {
+      const t = Math.min(1, world.time / (numbers.RISE * 0.7)), up = t * t * (3 - 2 * t);
+      rise = -2.1 * (1 - up);
+      if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
+    }
+    figures[i]!.draw(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, effects.stopped(i) ? 0 : time, pen);
+    effects.fighter(f, x, z, at.angle, rise, pen.copies);
   }
-  return scene;
+  /** A box comes up out of the sand and shakes before it opens */
+  function box(x: number, y: number, opensIn: number): void {
+    const px = x - arena!.width / 2, pz = y - arena!.height / 2, rattle = opensIn < 0.6 ? Math.sin(opensIn * 70) * 0.05 * (1 - opensIn / 0.6) : 0;
+    pen.at(arena!, x, y);
+    pen.draw(crate(), matrix.makeRotationY(rattle).setPosition(px, 0, pz));
+    pen.draw(lid(), matrix.makeRotationY(-rattle).setPosition(px, 0.62 + Math.abs(rattle) * 0.6, pz));
+  }
+  function shotOf(world: World, who: number, by: number): { x: number; z: number; round: number } {
+    const a = world.fighters[who]!, b = world.fighters[by], cx = arena!.width / 2, cy = arena!.height / 2;
+    const dx = b ? b.x - a.x : 9, dy = b ? b.y - a.y : 9, near = Math.hypot(dx, dy) < 4.5;
+    focus.x = a.x + (near ? dx / 2 : 0) - cx;
+    focus.z = a.y + (near ? dy / 2 : 0) - cy;
+    return { ...focus, round: sideFor(arena!, focus.x, focus.z) };
+  }
 }
 
-function fighterOf(color: string): Group {
-  const group = new Group(), material = new MeshStandardMaterial({ color, roughness: 0.7 }), skin = new MeshStandardMaterial({ color: '#c08a5e', roughness: 0.8 });
-  const body = new Mesh(new CylinderGeometry(numbers.RADIUS * 0.8, numbers.RADIUS, 1.5, 24), material), head = new Mesh(new BoxGeometry(0.25, 0.3, 0.4), skin);
-  body.position.y = 0.75;
-  head.position.set(0, 1.65, -0.12);
-  for (const m of [body, head]) m.castShadow = m.receiveShadow = true;
-  group.add(body, head);
-  return group;
-}
-
-/** Gives the memory of the graphics chip back */
-function release(scene: Scene): void {
-  scene.traverse((o) => {
-    if (o instanceof DirectionalLight) o.dispose();
-    if (!(o instanceof Mesh)) return;
-    o.geometry.dispose();
-    o.material.dispose();
-  });
+/** Gives the memory of the instances back. Shapes and materials belong to the models. */
+function clear(group: Object3D): void {
+  for (const o of group.children) if ((o as InstancedMesh).isInstancedMesh) (o as InstancedMesh).dispose();
 }

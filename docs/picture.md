@@ -1,0 +1,52 @@
+# How the picture is made
+
+`src/view/index.ts` gets a `Frame` and draws it. It never asks the rules for anything else. One picture goes like this:
+
+1. `effects.ts` reads the events: dust, blood, sparks, shakes, a short stop.
+2. Everything solid is given to the **pen** (`pen.ts`), everything flat and without light to one of two **Quads** (`quads.ts`): on the sand, or in the air above it.
+3. `ground.ts` paints what stays (blood, footprints, scuffs) into the picture of the ground, once. After that it costs nothing.
+4. One sun with shadows, one sky that lights and mirrors (`light.ts`), one camera (`camera.ts`).
+
+Walls, columns, gates and stands are put together out of the `Arena` of the rules (`arenas/solids.ts`): a gap of up to 6 m between two walls gets a gate, a wall thicker than 1.2 m gets seats on it. A new arena only needs a line in `MOODS` (`arenas/index.ts`): sun, sky, sand, old blood, banners. Without one it is the evening of The Sands.
+
+## Drawing something
+
+```ts
+pen.at(arena, x, y);                                // where it belongs to: near an open edge everything after this is drawn twice
+pen.draw(modelOf('arena/crate', simple), matrix);   // all crates together are drawn at once
+pen.draw(slotOf('roundShield'), matrix, color);     // the part made of `team` takes the colour
+```
+
+- **`modelOf(name, simple)`** loads `public/models/<name>.glb`. Until it is there, and for as long as there is no such file, `simple()` is drawn. A new model needs no change in the code.
+- Every model is melted into one shape, or two if it has `team`. All share one material: colour is in the corners, roughness and metalness in one small picture. So a new material name costs nothing, but **pictures on a model are not carried over**.
+- **An object that draws itself** (a figure with bones) goes into the scene as usual and gets its other side of an edge from `Twins` (`twins.ts`).
+- `quads.flat()` lies on the ground, `facing()` looks to the camera, `strip()` is a piece of a trail. Colours above 1 glow. New shapes: one more field in `FIELDS`.
+- `x` and `z` of the picture are 0,0 in the middle of the arena, `x` and `y` of the rules in its upper left corner.
+
+## Settings
+
+`settings` from `src/view` is a plain object, the menus write into it at any time: `blood` (false: dust), `shake`, `quality`. The quality is the best that is tried. When pictures take longer than 20 ms for two seconds it goes one grade down, and up again only when somebody chooses it. `view.now` says where it is.
+
+`view.spot(x, y, height)` says where a place is on the screen, for names and signs.
+
+## The last kill
+
+`Eye` in `camera.ts` has one formula from above to close by, and one number between 0 and 1 that goes there and back. So there is no cut, whatever happens in between. It looks from the side on which no wall or column stands in between, and is above again before the next round begins.
+
+## Renderers
+
+`WebGPURenderer` with WebGPU, the same with WebGL 2 (`?renderer=webgl`), and the old `WebGLRenderer` (`?renderer=old`) draw the same picture with one difference: the old one mixes what is half transparent after the colours have been made for the screen, so dust and glow look a little duller there.
+
+Do not `dispose()` the picture of the shadows to change its size, only set `mapSize`: with WebGPU all shadows are gone otherwise.
+
+## Speed
+
+`node tools/speed.mjs` measures a page that is running. Eight people (the simple figures), 20 things more, 1920 x 1080, built-in graphics (Radeon 680M), on a machine busy with other work (load about 10), 27 December 2026. Milliseconds for half, 95 and 99 of 100 pictures. 60 per second need less than 16.7.
+
+| | picture | of it the processor |
+|---|---|---|
+| WebGPU | 3.3 / 6.2 / 9.6 | 3.0 / 5.5 / 7.9 |
+| WebGL 2, new renderer | 3.7 / 6.7 / 11.6 | 3.4 / 5.8 / 9.4 |
+| WebGL 2, old renderer | 2.9 / 6.1 / 9.9 | 2.6 / 5.3 / 8.7 |
+
+About 40 objects are drawn, however much lies around. Not measured: phones, and a full round with the real gladiators.

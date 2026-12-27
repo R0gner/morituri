@@ -1,11 +1,11 @@
 import { Bone, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, Object3D, Scene, Skeleton, SkinnedMesh, Vector3 } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import { ARENAS, arenaOf, type Arena } from '../../../src/sim';
+import { openParts } from '../../../src/view/arenas/solids';
 import { Eye, MARGIN, RIDE, sideFor } from '../../../src/view/camera';
 import { shape } from '../../../src/view/models';
 import { copiesOf } from '../../../src/view/pen';
 import { settings, Watch } from '../../../src/view/settings';
-import { openParts } from '../../../src/view/solids';
 import { Twins } from '../../../src/view/twins';
 
 const sands = arenaOf('sands', 8);
