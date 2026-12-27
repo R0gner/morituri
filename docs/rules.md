@@ -42,15 +42,18 @@ Two who strike at each other in their active time, with something in the hand: i
 
 A punch pushes and staggers 0.15 s: it breaks off whatever the other one was winding up.
  
-A strike against a raised shield from the front is stopped, the one who struck staggers 0.3 s. Heavy ones (greatsword, halberd) break the block: the one behind the shield goes down.
+A strike against a raised shield from the front is stopped, the one who struck staggers 0.3 s. Heavy ones (greatsword, halberd) break the block: the one behind the shield goes down. An axe tears the shield away, with a stagger of 0.4 s. A shield raised within 0.10 s before the strike is a **perfect block**: nothing breaks or tears it, and the one who struck staggers 0.6 s, long enough to be hit.
+
+## Throwing
+Leaves the hand after 0.10 s, then 0.22 s until one can do something else. From behind a raised shield as well. It starts with the blade in front: a sword that has flown up to 1.2 m kills, from 1.2 to 3.5 m it meets with the pommel, up to 5.8 m with the blade again, and so on every 4.7 m (axe 4.3, greatsword and halberd 3.7).
 
 ## What flies
 - At chest height. Hits the first gladiator it touches who is not low, not on the ground and not the thrower. **Once it has crossed an edge it can hit the thrower as well.**
-- **Steers** towards the nearest target within 35 degrees to each side in front and 12 m, by at most 80 degrees per second. So it never turns round, and a roll always helps. After passing somebody who rolled it does not steer to them again until the next edge.
-- Every edge makes it 8 % faster, up to 24 m/s. After five edges it comes down within 3 m and lies there.
+- **Steers** towards the nearest target within 35 degrees to each side in front and 12 m, by at most 80 degrees per second. So it never turns round, and a roll always helps. Whoever has rolled below it is safe from it until the next edge, also if they stand up too early.
+- Every edge makes it 8 % faster, up to 24 m/s. At the fifth edge it comes down within 3 m and lies there.
 - **Turning weapons** (sword, axe, greatsword, halberd) turn about three times per second. At the moment of the hit the angle decides: the blade half kills, the other half knocks down. No dice.
-- Spears stick in walls and columns, everything else bounces off and falls. What lies on the ground can be picked up.
-- **Answers:** roll. Or a strike or bash whose active time meets it: knocked away, hard. Or the hand button of an empty hand within 0.08 s before it arrives: caught. Or raise a shield within 0.10 s before it arrives: sent back to where it came from, faster. **A shield that was up already** saves the life, but is torn out of the hand, with a stagger of 0.4 s.
+- Spears stick in walls and columns, everything else bounces off and falls. What falls hurts nobody. What lies on the ground can be picked up.
+- **Answers:** roll. Or a strike or bash whose active time meets it, within its reach and arc: knocked away, hard. A bare fist does not. Or the hand button of an empty hand within 0.08 s before it arrives, from the front (140 deg): caught. Something for both hands needs both hands empty. Or raise a shield within 0.10 s before it arrives: sent back to where it came from, 25 % faster, and now it belongs to whoever sent it. **A shield that was up already** saves the life, but is torn out of the hand, with a stagger of 0.4 s. Catching and the perfect block only work if the button was left alone for 0.4 s before: hammering does not help.
 
 ## On the ground
 - `down` lasts 1.2 s, then `getup` 0.4 s. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above.

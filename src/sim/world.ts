@@ -45,7 +45,7 @@ export function stepWorld(world: World, inputs: readonly Input[]): void {
   apart(world);
   const after: After = [];
   if (world.phase === 'fight') strikeAll(world, after);
-  moveThings(world);
+  moveThings(world, after);
   for (const happens of after) happens();
   if (world.phase === 'fight') judge(world, alive);
 }
