@@ -35,7 +35,11 @@ At every place in `arena.boxes` lies a hatch, flush with the sand, so marks and 
 | 0 | the rules lay the weapon there, it can be taken. The doors slide apart and it comes out |
 | 0.42 to 0.95 | the doors close below the weapon, and all of it goes down |
 
-Whoever is there is lifted (`heightAt()`), beside the box over 0.4 m as if over a step. `things/` only knows the sand: what lies on a box that is up is drawn by the hatch and left out of the frame that the things get (`others()`), so it has its bright rim only once the box is down.
+Whoever is there is lifted (`heightAt()`), beside the box over 0.4 m as if over a step. `things/` only knows the sand: what lies on a box that is up is drawn by the hatch and left out of the frame that the things get (`others()`). It has its bright rim from the moment it can be taken.
+
+## The edge closes
+
+`closing.ts` draws what `world.edge` means: outside of `openGround()` the sand lies in a dark red night, deeper the farther out, along the line it burns, and inside the sand is lit. All of it comes within 1.2 s and is gone 0.5 s after the last kill. The crowd stands up (`stands.rise()`). Each spear has a dark spot and a red ring that closes from 0.8 s before it lands. It costs up to 260 flat pictures on the sand and 300 in the air, and nothing while the edge is open.
 
 ## Settings
 
@@ -84,6 +88,8 @@ The shadows are only drawn when somebody says `sun.fresh()`: for every picture o
 | WebGPU | 4.0 / 5.9 / 7.0 | 3.7 / 5.5 / 6.4 |
 | WebGL 2, new renderer | 5.7 / 10.3 / 15.1 | 5.0 / 8.9 / 12.8 |
 | WebGL 2, old renderer | 3.7 / 6.2 / 9.0 | 3.3 / 5.3 / 8.5 |
+
+On a calm machine (load 4), with the hatches: 3.2 / 4.9 / 6.1 with WebGPU and 3.1 / 5.7 / 9.5 with WebGL 2. While the edge closes, at its longest line: 5.1 / 6.7 / 9.3 and 3.8 / 6.8 / 9.8.
 
 **Large screens.** The field is never drawn with more than 2.5 million pixels (`most` in `GRADES`, 2108 x 1185 at 16:9), however large the page is. Names and signs are text of the page and stay sharp. The same measurement on the same day at three sizes, with a load of 17 to 24 on 16 threads:
 

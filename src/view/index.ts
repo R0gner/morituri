@@ -2,13 +2,14 @@
  * The picture. Knows the state and the events, nothing of it changes the rules.
  *   settings.ts what people choose     camera.ts  above, and the last kill     effects.ts  what events look like
  *   ground.ts   sand, blood            arenas/    walls, stands, moods               pen.ts      draws solid things, edges
- *   hatches.ts  boxes from below
+ *   hatches.ts  boxes from below       closing.ts the open middle gets smaller
  */
 import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SkinnedMesh, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
 import { numbers, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
 import { Eye, shotAt, type Shot } from './camera';
+import { Closing } from './closing';
 import { Effects } from './effects';
 import { createFighter, loadFighters, meetingOf, type Figure } from './fighter';
 import { Ground } from './ground';
@@ -53,7 +54,7 @@ export const createView = (place: HTMLElement, which = ''): Promise<LastingView>
 async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches();
+  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
   let warm: 'waits' | 'cold' | 'makes' | 'ready' = 'waits', done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
@@ -143,6 +144,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       effects.begin(world, ground, colors);
       things.begin(world, people);
       hatches.begin(world);
+      closing.begin();
       grade(quality);
     },
     show(frame: Frame) {
@@ -179,6 +181,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       const time = seconds * slow;
       pen.begin();
       effects.first(frame, eye.camera, GRADES[quality].particles);
+      if (closing.show(frame, effects.ground, effects.air, 1 - Math.min(1, k * 3))) stands!.rise();
       hatches.next(frame, (...where) => effects.dust(...where));
       world.fighters.forEach((f, i) => fighter(f, i, frame, time));
       hatches.draw(frame, pen);

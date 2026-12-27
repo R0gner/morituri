@@ -96,6 +96,9 @@ export class Stands {
   private crowd: { mesh: InstancedMesh; homes: Life[] }[] = [];
   private flags: { mesh: InstancedMesh; homes: Life[] }[] = [];
   private excited = 0;
+  /** 1: they have been told to stand, stands: how far they are up */
+  private up = 0;
+  private standing = 0;
   private time = 0;
   private waited = 0;
   private pictures = 0;
@@ -167,6 +170,8 @@ export class Stands {
     group.add(...still(torch(), lights, flat), ...doors(arena, gaps));
   }
 
+  /** All stand up, and stay up for as long as this is called for every picture */
+  rise(): void { this.up = 1; this.cheer(0.45); }
   cheer(much: number): void { this.excited = Math.max(this.excited, much); }
   /** calm: only when somebody falls, to save time */
   next(passed: number, calm: boolean): void {
@@ -178,6 +183,8 @@ export class Stands {
     this.time += seconds;
     const { time } = this, wild = Math.min(1, this.excited);
     this.excited = Math.max(0, this.excited - seconds * 0.6);
+    this.standing += (this.up - this.standing) * Math.min(1, seconds * 5);
+    this.up = 0;
     for (const { mesh, homes } of this.flags) {
       const { array } = mesh.instanceMatrix;
       homes.forEach(({ at, beat }, n) => {
@@ -187,14 +194,14 @@ export class Stands {
       });
       mesh.instanceMatrix.needsUpdate = true;
     }
-    if (calm && !wild) return;
+    if (calm && !wild && this.standing < 0.01) return;
     for (const { mesh, homes } of this.crowd) {
       const { array } = mesh.instanceMatrix;
       homes.forEach(({ at, beat }, n) => {
         // Now and then somebody moves, not all at once
         const stirs = Math.max(0, Math.sin(time * 0.7 + beat * 3) - 0.4), i = n * 16, e = at.elements;
         array[i + 12] = e[12]! + Math.sin(time * 3.1 + beat) * stirs * 0.09;
-        array[i + 13] = e[13]! + Math.abs(Math.sin(time * 2.3 + beat)) * stirs * 0.06 + Math.max(0, Math.sin(time * 11 + beat)) * 0.3 * wild;
+        array[i + 13] = e[13]! + Math.abs(Math.sin(time * 2.3 + beat)) * stirs * 0.06 + Math.max(0, Math.sin(time * 11 + beat)) * 0.3 * wild + this.standing * 0.28;
         array[i + 14] = e[14]! + Math.cos(time * 2.7 + beat) * stirs * 0.06;
       });
       mesh.instanceMatrix.needsUpdate = true;

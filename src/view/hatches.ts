@@ -3,12 +3,13 @@
  * trembles, a box comes up through it, its two doors slide apart, the weapon comes out and lies on them, and all of it goes down again.
  * When it opens is up to the rules. From that moment on the weapon can be taken, so everything after it is only for the eye.
  */
-import { BoxGeometry, Color, CylinderGeometry, Matrix4, type BufferGeometry } from 'three/webgpu';
+import { BoxGeometry, Color, CylinderGeometry, Matrix4, type BufferGeometry, type Object3D } from 'three/webgpu';
 import { numbers, wrapDeltaIn, type Arena, type Frame, type Thing, type World } from '../sim';
 import { modelOf, ownShape, shape, type LookName, type Model } from './models';
 import type { Pen } from './pen';
 import { slotOf } from './things';
 import { lying, matrixOf, type Pose } from './things/pose';
+import { Rims } from './things/rim';
 
 /** Seconds before (-) and after it opens */
 export const TIMES = { trembles: -1, rises: -0.5, up: -0.1, apart: 0.16, closes: 0.42, sinks: 0.56, down: 0.95 } as const;
@@ -60,7 +61,7 @@ const rim = () => ownShape('hatchRim', rimShape), door = () => ownShape('hatchDo
 const crate = () => modelOf('arena/crate', () => shape([new BoxGeometry(1.4, CRATE, 0.8).translate(0, CRATE / 2, 0), 'wood']));
 
 interface Hatch { x: number; y: number; opened: number; stirred: number; time: number; stage: Stage }
-const SHUT = stageAt(-9), UNDYED = new Color(0.1, 0.058, 0.036);
+const SHUT = stageAt(-9), UNDYED = new Color(0.1, 0.058, 0.036), RIM = new Color(2.6, 2.1, 1.25);
 
 export class Hatches {
   private all: Hatch[] = [];
@@ -68,6 +69,9 @@ export class Hatches {
   private readonly matrix = new Matrix4();
   private readonly spin = new Matrix4().makeRotationY(Math.PI);
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0, pitch: 0, roll: 0, pivot: 0 };
+
+  private readonly rims: Rims;
+  constructor(scene: Object3D) { this.rims = new Rims(scene); }
 
   begin({ arena }: World): void {
     this.arena = arena;
@@ -123,6 +127,7 @@ export class Hatches {
       pen.draw(door(), matrix.makeRotationY(jolt * 0.03).setPosition(px + apart * SLIDE, top, pz));
       pen.draw(door(), matrix.makeRotationY(-jolt * 0.03).multiply(this.spin).setPosition(px - apart * SLIDE, top, pz));
     }
+    this.rims.begin();
     for (const t of world.things) {
       const h = this.under(t);
       if (!h) continue;
@@ -132,7 +137,10 @@ export class Hatches {
       Object.assign(p, { x: t.x - arena.width / 2, z: t.y - arena.height / 2, angle: t.angle, y: p.y + up - (1 - fresh) * 0.25 + Math.sin(fresh * Math.PI) * 0.12 });
       pen.at(arena, t.x, t.y);
       pen.draw(slotOf(t.kind), matrixOf(t.kind, p, matrix).multiply(SIZE.makeScale(...three(0.4 + 0.6 * fresh))), UNDYED);
+      // It can be taken already
+      this.rims.draw(t.kind, matrix, RIM, pen.copies);
     }
+    this.rims.end();
   }
 }
 const SIZE = new Matrix4(), three = (n: number): [number, number, number] => [n, n, n];

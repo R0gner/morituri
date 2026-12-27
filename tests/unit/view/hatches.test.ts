@@ -1,3 +1,4 @@
+import { Scene } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import { ARENAS, createWorld, emptyInput, remember, stepWorld, type GameEvent, type World } from '../../../src/sim';
 import { Hatches, stageAt, TIMES } from '../../../src/view/hatches';
@@ -17,7 +18,7 @@ describe('a hatch', () => {
 
 test('all boxes of a round come up through a hatch, which lifts whoever stands there and has the weapon until it is down', () => {
   for (const { small, large } of ARENAS) for (const arena of [small, large]) {
-    const world: World = createWorld({ arena, people: ['a', 'b'], seed: 4 }), hatches = new Hatches(), idle = world.fighters.map(emptyInput);
+    const world: World = createWorld({ arena, people: ['a', 'b'], seed: 4 }), hatches = new Hatches(new Scene()), idle = world.fighters.map(emptyInput);
     let opened = 0, dust = 0, lifted = 0, kept = 0;
     hatches.begin(world);
     for (let i = 0; i < 60 * 11; i++) {

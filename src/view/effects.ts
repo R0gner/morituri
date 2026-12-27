@@ -32,7 +32,7 @@ const weightOf = (kind: WeaponKind | 'fist'): number => (kind === 'fist' ? 0.25 
 
 export class Effects {
   /** On the sand, below everybody, and in the air above it */
-  readonly ground = new Quads({ most: 500, order: 1 });
+  readonly ground = new Quads({ most: 800, order: 1 });
   readonly air = new Quads({ most: 1600, order: 2 });
   private bits: Bit[] = [];
   private below = -1;                               // who was killed by the last blow from above
