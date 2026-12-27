@@ -71,3 +71,17 @@ def nodes(ob, tip, pommel, grip2=None):
 
 
 LYING = turn(x=-90)                                   # on its side: the point along +Y, the edge along +X
+
+
+def grown(polygon, by, most):
+    """The same polygon with its edges moved outwards, for a dark line around paint. Sharp points move at most so far."""
+    n = len(polygon)
+    area = sum(polygon[i - 1][0] * polygon[i][1] - polygon[i][0] * polygon[i - 1][1] for i in range(n))
+    out = []
+    for i, (x, y) in enumerate(polygon):
+        (px, py), (qx, qy) = polygon[i - 1], polygon[(i + 1) % n]
+        a, c = Vector((y - py, px - x)).normalized(), Vector((qy - y, x - qx)).normalized()
+        m = (a + c).normalized() * (1 if area > 0 else -1)
+        far = min(most, by / max(0.2, abs(m.dot(a))))
+        out.append((x + m.x * far, y + m.y * far))
+    return out

@@ -29,9 +29,15 @@ def quarter(sx, sy, pts):
 BOLT = [(0.035, 0.150), (0.075, 0.150), (0.125, 0.300), (0.165, 0.285), (0.225, 0.455), (0.120, 0.350), (0.090, 0.365)]
 WING = [(0.125, 0.030), (0.305, 0.075), (0.318, 0.165), (0.250, 0.135), (0.245, 0.200), (0.180, 0.130), (0.165, 0.165), (0.115, 0.085)]
 paint = [quarter(sx, sy, s) for sx in (-1, 1) for sy in (-1, 1) for s in (BOLT, WING)]
+dark = [grown(s, 0.012, 0.022) for s in paint]          # a line around it, so that it is seen on white and yellow too
+
+def painted(u, v):
+    if any(inside((u, v), s) for s in paint):
+        return 'bone', 0.95
+    return ('leather', 0.8) if any(inside((u, v), s) for s in dark) else ('team', 0.95)
+
 board(b, outline, lambda u, v: place(u, v), lambda u, v: place(u, v, -THICK),
-      lambda u, v: ('bone' if any(inside((u, v), s) for s in paint) else 'team', 0.95),
-      shapes=paint, lines=[((u, -H), (u, H)) for u in COLS], back_lines=[((u, -H), (u, H)) for u in COLS],
+      painted, shapes=paint + dark, lines=[((u, -H), (u, H)) for u in COLS], back_lines=[((u, -H), (u, H)) for u in COLS],
       back_look=lambda u, v: ('wood', 0.8 + 0.12 * (int((u + 9) / 0.09) % 2)))
 
 # --- the binding: cloth in the colour of the player, so that it is seen from straight above as well,
@@ -81,4 +87,4 @@ b.loft([bar(*s) for s in L] + [bar(x, w, t) for k in range(3) for x, w, t in ((-
 ob = b.build('largeShield', sharp=28)
 finish('largeShield', ob,
        [turn(x=90, at=(-0.75, 0.35, 0.10)), turn(at=(0.85, 0.35, 0.54)), turn(x=35, z=-20, at=(0.1, -0.9, 0.55))],
-       turn(x=8, at=(0, 0, 0.53)), ((0.62, 1.75, 1.20), (0, 0, 0.50), 50), sun_close=140)
+       turn(x=8, at=(0, 0, 0.53)), ((0.62, 1.75, 1.20), (0, 0, 0.50), 50), sun_close=140, most=1750)

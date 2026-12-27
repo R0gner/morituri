@@ -29,12 +29,18 @@ ends = [(x, s * half(x)) for x in cuts for s in (-1, 1)]
 outline = ends + [p for p in (on(WOOD, 9 * k) for k in range(40)) if min(math.dist(p, e) for e in ends) > 0.020]
 outline.sort(key=lambda p: math.atan2(p[1], p[0]))
 star = [on(0.315 if k % 2 == 0 else 0.150, 90 + 180 / RAYS * k) for k in range(2 * RAYS)]
+dark = grown(star, 0.013, 0.026)                      # a line around it, so that it is seen on white and yellow too
 ring = [on(0.23, 45 * k + 22.5) for k in range(8)]
+def painted(u, v):
+    if inside((u, v), star):
+        return 'bone', tone(u)
+    return ('leather', 0.8) if inside((u, v), dark) else ('team', tone(u))
+
 board(b, outline,
       lambda u, v: (u, face(u, v) - (DEEP if gap(u) else 0), v),
       lambda u, v: (u, face(u, v) - THICK, v),
-      lambda u, v: ('bone' if inside((u, v), star) else 'team', tone(u), lambda x, _, t: 0.3 if gap(x) else t),
-      shapes=[star, ring], lines=[((x, -half(x)), (x, half(x))) for x in cuts],
+      lambda u, v: (*painted(u, v), lambda x, _, t: 0.3 if gap(x) else t),
+      shapes=[star, dark, ring], lines=[((x, -half(x)), (x, half(x))) for x in cuts],
       back_lines=[((g, -half(g)), (g, half(g))) for g in PLANKS] + [((p, z), (q, z)) for p, q in zip(PLANKS, PLANKS[1:]) for z in (-0.16, 0, 0.16)],
       back_look=lambda u, v: ('wood', 1.7 * tone(u) - 0.7))
 
@@ -78,4 +84,4 @@ finish('roundShield', ob,
        [turn(x=90, at=(-0.75, 0.35, 0.05)),                               # lies on the sand
         turn(at=(0.85, 0.35, 0.40)),                                      # as it is carried, looks up in the picture
         turn(x=35, z=-20, at=(0.1, -0.9, 0.45))],                         # tilted, as in a bash or a throw
-       turn(x=12, at=(0, 0, 0.372)), ((0.42, 1.30, 0.92), (0, 0.02, 0.36), 50), sun_close=140)
+       turn(x=12, at=(0, 0, 0.372)), ((0.42, 1.30, 0.92), (0, 0.02, 0.36), 50), sun_close=140, most=1750)
