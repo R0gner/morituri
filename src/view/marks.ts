@@ -5,13 +5,14 @@
  * closing edge.
  */
 import { Color, Vector3 } from 'three/webgpu';
-import { numbers, type Arena, type Mark, type World } from '../sim';
+import { numbers, type Arena, type Mark, type Point, type World } from '../sim';
 import { rimOf } from './colors';
 import { copiesOf } from './pen';
 import type { Quads } from './quads';
 import { settings } from './settings';
 
-const DARK = new Color(0.014, 0.008, 0.006), PALE = new Color(1.5, 1.3, 1), BRIGHT = new Color();
+export const DARK = new Color(0.014, 0.008, 0.006);
+const PALE = new Color(1.5, 1.3, 1), BRIGHT = new Color();
 const STONE = numbers.STONE.radius.stone, REACH = STONE + numbers.RADIUS;
 /** Metres. Pieces of a quarter, and half of the gap between two. */
 const RIM = 0.065, PIECES = 6, GAP = 0.15;
@@ -34,7 +35,7 @@ export function marks(world: World, people: readonly { id: string; bot: boolean 
 }
 
 /** A wall or a column hides what lies on the sand behind it, and nobody finds a mark again that is gone */
-function onWall({ walls, columns }: Arena, { x, y }: Mark): boolean {
+export function onWall({ walls, columns }: Arena, { x, y }: Point): boolean {
   const near = REACH + 0.3;
   return walls.some((w) => x > w.x - near && x < w.x + w.width + near && y > w.y - near && y < w.y + w.height + near)
     || columns.some((c) => Math.hypot(x - c.x, y - c.y) < c.radius + near);
@@ -59,7 +60,7 @@ function mark(ground: Quads, arena: Arena, at: Mark, full: number, person: Color
     if (ready && own) arc(ground, x, z, 0, STONE * 0.45, 0, Math.PI * 2, PALE, 0.5 + 0.5 * beat, 10);
   }
 }
-function arc(ground: Quads, x: number, z: number, inner: number, outer: number, from: number, to: number, color: Color, alpha: number, pieces = PIECES): void {
+export function arc(ground: Quads, x: number, z: number, inner: number, outer: number, from: number, to: number, color: Color, alpha: number, pieces = PIECES): void {
   const put = (out: Vector3, far: number, a: number): Vector3 => out.set(x + Math.cos(a) * far, 0.04, z + Math.sin(a) * far);
   for (let i = 0; i < pieces; i++) {
     const a = from + ((to - from) * i) / pieces, b = from + ((to - from) * (i + 1)) / pieces;

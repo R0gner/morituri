@@ -25,11 +25,12 @@ States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `thr
 
 Feet are at full speed within 0.08 s. Turning takes a sixth of a second for half a turn, behind a shield a third. While striking one is 60 % slower, while throwing 40 %, and from the active time on one cannot turn any more. During a roll one goes through others.
 
-A button pressed up to 0.12 s too early still counts. A strike cannot be broken off.
+A button pressed up to 0.12 s too early still counts, picking up longer. A strike cannot be broken off.
 
 **Buttons:** move, look (if there is no second stick: where one walks), left hand, right hand, throw left, throw right, roll, jump on.
 - **At the keyboard** WASD or the arrows walk, space rolls. Whoever has a mouse looks at the pointer, its two buttons are the hands, Q and E throw left and right, F jumps on. Without a mouse J and K are the hands, U and I throw, L jumps on, and one looks where one walks. Nobody chooses: moving the mouse in the fight or a click begins to aim with it, J, K, U or I end that, and after that only a click brings it back, because a touchpad is brushed all the time. One turns as fast as with a controller. The dead move their mark to the pointer. Two at one keyboard play without the mouse.
-- **A hand button** with something in the hand: strike, or raise the shield as long as it is held (let go within 0.15 s is a bash). While one shield is raised the other hand can strike, and a second shield bashes. With an empty hand: picks up what lies in reach, into that hand, the nearest thing first. If nothing lies there: a punch. Something for both hands is only taken if nothing else is in reach, and the other hand drops what it holds.
+- **A hand button** with something in the hand: strike, or raise the shield as long as it is held (let go within 0.15 s is a bash). While one shield is raised the other hand can strike, and a second shield bashes. With an empty hand: picks up what is in reach, into that hand, or punches.
+- **Picking up** reaches 1.5 m, and up to 1.9 m in the direction one runs, or looks if one stands. The nearest thing first, one ahead before one behind. What still falls can be taken as well, only not what flies. While the other hand holds something, a thing for both hands is only taken if nothing else is in reach, and that hand drops what it holds. A press waits 0.4 s for something to come into reach, or for a roll to be over. If something is meant that is not in reach yet (up to 0.5 m beyond, or one runs towards it, or a box opens in that time) there is no punch into the air, unless somebody is within 1.7 m. A ring on the ground shows what the hand would take, with one dot or two for the hands it needs.
 - **Throw** throws what is in that hand, from an empty hand nothing.
 - **Roll:** 0.45 s, 2.6 m, low for the first 0.32 s, then 0.4 s until the next one. Low means: what flies passes above.
 - **Jump on:** somebody who is down, within 1.4 m.

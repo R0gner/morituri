@@ -34,8 +34,11 @@ export const TAP = 0.15;
 export const REST = 0.4;
 /** The next strike within this time belongs to the same row */
 export const ROW = 0.5;
-/** Where a hand picks something up, from the middle of the gladiator */
-export const PICKUP_REACH = 1.1;
+/** Where a hand picks something up, from the middle of the gladiator, on all sides */
+export const PICKUP_REACH = 1.5;
+/** ahead: so much further where one runs or looks. early: a press waits so long for something to come into reach. close: something so much
+ * further away is meant as well, and nobody punches into the air. foe: somebody so far beyond the reach of a fist is meant instead. */
+export const PICKUP = { ahead: 0.4, early: 0.4, close: 0.5, foe: 0.35 };
 
 /** So many punches within so many seconds knock down */
 export const PUNCHES = { count: 3, within: 1.5 };

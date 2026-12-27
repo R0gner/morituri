@@ -19,6 +19,7 @@ import { skyOf, Sun } from './light';
 import { arrived, modelOf, shape } from './models';
 import { closely, doing, drawsWith, note, noteShaders } from '../report';
 import { clothOf } from './colors';
+import { showGrabs } from './grab';
 import { marks } from './marks';
 import { Pen } from './pen';
 import { createRenderer, instead, readable, wayOf } from './renderer';
@@ -228,6 +229,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       things.show(hatches.others(frame), { pen, ground: effects.ground, air: effects.air });
       effects.burn(stands!.fires);
       // Above everything else on the sand, also above the night
+      showGrabs(world, everybody, colors, effects);
       marks(world, everybody, colors, effects, realTime += seconds);
       effects.last();
       pen.end();
