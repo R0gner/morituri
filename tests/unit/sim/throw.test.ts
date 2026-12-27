@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { read, write } from '../../../src/net/copy';
+import { createStage } from '../../../src/net/stage';
 import { numbers, WEAPON_KINDS, WEAPONS, type Thing, type WeaponKind, type World } from '../../../src/sim';
 import { all, fight, go, LEFT, RIGHT, ROLL, states, tap, THROW_RIGHT, type Setup } from './help';
 
@@ -52,7 +54,7 @@ test('a thrown shield only knocks down', () => {
 test('nothing jumps through somebody, however fast it is', () => {
   for (let i = 0; i < 60; i++) {
     const world = two('spear', { x: 8 + i * 0.03, y: 5.4 });
-    world.things.push({ id: 99, kind: 'spear', mode: 'air', x: 6, y: 5, vx: numbers.FLIGHT.fastest, vy: 0, height: 1.2, angle: 0, spin: 0, owner: 0, crossed: 0, falls: 0, passed: [1] });
+    world.things.push({ id: 99, kind: 'spear', mode: 'air', x: 6, y: 5, vx: numbers.FLIGHT.fastest, vy: 0, height: 1.2, angle: 0, spin: 0, owner: 0, crossed: 0, falls: 0, into: -1, passed: [1] });
     world.things[0]!.passed = [];
     expect(all(go(world, 0.3), 'hit'), `${i}`).toHaveLength(1);
   }
@@ -183,4 +185,30 @@ test('everything can be thrown and lies somewhere in the end', () => {
     go(world, 15);
     expect(world.things, kind).toMatchObject([{ kind, mode: 'ground' }]);
   }
+});
+
+test('what kills is in whoever died of it until somebody picks it up, and says so over the net', () => {
+  const world = two('spear', { x: 10 });
+  tap(world, 0.1, THROW_RIGHT);
+  go(world, 0.2);
+  expect(flying(world).into).toBe(-1);
+  go(world, 1.2);
+  expect(states(world)[1]).toBe('dead');
+  expect(world.things[0]).toMatchObject({ mode: 'ground', into: 1, spin: 0 });
+  const stage = { ...createStage(), arena: 'sands', world: { ...world, events: [] } };
+  expect(read(write(stage)).world!.things).toEqual(world.things);
+  // Lying around it is as free to take as anything else
+  const [me] = world.fighters, [spear] = world.things;
+  Object.assign(world, { phase: 'fight' });
+  Object.assign(me!, { x: spear!.x - 0.5, y: spear!.y, state: 'free' });
+  tap(world, 0.2, { hand: [false, true] });
+  expect(me!.holds[1]).toBe('spear');
+  expect(world.things).toEqual([]);
+});
+
+test('what knocks down is in nobody', () => {
+  const world = two('roundShield', { x: 9 });
+  tap(world, 1, THROW_RIGHT);
+  expect(states(world)[1]).not.toBe('dead');
+  expect(world.things[0]!.into).toBe(-1);
 });

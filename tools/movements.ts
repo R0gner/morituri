@@ -13,6 +13,8 @@ import { DEMOS, step, worldOf, type Demo, type Named } from '../src/view/fighter
 import { hangsOn } from '../src/view/fighter/model';
 import { apart, BODY, inBoard, RODS, type Stick } from '../src/view/fighter/shapes';
 
+export { thrownReport } from './thrown';
+
 // ---------------------------------------------------------------- what must not be in each other
 const part = (name: string): number => BODY.findIndex((p) => p.name === name);
 /** What must not be in each other, and how much of it is flesh that gives way */

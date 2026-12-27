@@ -11,8 +11,9 @@ setPriority(10);                                    // others work on this machi
 process.on('unhandledRejection', () => {});
 try {
   await build({ root, configFile: false, publicDir: false, logLevel: 'error', build: { ssr: 'tools/movements.ts', outDir, emptyOutDir: true, target: 'node22', assetsInlineLimit: 0 } });
-  const { ALL, look, report } = await import(pathToFileURL(`${outDir}/movements.js`).href), only = new RegExp(option('only', '.')), kinds = option('kind', '');
-  const began = Date.now(), found = ALL.filter(({ id }) => only.test(id)).flatMap((move) => look(move)).filter(({ kind }) => !kinds || kinds.split(',').includes(kind));
+  const { ALL, look, report, thrownReport } = await import(pathToFileURL(`${outDir}/movements.js`).href), only = new RegExp(option('only', '.')), kinds = option('kind', '');
+  if (args.includes('--thrown')) console.log(thrownReport(only));
+  const began = Date.now(), found = args.includes('--thrown') ? [] : ALL.filter(({ id }) => only.test(id)).flatMap((move) => look(move)).filter(({ kind }) => !kinds || kinds.split(',').includes(kind));
   console.log(report(found, Number(option('most', 60))));
   if (args.includes('--save')) writeFileSync(option('save'), JSON.stringify(found));
   console.log(`\n${ALL.length} movements in ${((Date.now() - began) / 1000).toFixed(0)} s`);

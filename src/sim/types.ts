@@ -73,6 +73,7 @@ export interface Thing {
   owner: number;                                    // who threw it, -1 nobody
   crossed: number;                                  // edges since the throw
   falls: number;                                    // seconds until it lies on the ground, harmless by then. 0: it flies
+  into: number;                                     // who has died of this throw: it is in them until somebody picks it up. -1: nobody
   passed: number[];                                 // who rolled below it: it does not steer to them until the next edge
 }
 

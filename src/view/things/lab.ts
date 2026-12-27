@@ -75,7 +75,7 @@ class Played implements Moving {
 }
 
 function put(world: World, { kind, x, y, angle = 0 }: Throw, mode: Thing['mode']): Thing {
-  const t: Thing = { id: world.nextThing++, kind, mode, x, y, vx: 0, vy: 0, height: mode === 'ground' ? 0 : numbers.FLIGHT.height, angle, spin: 0, owner: -1, crossed: 0, falls: 0, passed: [] };
+  const t: Thing = { id: world.nextThing++, kind, mode, x, y, vx: 0, vy: 0, height: mode === 'ground' ? 0 : numbers.FLIGHT.height, angle, spin: 0, owner: -1, crossed: 0, falls: 0, into: -1, passed: [] };
   world.things.push(t);
   return t;
 }

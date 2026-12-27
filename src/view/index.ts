@@ -225,7 +225,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       hatches.next(frame, (...where) => effects.dust(...where));
       world.fighters.forEach((f, i) => fighter(f, i, frame, time));
       hatches.draw(frame, pen);
-      things.show(hatches.others(frame), { pen, ground: effects.ground, air: effects.air });
+      things.show(hatches.others(frame), { pen, ground: effects.ground, air: effects.air }, figures.map(({ figure }) => figure));
       effects.burn(stands!.fires);
       // Above everything else on the sand, also above the night
       marks(world, everybody, colors, effects, realTime += seconds);
@@ -257,7 +257,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
-    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: won?.wins, other: figures[f.other]?.figure, enemy: enemyOf(world, f), meets: won ? null : meets && meetingOf(arena!, meets, world, i, at) });
+    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: won?.wins, other: figures[f.other]?.figure, thrown: world.things.some((t) => t.into === i), enemy: enemyOf(world, f), meets: won ? null : meets && meetingOf(arena!, meets, world, i, at) });
     twins.show(arena!, at.x, at.y);
     if (figure.ready) pen.draw(helmet(i), figure.head, cloths[i], figure.crest);
     const paint = PAINT.copy(cloths[i]!).multiplyScalar(1.4);

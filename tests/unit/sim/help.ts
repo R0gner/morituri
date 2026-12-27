@@ -51,5 +51,5 @@ export const states = (world: World): string[] => world.fighters.map((f: Fighter
 
 /** Something that lies there */
 export function lay(world: World, kind: WeaponKind, x: number, y = 5): void {
-  world.things.push({ id: world.nextThing++, kind, mode: 'ground', x, y, vx: 0, vy: 0, height: 0, angle: 0, spin: 0, owner: -1, crossed: 0, falls: 0, passed: [] });
+  world.things.push({ id: world.nextThing++, kind, mode: 'ground', x, y, vx: 0, vy: 0, height: 0, angle: 0, spin: 0, owner: -1, crossed: 0, falls: 0, into: -1, passed: [] });
 }
