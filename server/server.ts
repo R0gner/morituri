@@ -2,7 +2,7 @@
 import { rmSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { maxPayload, serve, type Rooms } from 'couchgames-sdk/net/server';
+import { maxPayload, serve, type IceServer, type Rooms } from 'couchgames-sdk/net/server';
 import { WebSocketServer } from 'ws';
 import { rules } from '../src/online';
 import { pageOf } from './page';
@@ -23,11 +23,13 @@ export interface ServerOptions {
   origins: readonly string[] | null;
   /** The folder with the page, null: somebody else gives it out */
   page: string | null;
+  /** Optional self-hosted ICE servers (e.g. STUN) advertised to joining clients */
+  iceServers?: readonly IceServer[];
 }
 export interface Running { port: number; rooms: Rooms; close(): Promise<void> }
 
-export async function startServer({ at, build, version, origins, page }: ServerOptions): Promise<Running> {
-  const serving = serve(rules, { build: version, rooms: MOST_ROOMS, connections: MOST_DEVICES, perAddress: MOST_PER_ADDRESS, numbers: { keep: KEEP, empty: KEEP } }), give = page === null ? null : pageOf(page);
+export async function startServer({ at, build, version, origins, page, iceServers }: ServerOptions): Promise<Running> {
+  const serving = serve(rules, { build: version, rooms: MOST_ROOMS, connections: MOST_DEVICES, perAddress: MOST_PER_ADDRESS, iceServers, numbers: { keep: KEEP, empty: KEEP } }), give = page === null ? null : pageOf(page);
   const http = createServer((req, res) => {
     if (req.url === '/healthz') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ ok: true, build, playing: serving.health().playing }));
