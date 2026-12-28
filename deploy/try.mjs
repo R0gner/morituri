@@ -51,7 +51,7 @@ async function playing() {
     check(a.tick > 120 && b.trips.length > 10, `after 3 seconds a is at tick ${a.tick}, b got ${b.trips.length} answers`);
     const both = Array.from(a.sums).filter(([tick]) => b.sums.has(tick));
     check(both.length > 0 && both.every(([tick, sum]) => b.sums.get(tick) === sum), 'the two do not get the same stage');
-    [a, b, old].forEach((d) => d.end());
+    [a, b, old, stranger].forEach((d) => d.end());
   }
   child.kill();
   rmSync(folder, { recursive: true, force: true });
