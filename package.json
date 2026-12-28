@@ -20,7 +20,7 @@
     "art": "node art/build.mjs"
   },
   "dependencies": {
-    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.9/couchgames-sdk-1.0.0-beta.9.tgz",
+    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.13/couchgames-sdk-1.0.0-beta.13.tgz",
     "qrcode-generator": "2.0.4",
     "three": "0.187.0"
   },

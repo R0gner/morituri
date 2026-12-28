@@ -79,7 +79,7 @@ for (const size of SIZES) {
     for (const screen of ['online', 'code', 'invite', 'room']) {
       await page.evaluate((s) => {
         const f = window.morituri.flow as unknown as { ways: Record<string, () => void>; askCode(): void; kind: string; table: object | null; refresh(): void; above(draw: unknown): void };
-        if (s === 'room' || s === 'invite') f.table = { code: 'WMWMWMWM', leave() {} };
+        if (s === 'room' || s === 'invite') f.table = { code: 'WMWM', leave() {} };
         if (s === 'code') { f.kind = 'nintendo'; f.askCode(); }
         if (s === 'online' || s === 'invite') f.ways[s]!();
         if (s === 'room') f.refresh();

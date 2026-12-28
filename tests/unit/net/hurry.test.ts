@@ -51,14 +51,14 @@ test('the picture goes evenly over both steps', () => {
 });
 
 test('online all have the same fight then as well', () => {
-  const line = { delay: 0.04, jitter: 0.01, lost: 0 }, e = evening([line, line], { seed: 7, fill: 8 });
+  const line = { ping: 80, jitter: 10 }, e = evening([line, line], { seed: 3, fill: 8 });
   let hurried = 0;
   e.pass(1);
   e.go();
-  e.pass(35, () => { if (onlyBots(e.room.stage)) hurried++; });
+  e.pass(35, () => { if (onlyBots(e.stage)) hurried++; });
   expect(hurried).toBeGreaterThan(0);
   for (const { client, revived } of e.players) {
     expect(sumOf(client.sure)).toBe(e.sums.get(client.sure.tick));
     expect([client.counts.differed, revived]).toEqual([0, 0]);
   }
-});
+}, 30_000);

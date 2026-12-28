@@ -1,11 +1,12 @@
 /**
- * The side of a device, without any network. It has two stages: `sure` follows the orders of the server, `guess` is ahead of it with the
+ * The side of a device, without any network. "The server" is whoever puts the inputs in order (room.ts), which may be the page of
+ * somebody, also this one. It has two stages: `sure` follows the orders of the server, `guess` is ahead of it with the
  * inputs of the people here and what the others did last. If an order says something else than was guessed, the guess is made anew from
  * the sure one. Own inputs count some ticks later, the same for how they are guessed and how they are sent, so most guesses are right.
  */
 import { numbers, remember, turnTo, type Before, type GameEvent, type Going, type World } from '../sim';
 import { copyStage, read, sumOf } from './copy';
-import type { Member, ToDevice, ToServer, Wish } from './messages';
+import { MOST_ORDERS, type Have, type Member, type ToDevice, type ToServer, type Wish } from './messages';
 import { createStage, NOTHING, slowOf, tick, type Order, type Shown, type Source, type Stage } from './stage';
 
 const SECOND = numbers.STEPS_PER_SECOND;
@@ -20,6 +21,10 @@ const SOFT = 0.1, FAR = 3;
 /** The same thing may happen a little earlier or later in the next guess */
 const SAME = 8;
 const FORGET = 2 * SECOND;
+/** Inputs may be lost on their way. So many ticks before are said again with every new one. */
+const AGAIN = 3;
+/** So long may the last orders be as a text, so that they fit into one message with the inputs */
+const MOST_TEXT = 9000;
 
 /** What cannot be taken back is only told once the server has said it */
 export const isFinal = (e: GameEvent): boolean => {
@@ -58,11 +63,14 @@ export class Client implements Source {
   private events: GameEvent[] = [];
   private hurry = 0;
   private sinceWhole = 0;
+  /** It has just been set to another time */
+  private stepped = false;
   private delay = 3;
-  private pings = new Map<number, number>();
-  private clock = 0;
-  private nextPing = 0;
   private trip = 0;
+  /** The last orders. Whoever goes on for the one who gave them may not know them all. */
+  private past: Order[] = [];
+  /** Some are missing, and the server has been asked for them */
+  private asked = false;
   private readonly off = new Map<string, Off>();
   members: readonly Member[] = [];
   refused: string | null = null;
@@ -71,20 +79,27 @@ export class Client implements Source {
   /** For measuring */
   readonly counts = { ticks: 0, again: 0, longest: 0, far: [] as number[], differed: 0, waited: 0, depth: 0, late: 0 };
 
-  constructor(private readonly send: (message: ToServer) => void) {}
+  /** quick: may be lost, but must not wait for anything */
+  constructor(private readonly send: (message: ToServer, quick: boolean) => void) {}
 
   /** Who sits here, in the order of their seats */
   sits(people: readonly string[]): void { this.people = people.slice(); }
-  /** The line was opened anew */
-  opened(): void { this.ready = false; this.pings.clear(); }
+  /** It begins anew, in another room or at another place */
+  opened(): void { this.ready = this.asked = false; }
   /** A match, please. It begins with an order, for everybody. */
-  go(wish: Wish): void { this.send({ t: 'go', wish }); }
+  go(wish: Wish): void { this.send({ t: 'go', wish }, false); }
   /** No match any more, for everybody */
-  stop(): void { this.send({ t: 'stop' }); }
+  stop(): void { this.send({ t: 'stop' }, false); }
   /** Nothing comes from the server any more, the fight stands still */
   get waiting(): boolean { return !this.ready || this.now >= this.sure.tick + MOST_GUESSED; }
+  /** Nobody fights at this moment */
+  private get quiet(): boolean { const { match, counted } = this.sure; return !match || !!match.winner || counted; }
   /** Seconds there and back */
   get roundTrip(): number { return this.trip; }
+  set roundTrip(seconds: number) {
+    this.trip = seconds;
+    this.delay = DELAYS.find(([most]) => seconds < most)![1];
+  }
 
   receive(message: ToDevice): void {
     switch (message.t) {
@@ -92,30 +107,20 @@ export class Client implements Source {
       case 'order': this.order(message.tick, message, message.sum); return;
       case 'room': this.members = message.people; return;
       case 'early': this.inTime(message.ticks); return;
-      case 'pong': {
-        const at = this.pings.get(message.n);
-        if (at === undefined) return;
-        this.pings.delete(message.n);
-        const trip = this.clock - at;
-        this.trip = this.trip ? this.trip + (trip - this.trip) * 0.2 : trip;
-        this.delay = DELAYS.find(([most]) => this.trip < most)![1];
+      case 'have': this.asked = true; this.send(this.have(), false); return;
+      case 'orders':
+        this.asked = false;
+        message.orders.forEach((order, i) => this.order(message.from + i, order, undefined));
+        // The way may be another one now. While nobody fights the time here is set to it at once, otherwise little by little.
+        if (this.quiet) this.sinceWhole = 0;
         return;
-      }
-      case 'code': return;
       default: this.refused = message.why;
     }
   }
 
   /** Real time goes on, before every picture. sample: what the people here do now. */
   pass(seconds: number, sample: () => Readonly<Record<string, number>>): void {
-    this.clock += seconds;
     this.sinceWhole += seconds;
-    if (this.clock >= this.nextPing) {
-      this.nextPing = this.clock + 1;
-      const n = Math.round(this.clock * 1000);
-      this.pings.set(n, this.clock);
-      this.send({ t: 'ping', n });
-    }
     for (const [who, o] of this.off) {
       const left = 0.1 ** (seconds / SOFT);
       for (const k of SOFTLY) o[k] *= left;
@@ -161,7 +166,9 @@ export class Client implements Source {
   private take(stage: Stage): void {
     const first = !this.ready, far = Math.abs(stage.tick - this.now) > MOST_GUESSED;
     this.sure = stage;
+    this.past = [];
     this.ready = true;
+    this.asked = false;
     this.guessed.clear();
     this.wrong = true;
     if (!first && !far) return;
@@ -175,9 +182,15 @@ export class Client implements Source {
   }
   private order(at: number, order: Order, sum: number | undefined): void {
     if (!this.ready || at <= this.sure.tick) return;
-    if (at !== this.sure.tick + 1) { this.send({ t: 'whole' }); return; }
+    if (at !== this.sure.tick + 1) {
+      if (!this.asked) this.send(this.have(), false);
+      this.asked = true;
+      return;
+    }
+    this.past.push({ ...(order.inputs && { inputs: order.inputs }), ...(order.acts && { acts: order.acts }) });
+    if (this.past.length > MOST_ORDERS) this.past.shift();
     tick(this.sure, order, (e) => { if (isFinal(e)) this.events.push(e); else this.tell(e, at); });
-    if (sum !== undefined && sum !== sumOf(this.sure)) { this.counts.differed++; this.send({ t: 'whole' }); }
+    if (sum !== undefined && sum !== sumOf(this.sure)) { this.counts.differed++; this.send({ t: 'whole' }, false); }
     const guessed = this.guessed.get(at);
     this.guessed.delete(at);
     const mine = this.own.get(at);
@@ -185,6 +198,15 @@ export class Client implements Source {
     this.own.delete(at);
     if (order.acts || (guessed && !same(guessed.inputs, this.sure.inputs))) this.wrong = true;
     this.turned();
+  }
+  /** All that whoever goes on needs to know from here */
+  private have(): Have {
+    const { past, own, people, ready, sure: { tick: known } } = this, orders: Order[] = [], inputs: number[][] = [];
+    if (!ready) return { t: 'have', tick: 0, orders, at: 0, inputs };
+    for (let i = past.length - 1, left = MOST_TEXT; i >= 0 && (left -= JSON.stringify(past[i]).length) > 0; i--) orders.unshift(past[i]!);
+    let at = this.sentTo + 1;
+    for (let of = own.get(at - 1); at - 1 > known && of && inputs.length < 60; of = own.get(at - 1)) { inputs.unshift(people.map((p) => of![p] ?? NOTHING)); at--; }
+    return { t: 'have', tick: known, orders, at, inputs };
   }
   /** Once: whatever was told already is not told again when a guess is made anew */
   private tell(e: GameEvent, at: number): void {
@@ -231,7 +253,9 @@ export class Client implements Source {
     if (this.sentTo < until && this.people.length) {
       const from = Math.max(this.sentTo + 1, until - 30), now = sample(), step = this.people.map((p) => now[p] ?? NOTHING);
       for (let at = from; at <= until; at++) this.own.set(at, Object.fromEntries(this.people.map((p, i) => [p, step[i]!])));
-      this.send({ t: 'in', at: from, inputs: Array.from({ length: until - from + 1 }, () => step) });
+      let first = from;
+      while (first > from - AGAIN && first - 1 > this.sure.tick && this.own.has(first - 1)) first--;
+      this.send({ t: 'in', at: first, inputs: Array.from({ length: until - first + 1 }, (_, i) => this.people.map((p) => this.own.get(first + i)![p] ?? NOTHING)) }, true);
     }
     this.sentTo = Math.max(this.sentTo, until);
     while (this.guess.tick < to) this.one();
@@ -239,7 +263,13 @@ export class Client implements Source {
   /** The server says how early the inputs come: this device runs so far ahead that they come just in time */
   private inTime(ticks: number): void {
     const more = EARLY - ticks;
-    if (this.sinceWhole < 2) { this.now += Math.max(-4, Math.min(MOST_GUESSED, more)); return; }
+    if (this.sinceWhole < 2) {
+      // What is said next is partly from before this step: counted twice it would go too far, and stay there
+      if (this.stepped) { this.stepped = false; return; }
+      this.stepped = more !== 0;
+      this.now += Math.max(this.quiet ? -MOST_GUESSED : -4, Math.min(MOST_GUESSED, more));
+      return;
+    }
     this.hurry = more > 0 ? Math.min(3, more) : more < -1 ? -0.4 : 0;
   }
 }

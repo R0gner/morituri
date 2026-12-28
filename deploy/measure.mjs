@@ -5,7 +5,7 @@ import { Device, sleep } from './device.mjs';
 const [address = 'wss://morituri.maxkroner.de/ws', rooms = '1', devices = '4', seats = '2', seconds = '20', fill = '0'] = process.argv.slice(2);
 // The rules that are online, not those of this folder: VERSION=...
 const version = process.env['VERSION'] ?? rulesNow(), origin = new URL(address).origin.replace(/^ws/, 'http'), run = Math.random().toString(36).slice(2, 8);
-const all = Array.from({ length: Number(rooms) }, (_, r) => Array.from({ length: Number(devices) }, (_, d) => new Device(address, { origin, version, room: `measure-${run}-${r}`, name: `m${r}d${d}`, seats: Number(seats) })));
+const all = Array.from({ length: Number(rooms) }, (_, r) => Array.from({ length: Number(devices) }, (_, d) => new Device(address, { origin, version, room: `measure-of-the-line-${run}-${r}`, name: `m${r}d${d}`, seats: Number(seats) })));
 await sleep(1500);
 const wrong = all.flat().find((d) => d.refused || d.closed || !d.tick);
 if (wrong) { console.log(`Not in: ${wrong.refused ?? wrong.closed ?? 'no answer'}`); process.exit(1); }

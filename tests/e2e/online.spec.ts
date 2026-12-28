@@ -1,11 +1,10 @@
 /** Everybody on their own device: two pages and the real server. */
-import { once } from 'node:events';
 import { expect, test, type Frame } from '@playwright/test';
+import { Session } from 'couchgames-sdk/net';
 import { openLobby, type TestLobby } from 'couchgames-sdk/playwright';
 import { WebSocket } from 'ws';
 import { startServer, type Running } from '../../server/server';
-import type { Line } from '../../src/line';
-import type { Lobby } from '../../src/lobby';
+import type { Line, Visit } from '../../src/line';
 import { rulesNow } from '../../tools/rules.mjs';
 
 let server: Running;
@@ -24,6 +23,12 @@ async function begin(lobby: TestLobby, ada: Frame): Promise<void> {
   await expect.poll(() => state(ada)).toBe('fight');
   await keyboard.up('Enter');
 }
+/** In a page: whatever comes over a WebSocket and goes out there is so many milliseconds later, in order */
+function farther(ms: number): void {
+  const { prototype } = window.WebSocket, { send } = prototype, { set } = Object.getOwnPropertyDescriptor(prototype, 'onmessage')!;
+  prototype.send = function (data) { setTimeout(() => { if (this.readyState === 1) send.call(this, data); }, ms); };
+  Object.defineProperty(prototype, 'onmessage', { set(listen: (e: MessageEvent) => void) { set!.call(this, (e: MessageEvent) => { setTimeout(() => listen(e), ms); }); } });
+}
 /** What is sure on this device: which tick, who fights, where */
 const sure = (f: Frame): Promise<{ tick: number; people: string[]; x: Record<string, number>; differed: number }> => f.evaluate(() => {
   const { client } = (window as unknown as Win).morituri.line, { world, tick } = client.sure;
@@ -38,7 +43,7 @@ test('two devices: the same fight, a line that breaks, somebody who comes late, 
     await begin(lobby, ada);
     for (const f of [ada, ben]) await expect.poll(() => state(f)).toBe('fight');
     for (const f of [ada, ben]) expect((await sure(f)).people).toEqual(expect.arrayContaining(ids));
-    // Whoever has begun it counts, the other one as soon as they do something
+    // The room counts while somebody plays in it
     const playing = async (): Promise<unknown> => JSON.parse(await (await fetch(`http://localhost:${server.port}/healthz`)).text());
     await expect.poll(playing).toMatchObject({ build: 'test', playing: 1 });
 
@@ -48,7 +53,7 @@ test('two devices: the same fight, a line that breaks, somebody who comes late, 
     await lobby.page('Ben').keyboard.down('KeyD');
     await expect.poll(async () => Math.abs((await sure(ada)).x[ids[1]!]! - before)).toBeGreaterThan(0.2); // see below: a wall may be 0.3 m away
     await lobby.page('Ben').keyboard.up('KeyD');
-    await expect.poll(playing).toMatchObject({ playing: 2 });
+    await expect.poll(playing).toMatchObject({ playing: 1 });
 
     // A menu stops nobody
     await lobby.page('Ada').keyboard.press('Escape');
@@ -75,6 +80,34 @@ test('two devices: the same fight, a line that breaks, somebody who comes late, 
     await lobby.game('Ada').getByRole('button', { name: 'Spiel beenden' }).click();
     for (const f of [ada, again, cem]) await expect.poll(() => state(f)).toBe('menu');
     lobby.check();
+  } finally { await lobby.close(); }
+});
+
+test('one of the two pages puts the inputs in order, closes in the middle of a fight, and the other one goes on in the same fight', async ({ browser }) => {
+  const lobby = await openLobby(browser, { game: `http://localhost:${server.port}/?draw=off`, mode: 'own', shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'keyboard' }] });
+  try {
+    // The server stands on this very computer, so no way is shorter. From home it is 20 ms away.
+    for (const name of ['Ada', 'Ben']) { await lobby.page(name).context().addInitScript(farther, 20); await lobby.reload(name); }
+    const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben'), computes = (f: Frame): Promise<string | null> => f.evaluate(() => (window as unknown as Win).morituri.line.computes);
+    await expect.poll(async () => [await computes(ada), await computes(ben)].sort()).toEqual(['me', 'page']);
+    await begin(lobby, ada);
+    for (const f of [ada, ben]) await expect.poll(() => f.evaluate(() => window.morituri.game.world?.phase)).toBe('fight');
+    const [host, other] = await computes(ada) === 'me' ? ['Ada', ben] as const : ['Ben', ada] as const;
+    // Every tick that is sure on the page that stays, and which match it belongs to
+    await other.evaluate(() => {
+      const { client } = (window as unknown as Win).morituri.line, { turned } = client, ticks: number[] = [], seeds = new Set<number | undefined>();
+      Object.assign(window, { ticks, seeds });
+      client.turned = () => { ticks.push(client.sure.tick); seeds.add(client.sure.match?.options.seed); turned(); };
+    });
+    await other.waitForFunction(() => (window as unknown as { ticks: number[] }).ticks.length > 30);
+    await lobby.page(host).close();
+    await expect.poll(() => computes(other)).toBe('server');
+    const now = (await sure(other)).tick;
+    await expect.poll(async () => (await sure(other)).tick).toBeGreaterThan(now + 90);
+    const seen = await other.evaluate(() => { const { ticks, seeds } = window as unknown as { ticks: number[]; seeds: Set<number> }; return { wrong: ticks.filter((t, i) => i > 0 && t !== ticks[i - 1]! + 1), matches: seeds.size }; });
+    expect(seen).toEqual({ wrong: [], matches: 1 });
+    expect((await sure(other)).differed).toBe(0);
+    expect(await state(other)).toBe('fight');
   } finally { await lobby.close(); }
 });
 
@@ -136,13 +169,16 @@ test('the same person on a second page: the first one says so, stops, and gets t
     await begin(lobby, ada);
     // What another page of hers would say
     const hi = await ada.evaluate(() => {
-      const { start, seats, group } = ((window as unknown as Win).morituri.line as unknown as { table: { lobby: Lobby } }).table.lobby;
-      return { room: start.visit, seats: seats.map((s) => ({ id: s.person, key: s.key, name: 'Ada', color: '#d8372f' })), group: { revision: group.revision, people: group.people.map((p) => p.id) } };
+      const { table } = (window as unknown as Win).morituri.line as unknown as { table: Visit };
+      return { into: table.into(), seats: table.seats(), group: table.group() };
     });
-    const other = new WebSocket(`ws://localhost:${server.port}/ws`, { origin: `http://localhost:${server.port}` }), said: string[] = [];
-    other.on('message', (m) => { const o = JSON.parse(String(m)) as { t: string; why?: string }; if (o.why) said.push(o.why); });
-    await once(other, 'open');
-    other.send(JSON.stringify({ t: 'hi', version: rulesNow(), ...hi }));
+    const said: string[] = [], other = new Session({ now: () => performance.now(), direct: null, server(events) {
+      const ws = new WebSocket(`ws://localhost:${server.port}/ws`, { origin: `http://localhost:${server.port}` });
+      ws.on('open', () => events.open()).on('message', (m, binary) => events.message(binary ? new Uint8Array(m as Buffer) : String(m))).on('close', () => events.closed());
+      return { send: (m) => { if (ws.readyState === ws.OPEN) ws.send(m); }, close: () => ws.close(), backlog: 0 };
+    } }, { build: rulesNow(), into: hi.into }, { message(m) { const o = String(m).startsWith('{') ? JSON.parse(String(m)) as { t: string; why?: string } : null; if (o?.why) said.push(o.why); } });
+    const beat = setInterval(() => other.turn(), 10);
+    other.send(JSON.stringify({ t: 'hi', seats: hi.seats, group: hi.group }));
     await expect(game.getByText('Du spielst auf einer anderen Seite')).toBeVisible();
     // It does not fight for the place by itself, also not when the lobby has something new
     lobby.makeHost('Ben');
@@ -155,7 +191,8 @@ test('the same person on a second page: the first one says so, stops, and gets t
     const { tick } = await sure(ada);
     await expect.poll(async () => (await sure(ada)).tick).toBeGreaterThan(tick + 30);
     expect((await sure(ada)).people).toContain(id);
-    other.terminate();
+    clearInterval(beat);
+    other.leave();
     lobby.check();
   } finally { await lobby.close(); }
 });

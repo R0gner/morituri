@@ -1,30 +1,53 @@
-/** The side of the server, without any network: it orders the inputs, says for every tick which ones count, and computes the same stage as everybody. */
+/**
+ * What is there once for everybody: it orders the inputs, says for every tick which ones count, and computes the same stage as everybody.
+ * It runs on the server or in the page of one of them (couchgames-sdk/net decides that), and goes on somewhere else with save() and
+ * load(). So it knows neither, and everything it needs to go on is in its state.
+ */
+import type { Data, Game, Out } from 'couchgames-sdk/net';
 import type { Person } from '../sim';
-import { sumOf, write } from './copy';
-import { MOST_PEOPLE, type Group, type Member, type Hi, type Seat, type ToDevice, type ToServer, type Wish } from './messages';
-import { buttonsOf, createStage, isIn, NOTHING, tick, withButtons, type Act, type Order, type Stage } from './stage';
+import { arenas, checkStage, sure } from './check';
+import { read, sumOf, write } from './copy';
+import { groupOf, isObject, isWhole, list, MOST_ORDERS, MOST_PEOPLE, orderOf, parts, seatOf, toServer, wishOf, type Group, type Have, type Hi, type Member, type No, type Seat, type ToDevice, type ToServer, type Wish } from './messages';
+import { buttonsOf, createStage, isIn, isPacked, NOTHING, tick, withButtons, type Act, type Order, type Stage } from './stage';
 
 const SECOND = 60;
-/** Ticks: without inputs for so long somebody stands still, then a bot plays for them, then their place is free */
-const STILL = SECOND / 2, BOT = 10 * SECOND, FREE = 120 * SECOND;
+/** Ticks: without inputs for so long somebody stands still, then a bot plays for them */
+const STILL = SECOND / 2, BOT = 10 * SECOND;
 /** Inputs for a time so far ahead are nonsense */
 const AHEAD = 2 * SECOND;
 const TELL_EARLY = 30;
 /** Whoever has pressed and moved nothing for so long does not hold up a new version */
 const IDLE = 60 * SECOND;
+/** Nobody has touched a page in a room without a lobby for so long: it is closed */
+const CLOSES = 30 * 60 * SECOND;
 /** Devices on which nobody has a place yet: everybody there still chooses their figure */
 const MOST_WATCHING = 8;
 /** So many different people in one visit. Their keys count for as long as the room is there. */
 const MOST_KNOWN = 64;
+/** Ticks that a new one waits to hear what the devices have, before it goes on without the rest of them */
+const HEARS = SECOND / 2;
+/** Of the time that went by meanwhile so many ticks are made up for at most */
+const CATCH_UP = 30;
+/** Inputs may come so many ticks before they are needed, as in client.ts */
+const EARLY = 1;
+/** Long ago, and not said yet, as numbers that JSON keeps */
+const NEVER = -1e9, UNSAID = 1e9;
 
-export interface Device { send(message: ToDevice): void }
-interface Place { seat: Seat; device: Device | null; waiting: Map<number, number>; last: number; heard: number; late: number; /** What came last, and when that was something new */ said: number; changed: number }
-/** seats: the ids of who sits at this device, in the order in which its inputs come */
-interface State { early: number; asked: boolean; seats: readonly string[] }
+interface Place { seat: Seat; /** The device they sit at */ device: number; waiting: Map<number, number>; last: number; heard: number; late: number; /** What came last, and when that was something new */ said: number; changed: number }
+/** A device. inside: it has a place in the room, also if nobody sits there. seats: the ids of who does, in the order in which its inputs come. */
+interface Device {
+  here: boolean;
+  inside: boolean;
+  no: No | null;
+  /** What it gets instead of orders: the question what it has, or everything */
+  wants: 'have' | 'whole' | null;
+  early: number;
+  /** Its inputs are known up to this tick */
+  to: number;
+  seats: readonly string[];
+}
 
 export interface RoomOptions {
-  /** Of the rules: only devices with the same ones can compute the same */
-  version: string;
   seed(): number;
   /** Bots for the free places, with names and colours that nobody has */
   fill(people: readonly Person[], count: number): Person[];
@@ -32,56 +55,113 @@ export interface RoomOptions {
   color(taken: readonly string[]): string;
 }
 
-export class Room {
-  readonly stage: Stage = createStage();
-  private readonly places: Place[] = [];
-  private readonly devices = new Map<Device, State>();
+const alike = (a: Order, b: Order): boolean => {
+  const x = a.inputs ?? {}, y = b.inputs ?? {}, keys = Object.keys(x);
+  return keys.length === Object.keys(y).length && keys.every((k) => x[k] === y[k]) && JSON.stringify(a.acts ?? []) === JSON.stringify(b.acts ?? []);
+};
+
+export class Room implements Game {
+  stage: Stage = createStage();
+  private places: Place[] = [];
+  private readonly devices = new Map<number, Device>();
   private acts: Act[] = [];
   private bots = 0;
   /** Of everybody who ever sat here: an id belongs to the first key that came with it */
   private readonly keys = new Map<string, string>();
   /** The newest list of the lobby that a device has brought */
-  private list: Group = { revision: 0, people: [] };
+  private group: Group = { revision: 0, people: [] };
+  /** The visit of a lobby, or a room with a code. null: nobody has said it yet. */
+  private lobby: boolean | null = null;
   /** Somebody has come, left or changed: told once for each tick, however many it were */
   private news = false;
   private wish: Wish | null = null;
+  /** Ticks since somebody has touched a page */
+  private idle = 0;
+  /** The last orders, for whoever has missed some */
+  private past: Order[] = [];
+  /** It goes on here since a moment ago, and the devices may know more than the state it began with */
+  private hears: { left: number; from: Map<number, Have> } | null = null;
 
-  constructor(private readonly options: RoomOptions) {}
+  constructor(private readonly out: Out, private readonly options: RoomOptions) {}
 
-  /** Somebody has a place here, or had one */
-  used = false;
-  has(device: Device): boolean { return this.devices.has(device); }
-  /** Nobody is connected any more */
-  get empty(): boolean { return !this.devices.size; }
-  /** So many people are in a match that is not over, and have done something lately */
-  get playing(): number {
-    const { match } = this.stage;
-    return match && !match.winner ? this.places.filter((p) => p.device && this.stage.tick - p.heard < BOT && this.stage.tick - p.changed < IDLE).length : 0;
+  // What couchgames-sdk/net asks for
+
+  join(place: number): boolean {
+    this.devices.set(place, { here: false, inside: false, no: null, wants: null, early: UNSAID, to: 0, seats: [] });
+    return true;
   }
-
-  receive(device: Device, message: ToServer): void {
-    if (message.t === 'hi') { this.sit(device, message); return; }
-    const state = this.devices.get(device);
-    if (!state) return;
-    switch (message.t) {
-      case 'in': this.inputs(device, state, message.at, message.inputs); return;
-      case 'go': this.go(device, message.wish); return;
-      case 'stop': if (this.stage.match && !this.acts.some((a) => a.t === 'stop')) this.acts.push({ t: 'stop' }); return;
-      case 'whole': state.asked = true; return;
-      case 'ping': device.send({ t: 'pong', n: message.n });
-    }
-  }
-  /** The line is gone. Their places stay for a while. */
-  close(device: Device): void {
-    if (!this.devices.delete(device)) return;
-    for (const p of this.places) if (p.device === device) p.device = null;
+  here(place: number): void {
+    const device = this.devices.get(place);
+    if (!device) return;
+    device.here = true;
+    if (device.no) this.say(place, { t: 'no', why: device.no });
+    if (!device.inside) return;
+    Object.assign(device, { wants: 'have', early: UNSAID });
+    this.say(place, { t: 'have' });
     this.news = true;
   }
+  away(place: number): void {
+    const device = this.devices.get(place);
+    if (!device) return;
+    device.here = false;
+    this.news = true;
+  }
+  leave(place: number): void {
+    this.devices.delete(place);
+    this.news = true;
+    this.keep((p) => p.device !== place);
+  }
+  message(place: number, data: Data): void {
+    const message = typeof data === 'string' ? toServer(data, arenas) : null;
+    if (message) this.receive(place, message);
+  }
+  /** Nothing is seen of a short stop before a match, after it, and while everybody looks at the score */
+  get quiet(): boolean { const { match, counted } = this.stage; return !match || !!match.winner || counted; }
+  get playing(): boolean { return this.players > 0; }
+  /** So many people are in a match that is not over, and have done something lately */
+  get players(): number {
+    const { match, tick: now } = this.stage;
+    return match && !match.winner ? this.places.filter((p) => this.isHere(p) && now - p.heard < BOT && now - p.changed < IDLE).length : 0;
+  }
 
-  /** Sixty times in a second */
-  step(): void {
+  save(): Uint8Array {
+    const { places, devices, acts, bots, keys, group, lobby, wish, idle, past } = this;
+    const rest = { places: places.map((p) => ({ ...p, waiting: Array.from(p.waiting) })), devices: Array.from(devices), acts, bots, keys: Array.from(keys), group, lobby, wish, idle, past };
+    return new TextEncoder().encode(`${write(this.stage)}\n${JSON.stringify(rest)}`);
+  }
+  load(state: Uint8Array): void {
+    const [stage = '', text = ''] = new TextDecoder().decode(state).split('\n'), v: unknown = JSON.parse(text);
+    this.stage = checkStage(read(stage));
+    sure(isObject(v), 'the room');
+    const number = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n), all = <T>(what: string, most: number, check: (one: unknown) => T | null): T[] => { const out = list(v[what], most, check); sure(out, what); return out; };
+    const pair = (one: unknown): one is [unknown, unknown] => Array.isArray(one) && one.length === 2;
+    for (const [place, device] of all('devices', 200, (one) => (pair(one) && isWhole(one[0], 1, Number.MAX_SAFE_INTEGER) && isObject(one[1]) ? one as [number, Record<string, unknown>] : null))) {
+      const { inside, no, to } = device, seats = list(device['seats'], MOST_PEOPLE, (id) => (typeof id === 'string' ? id : null));
+      sure(seats && typeof inside === 'boolean' && (no === null || typeof no === 'string') && number(to), 'a device');
+      // Who is here is said anew
+      this.devices.set(place, { here: false, inside, no: no as No | null, wants: null, early: UNSAID, to: this.stage.tick, seats });
+    }
+    this.places = all('places', MOST_PEOPLE, (one) => {
+      const seat = isObject(one) ? seatOf(one['seat']) : null;
+      if (!isObject(one) || !seat) return null;
+      const { device, last, heard, late, said, changed } = one, waiting = list(one['waiting'], 2 * AHEAD, (w) => (pair(w) && number(w[0]) && isPacked(w[1]) ? w as [number, number] : null));
+      return waiting && this.devices.has(device as number) && isPacked(last) && number(heard) && isWhole(late, 0, 63) && isPacked(said) && number(changed) ? { seat, device: device as number, waiting: new Map(waiting), last, heard, late, said, changed } : null;
+    });
+    for (const [id, key] of all('keys', MOST_KNOWN, (one) => (pair(one) && one.every((s) => typeof s === 'string' && s.length <= 200) ? one as [string, string] : null))) this.keys.set(id, key);
+    const orders = all('past', MOST_ORDERS, (o) => orderOf(o, arenas)), acts = orderOf({ acts: v['acts'] }, arenas)?.acts, group = groupOf(v['group']), { bots, lobby, wish, idle } = v;
+    sure(acts && group && isWhole(bots, 0, MOST_PEOPLE) && (lobby === null || typeof lobby === 'boolean') && isWhole(idle, 0, CLOSES + 1) && orders.length <= this.stage.tick, 'the rest');
+    Object.assign(this, { past: orders, acts: acts.slice(), group, bots, lobby, idle, wish: wish === null ? null : wishOf(wish, arenas), hears: { left: HEARS, from: new Map() }, news: true });
+  }
+
+  // Sixty times in a second
+
+  tick(): void {
+    if (this.hears && !this.heardAll(this.hears)) return;
+    this.step();
+  }
+  private step(): void {
     const { stage } = this, now = stage.tick + 1, inputs: Record<string, number> = {};
-    if (this.places.some((p) => !p.device && now - p.heard > FREE)) this.keep((p) => !!p.device || now - p.heard <= FREE);
+    if (++this.idle > CLOSES && this.lobby === false) this.shut();
     this.tell();
     for (const p of this.places) {
       const input = this.inputFor(p, now);
@@ -95,16 +175,91 @@ export class Room {
     const order: Order & { inputs?: Record<string, number>; acts?: Act[] } = {};
     if (Object.keys(inputs).length) order.inputs = inputs;
     if (this.acts.length) order.acts = this.acts.splice(0);
-    tick(stage, order);
-    const told: ToDevice = { t: 'order', tick: stage.tick, ...order, ...(stage.tick % SECOND ? {} : { sum: sumOf(stage) }) };
-    let whole: ToDevice | null = null;
-    for (const [device, state] of this.devices) {
-      if (state.asked) { state.asked = false; device.send(whole ??= { t: 'whole', stage: write(stage) }); } else device.send(told);
-      if (stage.tick % TELL_EARLY || state.early === Infinity) continue;
-      device.send({ t: 'early', ticks: state.early });
-      state.early = Infinity;
+    this.follow(order);
+    // Everybody gets the same, so it is written once
+    const told = parts({ t: 'order', tick: stage.tick, ...order, ...(stage.tick % SECOND ? {} : { sum: sumOf(stage) }) });
+    let whole: string[] | null = null;
+    for (const [place, device] of this.inside()) {
+      if (!device.here || device.wants === 'have') continue;
+      if (device.wants) { Object.assign(device, { wants: null, to: stage.tick }); whole ??= parts({ t: 'whole', stage: write(stage) }); this.send(place, whole); } else this.send(place, told);
+      if (stage.tick % TELL_EARLY || device.early === UNSAID) continue;
+      this.say(place, { t: 'early', ticks: device.early });
+      device.early = UNSAID;
     }
   }
+  private follow(order: Order): void {
+    tick(this.stage, order);
+    this.past.push(order);
+    if (this.past.length > MOST_ORDERS) this.past.shift();
+  }
+
+  // Somebody else has done it until now
+
+  /** Whether it can go on: everybody has said what they have, or it took too long */
+  private heardAll({ left, from }: NonNullable<Room['hears']>): boolean {
+    const { stage } = this, missing = Array.from(this.inside()).some(([place, d]) => d.here && d.wants === 'have' && !from.has(place));
+    if (missing && left > 0) { this.hears!.left--; return false; }
+    this.hears = null;
+    // Whatever somebody has seen has happened. Whoever knows most has all that the others know.
+    const most = Array.from(from.values()).reduce<Have | null>((a, b) => (b.tick > (a?.tick ?? stage.tick) && b.tick - b.orders.length <= stage.tick ? b : a), null);
+    for (const order of most ? most.orders.slice(stage.tick - most.tick) : []) {
+      this.follow(order);
+      for (const act of order.acts ?? []) if (act.t === 'start') this.bots = act.people.some((p) => p.bot) ? act.people.length : 0;
+    }
+    for (const p of this.places) {
+      if (most) p.last = p.said = stage.inputs[p.seat.id] ?? NOTHING;
+      for (const at of p.waiting.keys()) if (at <= stage.tick) p.waiting.delete(at);
+    }
+    const early: number[] = [];
+    for (const [place, have] of from) {
+      const device = this.devices.get(place);
+      if (!device?.inside) continue;
+      this.answer(place, device, have);
+      if (device.seats.length && have.inputs.length) early.push(device.to - stage.tick - 1 - EARLY);
+    }
+    // Time went on for them meanwhile, and they have said what they did
+    for (let behind = early.length ? Math.min(CATCH_UP, ...early) : 0; behind > 0; behind--) this.step();
+    return true;
+  }
+  private have(place: number, device: Device, have: Have): void {
+    if (device.wants === 'whole') return;
+    if (this.hears) this.hears.from.set(place, have); else this.answer(place, device, have);
+  }
+  /** Whether a device that knows everything up to `known` has got there the same way. If it was heard too late it may not have. */
+  private agrees({ tick: known, orders }: Have): boolean {
+    const { stage, past } = this, first = stage.tick - past.length, from = known - orders.length;
+    if (!known || known > stage.tick || known < first) return false;
+    return orders.every((order, i) => { const tick = from + i; return tick < first || alike(order, past[tick - first]!); });
+  }
+  private answer(place: number, device: Device, have: Have): void {
+    const { tick: known, at, inputs } = have;
+    const { stage, past } = this, missed = stage.tick - known;
+    device.to = stage.tick;
+    this.inputs(place, device, at, inputs);
+    device.wants = this.agrees(have) ? null : 'whole';
+    if (!device.wants) this.say(place, { t: 'orders', from: known + 1, orders: missed ? past.slice(-missed) : [] });
+  }
+
+  // What the devices say
+
+  receive(place: number, message: ToServer): void {
+    const device = this.devices.get(place);
+    if (!device) return;
+    if (message.t === 'hi') { this.sit(place, device, message); return; }
+    if (!device.inside) return;
+    switch (message.t) {
+      case 'in': this.inputs(place, device, message.at, message.inputs); return;
+      case 'go': this.idle = 0; this.go(place, message.wish); return;
+      case 'here': this.idle = 0; return;
+      case 'stop': if (this.stage.match && !this.acts.some((a) => a.t === 'stop')) this.acts.push({ t: 'stop' }); return;
+      case 'whole': if (!device.wants) device.wants = 'whole'; return;
+      case 'have': this.have(place, device, message);
+    }
+  }
+  private send(place: number, texts: readonly string[]): void { for (const text of texts) this.out.send(place, text); }
+  private say(place: number, message: ToDevice): void { this.send(place, parts(message)); }
+  private *inside(): Iterable<[number, Device]> { for (const one of this.devices) if (one[1].inside) yield one; }
+  private isHere(p: Place): boolean { const device = this.devices.get(p.device); return !!device?.here && device.inside; }
 
   private inputFor(p: Place, now: number): number {
     const there = p.waiting.get(now);
@@ -116,68 +271,84 @@ export class Room {
     p.late = 0;
     return input;
   }
-  private inputs(device: Device, state: State, at: number, steps: readonly number[][]): void {
-    const own = state.seats.map((id) => this.places.find((p) => p.seat.id === id && p.device === device)), { tick: now } = this.stage;
-    if (!steps.length || at > now + AHEAD) return;
+  private inputs(place: number, device: Device, at: number, steps: readonly number[][]): void {
+    const own = device.seats.map((id) => this.places.find((p) => p.seat.id === id && p.device === place)), { tick: now } = this.stage, newest = at + steps.length - 1;
+    // Every message says the last ones again, because one may be lost
+    if (newest <= device.to || at > now + AHEAD) return;
     // The newest one says how early this device is
-    state.early = Math.min(state.early, at + steps.length - 1 - (now + 1));
-    steps.forEach((step, i) => own.forEach((p, n) => {
-      const input = step[n];
-      if (!p || input === undefined) return;
-      p.heard = now;
-      if (input !== p.said) Object.assign(p, { said: input, changed: now });
-      if (at + i > now) { p.waiting.set(at + i, input); return; }
-      p.late |= buttonsOf(input) & ~buttonsOf(p.last);
-      p.last = input;
-    }));
+    device.early = Math.min(device.early, newest - (now + 1));
+    steps.forEach((step, i) => {
+      if (at + i > device.to) own.forEach((p, n) => {
+        const input = step[n];
+        if (!p || input === undefined) return;
+        p.heard = now;
+        if (input !== p.said) Object.assign(p, { said: input, changed: now });
+        if (at + i > now) { p.waiting.set(at + i, input); return; }
+        p.late |= buttonsOf(input) & ~buttonsOf(p.last);
+        p.last = input;
+      });
+    });
+    device.to = newest;
   }
-  private sit(device: Device, hi: Hi): void {
+  private sit(place: number, device: Device, { seats: all, ...hi }: Hi): void {
+    const group = hi.group ?? null;
+    this.lobby ??= !!group;
+    if (this.lobby !== !!group) return;
     // Without a lobby there is no list: every device speaks for those who sit there
-    const { version, seats: all } = hi, group = 'group' in hi ? hi.group : null;
-    const { list, keys } = this, known = (id: string): boolean => list.people.includes(id);
+    const { group: old, keys } = this, known = (id: string): boolean => old.people.includes(id);
     // Whoever left while this device had an older list does not come back with it. They sit down with its next list.
-    const seats = group && group.revision < list.revision ? all.filter((s) => known(s.id)) : all;
+    const seats = group && group.revision < old.revision ? all.filter((s) => known(s.id)) : all;
     // A list only counts from somebody who has been here before and stands in the one before it, as long as there is such a person
-    const newer = !!group && group.revision > list.revision && seats.length > 0 && seats.every((s) => group.people.includes(s.id))
+    const newer = !!group && group.revision > old.revision && seats.length > 0 && seats.every((s) => group.people.includes(s.id))
       && (seats.some((s) => known(s.id) && keys.has(s.id)) || !this.places.some((p) => known(p.seat.id)));
     // Whoever sat here and does not any more has left, and so has whoever is not in the newest list of the lobby
-    const stays = (p: Place): boolean => seats.some((s) => s.id === p.seat.id) || (p.device !== device && (!newer || !group || group.people.includes(p.seat.id)));
-    const no = this.against(device, version, seats, this.places.filter(stays));
-    if (no) { this.close(device); device.send({ t: 'no', why: no === 'full' && !group ? 'crowded' : no }); return; }
-    if (newer && group) this.list = group;
+    const stays = (p: Place): boolean => seats.some((s) => s.id === p.seat.id) || (p.device !== place && (!newer || !group || group.people.includes(p.seat.id)));
+    const no = this.against(place, seats, this.places.filter(stays));
+    if (no) { this.refuse(place, device, no); return; }
+    if (newer && group) this.group = group;
     for (const s of seats) keys.set(s.id, s.key);
     this.keep(stays);
-    const before = new Set<Device>();
+    const before = new Set<number>();
     for (const seat of seats) {
-      const old = this.places.find((p) => p.seat.id === seat.id), taken = this.places.filter((p) => p !== old).map((p) => p.seat.color.toLowerCase());
+      const there = this.places.find((p) => p.seat.id === seat.id), taken = this.places.filter((p) => p !== there).map((p) => p.seat.color.toLowerCase());
       const color = taken.includes(seat.color.toLowerCase()) ? this.options.color(taken) : seat.color;
-      if (old?.device && old.device !== device) before.add(old.device);
-      const place: Place = old ?? { seat, device, waiting: new Map(), last: NOTHING, heard: this.stage.tick, late: 0, said: NOTHING, changed: -Infinity };
-      Object.assign(place, { seat: { ...seat, color }, device });
-      if (!old) this.places.push(place);
+      if (there && there.device !== place) before.add(there.device);
+      const sits: Place = there ?? { seat, device: place, waiting: new Map(), last: NOTHING, heard: this.stage.tick, late: 0, said: NOTHING, changed: NEVER };
+      Object.assign(sits, { seat: { ...seat, color }, device: place });
+      if (!there) this.places.push(sits);
     }
-    if (seats.length) this.used = true;
-    const state = this.devices.get(device) ?? { early: Infinity, asked: true, seats: [] };
-    state.seats = seats.map((s) => s.id);
-    this.devices.set(device, state);
+    if (!device.inside) Object.assign(device, { inside: true, no: null, wants: 'whole', early: UNSAID, to: this.stage.tick });
+    device.seats = seats.map((s) => s.id);
     // The same people on another page now: this one would only watch and not know why
-    for (const other of before) if (!this.places.some((p) => p.device === other)) { this.devices.delete(other); other.send({ t: 'no', why: 'moved' }); }
+    for (const id of before) { const other = this.devices.get(id); if (other && !this.places.some((p) => p.device === id)) this.refuse(id, other, 'moved'); }
     this.news = true;
   }
+  /** It is told why, and leaves by itself */
+  private refuse(place: number, device: Device, why: No): void {
+    Object.assign(device, { inside: false, no: why, wants: null });
+    this.news = true;
+    this.say(place, { t: 'no', why });
+  }
   /** Why this device cannot sit down, before anything has changed. there: who would sit here besides. */
-  private against(device: Device, version: string, seats: readonly Seat[], there: readonly Place[]): 'version' | 'taken' | 'full' | null {
-    if (version !== this.options.version) return 'version';
+  private against(place: number, seats: readonly Seat[], there: readonly Place[]): No | null {
     if (seats.some((s) => (this.keys.get(s.id) ?? s.key) !== s.key)) return 'taken';
-    const news = seats.filter((s) => !there.some((p) => p.seat.id === s.id)), strangers = seats.filter((s) => !this.keys.has(s.id));
-    if (there.length + news.length > MOST_PEOPLE || this.keys.size + strangers.length > MOST_KNOWN) return 'full';
-    const watching = Array.from(this.devices.keys()).filter((d) => d !== device && !this.places.some((p) => p.device === d));
-    return !seats.length && watching.length >= MOST_WATCHING ? 'full' : null;
+    const news = seats.filter((s) => !there.some((p) => p.seat.id === s.id)), strangers = seats.filter((s) => !this.keys.has(s.id)), full = this.lobby ? 'full' : 'crowded';
+    if (there.length + news.length > MOST_PEOPLE || this.keys.size + strangers.length > MOST_KNOWN) return full;
+    const watching = Array.from(this.inside()).filter(([d]) => d !== place && !this.places.some((p) => p.device === d));
+    return !seats.length && watching.length >= MOST_WATCHING ? full : null;
   }
   private keep(stays: (p: Place) => boolean): void {
     const there = this.places.filter(stays);
     if (there.length === this.places.length) return;
-    this.places.splice(0, this.places.length, ...there);
+    this.places = there;
     this.news = true;
+  }
+  /** Nobody has touched a page for long */
+  private shut(): void {
+    this.idle = 0;
+    for (const [place, device] of Array.from(this.inside())) this.refuse(place, device, 'closed');
+    this.keep(() => false);
+    if (this.stage.match) this.acts.push({ t: 'stop' });
   }
   private people(): Person[] { return this.places.map(({ seat: { id, name, color } }) => ({ id, name, color, bot: false })); }
   private all(): Person[] {
@@ -190,14 +361,14 @@ export class Room {
     this.news = false;
     this.wish = null;
     if (news) {
-      const people = this.places.map((p): Member => ({ id: p.seat.id, name: p.seat.name, color: p.seat.color, here: !!p.device })), message: ToDevice = { t: 'room', people };
-      for (const device of this.devices.keys()) device.send(message);
+      const people = this.places.map((p): Member => ({ id: p.seat.id, name: p.seat.name, color: p.seat.color, here: this.isHere(p) })), told = parts({ t: 'room', people });
+      for (const [place, { here }] of this.inside()) if (here) this.send(place, told);
     }
     if (!this.places.length) return;
     if (wish && (!match || match.winner)) {
-      const { goal, arenas, fill, grade } = wish;
+      const { goal, arenas: chosen, fill, grade } = wish;
       this.bots = fill;
-      this.acts.push({ t: 'start', match: { goal, arenas, seed: this.options.seed() }, people: this.all(), grade });
+      this.acts.push({ t: 'start', match: { goal, arenas: chosen, seed: this.options.seed() }, people: this.all(), grade });
       return;
     }
     if (!news || !match || match.winner) return;
@@ -206,8 +377,8 @@ export class Room {
     if (JSON.stringify(people) !== JSON.stringify(this.stage.people)) this.acts.push({ t: 'people', people });
   }
   /** Not while a match is going on: two may press at the same time */
-  private go(device: Device, wish: Wish): void {
-    const own = this.places.filter((p) => p.device === device), { match, tick: now } = this.stage;
+  private go(place: number, wish: Wish): void {
+    const own = this.places.filter((p) => p.device === place), { match, tick: now } = this.stage;
     if (!own.length || (match && !match.winner)) return;
     this.wish ??= wish;
     for (const p of own) p.changed = now;

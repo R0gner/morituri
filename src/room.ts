@@ -1,7 +1,8 @@
 /** A room online without a lobby: its code, and who of this device sits in it. Kept for as long as the tab is open, so that everybody has their place again after the page was loaded anew. */
+import type { Into } from 'couchgames-sdk/net';
 import type { Table } from './line';
 import { isCode } from './net/codes';
-import type { Seat, Where } from './net/messages';
+import type { Seat } from './net/messages';
 import type { PageRoster } from './people';
 
 const STORED = 'morituri-room';
@@ -32,7 +33,7 @@ export class RoomTable implements Table {
     }
     roster.apart(true);
   }
-  where(): Where { return { code: this.code, again: this.been }; }
+  into(): Into { return this.code ? { code: this.code, again: this.been } : { create: true }; }
   seats(): Seat[] {
     const seats = this.roster.people().map(({ id, name, color }): Seat => ({ id, name, color, key: this.keys[id] ??= secret() }));
     this.keep();

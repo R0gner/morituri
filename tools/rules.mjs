@@ -8,5 +8,7 @@ export function rulesNow(root = join(import.meta.dirname, '..')) {
   for (const folder of ['src/sim', 'src/net']) {
     for (const f of readdirSync(join(root, folder), { recursive: true }).map(String).filter((f) => f.endsWith('.ts')).sort()) hash.update(f.replaceAll('\\', '/')).update(readFileSync(join(root, folder, f)));
   }
+  // Page and server have to speak the same on the line as well
+  hash.update(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies['couchgames-sdk']);
   return hash.digest('hex').slice(0, 12);
 }
