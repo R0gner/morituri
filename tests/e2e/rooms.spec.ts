@@ -2,6 +2,7 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { startServer, type Running } from '../../server/server';
 import type { Line } from '../../src/line';
+import type { Room } from '../../src/net/room';
 import { rulesNow } from '../../tools/rules.mjs';
 import { controllers, started } from './helpers';
 
@@ -131,4 +132,45 @@ test('a wrong code says so, and a server that starts again brings everybody toge
   await expect(ada.locator('.note')).toBeHidden();
   for (const p of [ada, ben]) await expect.poll(() => p.evaluate(() => (window as unknown as { morituri: { flow: { line: Line } } }).morituri.flow.line.client.members.filter((m) => m.here).length)).toBe(2);
   expect(await code(ben)).toBe(room);
+});
+
+test('a room that is closed or does not let somebody in says so, and a controller alone gets back in or out', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage(), DOWN = 13;
+  pages.push(page);
+  const pads = await controllers(page), press = async (button: number): Promise<void> => { await page.evaluate(() => { (window.morituri.flow as unknown as { deaf: number }).deaf = 0; }); await pads.press(0, button); };
+  await page.goto(address());
+  await started(page);
+  await press(YES);
+  await page.evaluate(() => { (window.morituri.flow as unknown as { ways: { online(): void } }).ways.online(); });
+  await page.getByRole('button', { name: 'Open a room' }).click();
+  const room = await code(page), game = (): Room => (server.rooms.find(room) as unknown as { runner: { game: Room } }).runner.game;
+  await expect.poll(() => names(page)).toHaveLength(1);
+  // As if half an hour had gone by
+  const close = (): void => { (game() as unknown as { untouched: number }).untouched = 31 * 60 * 60; };
+  close();
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(page.getByText('nobody has done anything for half an hour')).toBeVisible();
+  expect(server.rooms.size).toBe(0);
+  await press(YES);
+  await expect(again).toBeHidden();
+  await expect.poll(() => server.rooms.size).toBe(1);
+  expect(await code(page)).toBe(room);
+  await expect.poll(() => names(page)).toHaveLength(1);
+  // A room that wants nobody else
+  const ben = await visit(browser);
+  Object.assign(game(), { join: () => 'not today' });
+  await ben.goto(address(`#room=${room}`));
+  await ben.reload();
+  await started(ben);
+  await ben.keyboard.press('Space');
+  await expect(ben.getByText('The room does not let this device in')).toBeVisible();
+  await expect(ben.getByRole('button', { name: 'Try again' })).toBeVisible();
+  // Out of it
+  close();
+  await expect(again).toBeVisible();
+  await press(DOWN);
+  await press(YES);
+  await expect.poll(() => state(page)).toBe('menu');
+  await expect(again).toBeHidden();
+  expect(page.url()).not.toContain('room');
 });

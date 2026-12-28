@@ -12,7 +12,7 @@ import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people'
 import type { Member } from './net/messages';
 import { linkTo, RoomTable } from './room';
 import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Elsewhere, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -55,6 +55,8 @@ export interface FlowOptions {
   held: ReadonlyMap<string, Input>;
 }
 type State = 'menu' | 'fight' | 'end';
+/** Not in the room any more, but one press may bring us back */
+const isElsewhere = (state: LineState | undefined): state is Elsewhere => state === 'moved' || state === 'closed' || state === 'refused';
 /** There is no use in staying: out of the room, and why */
 const SORRY: Partial<Record<LineState, 'unknown' | 'crowded' | 'tries' | 'noRoom' | 'taken'>> = { unknown: 'unknown', crowded: 'crowded', tries: 'tries', full: 'noRoom', taken: 'taken' };
 
@@ -270,7 +272,7 @@ export class Flow {
     if (!this.table) return;
     this.line?.close();
     this.table.leave();
-    Object.assign(this, { table: null, line: null, members: [], card: null });
+    Object.assign(this, { table: null, line: null, members: [], card: null, moved: null });
     this.options.owns(null);
     this.toMenu();
   }
@@ -533,12 +535,12 @@ export class Flow {
     if (this.state === 'fight' && this.waits && !missing.length && this.menu.top === this.base) { this.close(); this.soon(); return; }
     this.refresh();
   }
-  /** Every picture: do the same people play on another page now? This one stands still until they want it back. */
+  /** Every picture: do the same people play on another page now, or is the room not there for us? This one stands still until they want it back. */
   private lookElsewhere(): void {
     const { menu, line } = this, state = line?.state;
-    if (line && (state === 'moved' || state === 'closed')) {
+    if (line && isElsewhere(state)) {
       if (menu.has(this.moved)) return;
-      menu.push(this.moved = movedScreen(state, () => line.again(), this.table && (() => { this.moved = null; this.leaveRoom(); })));
+      menu.push(this.moved = movedScreen(state, () => line.again(), this.ways, !!this.table));
       return;
     }
     if (!this.moved) return;
@@ -559,7 +561,7 @@ export class Flow {
     this.signs.wait(news);
     // On the start screen the button says it
     const others = this.state === 'end' ? awaited : '', picture = drawn === 'fine' || (drawn === 'makes' && this.drawnFor < PREPARES) ? others : this.noPicture(drawn);
-    this.signs.tell(state === 'fine' || state === 'moved' || state === 'closed' ? picture : words[state]);
+    this.signs.tell(state === 'fine' || isElsewhere(state) ? picture : words[state]);
   }
   /** Nobody can do anything about it, so it says that it comes by itself, and what happens to the fight meanwhile */
   private noPicture(drawn: Exclude<Health, 'fine'>): string {
