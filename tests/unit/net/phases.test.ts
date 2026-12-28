@@ -65,14 +65,17 @@ test('only those who are in the round fight in it, each once and in their order'
   const r = make(1);
   r.join(1);
   r.message(1, JSON.stringify({ t: 'hi', seats: [{ id: 'a', key: 'k', name: 'Anna', color: '#aa0000' }] }));
-  r.message(1, JSON.stringify({ t: 'go', wish: { goal: { kind: 'first', rounds: 2 }, arenas: ['sands'], fill: 4, grade: 'hard' } }));
+  r.message(1, JSON.stringify({ t: 'go', wish: { goal: { kind: 'fixed', rounds: 2 }, arenas: ['sands'], fill: 4, grade: 'hard' } }));
   for (let i = 0; i < 10; i++) r.tick();
-  const but = (change: (names: string[]) => string[]) => () => {
+  const but = (change: (names: string[]) => string[], round = 2) => () => {
     const stage = read(write(r.stage)), { fighters } = stage.world!, names = change(fighters.map((f) => f.person));
+    stage.match!.round = round;
     stage.world!.fighters = names.map((person, id) => ({ ...fighters[Math.min(id, fighters.length - 1)]!, id, person }));
     return checkStage(stage);
   };
   expect(but((n) => n)).not.toThrow();
   expect(but((n) => [n[0]!, n[2]!])).not.toThrow();
+  // Before the decider everybody does
+  expect(but((n) => [n[0]!, n[2]!], 1)).toThrow('the fighters');
   for (const wrong of [() => [], (n: string[]) => [n[1]!, n[0]!], (n: string[]) => [n[0]!, n[0]!], (n: string[]) => [n[0]!, 'somebody'], (n: string[]) => [...n, n[3]!]]) expect(but(wrong)).toThrow('the fighters');
 });
