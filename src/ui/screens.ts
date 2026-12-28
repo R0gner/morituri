@@ -109,10 +109,11 @@ export function homeScreen(close: () => void): Screen {
   const words = t().ui.home, done = plate('done', t().ui.settings.done, close);
   return { first: done, back: close, element: make('section.pause', {}, make('h2', {}, words.title), make('p', {}, words.share), make('p', {}, words.add), done) };
 }
-/** The same people have opened the game a second time, or nobody has done anything for long. leave: out of the room, null: there is a lobby. */
-export function movedScreen(why: 'moved' | 'closed', here: () => void, leave: (() => void) | null): Screen {
-  const words = t().ui.online, play = plate('here', words.here, here);
-  return { first: play, element: make('section.pause', {}, make('h2', {}, words[why]), make('div.column', {}, play, leave && plate('leave-room', t().ui.rooms.leave, leave))) };
+/** The same people have opened the game a second time, nobody has done anything for long, or the room does not let us in. room: without a lobby, where the way out is the first page. */
+export type Elsewhere = 'moved' | 'closed' | 'refused';
+export function movedScreen(why: Elsewhere, here: () => void, ways: Ways, room: boolean): Screen {
+  const words = t().ui.online, play = plate('here', why === 'moved' ? words.here : words.again, here);
+  return { first: play, element: make('section.pause', {}, make('h2', {}, words[why]), make('div.column', {}, play, room ? plate('leave-room', t().ui.rooms.leave, ways.leaveRoom) : away(ways))) };
 }
 export function pauseScreen(missing: readonly Person[], kind: DeviceKind, ways: Ways, room = false): Screen {
   const words = t().ui.pause, on = missing.length ? plate('without', fill(words.without, { name: namesOf(missing) }), ways.without) : plate('on', words.on, ways.goOn, glyph(kind, 'ok'));

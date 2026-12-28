@@ -35,8 +35,8 @@ export type ToServer =
   | { t: 'whole' }
   | Have;
 
-/** moved: the same people sit at another page now. crowded: all places are taken, in a room with a code. closed: nobody has done anything in it for long. */
-export type No = 'full' | 'taken' | 'moved' | 'crowded' | 'closed';
+/** moved: the same people sit at another page now. crowded: all places are taken, in a room with a code. */
+export type No = 'full' | 'taken' | 'moved' | 'crowded';
 
 export type ToDevice =
   /** Everything as it is after a tick. Orders go on from there. */
@@ -128,7 +128,7 @@ function actOf(v: unknown, arenas: readonly string[]): Act | null {
     default: return null;
   }
 }
-/** What another device says that has been decided. The rules can do something with it, whether it is true nobody can say. */
+/** What another device says that has been decided. The rules can do something with it, whether it counts is for the room to say. */
 export function orderOf(v: unknown, arenas: readonly string[]): Order | null {
   if (!isObject(v)) return null;
   const acts = v['acts'] === undefined ? undefined : list(v['acts'], 50, (a) => actOf(a, arenas)), { inputs } = v;

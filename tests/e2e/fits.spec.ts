@@ -88,6 +88,13 @@ for (const size of SIZES) {
       if (screen !== 'room') await flow('back');
       await page.evaluate(() => { const f = window.morituri.flow as unknown as { table: null; kind: string; refresh(): void }; Object.assign(f, { table: null, kind: 'keys' }); f.refresh(); });
     }
+    for (const why of ['moved', 'closed', 'refused']) {
+      const put = (line: string | null): Promise<void> => page.evaluate((state) => { const f = window.morituri.flow as unknown as { line: object | null; table: object | null; members: unknown; lookElsewhere(): void }; f.line = state ? { state, client: { members: f.members } } : null; f.table = state ? {} : null; f.lookElsewhere(); }, line);
+      await put(why);
+      await expect(page.locator('[data-go="here"]')).toBeVisible();
+      await look(why);
+      await put(null);
+    }
     for (const who of ['p1', 'p2']) {
       await page.evaluate((p) => { (window.morituri.flow as unknown as { ways: { person(id: string): void } }).ways.person(p); }, who);
       await look(`the name of ${who === 'p1' ? 'somebody at the keyboard' : 'somebody with a controller'}`);

@@ -13,10 +13,11 @@ const NOTICE = 0.5;
 const TOUCH = 60;
 const LOADED = 'morituri-loaded-for', PLACE = 'morituri-place';
 
-/** Only rooms with a code. unknown: there is none with it. tries: too many wrong codes. */
-export type LineState = 'fine' | 'waiting' | 'lost' | No | 'version' | 'unknown' | 'tries';
+/** Only rooms with a code. unknown: there is none with it. tries: too many wrong codes. closed: nobody has done anything in it for long.
+ * Everywhere, refused: the room does not want this device. */
+export type LineState = 'fine' | 'waiting' | 'lost' | No | 'version' | 'unknown' | 'tries' | 'closed' | 'refused';
 /** Trying again by itself would not help, or would take the place away from another page */
-const FINAL: readonly (LineState | null)[] = ['version', 'taken', 'moved', 'unknown', 'crowded', 'closed', 'tries'];
+const FINAL: readonly (LineState | null)[] = ['version', 'taken', 'moved', 'unknown', 'crowded', 'closed', 'refused', 'tries'];
 
 /** Who sits at this device, and in which room */
 export interface Table {
@@ -123,6 +124,8 @@ export class Line {
     switch (why) {
       case 'version': this.refused = 'version'; this.load(); return;
       case 'moved': this.refused = 'moved'; return;
+      case 'idle': this.refused = 'closed'; return;
+      case 'refused': this.refused = 'refused'; return;
       case 'notFound': this.refused = 'unknown'; return;
       case 'busy': this.refused = code ? 'tries' : 'full'; return;
       case 'full': this.refused = 'name' in into ? 'full' : 'crowded'; return;
@@ -183,7 +186,7 @@ export class Visit implements Table {
   private sitting: ReadonlySet<string> = new Set();
   constructor(private readonly lobby: Lobby) {}
   into(): Into { return { name: this.lobby.start.visit }; }
-  /** Whoever puts the inputs in order sees the keys of all, and that may be somebody's page. The key of the lobby is not for them, and cannot be found out from this. */
+  /** Whoever puts the inputs in order is told the keys of all, and that may be somebody's page. The key of the lobby is not for them, and cannot be found out from this. */
   private keyOf(key: string): string {
     let short = this.keys.get(key);
     if (short === undefined) this.keys.set(key, short = shortOf(`${this.lobby.start.visit} ${key}`));
