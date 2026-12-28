@@ -21,7 +21,7 @@ the network ──────────────────────�
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input`, `names` |
 | `src/names.ts`, `src/ownnames.ts` | what a name may look like, and the names and colours that are kept on this device, by what somebody holds | nothing, `names` |
-| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs), `client.ts` (guesses ahead and goes back), `pretend.ts` (a bad net for tests), `codes.ts` (what the code of a room looks like) | `sim`, `names` |
+| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs), `client.ts` (guesses ahead and goes back), `codes.ts` (what the code of a room looks like) | `sim`, `names` |
 | `src/line.ts` | the WebSocket of a page to the server, for as long as it is open: tries again, takes its places back. Who sits here and in which room it gets from a `Table`: `Visit` for the lobby | `net`, `lobby` |
 | `src/room.ts` | the `Table` of a room without a lobby: its code, its link, and the places of this device, kept until the tab is closed | `net`, `line`, `people` |
 | `server/` | the server for playing online: `rooms.ts` (one room for each visit of the lobby and those with a code, one clock for all), `tries.ts` (who typed too many wrong codes), `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`) | `net`, `people`, `sim` |

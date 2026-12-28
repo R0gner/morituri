@@ -51,7 +51,7 @@ test('the picture goes evenly over both steps', () => {
 });
 
 test('online all have the same fight then as well', () => {
-  const line = { delay: 0.04, jitter: 0.01, lost: 0 }, e = evening([line, line], { seed: 7, fill: 8 });
+  const line = { ping: 80, jitter: 10 }, e = evening([line, line], { seed: 3, fill: 8 });
   let hurried = 0;
   e.pass(1);
   e.go();

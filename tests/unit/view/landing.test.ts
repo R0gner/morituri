@@ -118,7 +118,7 @@ test('something thrown in the last kill flies on until the camera is there, and 
 });
 
 test('online every hit comes exactly once, in the same picture in which one sees it, also when a guess was made anew', () => {
-  const e = evening([{ delay: 0.06, jitter: 0.03, lost: 0 }, { delay: 0.03, jitter: 0.01, lost: 0 }], { seed: 4, fill: 6 });
+  const e = evening([{ ping: 120, jitter: 30 }, { ping: 60, jitter: 10 }], { seed: 4, fill: 6 });
   const names = (events: readonly GameEvent[]): string[] => events.filter((o) => ['hit', 'death', 'down', 'block', 'clash', 'punch'].includes(o.type)).map((o) => JSON.stringify(o)).sort();
   const all = e.players.map(() => ({ landing: new Landing(), taken: 0, out: [] as GameEvent[], round: -1, dead: new Set<number>(), early: 0 }));
   let quarter = 0;

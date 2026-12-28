@@ -3,15 +3,33 @@ import { botInput, createBrain, type GameEvent } from '../../../src/sim';
 import { Client } from '../../../src/net/client';
 import { sumOf } from '../../../src/net/copy';
 import { toServer, type ToDevice } from '../../../src/net/messages';
-import { PretendedNet, type Line } from '../../../src/net/pretend';
+import { Line, row, type LineShape } from 'couchgames-sdk/net';
 import { Room, type Device } from '../../../src/net/room';
 import { pack } from '../../../src/net/stage';
 
 export const ARENAS = ['sands', 'gates'];
-export interface Player { client: Client; people: string[]; events: GameEvent[]; seen: string[]; revived: number; cut(): void; join(): void; cost: number }
+export interface Player { client: Client; people: string[]; events: GameEvent[]; seen: string[]; revived: number; cut(): void; join(): void; cost: number; /** What the people here hold in this picture */ pressed: number[] }
 
-export function evening(lines: readonly Line[], { seed = 1, perDevice = 1, rounds = 50, rate = 60, fill = 0 } = {}) {
-  const net = new PretendedNet(seed), sums = new Map<number, number>();
+/** Texts, as in real life: nobody shares an object with somebody else */
+class Net {
+  now = 0;
+  private readonly waiting: { at: number; arrive(): void }[] = [];
+  private readonly random: () => number;
+  constructor(seed: number) { this.random = row(seed); for (let i = 0; i < 9; i++) this.random(); }
+  way(shape: LineShape, arrive: (text: string) => void): (message: object) => void {
+    const line = new Line(shape, this.random);
+    return (message) => { const text = JSON.stringify(message); this.waiting.push({ at: line.arrival(this.now * 1000) / 1000, arrive: () => arrive(text) }); };
+  }
+  pass(seconds: number): void {
+    this.now += seconds;
+    const due = this.waiting.filter((w) => w.at <= this.now).sort((a, b) => a.at - b.at);
+    this.waiting.splice(0, this.waiting.length, ...this.waiting.filter((w) => w.at > this.now));
+    for (const w of due) w.arrive();
+  }
+}
+
+export function evening(lines: readonly LineShape[], { seed = 1, perDevice = 1, rounds = 50, rate = 60, fill = 0 } = {}) {
+  const net = new Net(seed), sums = new Map<number, number>();
   const room = new Room({ version: 'x', seed: () => seed, fill: (people, count) => [...people, ...Array.from({ length: count }, (_, i) => ({ id: `bot-${i}`, name: 'Bot', color: '#000000', bot: true }))], color: () => '#123456' });
   const players = lines.map((line, d): Player => {
     const people = Array.from({ length: perDevice }, (_, i) => `p${d}${i}`);
@@ -19,7 +37,7 @@ export function evening(lines: readonly Line[], { seed = 1, perDevice = 1, round
     const client = new Client((message) => up?.(message));
     client.sits(people);
     const player: Player = {
-      client, people, events: [], seen: [], revived: 0, cost: 0,
+      client, people, events: [], seen: [], revived: 0, cost: 0, pressed: [],
       cut() { if (device) room.close(device); device = up = null; },
       join() {
         const mine: Device = { send: () => undefined };
@@ -45,10 +63,11 @@ export function evening(lines: readonly Line[], { seed = 1, perDevice = 1, round
       picture++;
       for (const p of players) {
         const from = performance.now(), before = p.client.shown();
-        p.client.pass(1 / rate, () => Object.fromEntries(p.people.map((id) => {
+        p.pressed = p.people.map((id) => {
           const f = before?.world.fighters.find((o) => o.person === id);
-          return [id, pack(before && f ? botInput(before.world, f.id, brains.get(id)!) : { moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false })];
-        })));
+          return pack(before && f ? botInput(before.world, f.id, brains.get(id)!) : { moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false });
+        });
+        p.client.pass(1 / rate, () => Object.fromEntries(p.people.map((id, i) => [id, p.pressed[i]!])));
         const shown = p.client.shown();
         p.cost += performance.now() - from;
         p.events.push(...p.client.happened());
@@ -64,7 +83,7 @@ export function evening(lines: readonly Line[], { seed = 1, perDevice = 1, round
   const go = (): void => room.receive(room_any(), { t: 'go', wish: { goal: { kind: 'first', rounds }, arenas: ARENAS, fill, grade: 'hard' } });
   // Whoever is connected may begin
   const room_any = (): Device => Array.from((room as unknown as { devices: Map<Device, unknown> }).devices.keys())[0]!;
-  return { net, room, players, sums, pass, go };
+  return { now: () => net.now, room, players, sums, pass, go };
 }
 export const report = (p: Player, seconds: number) => {
   const { counts, roundTrip } = p.client, far = counts.far.slice().sort((a, b) => a - b), at = (q: number): number => Number((far[Math.floor(far.length * q)] ?? 0).toFixed(3));
