@@ -34,7 +34,10 @@ export function checkStage(stage: Stage): Stage {
   sure(!match === !world, 'the match');
   if (!match || !world) return stage;
   sure(wishOf({ goal: match.options.goal, arenas: match.options.arenas, fill: 0, grade }, arenas) && arenas.includes(match.arena), 'what is played');
-  sure(world.fighters.length === inRound.length && world.fighters.every((f, i) => f.id === i && f.person === inRound[i]!.id), 'the fighters');
+  // In a decider only those who are level fight, in the order of all who are in the round
+  let next = 0;
+  const follows = (person: string): boolean => { while (next < inRound.length && inRound[next]!.id !== person) next++; return next++ < inRound.length; };
+  sure(world.fighters.length > 0 && world.fighters.every((f, i) => f.id === i && follows(f.person)), 'the fighters');
   // The rules themselves know best
   const other = copyStage(stage);
   for (let i = 0; i < 3; i++) tick(other, {});
