@@ -303,10 +303,9 @@ test('nothing is kept for a time that is far ahead', () => {
   const { r, steps, device, other } = room(), a = device();
   a.hi(['a']);
   steps(1);
-  for (let i = 1; i <= 50; i++) a.say({ t: 'have', tick: i * 1000, orders: Array.from({ length: 90 }, () => ({ inputs: { a: NOTHING + ROLL } })), at: 0, inputs: [] });
+  for (let i = 1; i <= 50; i++) { a.say({ t: 'have', tick: i * 1000, orders: Array.from({ length: 90 }, () => ({ inputs: { a: NOTHING + ROLL } })), at: 0, inputs: [] }); steps(1); }
   expect(() => other()).not.toThrow();
-  steps(200);
-  expect(r.stage.tick).toBe(201);
+  expect(r.stage.tick).toBe(51);
 });
 
 test('the last one who is there is believed, but no match begins or ends with it', () => {
