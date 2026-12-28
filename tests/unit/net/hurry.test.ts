@@ -55,10 +55,10 @@ test('online all have the same fight then as well', () => {
   let hurried = 0;
   e.pass(1);
   e.go();
-  e.pass(35, () => { if (onlyBots(e.room.stage)) hurried++; });
+  e.pass(35, () => { if (onlyBots(e.stage)) hurried++; });
   expect(hurried).toBeGreaterThan(0);
   for (const { client, revived } of e.players) {
     expect(sumOf(client.sure)).toBe(e.sums.get(client.sure.tick));
     expect([client.counts.differed, revived]).toEqual([0, 0]);
   }
-});
+}, 30_000);

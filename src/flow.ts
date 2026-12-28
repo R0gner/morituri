@@ -7,7 +7,7 @@ import { isWay, KEYBOARD, TOUCH, type Command, type Devices, type DeviceKind } f
 import type { Kept } from './kept';
 import { Line, type LineState } from './line';
 import type { Lobby } from './lobby';
-import { CODE_LENGTH, CODE_LETTERS, isCode, readCode, spaced } from './net/codes';
+import { CODE_ALPHABET, CODE_LENGTH, isCode, readCode } from './net/codes';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import type { Member } from './net/messages';
 import { linkTo, RoomTable } from './room';
@@ -154,7 +154,7 @@ export class Flow {
       second: () => { this.page?.split(); this.changed(); },
       recolor: (p) => { this.page?.recolor(p); this.changed(); },
       online: () => this.above((_, close) => onlineScreen({ open: () => this.enterRoom(''), join: () => this.askCode(), close })),
-      invite: () => { const { table } = this; if (table && isCode(table.code)) this.above((_, close) => inviteScreen(spaced(table.code), linkTo(table.code), close)); },
+      invite: () => { const { table } = this; if (table && isCode(table.code)) this.above((_, close) => inviteScreen(table.code, linkTo(table.code), close)); },
       leaveRoom: () => this.leaveRoom(),
       person: (p) => this.personPage(p),
     };
@@ -275,7 +275,7 @@ export class Flow {
     this.toMenu();
   }
   private askCode(): void {
-    this.above((_, close) => codeScreen(this.kind, { read: readCode, letters: CODE_LETTERS, length: CODE_LENGTH, join: (code) => this.enterRoom(code), close }));
+    this.above((_, close) => codeScreen(this.kind, { read: readCode, letters: CODE_ALPHABET, length: CODE_LENGTH, join: (code) => this.enterRoom(code), close }));
   }
   /** Every picture: who has come into the room, and is it still there? */
   private lookRoom(): void {
@@ -622,7 +622,7 @@ export class Flow {
   }
   private startScreen(): Screen {
     const people = this.everybody(), { page, choosing, awaited, table } = this;
-    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, holds: this.holdings(), mine: (p) => !page || page.deviceOf(p) !== null, room: table && { code: spaced(table.code) }, arrived: this.arrived, keys: !!page?.keyboards, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
+    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, holds: this.holdings(), mine: (p) => !page || page.deviceOf(p) !== null, room: table && { code: table.code }, arrived: this.arrived, keys: !!page?.keyboards, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
   }
   private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.line ? { ...this.ways, toMenu: () => this.line!.client.stop() } : this.ways, !!this.table); }
 

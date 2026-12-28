@@ -37,8 +37,8 @@ async function playing() {
   check(state?.build === build, `/healthz says ${JSON.stringify(state)} instead of the build ${build}`);
   check(state?.playing === 0, 'somebody plays although nobody is there');
   if (state) {
-    const a = new Device(address, { origin, version, room: 'try', name: 'a' }), b = new Device(address, { origin, version, room: 'try', name: 'b' });
-    const old = new Device(address, { origin, version: 'older', room: 'try', name: 'c' }), stranger = new Device(address, { origin: 'https://example.com', version, room: 'try', name: 'd' });
+    const a = new Device(address, { origin, version, room: 'try-of-a-finished-build', name: 'a' }), b = new Device(address, { origin, version, room: 'try-of-a-finished-build', name: 'b' });
+    const old = new Device(address, { origin, version: 'older', room: 'try-of-a-finished-build', name: 'c' }), stranger = new Device(address, { origin: 'https://example.com', version, room: 'try-of-a-finished-build', name: 'd' });
     await sleep(500);
     check(a.people.length === 2 && b.people.length === 2, `in the room are ${a.people.length} and ${b.people.length} instead of 2`);
     check(old.refused === 'version', 'a page with other rules is not told so');
@@ -47,7 +47,7 @@ async function playing() {
     a.play(); b.play();
     await sleep(2500);
     state = await healthy();
-    check(state?.playing === 2, `/healthz says that ${state?.playing} play instead of 2`);
+    check(state?.playing === 1, `/healthz says that there are matches in ${state?.playing} rooms instead of 1`);
     check(a.tick > 120 && b.trips.length > 10, `after 3 seconds a is at tick ${a.tick}, b got ${b.trips.length} answers`);
     const both = Array.from(a.sums).filter(([tick]) => b.sums.has(tick));
     check(both.length > 0 && both.every(([tick, sum]) => b.sums.get(tick) === sum), 'the two do not get the same stage');

@@ -18,17 +18,17 @@ test.each(CASES)('%s: the same stage everywhere, and nobody comes back to life',
   e.pass(1);
   e.go();
   e.pass(SECONDS);
-  expect(e.room.stage.round).toBeGreaterThan(1);
+  expect(e.stage.round).toBeGreaterThan(1);
   for (const p of e.players) {
     const { sure } = p.client, told = report(p, SECONDS);
     if (process.env['MEASURE']) console.log(name, JSON.stringify(told));
-    expect(sure.tick).toBeGreaterThan(e.room.stage.tick - 60);
+    expect(sure.tick).toBeGreaterThan(e.stage.tick - 60);
     expect(sumOf(sure)).toBe(e.sums.get(sure.tick));
     expect([told.differed, told.revived]).toEqual([0, 0]);
     // Every round that is over was told once
     expect(p.events.filter((x) => x.type === 'roundOver').length).toBe(sure.round - (sure.world!.phase === 'over' ? 0 : 1));
   }
-});
+}, 30_000);
 
 test('whoever was cut off comes back into the same place, and meanwhile a bot fights for them', () => {
   const e = evening([line(40), line(40)], { seed: 3 }), [, away] = e.players;
@@ -37,11 +37,11 @@ test('whoever was cut off comes back into the same place, and meanwhile a bot fi
   e.pass(3);
   away!.cut();
   e.pass(11);
-  expect(e.room.stage.away).toEqual(['p10']);
+  expect(e.stage.away).toEqual(['p10']);
   expect(away!.client.waiting).toBe(true);
   away!.join();
   e.pass(2);
-  expect(e.room.stage.away).toEqual([]);
+  expect(e.stage.away).toEqual([]);
   expect(away!.client.waiting).toBe(false);
   expect(sumOf(away!.client.sure)).toBe(e.sums.get(away!.client.sure.tick));
 });

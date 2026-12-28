@@ -27,13 +27,14 @@ export interface Lag {
   late: number;
 }
 
-export function lag(line: LineShape, { runs = 8, seconds = 60, ...options }: { runs?: number; seconds?: number } & Parameters<typeof evening>[1] = {}): Lag {
+export function lag(line: LineShape, { runs = 8, from = 0, seconds = 60, ...options }: { runs?: number; from?: number; seconds?: number } & Parameters<typeof evening>[1] = {}): Lag {
   const blows: number[] = [], own: number[] = [], far: number[] = [];
   let ahead = 0, waited = 0, late = 0, pictures = 0;
-  for (let seed = 1; seed <= runs; seed++) {
+  for (let seed = from + 1; seed <= from + runs; seed++) {
     // Everybody has hiccups of their own
-    const e = evening([line, line, line], { seed, ...options });
-    e.pass(1);
+    const e = evening([line, line, line], { seed, sum: false, ...options });
+    // In the same network one of them computes after some seconds in the menu
+    e.pass(options.near ? 6 : 1);
     e.go();
     e.pass(3);
     for (const { client: { counts } } of e.players) { Object.assign(counts, { depth: 0, waited: 0, late: 0 }); counts.far.length = 0; }

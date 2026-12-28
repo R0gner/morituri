@@ -21,7 +21,7 @@ const visit = async (browser: Browser, hash = '', options: BrowserContextOptions
 };
 const state = (page: Page): Promise<string> => page.evaluate(() => window.morituri.flow.state);
 const names = (page: Page): Promise<string[]> => page.locator('.start .place:not(.bot):not(.free) .name').allTextContents();
-const code = async (page: Page): Promise<string> => { await expect(page.locator('.room .code')).toHaveText(/^Room [A-Z]{4} [A-Z]{4}$/); return (await page.locator('.room .code').textContent())!.replace(/^Room| /g, ''); };
+const code = async (page: Page): Promise<string> => { await expect(page.locator('.room .code')).toHaveText(/^Room [A-Z]{4}$/); return (await page.locator('.room .code').textContent())!.replace(/^Room| /g, ''); };
 const fight = async (page: Page): Promise<void> => {
   await page.evaluate(() => { const f = window.morituri.flow as unknown as { deaf: number; joined: number; fresh: Map<string, number> }; f.deaf = f.joined = 0; f.fresh.clear(); });
   await page.getByRole('button', { name: 'Fight' }).click();
@@ -115,7 +115,7 @@ test('a wrong code says so, and a server that starts again brings everybody toge
   await ada.keyboard.press('Space');
   await ada.getByRole('button', { name: 'Online' }).click();
   await ada.getByRole('button', { name: 'Join with a code' }).click();
-  await ada.getByRole('textbox').fill('zzzz zzzz');
+  await ada.getByRole('textbox').fill('zz zz');
   await ada.keyboard.press('Enter');
   await expect(ada.getByText('There is no room with this code')).toBeVisible();
   await ada.getByRole('button', { name: 'Got it' }).click();

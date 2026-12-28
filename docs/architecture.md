@@ -21,10 +21,11 @@ the network ──────────────────────�
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input`, `names` |
 | `src/names.ts`, `src/ownnames.ts` | what a name may look like, and the names and colours that are kept on this device, by what somebody holds | nothing, `names` |
-| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs), `client.ts` (guesses ahead and goes back), `codes.ts` (what the code of a room looks like) | `sim`, `names` |
-| `src/line.ts` | the WebSocket of a page to the server, for as long as it is open: tries again, takes its places back. Who sits here and in which room it gets from a `Table`: `Visit` for the lobby | `net`, `lobby` |
+| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs, the `Game` of `couchgames-sdk/net`), `client.ts` (guesses ahead and goes back), `check.ts` (whether a state from somewhere else is one), `codes.ts` (codes as people write them) | `sim`, `names`, `couchgames-sdk/net` |
+| `src/online.ts` | the `Rules` for `couchgames-sdk/net`: the room with its bots and colours, for the server and for a page | `net`, `people`, `couchgames-sdk/net` |
+| `src/line.ts` | the connection of a page, for as long as it is open. Who sits here and in which room it gets from a `Table`: `Visit` for the lobby, `RoomTable` in `src/room.ts` for a room with a code | `net`, `lobby`, `online`, `couchgames-sdk/net` |
 | `src/room.ts` | the `Table` of a room without a lobby: its code, its link, and the places of this device, kept until the tab is closed | `net`, `line`, `people` |
-| `server/` | the server for playing online: `rooms.ts` (one room for each visit of the lobby and those with a code, one clock for all), `tries.ts` (who typed too many wrong codes), `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`) | `net`, `people`, `sim` |
+| `server/` | the server for playing online: `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`). Rooms, codes, places and limits are those of `couchgames-sdk/net/server` | `online` |
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
 | `src/input/` | devices to `Input`. `mouse.ts` decides whether somebody aims with the mouse | `sim` (types), SDK |
 | `src/aim.ts` | from the pointer to where somebody looks, as they are drawn. The view says which place is seen at a pixel (`place()`) | `sim` |
@@ -55,8 +56,10 @@ Everything random comes from `world.rng` (seeded). The same seed and the same in
 
 Only inputs travel. The server orders them, says for each tick which ones count, and computes the same stage as every device. A device runs a little ahead with its own inputs and what it guesses of the others, and goes back when it was wrong. Nothing final (a death, the end of a round) is shown before the server has said it. Why it is done like this, and what was measured: #12.
 
+Lines, rooms, codes, places and coming back are those of `couchgames-sdk/net`, see `docs/netcode.md` of Couchgames. **It also decides who "the server" is:** the real one, or the page of somebody if all devices reach it directly and clearly faster. `room.ts` runs there or here and is moved with `save()` and `load()`, so everything it needs to go on is in its state, and `load()` believes nothing. Whoever goes on after a change first asks the devices what they have (`have`): whatever somebody has seen has happened, everybody gets exactly the orders they miss, and the time that went by is made up for. So no death is taken back and no blow is lost, `tests/unit/net/changes.test.ts` looks for it. How long it takes until others see a blow: `MEASURE=1 npx vitest run tests/unit/net/lag --reporter=verbose`.
+
 - **A tick is always 1/60 of a real second.** All that has to be the same everywhere is in `Stage`, plain data. Whoever adds something that all have to agree on puts it there and changes it only in `tick()`.
-- **Page and server only play together with the same `src/sim/` and `src/net/`**: `tools/rules.mjs` makes a word out of them, both sides have it built in. A page with another one loads itself again.
+- **Page and server only play together with the same `src/sim/` and `src/net/`**: `tools/rules.mjs` makes a word out of them, both sides have it built in, and the version of the SDK counts as well. A page with another one loads itself again.
 - **At one screen it is the same code** with a delay of 0 and without a server.
 - **Without the lobby** somebody opens a room on the first page, others come with its code or its link (`#room=`). The rules of play are the same. Every device speaks for the people who sit there, bots fill the rest. After a new start of the server everybody is together again under the same code. A room is closed when nobody has touched a page in it for 30 minutes, and gone two minutes after the last one has left.
 - Try it: `npm run server` and two windows of http://localhost:8090, or `npx couchgames-lobby http://localhost:8090 --mode own`.
