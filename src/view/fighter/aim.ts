@@ -4,36 +4,55 @@
  * with the hip, the front foot and a turn of the body, within what looks natural.
  */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import { numbers, strikeOf, WEAPONS, wrapDeltaIn, type Arena, type HandSide, type Meeting, type WeaponKind, type World } from '../../sim';
+import { numbers, strikeOf, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type HandSide, type Meeting, type WeaponKind } from '../../sim';
 import { turned } from './bones';
 import { FEET, FOOT, newPose, sample, TURNS, type Clip, type Pose } from './pose';
 import { handIn, HITS } from './touch';
 
 /** Whom a strike meets, seen from whoever strikes, in the axes of the arena */
 export interface Meets { who: number; since: number; there: number; x: number; z: number; how: 'stands' | 'lies' | 'shield' | 'clash' }
-export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, world: World, by: number, at: { x: number; y: number }): Meets | null {
-  const m = meets.get(by) ?? foreseen(arena, world, by), o = m && world.fighters[m.who];
+/** fighters: everybody as they are in this picture, and rest: so many seconds it is before the last step. A step comes in jumps on most screens. */
+export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, fighters: readonly Fighter[], by: number, at: { x: number; y: number }, rest = 0): Meets | null {
+  const met = meets.get(by), soon = met ? null : foreseen(arena, fighters, by, rest), m = met ?? soon, o = m && fighters[m.who];
   if (!m || !o) return null;
-  const [x, z] = wrapDeltaIn(arena, o.x - at.x, o.y - at.y), lies = o.state === 'down' || o.state === 'missed' || o.state === 'pinned' || o.state === 'dead';
+  // Whom it will meet is aimed at where they will be then
+  const [x, z] = soon ? [soon.x, soon.z] : wrapDeltaIn(arena, o.x - at.x, o.y - at.y), lies = o.state === 'down' || o.state === 'missed' || o.state === 'pinned' || o.state === 'dead';
   return { who: m.who, since: m.since, there: m.there, x, z, how: meets.get(m.who)?.who === by && o.state === 'strike' ? 'clash' : o.state === 'raise' ? 'shield' : lies ? 'lies' : 'stands' };
 }
 
 const LIES = new Set(['down', 'missed', 'pinned']);
 /** So long before the blow somebody looks for whom it will meet, in seconds, and steps towards them */
 const LOOKS = 0.3;
-/** Whom the strike will meet if both go on as they do: then since is negative */
-function foreseen(arena: Arena, world: World, by: number): Meeting | null {
-  const f = world.fighters[by]!, { windup, reach, arc, effect } = strikeOf(f.holds[f.hand]), left = windup - f.time;
-  if (f.state !== 'strike' || f.phase !== 'windup' || left > LOOKS) return null;
-  let who = -1, least = reach + numbers.RADIUS;
-  for (const o of world.fighters) {
-    if (o === f || o.state === 'dead' || o.state === 'roll' || (effect !== 'kill' && LIES.has(o.state))) continue;
-    const [x, y] = wrapDeltaIn(arena, o.x - f.x, o.y - f.y), dx = x + (o.vx - f.vx) * left, dy = y + (o.vy - f.vy) * left, far = Math.hypot(dx, dy);
-    if (far > least || Math.abs(turnTo((Math.atan2(dy, dx) - f.angle) / RAD)) > arc / 2 / RAD + 10) continue;
+/** So often within the active time it is looked whether somebody is in reach, and so often it is halved when that begins */
+const PARTS = 6, HALVES = 6;
+/**
+ * Whom the strike will meet if both go on as they do: then since is negative. As the rules find it out: whoever is in reach at any moment
+ * of the active time, also somebody who only walks into it at its end. x, z: how far away they are then, and in which direction for a body as it is turned now.
+ */
+function foreseen(arena: Arena, fighters: readonly Fighter[], by: number, rest: number): Meeting & { x: number; z: number } | null {
+  const f = fighters[by]!, { windup, active, reach, arc, effect } = strikeOf(f.holds[f.hand]), begins = windup - f.time + rest, ends = begins + active;
+  if (f.state !== 'strike' || begins > LOOKS || ends <= 0) return null;
+  let found: Meeting & { x: number; z: number } | null = null, soonest = Infinity, least = Infinity;
+  for (const o of fighters) {
+    if (o === f || o.state === 'dead' || o.state === 'roll' || f.struck.includes(o.id) || (effect !== 'kill' && LIES.has(o.state))) continue;
+    const [x, y] = wrapDeltaIn(arena, o.x - f.x, o.y - f.y), vx = o.vx - f.vx, vy = o.vy - f.vy;
+    const meets = (t: number): boolean => {
+      const dx = x + vx * t, dy = y + vy * t, far = Math.hypot(dx, dy);
+      return far <= reach + numbers.RADIUS && (far <= numbers.RADIUS || Math.abs(turnTo((Math.atan2(dy, dx) - f.angle) / RAD)) * RAD <= arc / 2 + Math.asin(numbers.RADIUS / far));
+    };
+    let from = Math.max(0.001, begins), to = from;
+    for (let i = 1; !meets(to) && i <= PARTS; i++) { from = to; to = Math.max(from, begins + (active * i) / PARTS); }
+    if (!meets(to)) continue;
+    if (to > from) for (let i = 0; i < HALVES; i++) { const middle = (from + to) / 2; if (meets(middle)) to = middle; else from = middle; }
+    const dx = x + vx * to, dz = y + vy * to, far = Math.hypot(dx, dz);
+    if (to > soonest || (to === soonest && far >= least)) continue;
+    soonest = to;
     least = far;
-    who = o.id;
+    // Until the active time whoever strikes turns with them. From then on they cannot, and see them go to the side.
+    const turns = Math.max(0, begins), way = Math.atan2(y, x) + Math.atan2(dz, dx) - Math.atan2(y + vy * turns, x + vx * turns);
+    found = { who: o.id, since: -to, there: 2 * numbers.STEP, x: Math.cos(way) * far, z: Math.sin(way) * far };
   }
-  return who < 0 ? null : { who, since: -Math.max(left, 0.001), there: 2 * numbers.STEP };
+  return found;
 }
 
 /** clip: when it is there. yaw: to the left, tilt: down to them, both in degrees. right, fore, drop: of the hip. */

@@ -53,7 +53,7 @@ test('when the hit is told the weapon is in the body, near and far, at both side
       for (let i = 0; i < 70 && told < 0; i++) {
         const { world: shown, events, meets } = step(world, landing, [{ ...emptyInput(), lookX: 1, moveX: walks && i > 10 ? 0.3 : 0, hand: [false, i === 12] }, emptyInput(), emptyInput()]);
         if (world.events.some((e) => e.type === 'hit')) hit = i;
-        shown.fighters.forEach((g, k) => figures[k]!.show(g, { x: g.x, z: g.y, turn: -g.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 1, { meets: meetingOf(ARENA, meets!, shown, k, g) }));
+        shown.fighters.forEach((g, k) => figures[k]!.show(g, { x: g.x, z: g.y, turn: -g.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 1, { meets: meetingOf(ARENA, meets!, shown.fighters, k, g) }));
         if (events.some((e) => e.type === 'hit')) told = i;
       }
       if (hit < 0) { wrong.push(`${words}: the rules do not hit`); continue; }
