@@ -3,7 +3,7 @@
  * second and the rules know 60, so whatever is taken from a step and not blended comes in jumps, and somebody who walks evenly has two
  * faces next to each other (#45). What is looked at and what is fine: tools/check/adapter.ts. The same from the command line: npm run look
  */
-import { check, compare, textOf } from 'couchgames-sdk/check';
+import { check, compare, textOf } from 'couchgames-check/check';
 import { expect, test, vi } from 'vitest';
 import subject from '../../../tools/check/adapter';
 

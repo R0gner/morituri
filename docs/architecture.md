@@ -266,8 +266,9 @@ export interface Part {
 
 ## What looks wrong (`tools/check/`)
 
-`couchgames-sdk/check` plays recorded games without drawing them, at 60, 75, 144 and 165 pictures per second, and finds what goes back and forth, jumps, flickers, is suddenly there or gone, or is outside of the picture: heads, chests, what is in the hands, and what lies or flies. `adapter.ts` says where that is, which limits there are, and what is fine although it looks wrong. The rules themselves: `docs/check.md` in Couchgames.
+`couchgames-check/check` plays recorded games without drawing them, at 60, 75, 144 and 165 pictures per second, and finds what goes back and forth, jumps, flickers, is suddenly there or gone, or is outside of the picture: heads, chests, what is in the hands, and what lies or flies. `adapter.ts` says where that is, which limits there are, and what is fine although it looks wrong. The rules themselves: `docs/check.md` in Couchgames.
 
+- **`couchgames-check` in devDependencies is the package `couchgames-sdk` once more, under another name and newer:** the check is only in 1.0.0-beta.16, and the game itself stays with the version of its connection. Only `tools/check/` and tests take something from it, never `src/` or `server/`. As soon as `couchgames-sdk` is at beta.16 or later the second entry goes away, and the imports are `couchgames-sdk/check`. Until then npm links the command `couchgames-lobby` from the newer one as well, because both have it and the name comes first. The test lobby is the same in both.
 - `steady.test.ts` does it with every `npm test`. `npm run look` says the same as text, `npm run look -- --play "eight bots" --rate 144 --thing "head 3" --at 412` shows one thing picture by picture.
 - `npm run same` says whether the rules still play the recorded games exactly as on `origin/main`, and otherwise the first step and field that is different. Whoever changes a rule or a bot is different, and that is no mistake.
 - `tests/plays/` are the recorded games: seed, setup and inputs. `node tools/check.mjs --record` makes them anew, only needed when an input has another form.

@@ -1,11 +1,11 @@
 /**
- * What Morituri says about itself to `couchgames-sdk/check`: how a game is played without a clock, what can be seen in a picture, and
+ * What Morituri says about itself to `couchgames-check/check`: how a game is played without a clock, what can be seen in a picture, and
  * what is fine. The whole picture as the game makes it, only that nobody draws it. `npm run look`, and tests/unit/view/steady.test.ts.
  *
  * Whoever puts it together takes the renderer and the model from pretended.ts instead of the real ones.
  */
-import type { Exception, Happened, Moment, Play, Recording, Start, Subject, Thing as Drawn } from 'couchgames-sdk/check';
-import { record } from 'couchgames-sdk/check';
+import type { Exception, Happened, Moment, Play, Recording, Start, Subject, Thing as Drawn } from 'couchgames-check/check';
+import { record } from 'couchgames-check/check';
 import { Quaternion, Vector3, type Matrix4 } from 'three/webgpu';
 import { Game } from '../../src/game';
 import { NOTHING, pack, unpack, type Stage } from '../../src/net/stage';
@@ -129,24 +129,24 @@ const HANDED_ON: readonly Exception[] = [
 ];
 /** docs/architecture.md: nothing of a body jumps, "except in the blow of a strike" */
 const BLOWS: readonly Exception[] = [
-  { rule: 'jump', kind: 'hand', on: 'swing', within: 0.12, most: 1.2, reason: 'the blow itself: the weapon is at the other side within two or three steps' },
+  { rule: 'jump', kind: 'hand', on: 'swing', within: 0.12, most: 1.15, mostTurn: 135, reason: 'the blow itself: the weapon is at the other side within two or three steps' },
 ];
-/** Real faults that were there when this check was made. Whoever repairs one takes its lines out, the check asks for it then. */
+/** Real faults that were there when this check was made, each with limits just above what is really there. Whoever repairs one takes its lines out, the check asks for it then. */
 const JERKS = 'known fault: whom a blow will meet is foreseen from the time of the step and not from that of the picture (foreseen() in fighter/aim.ts), so the arm goes there in jerks';
 const DITHERS = 'known fault: a bot changes its mind every few steps, and its body shakes with it';
 const LUNGES = 'known fault: when a blow meets somebody who was not foreseen, the whole body is up to half a metre further within two steps';
 const FALLS = 'known fault: behind() in src/landing.ts gives what falls the same pose for before and now, so it goes down in steps';
 const SLOWLY = 'known fault: in the slow motion after the last kill a head turns back a little with every step. Where that comes from is not found yet';
 const KNOWN: readonly Exception[] = [
-  { rule: 'back-and-forth', kind: 'hand', on: 'winds up', before: 0.2, within: 0.35, most: 1.5, reason: JERKS },
-  { rule: 'back-and-forth', kind: 'head', on: 'winds up', within: 0.35, most: 0.5, reason: JERKS },
-  { rule: 'back-and-forth', kind: 'hand', on: 'dithers', before: 0.35, within: 0.35, most: 3.5, reason: DITHERS },
+  { rule: 'back-and-forth', kind: 'hand', on: 'winds up', before: 0.2, within: 0.35, most: 0.045, mostTurn: 3.6, reason: JERKS },
+  { rule: 'back-and-forth', kind: 'head', on: 'winds up', within: 0.35, most: 0.022, mostTurn: 0.6, reason: JERKS },
+  { rule: 'back-and-forth', kind: 'hand', on: 'dithers', before: 0.35, within: 0.35, most: 0.03, mostTurn: 3.2, reason: DITHERS },
   { rule: 'back-and-forth', kind: 'head', on: 'dithers', before: 0.35, within: 0.35, most: 0.015, reason: DITHERS },
-  { rule: 'back-and-forth', kind: 'chest', on: 'dithers', before: 0.35, within: 0.35, most: 0.01, reason: DITHERS },
-  { rule: 'jump', kind: 'head', on: 'swing', within: 0.12, most: 0.6, reason: LUNGES },
-  { rule: 'jump', kind: 'chest', on: 'swing', within: 0.12, most: 0.4, reason: LUNGES },
-  { rule: 'back-and-forth', kind: 'thing', on: 'falls', within: 0.5, most: 0.02, reason: FALLS },
-  { rule: 'back-and-forth', id: 'head 2', play: 'two people', on: 'last kill', within: 1.5, most: 0.4, reason: SLOWLY },
+  { rule: 'back-and-forth', kind: 'chest', on: 'dithers', before: 0.35, within: 0.35, most: 0.015, reason: DITHERS },
+  { rule: 'jump', kind: 'head', on: 'swing', within: 0.12, most: 0.56, mostTurn: 49, reason: LUNGES },
+  { rule: 'jump', kind: 'chest', on: 'swing', within: 0.12, most: 0.34, reason: LUNGES },
+  { rule: 'back-and-forth', kind: 'thing', on: 'falls', within: 0.5, most: 0.035, reason: FALLS },
+  { rule: 'back-and-forth', id: 'head 2', play: 'two people', on: 'last kill', within: 1.5, mostTurn: 0.4, reason: SLOWLY },
 ];
 
 const subject: Subject<Said> = {

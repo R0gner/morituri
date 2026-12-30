@@ -18,7 +18,7 @@ const instead = {
 };
 await build({ root, configFile: false, publicDir: false, logLevel: 'error', plugins: [instead], build: { ssr: 'tools/check/adapter.ts', outDir, emptyOutDir: true, target: 'node22', assetsInlineLimit: 0, rollupOptions: { output: { entryFileNames: 'adapter.js' } } } });
 if (process.argv.includes('--record')) {
-  const { recorded } = await import(pathToFileURL(`${outDir}/adapter.js`).href), { write } = await import('couchgames-sdk/check');
+  const { recorded } = await import(pathToFileURL(`${outDir}/adapter.js`).href), { write } = await import('couchgames-check/check');
   const version = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: fileURLToPath(new URL('..', import.meta.url)) }).toString().trim();
   for (const [name, play] of Object.entries(await recorded(version))) writeFileSync(`${root}/tests/plays/${name}.json`, write(play));
 }
