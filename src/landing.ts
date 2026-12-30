@@ -124,7 +124,9 @@ export class Landing {
         if (was) places.set(t.id, { ...was, x: was.x - t.vx * late, y: was.y - t.vy * late, angle: was.angle - t.spin * late });
         return { ...t, x: t.x - t.vx * late, y: t.y - t.vy * late, angle: t.angle - t.spin * late };
       }
-      const at = between(world.arena, m.from, m.to, m.done), left = 1 - m.after / CATCHES_UP, pose = m.after ? between(world.arena, poseOf(t), at, left * left) : at;
+      const at = between(world.arena, m.from, m.to, m.done), left = 1 - m.after / CATCHES_UP, was = before.things.get(t.id);
+      // It catches up with where the rules have it in this picture, not with their last step: that would go down in steps
+      const pose = m.after ? between(world.arena, was ? between(world.arena, was, t, frame.blend) : poseOf(t), at, left * left) : at;
       places.set(t.id, pose);
       return { ...t, ...pose };
     });

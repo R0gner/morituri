@@ -93,8 +93,12 @@ const HURT = new Set(['stagger', 'down', 'dead']);
 const STAYS = 0.06, ON = 0.19, BACK = 0.31;
 /** Whoever was to be met and is not there any more is let go within so many seconds */
 const LETS_GO = 0.12;
+/** Whoever goes so many metres elsewhere than it looked is aimed at anew */
+const STRAYS = 0.08;
 /** So much of what is still missing at the hit the movement makes up for before it */
-const EARLY = 0.5;
+const EARLY = 0.48;
+/** The weapon goes into the last bit of its way to them quicker and quicker, as a blow does. 1: evenly */
+const INTO = 1.6;
 /** When the weapon is where the other one stands: a sweep in its middle, a thrust near its end. For two weapons that meet. */
 const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number => blow + (over - blow) * (kind && strikeOf(kind).arc > 0.8 && !WEAPONS[kind].shield ? 0.5 : 0.85);
 /** Walking sideways the hip turns so much of the way along, so that the legs go past each other. The back twists so far, in degrees. */
@@ -190,8 +194,11 @@ export class Figure {
   private gaze = 0;
   private readonly skirt = new Swing(0.035, 0.2, 260, 11);
   private readonly comb = new Swing(0.11, 0.42, 420, 12);
-/** Whom the strike meets or will meet. clip, was, had: how far the movement, the aim and how much of it were when this began. */
-  private met: { who: number; since: number; there: number; begins: number; clip: number; aim: Aim | null; was: Aim | null; had: number } | null = null;
+  /**
+   * Whom the strike meets, or soft: will meet. part: how much of the way to them is done. clip, ahead, had: how far the movement was, how
+   * far ahead of its time, and how much of the aim there was, when this began. goal: what it is aimed at, for somebody who is there: right, fore.
+   */
+  private met: { who: number; since: number; there: number; soft: boolean; part: number; clip: number; ahead: number; had: number; goal: Aim | null; right: number; fore: number } | null = null;
   /** What the body does for whoever is met, how much of it, and how far the movement is ahead of its time */
   private aim: Aim | null = null;
   private aims = 0;
@@ -242,20 +249,20 @@ export class Figure {
       const e = this.fade * this.fade * (3 - 2 * this.fade);
       mix(this.pose, this.from, this.pose, e);
     }
-    if (seconds > 0 && this.shown && !(f.state === 'strike' && f.phase === 'active') && !this.meeting(f)) this.calm(seconds);
+    if (seconds > 0 && this.shown) this.calm(seconds, (f.state === 'strike' && f.phase === 'active') || this.meeting(f));
     if (seconds > 0) this.steps(f, spot, seconds);
     this.last.set(this.pose);
     // In a movement the feet belong to it. Afterwards they go on from where they are then.
     if (act && speed < 0.5) for (const side of SIDES) this.giveBack(side, spot);
   }
-  /** The weapon hurries to whoever it meets, and nothing may hold it back */
+  /** The weapon hurries to whoever it meets, and nothing may hold it back. Only the feet take their time. */
   private meeting(f: Fighter): boolean { return f.state === 'strike' && !!this.met && this.met.since >= 0 && this.met.since < ON; }
   /** It is in them. As soon as it goes on, arms make way for the own body again. */
   private sticks(f: Fighter): boolean { return f.state === 'strike' && !!this.met && this.met.since < this.met.there + STAYS; }
-  /** Two poses far from each other may change from one picture to the next which way around is the shorter one: then a joint takes its time */
-  private calm(seconds: number): void {
+  /** Two poses far from each other may change from one picture to the next which way around is the shorter one: then a joint takes its time. feet: only those */
+  private calm(seconds: number, feet: boolean): void {
     const { pose, last } = this;
-    for (let i = TURNS + 4; i < FEET; i += 4) slower(pose, last, i, QUICKEST * seconds);
+    if (!feet) for (let i = TURNS + 4; i < FEET; i += 4) slower(pose, last, i, QUICKEST * seconds);
     for (const side of SIDES) {
       const i = FEET + side * FOOT, toes = i + 7, most = TOES * seconds;
       slower(pose, last, i + 3, QUICKEST * seconds);
@@ -408,38 +415,46 @@ export class Figure {
     if (f.state === 'throw' && f.holds[f.hand]) this.thrown = f.holds[f.hand];
     const throws = f.state === 'throw', act = actOf(throws ? this.thrown : f.holds[f.hand], throws && !!this.thrown, f.combo, f.hand);
     const at = timeAt(act.beats, time);
-    sample(this.actPose, act.clip, throws ? at : this.meets(f, spot, act, at, scene.meets ?? null, this.shown ? seconds : 0), act.hand);
+    sample(this.actPose, act.clip, throws ? at : this.meets(f, spot, act, time, at, scene.meets ?? null, this.shown ? seconds : 0), act.hand);
     return act;
   }
   /**
    * src/landing.ts says whom a strike has met and since when. The weapon is there at once, wherever they are, rests in them for a
    * moment, and only then goes on, quicker. Whoever will be met is known a little before: the step towards them begins then.
    */
-  private meets(f: Fighter, spot: Spot, { clip, hand }: Act, at: number, now: Meets | null, seconds: number): number {
+  private meets(f: Fighter, spot: Spot, { clip, beats, hand }: Act, time: number, at: number, now: Meets | null, seconds: number): number {
     if (!now) {
       this.met = null;
       this.aims = Math.max(0, this.aims - seconds / LETS_GO);
       this.ahead = Math.max(0, this.ahead - (seconds / LETS_GO) * 0.1);
       return at + this.ahead;
     }
-    const kind = f.holds[f.hand];
-    if (!this.met || this.met.who !== now.who || now.since < this.met.since || (now.since >= 0 && this.met.begins < 0)) {
-      const c = Math.cos(spot.turn), s = Math.sin(spot.turn), right = now.x * c - now.z * s, fore = -now.x * s - now.z * c;
-      this.met = { who: now.who, since: 0, there: now.there, begins: Math.min(0, now.since), clip: Math.max(at, at + this.ahead), aim: now.how === 'clash' ? null : aimAt(clip, kind, hand, gripOf(kind, hand), right, fore, now.how, at + this.ahead, this.aims > 0 ? this.aim : null), was: this.aims > 0 ? this.aim : null, had: this.aims };
+    const kind = f.holds[f.hand], c = Math.cos(spot.turn), s = Math.sin(spot.turn), right = now.x * c - now.z * s, fore = -now.x * s - now.z * c, { met: was } = this;
+    // Somebody who is only foreseen may come a little later than it looked: that is no other one. With the hit the weapon has to be there.
+    const other = !was || was.who !== now.who || (now.since < was.since && was.since >= 0) || (now.since >= 0 && was.soft);
+    const met = this.met = other ? { who: now.who, since: 0, there: now.there, soft: now.since < 0, part: 0, clip: at + this.ahead, ahead: this.ahead, had: this.aims, goal: null, right: 0, fore: 0 } : was;
+    met.since = now.since;
+    if (other || (met.soft && Math.hypot(right - met.right, fore - met.fore) > STRAYS)) {
+      // No sooner in the movement than the blow gets to them by itself
+      const from = Math.max(at + this.ahead, now.since < 0 ? timeAt(beats, time - now.since) : 0);
+      Object.assign(met, { right, fore, goal: now.how === 'clash' ? null : aimAt(clip, kind, hand, gripOf(kind, hand), right, fore, now.how, from, this.aims > 0 ? this.aim : null) });
     }
-    const { met } = this, since = met.since = now.since, after = since - now.there, there = Math.max(met.clip, met.aim?.clip ?? contact(clip, kind)), rests = there + 0.02 * smoothstep(after, 0, STAYS), part = Math.min(1, (since - met.begins) / (now.there - met.begins));
-    this.aim = met.aim && met.was ? between(met.was, met.aim, part) : met.aim ?? met.was;
+    // As much of the rest of the way as this picture is of the rest of the time: so it is there when it has to be, also if that turns out
+    // to be sooner or later, and goes on in the picture in which the hit is known instead of standing still in it
+    const left = now.there - now.since, after = -left, share = left <= 0 ? 1 : seconds / (left + seconds);
+    if (!other || now.since >= 0) met.part += (1 - met.part) * share;
+    if (met.goal) this.aim = this.aim && this.aims > 0 ? between(this.aim, met.goal, share) : met.goal;
+    const { part, goal } = met, there = Math.max(met.clip, goal?.clip ?? contact(clip, kind)), rests = there + 0.02 * smoothstep(after, 0, STAYS);
     // Before the hit it begins softly
-    const eased = met.begins < 0 ? part * part * (3 - 2 * part) : part;
-    this.aims = (met.had + ((met.aim ? 1 : 0) - met.had) * eased) * (1 - smoothstep(after, STAYS, BACK));
-    const shows = this.reaches(at, met.clip, there, rests, since, after, part);
+    const eased = met.soft ? part * part * (3 - 2 * part) : part;
+    this.aims = (met.had + ((goal ? 1 : 0) - met.had) * eased) * (1 - smoothstep(after, STAYS, BACK));
+    const shows = now.since < 0 ? at + met.ahead + (Math.max(0, there - at) * EARLY - met.ahead) * part * part : this.reaches(at, met.clip, there, rests, after, part);
     this.ahead = Math.max(0, shows - at);
     return shows;
   }
-  /** How far the movement is: before the hit a little ahead, from the hit on until the weapon is there, and then until it has caught up */
-  private reaches(at: number, from: number, there: number, rests: number, since: number, after: number, part: number): number {
-    if (since < 0) return at + Math.max(0, there - at) * part * part * EARLY;
-    if (after < 0) return from + (there - from) * part;
+  /** How far the movement is from the hit on: until the weapon is there, and then until it has caught up */
+  private reaches(at: number, from: number, there: number, rests: number, after: number, part: number): number {
+    if (after < 0) return from + (there - from) * part ** INTO;
     return after > ON ? at : rests + (Math.max(at, rests) - rests) * smoothstep(after, STAYS, ON);
   }
   /** The movement over the walking: feet go on walking if they do, and the other hand goes on holding what it holds */

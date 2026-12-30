@@ -166,7 +166,12 @@ export class Things {
 
   private inAir(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, blend: number, arena: Arena): void {
     const { kind } = t, p = this.pose;
-    if (t.falls) { falling(kind, t.id, height, Math.min(1, (t.falls + (1 - blend) * numbers.STEP) / numbers.FALL.time), p); if (!Number.isNaN(m.hit)) bounced(kind, at.angle, m.hit, 1 - t.falls / numbers.FALL.time, p); return; }
+    if (t.falls) {
+      const left = Math.min(1, (t.falls + (1 - blend) * numbers.STEP) / numbers.FALL.time);
+      falling(kind, t.id, height, left, p);
+      if (!Number.isNaN(m.hit)) bounced(kind, at.angle, m.hit, 1 - left, p);
+      return;
+    }
     p.y = height;
     p.pitch = kind === 'stone' ? now * 9 : 0;
     p.roll = kind === 'stone' ? now * 5 : 0;

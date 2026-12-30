@@ -224,7 +224,8 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       effects.first(frame, eye.camera, GRADES[quality].particles);
       if (closing.show(frame, effects.ground, effects.air, 1 - Math.min(1, k * 3))) stands!.rise();
       hatches.next(frame, (...where) => effects.dust(...where));
-      world.fighters.forEach((f, i) => fighter(f, i, frame, time));
+      const seen = world.fighters.map((f, i) => midway(arena!, frame.before.fighters[i], f, frame.blend));
+      world.fighters.forEach((f, i) => fighter(f, i, frame, seen, time));
       hatches.draw(frame, pen);
       things.show(hatches.others(frame), { pen, ground: effects.ground, air: effects.air }, figures.map(({ figure }) => figure));
       effects.burn(stands!.fires);
@@ -249,8 +250,9 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
 
   /** Where somebody is in this picture */
   function drawnAt(i: number, { world, before, blend }: Frame): { x: number; y: number; angle: number } { return effects.held(i, blended(arena!, before.fighters[i], world.fighters[i]!, blend)); }
-  function fighter(sure: Fighter, i: number, frame: Frame, slowed: number): void {
-    const { world, before, blend, meets } = frame, won = triumph.shown(sure), f = won?.f ?? midway(arena!, before.fighters[i], sure, blend), at = won?.at ?? drawnAt(i, frame), time = won?.seconds ?? slowed, x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
+  /** seen: everybody as they are in this picture. Whoever looks at somebody from there and takes them from the step sees them come and go. */
+  function fighter(sure: Fighter, i: number, frame: Frame, seen: readonly Fighter[], slowed: number): void {
+    const { world, blend, meets } = frame, won = triumph.shown(sure), f = won?.f ?? seen[i]!, at = won?.at ?? drawnAt(i, frame), time = won?.seconds ?? slowed, x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
     pen.at(arena!, at.x, at.y);
     let rise = hatches.heightAt(at.x, at.y);
     if (world.phase === 'rise') {
@@ -259,7 +261,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
-    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: won?.wins, other: figures[f.other]?.figure, thrown: world.things.some((t) => t.into === i), enemy: enemyOf(world, f), meets: won ? null : meets && meetingOf(arena!, meets, world, i, at) });
+    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: won?.wins, other: figures[f.other]?.figure, thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, f), meets: won ? null : meets && meetingOf(arena!, meets, seen, i, at, (1 - blend) * numbers.STEP) });
     twins.show(arena!, at.x, at.y);
     if (figure.ready) pen.draw(helmet(i), figure.head, cloths[i], figure.crest);
     const paint = PAINT.copy(cloths[i]!).multiplyScalar(1.4);
@@ -269,10 +271,10 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     effects.fighter(f, x, z, at.angle, rise, pen.copies);
   }
   /** Where the nearest one who still fights is, radians as the figures turn */
-  function enemyOf(world: World, f: Fighter): number | null {
+  function enemyOf(seen: readonly Fighter[], f: Fighter): number | null {
     let near = 64, angle: number | null = null;
-    for (const o of world.fighters) {
-      if (o === f || o.state === 'dead') continue;
+    for (const o of seen) {
+      if (o.id === f.id || o.state === 'dead') continue;
       const [dx, dy] = wrapDeltaIn(arena!, o.x - f.x, o.y - f.y), far = dx * dx + dy * dy;
       if (far < near) { near = far; angle = -Math.atan2(dy, dx) - Math.PI / 2; }
     }
