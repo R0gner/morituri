@@ -158,7 +158,6 @@ export const de: Texts = {
       winClangBronze: 'Siegesklang: Klinge auf Rundschild',
       winClangWood: 'Siegesklang: Klinge auf Großschild',
       winClangIron: 'Siegesklang: Klinge auf Klinge',
-      winClangFinal: 'Siegesklang: Dritter Schlag (stark)',
       winSkyBlade: 'Waffe hoch: Klingenklang',
       winSkyShield: 'Waffe hoch: Schild',
       winBoot: 'Stiefel auf dem Verlierer',

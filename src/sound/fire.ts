@@ -143,7 +143,7 @@ export class EdgeFireAudio {
   private popCrackle(strength: number): void {
     this.seed = (this.seed + 3571) | 0;
     const s = new Synth(this.ctx, this.crackleOut, makeRand(this.seed), this.ctx.currentTime);
-    const hz = 2200 + s.rand() * 2600;
-    s.burst(0.016 + s.rand() * 0.016, 0.38 * strength, 'bandpass', hz, hz * 0.72, 3.2, 0, 0.001);
+    // Wood that cracks in the fire: broad and dull, nothing that has a pitch
+    s.burst(0.02 + s.rand() * 0.02, 0.3 * strength, 'lowpass', 900 + s.rand() * 700, 400, 0.5, 0, 0.002);
   }
 }

@@ -2,7 +2,7 @@
  * Synthesized colosseum crowd: a continuous stereo murmur of many voices built purely
  * from noise through moving vocal formant filters (no recordings).
  * Follows fight excitement, hushes when two gladiators remain, roars at kills,
- * gasps at near misses, and cheers for the winner.
+ * gasps at near misses, and cheers for the winner. Only voices: single hands that clap would be heard as clinking.
  */
 import type { Frame, World } from '../sim';
 import type { CrowdCue } from './events';
@@ -37,7 +37,7 @@ export class CrowdAudio {
   constructor(private readonly ctx: AudioContext, out: AudioNode) {
     this.masterLowpass = ctx.createBiquadFilter();
     this.masterLowpass.type = 'lowpass';
-    this.masterLowpass.frequency.value = 3400;
+    this.masterLowpass.frequency.value = 1500;
 
     this.bedGain = ctx.createGain();
     this.bedGain.gain.value = 0.0001;
@@ -55,8 +55,8 @@ export class CrowdAudio {
       [315, 2.3, 0.34, 0.55, 0.23],
       [640, 2.6, 0.28, -0.7, 0.29],
       [710, 2.6, 0.28, 0.7, 0.37],
-      [1340, 3.0, 0.16, -0.45, 0.43],
-      [1460, 3.0, 0.16, 0.45, 0.53],
+      [1040, 2.2, 0.08, -0.45, 0.43],
+      [1130, 2.2, 0.08, 0.45, 0.53],
     ];
 
     const buf = noiseBufferOf(ctx);
@@ -204,24 +204,24 @@ export class CrowdAudio {
         : this.angry
           ? 0.155
           : this.hush
-            ? 0.048
-            : 0.085 + 0.105 * this.excitement;
+            ? 0.035
+            : 0.055 + 0.06 * this.excitement;
 
     const versionShift = soundVariants.crowd === 'b' ? 1.2 : 0.96;
     const angryShift = this.angry ? 0.92 : 1;
     const toneScale = versionShift * angryShift * (0.7 + 0.3 * slowPitch);
     const brightHz = cheering
-      ? (matchEnd ? 2600 : 3000)
+      ? 1900
       : matchEnd
-        ? 2100
+        ? 1300
         : this.angry
-          ? 2450
+          ? 1700
           : this.hush
-            ? 1350
-            : 2100 + 1600 * this.excitement;
+            ? 800
+            : 1000 + 700 * this.excitement;
 
     this.bedGain.gain.setTargetAtTime(targetLevel, now, this.hush ? 0.35 : 0.18);
-    this.masterLowpass.frequency.setTargetAtTime(Math.max(700, brightHz * (0.65 + 0.35 * slowPitch)), now, 0.2);
+    this.masterLowpass.frequency.setTargetAtTime(Math.max(600, brightHz * (0.65 + 0.35 * slowPitch)), now, 0.2);
 
     for (const band of this.bands) {
       band.filter.frequency.setTargetAtTime(band.baseHz * toneScale, now, 0.2);
@@ -254,8 +254,7 @@ export class CrowdAudio {
     for (const [hz, q, w] of [
       [340, 2.1, 0.9],
       [740, 2.2, 1.0],
-      [1460, 2.5, 0.72],
-      [2550, 2.2, 0.45],
+      [1300, 1.4, 0.45],
     ] as const) {
       s.burst(1.45, vol * w, 'bandpass', hz * shift, hz * shift * 0.86, q, 0, 0.09);
     }
@@ -266,8 +265,8 @@ export class CrowdAudio {
     const s = this.cueSynth();
     const shift = soundVariants.crowd === 'b' ? 1.18 : 0.96;
     const vol = 0.22;
-    s.burst(0.36, vol, 'bandpass', 720 * shift, 1450 * shift, 3.0, 0, 0.05);
-    s.burst(0.32, vol * 0.8, 'bandpass', 1680 * shift, 2780 * shift, 3.2, 0.01, 0.045);
+    s.burst(0.36, vol, 'bandpass', 420 * shift, 720 * shift, 1.8, 0, 0.06);
+    s.burst(0.34, vol * 0.6, 'bandpass', 760 * shift, 1150 * shift, 1.4, 0.01, 0.06);
   }
 
   private burstCheer(): void {
@@ -277,12 +276,10 @@ export class CrowdAudio {
     for (const [hz, q, w] of [
       [360, 2.0, 0.85],
       [780, 2.1, 1.0],
-      [1520, 2.4, 0.72],
-      [2450, 2.2, 0.42],
+      [1300, 1.4, 0.45],
     ] as const) {
       s.burst(1.8, vol * w, 'bandpass', hz * shift, hz * shift * 1.04, q, 0, 0.16);
     }
-    s.grains(22, 1.6, vol * 0.4, 950, 3100, 0.12, 2.1, 0.032);
   }
 
   private burstWinSwell(match: boolean): void {
@@ -293,12 +290,10 @@ export class CrowdAudio {
     for (const [hz, q, w] of [
       [340, 2.0, 0.85],
       [740, 2.1, 1.0],
-      [1460, 2.3, 0.72],
-      [2350, 2.2, match ? 0.48 : 0.32],
+      [1300, 1.4, match ? 0.45 : 0.35],
     ] as const) {
       s.burst(len, vol * w, 'bandpass', hz * shift, hz * shift * 1.05, q, 0, match ? 0.18 : 0.12);
     }
-    s.grains(match ? 24 : 12, len * 0.86, vol * 0.38, 920, 3000, 0.12, 2.1, 0.034);
   }
 
   private burstAngry(strength: number): void {
@@ -308,8 +303,7 @@ export class CrowdAudio {
     for (const [hz, q, w] of [
       [310, 2.4, 0.95],
       [660, 2.5, 1.0],
-      [1280, 2.6, 0.65],
-      [2050, 2.4, 0.38],
+      [1180, 1.6, 0.45],
     ] as const) {
       s.burst(1.25, vol * w, 'bandpass', hz * shift, hz * shift * 0.88, q, 0, 0.14);
     }

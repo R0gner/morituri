@@ -119,13 +119,13 @@ export function createSound(): SoundPart {
       mixer.setSlow(1);
       crowd.begin(world);
       fire.begin();
-      // Rising platforms & arena gate chains at the start of the round
+      // The platforms rise at the start of the round
       mixer.play({
         recipe: 'box',
         cacheKey: 'box:heavy',
         params: { material: 'wood', secondary: 'iron', weight: 0.9, force: 0.9, flag: true },
         pan: 0,
-        gain: 0.65,
+        gain: 0.4,
       }, 0);
     },
 
