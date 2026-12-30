@@ -1,8 +1,10 @@
-import { Bone, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, Object3D, Scene, Skeleton, SkinnedMesh, Vector3 } from 'three/webgpu';
-import { describe, expect, test } from 'vitest';
-import { ARENAS, arenaOf, type Arena } from '../../../src/sim';
+import { Bone, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, Object3D, Raycaster, Scene, Skeleton, SkinnedMesh, Vector3 } from 'three/webgpu';
+import { describe, expect, test, vi } from 'vitest';
+import { ARENAS, arenaOf, type Arena, type World } from '../../../src/sim';
 import { isOpen, openParts } from '../../../src/view/arenas/edges';
-import { below, Eye, MARGIN, RIDE, shotAt } from '../../../src/view/camera';
+import { below, CUT, Eye, inPicture, MARGIN, pictureIn, RIDE, shapeFor, shotAt } from '../../../src/view/camera';
+import { Covers } from '../../../src/view/covers';
+import { createMeasure } from '../../../src/view/measure';
 import { shape } from '../../../src/view/models';
 import { copiesOf } from '../../../src/view/pen';
 import { settings, Watch } from '../../../src/view/settings';
@@ -11,18 +13,50 @@ import { Twins } from '../../../src/view/twins';
 const sands: Arena = { ...arenaOf('sands', 8), width: 28, height: 15.75 };
 const walled: Arena = { ...sands, walls: [{ x: 0, y: 0, width: 10, height: 0.5 }, { x: 14, y: 0, width: 14, height: 0.5 }] };
 
+const WINDOWS = [['32:9', 3840, 1080], ['21:9', 2560, 1080], ['19.5:9', 915, 412], ['16:9', 1920, 1080], ['16:10', 1280, 800], ['4:3', 1024, 768]] as const;
+
+/** How much of somebody is seen, 0 to 1: points of a body as they are drawn from above, those outside of the picture and below a cover are not */
+function seenOf(arena: Arena, w: number, h: number, x: number, y: number): number {
+  const { aspect, high } = shapeFor(arena, w / h), covers = new Covers(), at = new Vector3(), ray = new Raycaster(), eye = new Vector3(0, high, 0);
+  covers.build(arena, high);
+  covers.group.updateMatrixWorld(true);
+  let seen = 0, all = 0;
+  for (const [radius, height] of [[0, 1.75], [0.12, 1.7], [0.3, 1.4], [0.35, 1], [0.25, 0.5]] as const) for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    at.set(x - arena.width / 2 + Math.cos(a) * radius, height, y - arena.height / 2 + Math.sin(a) * radius);
+    ray.set(eye, at.clone().sub(eye).normalize());
+    all++;
+    if (inPicture(high, aspect, at.x, at.y, at.z, 0) && !ray.intersectObject(covers.group).length) seen++;
+  }
+  return seen / all;
+}
+test.each(WINDOWS)('nobody is seen whole on both sides of an open edge, and nobody disappears in it: %s', (_, w, h) => {
+  for (const arena of ARENAS.flatMap((a) => [a.small, a.large])) for (const { along, from, to } of openParts(arena)) {
+    const long = (from + to) / 2, deep = along === 'x' ? arena.height : arena.width;
+    for (let off = -1; off <= 1; off += 0.1) {
+      const there = [off, deep + off].map((d) => (along === 'x' ? seenOf(arena, w, h, long, d) : seenOf(arena, w, h, d, long)));
+      expect(Math.min(...there), `${arena.id} ${along} ${off.toFixed(1)}`).toBeLessThan(0.6);
+      expect(there[0]! + there[1]!).toBeGreaterThan(0.5);
+      expect(there[0]! + there[1]!).toBeLessThan(1.3);
+    }
+  }
+});
+
 describe('the camera', () => {
-  test.each([['16:9', 1920, 1080], ['16:10', 1280, 800], ['21:9', 2560, 1080], ['a phone', 915, 412]])('all of every arena fits: %s', (_, w, h) => {
+  test.each(WINDOWS)('all of every arena fits, and an open edge is the edge of the picture: %s', (_, w, h) => {
     for (const arena of ARENAS.flatMap((a) => [a.small, a.large])) {
       const eye = new Eye();
       eye.fit(arena, w, h);
       eye.next(0, false);
-      const corner = new Vector3(arena.width / 2, 0, arena.height / 2).project(eye.camera);
-      expect(corner.x).toBeLessThan(1);
-      expect(-corner.y).toBeLessThan(1);
-      // and it is not smaller than it must be
-      const rim = new Vector3(arena.width / 2 + MARGIN[isOpen(arena, 'y') ? 'open' : 'walled'], 0, arena.height / 2 + MARGIN[isOpen(arena, 'x') ? 'open' : 'walled']).project(eye.camera);
-      expect(Math.max(rim.x, -rim.y)).toBeCloseTo(1);
+      const seen = pictureIn(arena, w, h), at = new Vector3();
+      expect(seen.width / seen.height).toBeCloseTo(eye.camera.aspect, 1);
+      // In the middle, and as large as it can be
+      expect(Math.max(seen.width / w, seen.height / h)).toBe(1);
+      expect(Math.abs(w - seen.width - seen.left * 2) + Math.abs(h - seen.height - seen.top * 2)).toBeLessThanOrEqual(2);
+      for (const [open, half, to] of [[isOpen(arena, 'y'), arena.width / 2, 'x'], [isOpen(arena, 'x'), arena.height / 2, 'y']] as const) {
+        const rim = (out: number, high: number): number => Math.abs(at.set(to === 'x' ? half + out : 0, high, to === 'y' ? half + out : 0).project(eye.camera)[to]);
+        if (open) expect(rim(0, CUT)).toBeCloseTo(1); else { expect(rim(MARGIN.least, 0)).toBeLessThan(1.0001); expect(rim(MARGIN.most, 0)).toBeGreaterThan(0.9999); }
+      }
     }
   });
   test('says which place is seen at a pixel, the other way round from drawing it', () => {
@@ -154,4 +188,19 @@ test('an object with bones has a twin on the other side, in the same pose', () =
   expect(second.getWorldPosition(new Vector3()).x).toBeCloseTo(14.5);
   twins.show(sands, 14, 8);
   expect(scene.children[1]!.visible).toBe(false);
+});
+
+test.each(WINDOWS)('a place becomes a pixel of the picture and not of the window, and the pointer goes the other way: %s', (_, w, h) => {
+  vi.stubGlobal('innerWidth', w);
+  vi.stubGlobal('innerHeight', h);
+  const measure = createMeasure(), { left, top, width, height } = pictureIn(sands, w, h);
+  measure.begin({ arena: sands } as World, []);
+  const corner = measure.spot(0, 0, CUT), other = measure.spot(sands.width, sands.height, CUT);
+  for (const [is, wanted] of [[corner.x, left], [corner.y, top], [other.x, left + width], [other.y, top + height]] as const) expect(Math.abs(is - wanted)).toBeLessThan(1);
+  for (const [x, y] of [[1, 2], [14, 7], [27, 15]] as const) {
+    const at = measure.spot(x, y, CUT), back = measure.place(at.x, at.y, CUT)!;
+    expect(back.x).toBeCloseTo(x);
+    expect(back.y).toBeCloseTo(y);
+  }
+  vi.unstubAllGlobals();
 });
