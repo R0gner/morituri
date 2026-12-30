@@ -256,9 +256,9 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     pen.at(arena!, at.x, at.y);
     let rise = hatches.heightAt(at.x, at.y);
     if (world.phase === 'rise') {
-      const t = Math.min(1, world.time / (numbers.RISE * 0.7)), up = t * t * (3 - 2 * t);
+      const since = Math.max(0, world.time - restOf(frame)), t = Math.min(1, since / (numbers.RISE * 0.7)), up = t * t * (3 - 2 * t);
       rise = -2.1 * (1 - up);
-      if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
+      if (up < 1 || since < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, since - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
     figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, restOf(frame), { pace, wins: won?.wins, other: figures[f.other]?.figure, thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, f), meets: won ? null : meets && meetingOf(arena!, meets, seen, i, at, restOf(frame), pace) });
