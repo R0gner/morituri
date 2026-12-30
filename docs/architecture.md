@@ -255,7 +255,7 @@ export interface Part {
 ## The picture
 
 - `view.show(frame)` is called for every picture. It keeps a pool of entities and never asks the rules for anything else.
-- **An open edge:** whatever is closer than 1.5 m to it is drawn a second time on the other side, so that nobody jumps.
+- **An open edge:** whatever is close to it is drawn a second time on the other side, so that nobody jumps. The picture ends there (`pictureIn` in `camera.ts`) and cuts whoever goes through, so nobody is seen whole twice. Behind a gate in a wall `covers.ts` does the same. What the window has beyond the picture is a dark frame: a place in the arena becomes a pixel only through `spot()`, and a pixel a place only through `place()`.
 - Movement of the figures: legs from the speed, arms from `state`, `phase` and the weapon. The times come from `src/sim/weapons.ts`, the movement stretches itself to them.
 - Everything that stays (blood, footprints) is painted into one texture for the ground, not kept as objects.
 - Quality: `low`, `middle`, `high` (shadows, resolution, particles). It lowers itself when pictures take longer than 20 ms for two seconds.

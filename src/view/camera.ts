@@ -8,8 +8,11 @@ import { isOpen } from './arenas/edges';
 
 /** Narrow and high up, so that nobody leans at the edges */
 const ANGLE = 16, CLOSE_ANGLE = 32;
-/** So much is seen beyond the edge: the wall and one row of people, or next to nothing where it is open */
-export const MARGIN = { walled: 0.75, open: 0.25 };
+/**
+ * Beyond a wall so much is seen, a little of the stands, and more of them if that fills the window. An open edge is the edge of the picture:
+ * whoever is on it is cut there, and the other part is seen on the other side. Seen from above somebody is head and shoulders, so high is the cut.
+ */
+export const MARGIN = { least: 0.75, most: 2.4 }, CUT = 1.4;
 export const RIDE = { down: 0.5, up: 0.55 };
 const CLOSE = { far: 5.5, narrow: 4.4, high: 0.2, aim: 1.05, turn: 0.42 };
 
@@ -24,10 +27,20 @@ const SEEN = 0.4;
 const half = (degrees: number): number => Math.tan((degrees * Math.PI) / 360);
 const smooth = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 
-/** How high it hangs, so that all of the arena fits */
-export function heightFor(arena: Arena, aspect: number): number {
-  const beside = isOpen(arena, 'y') ? MARGIN.open : MARGIN.walled, above = isOpen(arena, 'x') ? MARGIN.open : MARGIN.walled;
-  return Math.max(arena.height + above * 2, (arena.width + beside * 2) / aspect) / 2 / half(ANGLE);
+/** The shape of the picture that comes closest to a window, and how high the camera hangs for it */
+export function shapeFor(arena: Arena, window: number): { aspect: number; high: number } {
+  const w = arena.width / 2, h = arena.height / 2, steep = half(ANGLE), beside = isOpen(arena, 'y'), above = isOpen(arena, 'x');
+  /** Half of what is seen on the sand from left to right, if it is so much from the middle to the top */
+  const wide = (tall: number): number => (beside ? (w * tall) / (tall - CUT * steep) : w + MARGIN.least);
+  const least = above ? h + CUT * steep : h + MARGIN.least, most = above ? least : h + MARGIN.most;
+  const wanted = beside ? w / window + CUT * steep : wide(least) / window, tall = Math.min(most, Math.max(least, wanted));
+  const widest = beside ? wide(tall) : w + MARGIN.most, across = Math.min(widest, Math.max(wide(tall), tall * window));
+  return { aspect: across / tall, high: tall / steep };
+}
+/** Where the picture is in a window, in whole pixels. What is left over is the frame. */
+export function pictureIn(arena: Arena, width: number, height: number): { left: number; top: number; width: number; height: number } {
+  const { aspect } = shapeFor(arena, width / height), w = Math.min(width, Math.round(height * aspect)), h = Math.min(height, Math.round(width / aspect));
+  return { left: Math.floor((width - w) / 2), top: Math.floor((height - h) / 2), width: w, height: h };
 }
 
 /** Whether something at this place, x and z from the middle of the arena and `y` high, is in the picture from above, or less than `more` metres beside it */
@@ -58,10 +71,8 @@ export class Eye {
   private readonly aim = new Vector3();
   private readonly look = new Matrix4();
 
-  fit(arena: Arena, width: number, height: number): void {
-    this.camera.aspect = width / height;
-    this.high = heightFor(arena, this.camera.aspect);
-  }
+  /** For a window of this size */
+  fit(arena: Arena, width: number, height: number): void { ({ aspect: this.camera.aspect, high: this.high } = shapeFor(arena, width / height)); }
   /** How high it hangs while it is above */
   get height(): number { return this.high; }
   ride(shot: Shot): void { this.shot = shot; this.from = null; this.aside = 0; this.going = true; this.since = 0; }
