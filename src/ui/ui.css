@@ -2,7 +2,7 @@
 @font-face { font-family: Cinzel; font-weight: 400 900; font-display: block; src: url(./fonts/cinzel-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
 @font-face { font-family: Cinzel; font-weight: 400 900; font-display: block; src: url(./fonts/cinzel-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+0304, U+0308, U+0329, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
 
-:root { --u: min(1vh, .5625vw); --text: max(3.3 * var(--u), 13px); --tap: calc(7.4 * var(--u)); --bronze: #c08b45; --light: #ffe2a8; --bone: #f3e3c3; --wood: #2a190d;
+:root { --u: min(1vh, .5625vw); --text: max(3.3 * var(--u), 13px); --least: max(2.1 * var(--u), 12px); --tap: calc(7.4 * var(--u)); --bronze: #c08b45; --light: #ffe2a8; --bone: #f3e3c3; --wood: #2a190d;
   /* What the notch, round corners and the bar for gestures take away */
   --in-top: env(safe-area-inset-top, 0px); --in-right: env(safe-area-inset-right, 0px); --in-bottom: env(safe-area-inset-bottom, 0px); --in-left: env(safe-area-inset-left, 0px); }
 @media (pointer: coarse) { :root { --tap: max(7.4 * var(--u), 44px); } }
@@ -29,6 +29,8 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .plate { display: inline-flex !important; align-items: center; justify-content: center; gap: .5em; box-sizing: border-box; min-height: var(--tap) !important; padding: 0 1em !important; white-space: nowrap; text-align: center;
   background: linear-gradient(#4a2e18, #2a180c) !important; border: max(.28 * var(--u), 1.5px) solid #7c5628 !important; border-radius: calc(.7 * var(--u)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 214, 150, .25), inset 0 0 calc(2 * var(--u)) rgba(0, 0, 0, .5), 0 calc(.4 * var(--u)) calc(1.2 * var(--u)) rgba(0, 0, 0, .5); text-shadow: 0 -1px 1px #000; }
+/* See name.ts */
+.name { font-size: max(var(--least), calc(1em * var(--fits, 1))); }
 .plate.big { font-size: 1.6em !important; min-height: calc(var(--tap) * 1.35) !important; padding: 0 1.4em !important; }
 .plate.on { color: #2b1605 !important; background: linear-gradient(#ffdf9b, #d39a48 45%, #a96f2a) !important; border-color: #ffe9bd !important; text-shadow: 0 1px 0 rgba(255, 240, 200, .7);
   box-shadow: inset 0 1px 0 #fff3d2, 0 0 calc(3 * var(--u)) rgba(255, 190, 90, .55) !important; }
@@ -53,7 +55,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .place.choosing .shield { animation: chooses 1.4s ease-in-out infinite alternate; }
 @keyframes chooses { from { opacity: .25; } to { opacity: .7; } }
 .plate.waits { opacity: .75; }
-.place .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; letter-spacing: 0; line-height: 1.3; }
+.place .name { max-width: 100%; font-size: max(var(--least), calc(var(--text) * var(--fits, 1))) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; letter-spacing: 0; line-height: calc(var(--text) * 1.3) !important; }
 @media (pointer: coarse) { button.name { min-height: 44px !important; } }
 .place .on.shield .icon { filter: drop-shadow(0 0 calc(1.2 * var(--u)) var(--light)); }
 .place .on.name { color: var(--light); text-decoration: underline; text-underline-offset: .2em; }
@@ -61,17 +63,19 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .join { font-size: calc(6 * var(--u)) !important; color: var(--light) !important; min-height: calc(var(--tap) * 1.9) !important; padding: 0 1em !important; animation: call 1.6s ease-in-out infinite alternate; }
 /* Fills while the button is held */
 .holding { width: .95em; height: .95em; flex: none; border-radius: 50%; background: conic-gradient(#fff6de calc(var(--held, 0) * 360deg), rgba(40, 20, 5, .45) 0); -webkit-mask: radial-gradient(circle, transparent 38%, #000 42%); mask: radial-gradient(circle, transparent 38%, #000 42%); }
-.plate small { font-size: .5em; opacity: .8; letter-spacing: 0; }
+.plate small { font-size: max(.5em, 12px); opacity: .8; letter-spacing: 0; }
 .tips { display: flex; justify-content: center; gap: 1.4em; font-size: max(2.6 * var(--u), 12px); opacity: .75; }
 .tips span { display: inline-flex; align-items: center; gap: .4em; }
 /* How to come in. Louder than the other tips: without it nobody knows. */
 .joins { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3em 1.2em; }
 .joins b { color: var(--light); }
 .joins span { display: inline-flex; align-items: center; gap: .4em; }
-.holds { font-size: max(2.1 * var(--u), 11px); color: #cda66a; white-space: nowrap; }
+.holds { font-size: max(2.1 * var(--u), 12px); color: #cda66a; white-space: nowrap; }
 .place.arrived .shield { animation: arrives .5s cubic-bezier(.2, 1.7, .5, 1) both; }
 @keyframes arrives { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .news { position: absolute; z-index: 5; left: 50%; bottom: calc(9 * var(--u) + var(--in-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .5em; padding: .35em 1em; white-space: nowrap; color: var(--light); background: rgba(30, 16, 7, .94); border: 1px solid #d39a48; border-radius: calc(.7 * var(--u)); pointer-events: none; }
+/* No menu goes down to the edge. In a fight the names are there. */
+body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padding-top: 0; padding-bottom: 0; }
 .touch .news { bottom: auto; top: calc(2 * var(--u) + var(--in-top)); }
 
 /* Everything on the first page at once: eight places, how to come in, the bots */
@@ -87,7 +91,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .invite .side { max-width: calc(88 * var(--u)); align-items: flex-start; gap: calc(3 * var(--u)); }
 .invite .side h2 { align-self: flex-start; }
 .big-code { font-size: calc(8 * var(--u)); color: var(--light); letter-spacing: .08em; white-space: nowrap; }
-.link { font-size: max(2.4 * var(--u), 11px); color: #d8b885; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.link { font-size: max(2.4 * var(--u), 12px); color: #d8b885; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .sorry { max-width: 34em; text-align: center; font-size: calc(4.4 * var(--u)); }
 #signs .code input { letter-spacing: .2em; text-align: center; }
 
@@ -112,7 +116,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .menu:has(.end) { background: linear-gradient(90deg, rgba(10, 5, 2, .9), rgba(10, 5, 2, .72) 45%, rgba(10, 5, 2, .1)); }
 .ranks { list-style: none; display: grid; grid-auto-flow: column; grid-template-rows: repeat(4, auto); gap: calc(.8 * var(--u)) calc(6 * var(--u)); }
 .ranks li { display: flex; align-items: center; gap: .6em; }
-.ranks .name { width: 7.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.ranks .name { width: 9.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
 .ranks b { color: var(--light); font-size: 1.25em; }
 .deeds { display: grid; gap: calc(.7 * var(--u)); }
 .deeds div { display: flex; gap: .7em; }
@@ -123,12 +127,12 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 /* Above the fight */
 .fight, .heads { position: absolute; inset: 0; pointer-events: none; }
 .chips { position: absolute; left: 0; right: 0; bottom: max(.5 * var(--u), var(--in-bottom)); display: flex; justify-content: center; gap: calc(1 * var(--u)); }
-.chip { position: relative; display: flex; align-items: center; gap: .3em; box-sizing: border-box; padding-right: .4em; width: calc(25 * var(--u)); min-width: 0; background: rgba(24, 12, 5, .6); border-radius: calc(3 * var(--u)); }
+.chip { position: relative; display: flex; align-items: center; gap: .3em; box-sizing: border-box; padding-right: .4em; width: calc(27.6 * var(--u)); min-width: 0; background: rgba(24, 12, 5, .6); border-radius: calc(3 * var(--u)); }
 .many .chip { width: calc(20.6 * var(--u)); }
 .chip .icon { filter: drop-shadow(0 1px 3px #000); }
 .chips.away { visibility: hidden; }
 .chip .shield .icon { width: calc(5.4 * var(--u)); height: calc(5.4 * var(--u)); }
-.chip .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; font-size: calc(3 * var(--u)); text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+.chip .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; font-size: max(var(--least), calc(3 * var(--u) * var(--fits, 1))); text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 .chip.dead .shield, .chip.dead .name { opacity: .38; }
 .chip.dead .name { text-decoration: line-through; }
 /* In place of the name for a moment: what a button of this person does now, or why they do not fight. Never higher than the bar, so it covers nothing else. */
@@ -140,16 +144,17 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .why { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; font-size: calc(2.3 * var(--u)); }
 .why span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
 .why span + span { color: #cda66a; }
-.many .sign { font-size: calc(1.74 * var(--u)); letter-spacing: -.02em; }
+.many .sign { font-size: calc(1.74 * var(--u)); letter-spacing: -.04em; }
 .many .why { font-size: calc(2 * var(--u)); }
 .chips { transition: opacity .15s, transform .15s; transform-origin: bottom; }
 .chips.faint { opacity: .32; transform: scale(.82); }
-.tag { position: absolute; left: 0; top: 0; font-weight: 900; font-size: calc(3.4 * var(--u)); text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000; }
+.tag { position: absolute; left: 0; top: 0; font-weight: 900; font-size: max(3.6 * var(--u), 12px); text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000; }
 /* A name in a dark colour, see inColor() */
 #signs .dark { text-shadow: 0 0 2px #fff0d0, 0 0 3px #fff0d0, 0 0 4px #fff0d0, 0 0 7px rgba(255, 240, 208, .7); }
 .banner { position: absolute; top: calc(1.2 * var(--u)); left: 50%; transform: translateX(-50%); font-size: calc(4.4 * var(--u)); color: var(--light); text-shadow: 0 0 5px #000, 0 2px 3px #000; white-space: nowrap; opacity: 0; transition: opacity .25s; }
 .banner.there { opacity: 1; }
-.note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u) + var(--in-top)); transform: translateX(-50%); width: max-content; max-width: 92%; box-sizing: border-box; text-align: center; text-wrap: balance; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
+/* Between the buttons on the left and the code of the lobby, which takes the last quarter */
+.note { position: absolute; z-index: 5; left: 50%; top: calc(2 * var(--u) + var(--in-top)); transform: translateX(-50%); width: max-content; max-width: 49%; box-sizing: border-box; text-align: center; text-wrap: balance; padding: .3em .8em; background: #5a1a10; border: 1px solid #d39a48; border-radius: .4em; }
 .menu.deaf .plate { opacity: .55; position: relative; }
 /* Nothing counts yet, for as long as it takes to fill them */
 .menu.deaf .plate::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: rgba(255, 206, 120, .3); transform: scaleX(var(--ready, 0)); transform-origin: left; }
@@ -158,13 +163,15 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .score .shield .icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
 .score .shield b { font-size: calc(7 * var(--u)); }
 .score .place { opacity: .8; }
+.score .places:not(:has(> :nth-child(7))) .place { width: calc(27 * var(--u)); }
 .score .place.won { opacity: 1; animation: rise .45s cubic-bezier(.2, 1.7, .5, 1) both; }
 .score .place.won .icon { filter: drop-shadow(0 0 calc(2 * var(--u)) #ffc964); }
 @keyframes rise { from { transform: scale(.75); } to { transform: scale(1.14); } }
 
 /* Small and always there: pause, and the way back to the lobby */
 .corner { position: absolute; top: calc(.6 * var(--u) + var(--in-top)); left: calc(1 * var(--u) + var(--in-left)); display: flex; gap: calc(1 * var(--u)); opacity: .6; }
-.fps { position: absolute; z-index: 4; top: calc(.8 * var(--u) + var(--in-top)); right: calc(1.2 * var(--u) + var(--in-right)); padding: .15em .45em; border-radius: .3em; background: rgba(24, 12, 5, .6); color: var(--light); font-size: max(2.2 * var(--u), 12px); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; pointer-events: none; }
+/* Below the code of the lobby, and on a phone below the names */
+.fps { position: absolute; z-index: 4; top: calc(10 * var(--u) + var(--in-top)); right: calc(1.2 * var(--u) + var(--in-right)); padding: .15em .45em; border-radius: .3em; background: rgba(24, 12, 5, .6); color: var(--light); font-size: max(2.2 * var(--u), 12px); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; pointer-events: none; }
 :root:not(.no-mouse) .corner:hover { opacity: 1; }
 .corner button { width: calc(5.4 * var(--u)); height: calc(5.4 * var(--u)); display: grid !important; place-items: center; filter: drop-shadow(0 1px 3px #000); }
 /* A finger finds it on any ground, also on the dark edge of the arena */
@@ -207,7 +214,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .credit { text-align: center; }
 .credit p:first-child { color: var(--light); }
 .credit .titles { max-width: calc(150 * var(--u)); }
-.credit small { font-size: max(2.4 * var(--u), 11px); color: #d8b885; }
+.credit small { font-size: max(2.4 * var(--u), 12px); color: #d8b885; }
 
 /* How to play */
 .how .buttons { display: flex; justify-content: center; gap: calc(8 * var(--u)); }
@@ -221,7 +228,7 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .pad .item .glyph { display: none; }
 .pad .right .item, .pad .left .item { justify-content: flex-start; }
 .item span { white-space: nowrap; }
-.item small { display: block; font-size: max(2.4 * var(--u), 11px); color: #d8b885; white-space: nowrap; letter-spacing: -.01em; }
+.item small { display: block; font-size: max(2.4 * var(--u), 12px); color: #d8b885; white-space: nowrap; letter-spacing: -.01em; }
 .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: .2em 1.6em; color: var(--light); text-align: center; }
 
 /* Fingers */
@@ -245,6 +252,20 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .jump { right: 24px; bottom: 10px; }
 /* The thumbs are at the bottom, so the signs go to the top */
 .touch .chips { transform-origin: top; bottom: auto; top: calc(max(.5 * var(--u), 5px) + var(--in-top)); }
+/* Below the names, which are as wide as the screen */
+.touch .corner { top: calc(5.4 * var(--u) + 11px + var(--in-top)); }
+.touch .note { top: calc(5.4 * var(--u) + 11px + var(--in-top)); max-width: calc(100% - 220px); }
+/* Only one person is told something here, so there is room for letters that can be read. The others move together for as long. */
+.touch .chip { min-width: calc(6 * var(--u)); flex-shrink: 20; }
+.touch .chip.told { flex-shrink: 1; width: auto; padding-right: .6em; }
+.touch .chip.told .sign { flex-wrap: nowrap; font-size: max(2.5 * var(--u), 12px); }
+.touch .chip.waits { width: auto; }
+.touch .why { font-size: max(2.3 * var(--u), 12px); }
+.touch .why span:first-child { display: none; }
+/* Nobody needs them while the points are shown. A thumb that stays there still counts. */
+.fight:has(.score:not([hidden])):not([hidden]) ~ .fingers { opacity: 0; }
+/* In a menu the names are not there */
+.touch .menu:not([hidden]) ~ .fps { top: calc(.8 * var(--u) + var(--in-top)); }
 .touch .banner { top: calc(8 * var(--u) + 4px + var(--in-top)); }
 
 /* Held upright: nothing else can be seen */
@@ -252,6 +273,19 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .upright .icon { width: 40vmin; height: 40vmin; color: #d9a957; }
 .upright .plate { min-height: 64px !important; }
 .upright .icon-leave { width: 1.5em; height: 1.5em; color: inherit; }
+
+/* Two rows of choices beside each other are wider than most phones and every tablet: there what it is stands above what is chosen */
+@media (pointer: coarse) and (max-aspect-ratio: 17/8) {
+  .choices .choice { width: min(100 * var(--u), (100vw - 2 * max(16px, 4 * var(--u), var(--in-left), var(--in-right)) - 3 * var(--u)) / 2); padding: 0; grid-template-columns: var(--tap) 1fr var(--tap); grid-template-rows: auto auto; align-content: center; line-height: 1.1; }
+  .choices .choice > * { grid-column: 2; grid-row: 2; }
+  .choices .choice .label { grid-row: 1; text-align: center; font-size: max(2.4 * var(--u), 12px); }
+  .choices .choice .turn { grid-column: 1; grid-row: 1 / 3; }
+  .choices .choice .turn:last-child { grid-column: 3; }
+  .choices .loud { height: 1.1em; }
+}
+/* The controller needs its width, and with it there is no room for whole sentences on a small phone */
+@media (pointer: coarse) and (max-width: 640px) { .pad .item small { display: none; } }
+@media (pointer: coarse) and (max-height: 330px) { .pad .item small { font-size: 11px; } }
 
 /* A phone on its side has no height to give away */
 @media (pointer: coarse) and (max-height: 500px) {
@@ -268,7 +302,8 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
   .menu > .in-room { gap: 3px; }
   .start .big { min-height: 44px !important; }
   #signs .start h1 { font-size: calc(10 * var(--u)); }
-  .menu > .settings { gap: 6px; }
+  .menu > .settings, .menu > .pause { gap: 6px; }
+  .pause .column { gap: 4px; }
   .choices .rows { row-gap: 3px; }
   .choice .turn { margin: -1px 0; }
   #signs .settings h2 { display: none; }

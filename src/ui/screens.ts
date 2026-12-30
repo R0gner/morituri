@@ -7,6 +7,7 @@ import { botsRow, turnBots, type Bots } from './bots';
 import { fullState, type Full } from './choices';
 import { glyph } from './glyph';
 import { plate, type Screen } from './menu';
+import { fitted, nameTag } from './name';
 import { roomRow } from './rooms';
 
 /** What the menus can do. src/flow.ts knows how. */
@@ -73,7 +74,7 @@ export function startScreen(state: StartState, ways: Ways): Screen {
 }
 function placeOf(p: Person, own: boolean, ways: Ways, holds?: string): HTMLElement {
   const shield = own ? make('button.shield', { type: 'button', tabIndex: -1, onclick: () => ways.recolor(p.id) }, icon('shield', p.color)) : make('div.shield', {}, icon('shield', p.color));
-  const name = own ? make('button.name', { type: 'button', tabIndex: -1, onclick: () => ways.person(p.id) }, p.name) : make('div.name', {}, p.bot ? t().ui.start.bot : p.name);
+  const name = fitted<HTMLElement>(own ? make('button.name', { type: 'button', tabIndex: -1, onclick: () => ways.person(p.id) }, p.name) : make('div.name', {}, p.bot ? t().ui.start.bot : p.name));
   if (own) { shield.dataset['go'] = `color-${p.id}`; name.dataset['go'] = `name-${p.id}`; }
   return make(p.bot ? 'div.place.bot' : 'div.place', {}, shield, name, holds ? make('small.holds', {}, holds) : null);
 }
@@ -88,7 +89,7 @@ export function endScreen({ winner, rows, deeds, kind }: EndState, ways: Ways): 
     first: again,
     element: make('section.end', {},
       make('div.head', {}, icon('laurel'), title),
-      make('ol.ranks', {}, ...rows.map(({ person, wins }) => make('li', {}, icon('shield', person.color), make('span.name', {}, person.name), make('b', {}, String(wins))))),
+      make('ol.ranks', {}, ...rows.map(({ person, wins }) => make('li', {}, icon('shield', person.color), nameTag(person.name), make('b', {}, String(wins))))),
       deeds.length ? make('dl.deeds', {}, ...deeds.map(({ label, value }) => make('div', {}, make('dt', {}, label), make('dd', {}, value)))) : null,
       make('div.row', {}, again, plate('menu', words.menu, ways.toMenu), away(ways))),
   };
