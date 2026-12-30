@@ -3,7 +3,7 @@
  *
  *   const figure = createFighter('#d8402f');
  *   scene.add(figure.object);                                   stays at 0,0,0
- *   figure.show(fighter, { x, z, turn, rise }, seconds, blend); for every picture. seconds: 0 while time stands still
+ *   figure.show(fighter, { x, z, turn, rise }, seconds, rest); for every picture. seconds: 0 while time stands still
  *   figure.hands[side]                                          where the thing in that hand is, in the arena (a heavy one: hands[1])
  *   figure.head, figure.crest                                   where a helmet sits, and what swings on it
  *

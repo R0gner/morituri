@@ -12,8 +12,8 @@ import { handIn, HITS } from './touch';
 /** Whom a strike meets, seen from whoever strikes, in the axes of the arena */
 export interface Meets { who: number; since: number; there: number; x: number; z: number; how: 'stands' | 'lies' | 'shield' | 'clash' }
 /** fighters: everybody as they are in this picture, and rest: so many seconds it is before the last step. A step comes in jumps on most screens. */
-export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, fighters: readonly Fighter[], by: number, at: { x: number; y: number }, rest = 0): Meets | null {
-  const met = meets.get(by), soon = met ? null : foreseen(arena, fighters, by, rest), m = met ?? soon, o = m && fighters[m.who];
+export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, fighters: readonly Fighter[], by: number, at: { x: number; y: number }, rest = 0, pace = 1): Meets | null {
+  const met = meets.get(by), soon = met ? null : foreseen(arena, fighters, by, rest, pace), m = met ?? soon, o = m && fighters[m.who];
   if (!m || !o) return null;
   // Whom it will meet is aimed at where they will be then
   const [x, z] = soon ? [soon.x, soon.z] : wrapDeltaIn(arena, o.x - at.x, o.y - at.y), lies = o.state === 'down' || o.state === 'missed' || o.state === 'pinned' || o.state === 'dead';
@@ -29,7 +29,7 @@ const PARTS = 6, HALVES = 6;
  * Whom the strike will meet if both go on as they do: then since is negative. As the rules find it out: whoever is in reach at any moment
  * of the active time, also somebody who only walks into it at its end. x, z: how far away they are then, and in which direction for a body as it is turned now.
  */
-function foreseen(arena: Arena, fighters: readonly Fighter[], by: number, rest: number): Meeting & { x: number; z: number } | null {
+function foreseen(arena: Arena, fighters: readonly Fighter[], by: number, rest: number, pace: number): Meeting & { x: number; z: number } | null {
   const f = fighters[by]!, { windup, active, reach, arc, effect } = strikeOf(f.holds[f.hand]), begins = windup - f.time + rest, ends = begins + active;
   if (f.state !== 'strike' || begins > LOOKS || ends <= 0) return null;
   let found: Meeting & { x: number; z: number } | null = null, soonest = Infinity, least = Infinity;
@@ -50,7 +50,7 @@ function foreseen(arena: Arena, fighters: readonly Fighter[], by: number, rest: 
     least = far;
     // Until the active time whoever strikes turns with them. From then on they cannot, and see them go to the side.
     const turns = Math.max(0, begins), way = Math.atan2(y, x) + Math.atan2(dz, dx) - Math.atan2(y + vy * turns, x + vx * turns);
-    found = { who: o.id, since: -to, there: 2 * numbers.STEP, x: Math.cos(way) * far, z: Math.sin(way) * far };
+    found = { who: o.id, since: -to / pace, there: 2 * numbers.STEP, x: Math.cos(way) * far, z: Math.sin(way) * far };
   }
   return found;
 }

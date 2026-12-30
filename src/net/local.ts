@@ -8,7 +8,7 @@ const ALMOST = 1e-4;
 export class Local implements Source {
   readonly sure = createStage();
   turned = (): void => {};
-  private before: Before = { fighters: [], things: new Map() };
+  private before: Before = { step: 0, fighters: [], things: new Map() };
   private events: GameEvent[] = [];
   /** The part of a tick that is left over */
   private rest = 0;

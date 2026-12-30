@@ -9,10 +9,11 @@ import { record } from 'couchgames-check/check';
 import { Quaternion, Vector3, type Matrix4 } from 'three/webgpu';
 import { Game } from '../../src/game';
 import { NOTHING, pack, unpack, type Stage } from '../../src/net/stage';
-import { emptyInput, numbers, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing, type World } from '../../src/sim';
+import { emptyInput, numbers, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing } from '../../src/sim';
 import { createView } from '../../src/view';
 import { Figure } from '../../src/view/fighter/figure';
 import { Pen } from '../../src/view/pen';
+import { Hatches } from '../../src/view/hatches';
 import { Things } from '../../src/view/things';
 import eight from '../../tests/plays/eight-bots.json';
 import two from '../../tests/plays/two-people.json';
@@ -32,35 +33,12 @@ function told(e: GameEvent, changed: ReadonlyMap<string, string>): Happened {
   return { name: e.type, of: [...who.flatMap(body), ...same, ...(all.thing === undefined ? [] : [`thing ${all.thing}`])] };
 }
 
-/** What the rules have no event for, and an exception below needs */
-class Moves {
-  private readonly last = new Map<number, { phase: string | null; vx: number; vy: number; dx: number; dy: number; turns: number[] }>();
-  private falling = new Set<number>();
-  private phase = '';
-  next({ fighters, things, step, phase: now }: World): Happened[] {
-    const over = now === 'over' && this.phase === 'fight' ? [{ name: 'last kill' }] : [];
-    this.phase = now;
-    const was = this.falling, falls = things.filter((t) => t.falls > 0 && !was.has(t.id)).map((t) => ({ name: 'falls', of: [`thing ${t.id}`] }));
-    this.falling = new Set(things.filter((t) => t.falls > 0).map((t) => t.id));
-    return [...over, ...falls, ...fighters.flatMap(({ id, phase, vx, vy }) => {
-      const was = this.last.get(id), dx = was ? vx - was.vx : 0, dy = was ? vy - was.vy : 0, more = Math.hypot(dx, dy) > 0.3, out: Happened[] = [];
-      if (was && phase === 'windup' && was.phase !== 'windup') out.push({ name: 'winds up', of: body(id) });
-      // Three times in a third of a second another way than just before
-      const turned = !!was && more && dx * was.dx + dy * was.dy < 0, turns = [...(was?.turns ?? []), ...(turned ? [step] : [])].filter((n) => step - n < 20);
-      if (turned && turns.length >= 3) out.push({ name: 'dithers', of: body(id) });
-      this.last.set(id, { phase, vx, vy, dx: more || !was ? dx : was.dx, dy: more || !was ? dy : was.dy, turns });
-      return out;
-    })];
-  }
-}
-
 /** Looks at the picture while it is made: the places are only there then */
 class Lens {
   things: Drawn[] = [];
   private pieces = 0;
   private frame: Frame | null = null;
   private begun = false;                            // a new round since the last picture
-  private moves = new Moves();
   private lay = new Map<string, string>();          // what there was in the last picture, and of which kind
   private readonly undo: (() => void)[] = [];
   private view: Awaited<ReturnType<typeof createView>> | null = null;
@@ -73,7 +51,9 @@ class Lens {
       if (left) lens.things.push(drawn(`left hand ${id}`, 'hand', 0.2, this.hands[0]));
       if (right) lens.things.push(drawn(`right hand ${id}`, 'hand', 0.2, this.hands[1]));
     });
-    this.behind(Things.prototype as unknown as { solid(t: Thing): void }, 'solid', function (this: object, [t]) { lens.things.push(drawn(`thing ${t.id}`, 'thing', 0.8, (this as { matrix: Matrix4 }).matrix)); });
+    const thing = function (this: object, [t]: [Thing]): void { lens.things.push(drawn(`thing ${t.id}`, 'thing', 0.8, (this as { matrix: Matrix4 }).matrix)); };
+    this.behind(Things.prototype as unknown as { solid(t: Thing): void }, 'solid', thing);
+    this.behind(Hatches.prototype as unknown as { lies(t: Thing): void }, 'lies', thing);
     this.behind(Pen.prototype, 'draw', () => { lens.pieces++; });
   }
   /** Calls `then` after every call of that method */
@@ -93,9 +73,8 @@ class Lens {
     // Nobody is outside while they fight. For the last kill the camera goes down to two of them.
     if (world.phase === 'fight') this.things = things.map((t) => { if (t.kind !== 'head') return t; const { x, y } = view.spot(t.at[0]! + width / 2, t.at[2]! + height / 2, t.at[1]); return { ...t, screen: [x / place.clientWidth, y / place.clientHeight] }; });
     this.begun = false;
-    if (cut) this.moves = new Moves();
     const was = this.lay, now = this.lay = new Map(world.things.map((t) => [`thing ${t.id}`, t.kind])), changed = new Map([...was, ...now].filter(([id]) => !was.has(id) || !now.has(id)));
-    return { things: this.things, events: [...events.map((e) => told(e, changed)), ...this.moves.next(world)], counts: { pieces: this.pieces }, cut, around: [width, 0, height] };
+    return { things: this.things, events: events.map((e) => told(e, changed)), counts: { pieces: this.pieces }, cut, around: [width, 0, height] };
   }
   close(): void { for (const back of this.undo.splice(0)) back(); }
 }
@@ -128,18 +107,11 @@ const HANDED_ON: readonly Exception[] = [
   { rule: 'suddenly-gone', kind: 'hand', on: 'drop', reason: 'what falls out of a hand is a thing of its own from now on' },
   { rule: 'suddenly-there', kind: 'thing', on: 'drop', reason: 'what falls out of a hand is a thing of its own from now on' },
   { rule: 'suddenly-there', kind: 'thing', on: 'stoneLands', reason: 'until it lands it is drawn as something that comes down' },
-  { rule: 'suddenly-there', kind: 'thing', on: 'box', within: 1, reason: 'hatches.ts draws it until the hatch is shut again' },
+  { rule: 'suddenly-there', kind: 'thing', on: 'box', reason: 'it comes out of the box' },
 ];
 /** docs/architecture.md: nothing of a body jumps, "except in the blow of a strike" */
 const BLOWS: readonly Exception[] = [
   { rule: 'jump', kind: 'hand', on: 'swing', within: 0.12, most: 1.15, mostTurn: 135, reason: 'the blow itself: the weapon is at the other side within two or three steps' },
-];
-/** A real fault that was there when this check was made, with limits just above what is really there. Whoever repairs it takes its lines out, the check asks for it then. */
-const DITHERS = 'known fault: a bot changes its mind every few steps, and its body shakes with it';
-const KNOWN: readonly Exception[] = [
-  { rule: 'back-and-forth', kind: 'hand', on: 'dithers', before: 0.35, within: 0.35, most: 0.03, mostTurn: 3.2, reason: DITHERS },
-  { rule: 'back-and-forth', kind: 'head', on: 'dithers', before: 0.35, within: 0.35, most: 0.025, reason: DITHERS },
-  { rule: 'back-and-forth', kind: 'chest', on: 'dithers', before: 0.35, within: 0.35, most: 0.015, reason: DITHERS },
 ];
 
 const subject: Subject<Said> = {
@@ -150,7 +122,7 @@ const subject: Subject<Said> = {
   // A hand in a blow is quicker than anything else of a body. Half of a head may be beyond an open edge: the other half is seen on the other side
   kinds: { head: { back: 0.0025, backTurn: 0.25, outside: 0.01 }, chest: {}, hand: { back: 0.005, jump: 0.15 }, thing: {} },
   counts: { pieces: 60 },
-  exceptions: [...HANDED_ON, ...BLOWS, ...KNOWN],
+  exceptions: [...HANDED_ON, ...BLOWS],
 };
 export default subject;
 

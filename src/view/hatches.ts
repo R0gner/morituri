@@ -4,7 +4,7 @@
  * When it opens is up to the rules. From that moment on the weapon can be taken, so everything after it is only for the eye.
  */
 import { BoxGeometry, Color, CylinderGeometry, Matrix4, type BufferGeometry, type Object3D } from 'three/webgpu';
-import { numbers, wrapDeltaIn, type Arena, type Frame, type Thing, type World } from '../sim';
+import { numbers, restOf, wrapDeltaIn, type Arena, type Frame, type Thing, type World } from '../sim';
 import { modelOf, ownShape, shape, type LookName, type Model } from './models';
 import type { Pen } from './pen';
 import { slotOf } from './things';
@@ -79,8 +79,8 @@ export class Hatches {
   }
 
   /** Before anybody asks for a height. `dust` is called where some rises, in the space of the picture. */
-  next({ world, events, blend }: Frame, dust: (x: number, z: number, count: number, speed: number, size: number) => void): void {
-    const { STEP } = numbers, rest = (1 - blend) * STEP, now = world.step * STEP - rest, { width, height } = this.arena;
+  next(frame: Frame, dust: (x: number, z: number, count: number, speed: number, size: number) => void): void {
+    const { world, events } = frame, { STEP } = numbers, rest = restOf(frame), now = world.step * STEP - rest, { width, height } = this.arena;
     for (const e of events) if (e.type === 'box') for (const h of this.all) if (h.x === e.x && h.y === e.y) h.opened = now;
     for (const h of this.all) {
       const opensIn = Math.min(9, ...world.boxes.filter((b) => b.x === h.x && b.y === h.y).map((b) => b.opensIn + rest)), since = now - h.opened;
@@ -130,17 +130,19 @@ export class Hatches {
     this.rims.begin();
     for (const t of world.things) {
       const h = this.under(t);
-      if (!h) continue;
-      const p = lying(t.kind, t.id, this.pose), { up, out } = h.stage;
-      // What has just come out grows out of the opening, everything else lay on the doors
-      const fresh = t.x === h.x && t.y === h.y && h.time >= 0 ? out : 1;
-      Object.assign(p, { x: t.x - arena.width / 2, z: t.y - arena.height / 2, angle: t.angle, y: p.y + up - (1 - fresh) * 0.25 + Math.sin(fresh * Math.PI) * 0.12 });
-      pen.at(arena, t.x, t.y);
-      pen.draw(slotOf(t.kind), matrixOf(t.kind, p, matrix).multiply(SIZE.makeScale(...three(0.4 + 0.6 * fresh))), UNDYED);
-      // It can be taken already
-      this.rims.draw(t.kind, matrix, RIM, pen.copies);
+      if (h) this.lies(t, h, pen);
     }
     this.rims.end();
+  }
+  private lies(t: Thing, h: Hatch, pen: Pen): void {
+    const { matrix, arena } = this, p = lying(t.kind, t.id, this.pose), { up, out } = h.stage;
+    // What has just come out grows out of the opening, everything else lay on the doors
+    const fresh = t.x === h.x && t.y === h.y && h.time >= 0 ? out : 1;
+    Object.assign(p, { x: t.x - arena.width / 2, z: t.y - arena.height / 2, angle: t.angle, y: p.y + up - (1 - fresh) * 0.25 + Math.sin(fresh * Math.PI) * 0.12 });
+    pen.at(arena, t.x, t.y);
+    pen.draw(slotOf(t.kind), matrixOf(t.kind, p, matrix).multiply(SIZE.makeScale(...three(0.4 + 0.6 * fresh))), UNDYED);
+    // It can be taken already
+    this.rims.draw(t.kind, matrix, RIM, pen.copies);
   }
 }
 const SIZE = new Matrix4(), three = (n: number): [number, number, number] => [n, n, n];

@@ -53,7 +53,7 @@ export class Client implements Source {
   private guess: Stage = this.sure;
   /** The tick that is seen, with its fraction */
   private now = 0;
-  private before: Before = { fighters: [], things: new Map() };
+  private before: Before = { step: 0, fighters: [], things: new Map() };
   private people: string[] = [];
   private own = new Map<number, Record<string, number>>();
   private sentTo = 0;
@@ -153,6 +153,7 @@ export class Client implements Source {
       return o ? moved(g, o) : g;
     }), things: world.things.map((thing) => { const o = this.off.get(`t${thing.id}`); return o ? { ...thing, x: thing.x + o.x, y: thing.y + o.y } : thing; }) };
     const before: Before = {
+      step: this.before.step,
       fighters: this.before.fighters.map((f, i) => { const o = this.off.get(`f${i}`); return o ? moved(f, o) : f; }),
       things: new Map(Array.from(this.before.things, ([id, thing]) => { const o = this.off.get(`t${id}`); return [id, o ? { ...thing, x: thing.x + o.x, y: thing.y + o.y } : thing]; })),
     };

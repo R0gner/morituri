@@ -4,7 +4,7 @@
  * and its handle is where the rules know the thing. Here is only where it is. The rules say in whom (`Thing.into`).
  */
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import type { WeaponKind } from '../../sim';
+import { WEAPONS, type WeaponKind } from '../../sim';
 import { apart, BODY, nearest } from '../fighter/shapes';
 import { SHAPES } from './kinds';
 import { lot, matrixOf, tremble, type Pose } from './pose';
@@ -30,7 +30,7 @@ export const GOES: Readonly<Partial<Record<WeaponKind, Goes>>> = {
   // With the edge, so its handle stands across
   axe: { side: 0.15, along: 0.4, angle: -78, off: 14, rests: [36, 50] },
 };
-/** Seconds from the last place in the air into the body. The last kill is seen slowly, and whoever dies waits for it: see LANDS in landing.ts. */
+/** Seconds from the last place in the air into the body, longer if the body is further away than it flies in them. The last kill is seen slowly, and whoever dies waits for it: see LANDS in landing.ts. */
 export const GOES_IN = { there: 0.035, last: 0.06 };
 /** When the falling body lets it tip, and when it stands, in seconds after the death */
 const TIPS = [0.1, 0.8] as const;
@@ -79,6 +79,11 @@ export function goesInto(kind: WeaponKind, id: number, at: { x: number; y: numbe
   Object.assign(pose, { x: w.x, y: w.y, z: w.z, angle: at.way + goes.angle * DEG + clamp(off, -goes.off * DEG, goes.off * DEG), pitch: (4 + 8 * lot(id, 6)) * DEG, roll: 0, pivot: goes.along });
   matrixOf(kind, pose, m).multiply(side.makeTranslation(-goes.side, 0, 0));
   const back = new Matrix4().copy(body.joint(joint.joint)).invert();
+  // As quick as it flew when it begins, and no quicker around itself than it does that: arrives() slows down from there
+  if (from) {
+    const far = a.set(0, goes.along, 0).applyMatrix4(from).distanceTo(b.set(0, goes.along, 0).applyMatrix4(m)), turn = qa.setFromRotationMatrix(from).angleTo(qb.setFromRotationMatrix(m));
+    takes = Math.max(takes, (SLOWS * far) / WEAPONS[kind].throw.speed, (SLOWS * turn) / TURNS_IN);
+  }
   return { joint: joint.joint, local: back.clone().multiply(m), wound: w.clone().applyMatrix4(back), from: from?.clone() ?? null, began, takes, died: -1, points: null, seen: began, rolled: 0 };
 }
 /** How far its way is from a part of the body */
@@ -164,9 +169,13 @@ function edgeIn(result: Matrix4, body: Body, s: Stuck, much: number, most: numbe
   s.rolled += clamp(around(Math.atan2(p.crossVectors(b, a).dot(out), b.dot(a)) * much - s.rolled), -most, most);
   turnAround(result, w, qb.setFromAxisAngle(out, s.rolled));
 }
+/** Radians per second at most while it goes in */
+const TURNS_IN = 26;
+/** How it slows down inside. 1: not at all */
+const SLOWS = 1.4;
 /** The last bit of its way: as quick as it flew, and slower only inside */
 function arrives(there: Matrix4, from: Matrix4, along: number, part: number): Matrix4 {
-  const goesOn = 1 - (1 - part) ** 1.4;
+  const goesOn = 1 - (1 - part) ** SLOWS;
   // What goes in stays on a straight line, however it turns meanwhile
   a.set(0, along, 0).applyMatrix4(from).lerp(b.set(0, along, 0).applyMatrix4(there), goesOn);
   qa.setFromRotationMatrix(from).slerp(qb.setFromRotationMatrix(there), goesOn);

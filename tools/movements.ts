@@ -219,7 +219,7 @@ export function look({ id, length, what }: Named, every = 1): Found[] {
     const { world: shown, meets = new Map() } = landing.next({ world, before, blend: 1, slow: 1, seconds: numbers.STEP, events: world.events }) as { world: World; meets?: Map<number, never> }, now = (i + 1) * numbers.STEP;
     shown.fighters.forEach((f, k) => {
       const o = shown.fighters[1 - k];
-      figures[k]!.show(f, { x: f.x, z: f.y, turn: -f.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 1, {
+      figures[k]!.show(f, { x: f.x, z: f.y, turn: -f.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 0, {
         wins: what.wins && !k ? { way: what.wins, since: now } : null, other: figures[f.other], enemy: o ? -Math.atan2(o.y - f.y, o.x - f.x) - Math.PI / 2 : null, meets: meetingOf({ ...ARENA, id: 'lab', walls: [], columns: [], places: [], boxes: [] }, meets, shown.fighters, k, f),
       });
     });

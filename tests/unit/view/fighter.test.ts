@@ -183,8 +183,8 @@ test('whoever is pushed over falls that way, lies on the sand and not in it, and
     Object.assign(f!, { state: 'pinned', time: 0, other: 1 });
     Object.assign(o!, { state: 'pin', x: f!.x, y: f!.y, lasts: numbers.PIN.every, other: 0 });
     for (; f!.time < 0.5; f!.time += numbers.STEP, o!.time += numbers.STEP) {
-      figure.show(f!, spot(f!), numbers.STEP, 1, { other: above });
-      above.show(o!, spot(o!), numbers.STEP, 1, { other: figure });
+      figure.show(f!, spot(f!), numbers.STEP, 0, { other: above });
+      above.show(o!, spot(o!), numbers.STEP, 0, { other: figure });
     }
     const chest = jointsOf(above)[3]!.sub(jointsOf(above)[0]!), head = jointsOf(figure)[5]!.sub(jointsOf(figure)[0]!);
     expect(chest.x * head.x + chest.z * head.z, words).toBeGreaterThan(0);

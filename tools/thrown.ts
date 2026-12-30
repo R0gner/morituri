@@ -51,7 +51,7 @@ export function follow({ id, length, what }: Named, seen?: (since: number, weapo
     const e = world.events.find((o) => o.type === 'hit'), now = i * numbers.STEP;
     if (e?.type === 'hit') { hit = now; r.kills = e.kills; }
     const frame = landing.next({ world, before, blend: 1, slow: 1, seconds: numbers.STEP, events: world.events });
-    frame.world.fighters.forEach((f, k) => figures[k]!.show(f, { x: f.x - 6, z: f.y - 6, turn: -f.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 1, { thrown: world.things.some((t) => t.into === k) }));
+    frame.world.fighters.forEach((f, k) => figures[k]!.show(f, { x: f.x - 6, z: f.y - 6, turn: -f.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 0, { thrown: world.things.some((t) => t.into === k) }));
     drawn = null;
     things.show(frame, tools, figures);
     for (const s of BODY) { const m = figures[1]!.joint(s.joint); s.a.copy(s.from).applyMatrix4(m); s.b.copy(s.to).applyMatrix4(m); }

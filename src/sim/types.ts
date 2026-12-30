@@ -167,7 +167,12 @@ export interface Brain {
   noticed: { thing: number; step: number }[];       // what flies, and when they saw it first
   pounce: { to: string; on: boolean; off: number } | null; // somebody has fallen: whether they jump on or strike, decided once, and by how many radians a jump misses
   answer: { to: string; how: Answer; at: number } | null; // what they do about something that comes at them, so many seconds before it is there
-  via: Point | null; viaUntil: number;              // the corner they walk to now
+  via: Point | null; viaTo: Point | null; viaUntil: number;              // the corner they walk to now
+  there: boolean;                                   // without an idea: they have come close and walk around
+  wants: string;                                    // the place of the thing or box they go to, which is the same before and after a box opens
+  hidden: number;                                   // until this step they look for a way to somebody behind a wall
+  bend: number; bendUntil: number;                  // on which side they go around what is in the way, and until when they stay with it
+  turned: number;                                   // until this step they do not turn round before a wall again
 }
 export type Answer = 'roll' | 'raise' | 'catch' | 'strike' | 'punch' | 'walk' | 'nothing';
 
@@ -194,13 +199,18 @@ export interface Person { id: string; name: string; color: string; bot: boolean 
 
 /** Where everybody was, and how they went: all of it goes on evenly, so between two steps a picture blends it (`midway` in world.ts) */
 export type Going = Pick<Fighter, 'x' | 'y' | 'angle' | 'vx' | 'vy' | 'walked'>;
-/** Where everything was one step ago, for blending. Things by their id. */
+/** Where everything was one step ago, or two while only bots are left, for blending. Things by their id. */
 export interface Before {
+  step: number;
   fighters: Going[];
   things: Map<number, { x: number; y: number; angle: number; height: number }>;
 }
 
-/** Whom a strike has met, how long ago in seconds of the rules, and after how many the weapon is seen there. src/landing.ts knows more. */
+/**
+ * Whom a strike has met, how long ago in seconds, and after how many the weapon is seen there. src/landing.ts knows more.
+ * They are seconds of the rules, but while only bots are left and everything goes at double speed they are those of the picture.
+ * A weapon that got there in half the time would tear the whole body along.
+ */
 export interface Meeting { who: number; since: number; there: number }
 /** What the picture, the sound and the signs get for every picture. Nobody changes anything in it. */
 export interface Frame {

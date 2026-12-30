@@ -48,7 +48,7 @@ A test checks the column on the right.
 
 ## Time
 
-The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps: places, but also speed, stride and time (`midway`). Whatever is taken from a step as it is comes in jumps at 75, 144 or 165 pictures per second, and a head then goes back and forth; `tests/unit/view/steady.test.ts` looks for it, see "What looks wrong". The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor. Once every person of a round is dead and only bots are left, a tick does two steps (`HURRY`), at one screen and online, and the bots get `reckless`.
+The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps: places, but also speed, stride and time (`midway`). Whatever is taken from a step as it is comes in jumps at 75, 144 or 165 pictures per second, and a head then goes back and forth; `tests/unit/view/steady.test.ts` looks for it, see "What looks wrong". The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor. Once every person of a round is dead and only bots are left, a tick does two steps (`HURRY`), at one screen and online, and the bots get `reckless`. So one picture may be two steps after the last: whoever needs the time in the picture takes `restOf(frame)` and never assumes that `before` is one step ago. Whatever is only for the eye (from one movement into the next, the way of a weapon into whoever it met, a breath) takes as long as it is seen, `paceOf(slow)`, and the trunk swings less far: as far as always at twice the speed would take four times the force.
 
 Everything random comes from `world.rng` (seeded). The same seed and the same inputs give the same round, bit by bit. A test plays the same round twice and compares.
 
@@ -207,7 +207,9 @@ export type GameEvent = { x: number; y: number } & (
 createWorld(options: { arena: Arena; people: string[]; seed: number }): World
 stepWorld(world: World, inputs: readonly Input[]): void      // changes the world, no copy
 leave(world: World, person: string): void                    // dies in the next step, killed by nobody (by -1). Newcomers play from the next round on.
-remember(world: World): Before                               // where everything is, before a step, for blending
+remember(world: World): Before                               // where everything is, before a step, for blending, and which step it was
+restOf(frame): number                                        // seconds of the rules from this picture to the last step
+paceOf(slow: number): number                                 // seconds of the rules in one that is seen: 1, or 2 while only bots are left
 midway(arena, before, now: Fighter, blend): Fighter          // somebody between two steps, as the picture needs them
 createBrain(grade: Grade, seed: number): Brain
 botInput(world, who: number, brain: Brain, reckless?): Input // may change the brain, never the world. reckless: only bots are left
@@ -226,7 +228,7 @@ Several steps can lie between two pictures, or none. So nobody reads `world.even
 ```ts
 export interface Frame {
   world: World;
-  before: Before;                                   // places and angles one step ago
+  before: Before;                                   // places and angles one step ago, two while only bots are left
   blend: number;                                    // 0: as in before, 1: as in world
   slow: number;                                     // 1: real time, 0.12: after the last kill
   seconds: number;                                  // real time since the last picture
@@ -273,14 +275,14 @@ export interface Part {
 - `npm run same` says whether the rules still play the recorded games exactly as on `origin/main`, and otherwise the first step and field that is different. Whoever changes a rule or a bot is different, and that is no mistake.
 - Chance is held still while it looks (`sameChance()` in `pretended.ts`): where a breath begins decides how far a head shakes, and otherwise the same code would be fine in one run and not in the next. Limits have to hold for other numbers in `CHANCE` as well.
 - `tests/plays/` are the recorded games: seed, setup and inputs. `node tools/check.mjs --record` makes them anew, only needed when an input has another form.
-- **A finding is repaired and not hidden behind a wider limit.** What is meant like this gets an exception with a reason in `adapter.ts`, for the event that does it. `KNOWN` are real faults nobody has repaired yet: whoever does takes the exception out, the check asks for it.
+- **A finding is repaired and not hidden behind a wider limit.** What is meant like this gets an exception with a reason in `adapter.ts`, for the event that does it. Whoever changes the bots gets other plays from the same recordings, and with them other old faults: they are repaired as well.
 
 ## The gladiators (`src/view/fighter/`)
 
 ```ts
 const figure = createFighter(color);                // loads public/models/fighter.glb once, `ready` says when it is there
 scene.add(figure.object);                           // stays at 0,0,0: the bones know where in the arena they are
-figure.show(fighter, { x, z, turn, rise }, seconds, blend);   // for every picture. seconds: 0 while time stands still
+figure.show(fighter, { x, z, turn, rise }, seconds, rest);    // for every picture. seconds: 0 while time stands still. rest: restOf(frame)
 figure.hands[side]                                  // where the thing in that hand is, in the arena. Two-handed: hands[1], only once.
 figure.head                                         // where a helmet sits
 ```

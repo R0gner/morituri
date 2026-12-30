@@ -119,8 +119,8 @@ test('signs: what the hands do, one after the other, names on a button, and a ne
   // Names at the beginning, then only for whoever asks
   const names = page.locator('.heads');
   await expect(names).toBeVisible();
-  // Nobody dies while we look at signs
-  await page.evaluate(() => { const { game } = window.morituri; game.world!.time = 20; for (let i = 0; i < 8; i++) { for (const f of game.world!.fighters) if (f.state !== 'dead') { f.state = 'free'; f.spared = 9; } game.step(100); } });
+  // Nobody dies while we look at signs: nobody has anything to strike with, whatever the bots are up to
+  await page.evaluate(() => { const { game } = window.morituri; game.world!.time = 20; for (let i = 0; i < 800; i++) { game.world!.things.length = 0; for (const f of game.world!.fighters) { f.state = 'free'; f.holds = [null, null]; f.spared = 9; } game.step(1); } });
   await expect(names).toBeHidden();
   await expect(waiting).toBeVisible();
   await pads.hold(0, 3);

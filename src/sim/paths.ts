@@ -36,15 +36,17 @@ function netOf(arena: Arena): Net {
   return net;
 }
 
-/** Where to walk first to get there: the place itself, or a corner before it */
-export function firstOnTheWay(arena: Arena, from: Point, to: Point): Point {
+/** Metres by which another way has to be shorter for somebody who already walks to a corner */
+const KEPT = 1.5;
+/** Where to walk first to get there: the place itself, or a corner before it. kept: the corner they walk to already, or two ways of the same length would take turns */
+export function firstOnTheWay(arena: Arena, from: Point, to: Point, kept: Point | null = null): Point {
   if (walkable(arena, from, to)) return to;
   const { corners, far } = netOf(arena), last = corners.map((c) => (walkable(arena, c, to) ? hypot(...way(arena, c, to)) : Infinity));
   let best = to, least = Infinity;
   corners.forEach((c, i) => {
-    const near = hypot(...way(arena, from, c));
-    if (near < 0.3 || near >= least) return;
-    const all = near + Math.min(...last.map((d, j) => d + far[i]![j]!));
+    const near = hypot(...way(arena, from, c)), theirs = !!kept && c.x === kept.x && c.y === kept.y, less = theirs && near > 0.4 ? KEPT : 0;
+    if (near < (theirs ? 0.1 : 0.3) || near - less >= least) return;
+    const all = near - less + Math.min(...last.map((d, j) => d + far[i]![j]!));
     if (all >= least || !walkable(arena, from, c)) return;
     least = all;
     best = c;

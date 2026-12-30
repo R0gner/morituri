@@ -10,7 +10,7 @@ import { filesIn, read } from '../../files';
 
 const frame = (phase: 'rise' | 'fight' | 'over', { people = 4, time = 1, events = [] as string[], seconds = 0.1 } = {}): Frame => ({
   world: { phase, time, fighters: Array.from({ length: people }) }, slow: phase === 'over' ? 0.12 : 1, seconds,
-  events: events.map((type) => ({ type, x: 0, y: 0 }) as unknown as GameEvent), before: { fighters: [], things: new Map() }, blend: 1,
+  events: events.map((type) => ({ type, x: 0, y: 0 }) as unknown as GameEvent), before: { step: 0, fighters: [], things: new Map() }, blend: 1,
 }) as unknown as Frame;
 
 describe('following the fight', () => {

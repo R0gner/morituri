@@ -2,7 +2,7 @@
 import { Color, Group, SphereGeometry, Vector3, type Matrix4, type Scene as Stage, type SkinnedMesh } from 'three/webgpu';
 import type { LabItem, Shown } from '../../labitem';
 import { Landing } from '../../landing';
-import { createWorld, emptyInput, midway, numbers, remember, stepWorld, strikeOf, type Arena, type Fighter, type FighterState, type GameEvent, type Input, type WeaponKind, type World } from '../../sim';
+import { createWorld, emptyInput, midway, numbers, remember, restOf, stepWorld, strikeOf, type Arena, type Fighter, type FighterState, type GameEvent, type Input, type WeaponKind, type World } from '../../sim';
 import { clothOf } from '../colors';
 import { onStage, type Moving } from '../labstage';
 import { modelOf, shape } from '../models';
@@ -111,7 +111,7 @@ class Played implements Moving {
     const seen = world.fighters.map((f, i) => midway(ARENA, before.fighters[i], f, blend));
     world.fighters.forEach((f, i) => {
       const color = this.cloth(i), b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
-      figure.show(seen[i]!, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, seconds, blend, { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, i), meets: meetingOf(ARENA, meets, seen, i, seen[i]!, (1 - blend) * numbers.STEP) });
+      figure.show(seen[i]!, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, seconds, restOf(frame), { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, i), meets: meetingOf(ARENA, meets, seen, i, seen[i]!, restOf(frame)) });
       if (this.demo.follow) toMiddle(figure, middle.x - 6, middle.y - 6);
       if (helmet) pen.draw(modelOf(helmet, () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, color, figure.crest);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], color); });
