@@ -74,7 +74,7 @@ test('sound lab renders all recipes within peak/loudness/brightness targets and 
   expect(find('death').loudnessDb).toBeGreaterThan(find('swingSword').loudnessDb + 4);
   expect(find('crowdRoar', 'a').loudnessDb).toBeGreaterThan(find('crowdHush', 'a').loudnessDb + 6);
   expect(find('crowdGasp', 'a').centroidHz).toBeLessThan(3500);
-  expect(find('winClangFinal').loudnessDb).toBeGreaterThan(find('winClangBronze').loudnessDb + 2);
+  expect(find('winClangBronze').loudnessDb).toBeLessThan(find('clashIronBronze', 'a').loudnessDb - 3);
   expect(find('winClangIron').centroidHz).toBeGreaterThan(find('winClangWood').centroidHz);
   expect(find('winSkyBlade').centroidHz).toBeGreaterThan(find('winBoot').centroidHz * 1.8);
   expect(find('crowdMatchWin', 'a').loudnessDb).toBeGreaterThan(find('crowdWin', 'a').loudnessDb + 1);

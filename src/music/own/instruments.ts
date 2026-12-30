@@ -106,7 +106,7 @@ export const INSTRUMENTS: Readonly<Record<Voice, Instrument>> = {
   },
   tek: {
     seconds: 0.9, rate: 32000, pitches: [0], takes: 5, echo: 0.3, loud: 0.42, wide: 0.6,
-    build(kit) { skin(kit, 330 + kit.random() * 50, 0.05, 0.035, [[1, 0.7], [1.5, 0.5], [2.3, 0.35], [3.6, 0.15]]); touch(kit, 'bandpass', 1900 + kit.random() * 500, 0.8, 0.8, 0.012); },
+    build(kit) { skin(kit, 330 + kit.random() * 50, 0.05, 0.035, [[1, 0.7], [1.5, 0.5], [2.3, 0.2]]); touch(kit, 'bandpass', 1000 + kit.random() * 200, 0.5, 0.7, 0.014); },
   },
   skin: {
     seconds: 2.6, rate: 32000, pitches: [0], takes: 5, echo: 0.45, loud: 0.46, wide: 0.3,
@@ -114,7 +114,7 @@ export const INSTRUMENTS: Readonly<Record<Voice, Instrument>> = {
   },
   shake: {
     seconds: 0.6, rate: 32000, pitches: [0], takes: 4, echo: 0.2, loud: 0.1, wide: 0.7,
-    build(kit) { touch(kit, 'bandpass', 3600 + kit.random() * 900, 0.9, 0.8, 0.018, 0.012); touch(kit, 'bandpass', 2600, 1.2, 0.4, 0.012); },
+    build(kit) { touch(kit, 'lowpass', 1500 + kit.random() * 300, 0.5, 0.8, 0.02, 0.012); },
   },
   horn: {
     seconds: 5.6, rate: 22050, pitches: [0, 3, 7, 12, 16], takes: 2, echo: 0.6, loud: 0.3, wide: 0.3,
@@ -156,18 +156,6 @@ export const INSTRUMENTS: Readonly<Record<Voice, Instrument>> = {
         }
       }
     },
-  },
-  iron: {
-    seconds: 2.4, rate: 32000, pitches: [0], takes: 4, echo: 0.6, loud: 0.2, wide: 0.8,
-    build(kit) {
-      const hz = 390 + kit.random() * 90, dull = filter(kit, 'lowpass', 3000, 0.5, kit.out);
-      for (const [ratio, height, fades] of [[1, 0.7, 0.3], [2.32, 0.5, 0.22], [3.11, 0.4, 0.15], [4.25, 0.3, 0.1], [6.63, 0.15, 0.05]] as const) struck(tone(kit, 'sine', hz * ratio * (1 + kit.random() * 0.03), dull).gain.gain, height, fades, 0.001);
-      touch(kit, 'bandpass', 2200, 0.7, 0.5, 0.006);
-    },
-  },
-  chain: {
-    seconds: 1.8, rate: 32000, pitches: [0], takes: 3, echo: 0.5, loud: 0.15, wide: 0.7,
-    build(kit) { for (let i = 0, at = 0; i < 9; i++, at += 0.03 + kit.random() * 0.07) touch(kit, 'bandpass', 1500 + kit.random() * 1800, 9, 1.2 * (0.4 + kit.random() * 0.6), 0.02, at); },
   },
 };
 /** Two octaves lie between the horns and the voices */
@@ -216,6 +204,8 @@ async function build(voice: Voice, pitch: number, take: number): Promise<Take> {
   });
   const buffer = await ctx.startRendering();
   finish(buffer, it.loud);
+  // Whoever listens to a whole round in a test knows what it was
+  Object.assign(buffer, { of: voice });
   return { buffer, pitch };
 }
 /** All as loud as the table says, and the end without a click */

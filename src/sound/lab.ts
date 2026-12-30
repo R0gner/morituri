@@ -113,10 +113,9 @@ export const LAB_SOUNDS: readonly LabSoundEntry[] = [
   { key: 'roundOverDraw', group: 'arena', recipe: 'roundOver', cacheKey: 'roundOver:draw', params: { material: 'bronze', weight: 0.9, force: 0.25 } },
 
   // Victory poses
-  { key: 'winClangBronze', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:bronze:iron:0', params: { material: 'iron', secondary: 'bronze', weight: 0.5, force: 0.85, weapon: 'sword', flag: false, trimDb: -1.5 } },
-  { key: 'winClangWood', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:iron:wood:0', params: { material: 'iron', secondary: 'wood', weight: 0.66, force: 0.85, weapon: 'sword', flag: false, trimDb: -1.5 } },
-  { key: 'winClangIron', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:iron:iron:0', params: { material: 'iron', secondary: 'iron', weight: 0.45, force: 0.85, weapon: 'sword', flag: false, trimDb: -1.5 } },
-  { key: 'winClangFinal', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:bronze:iron:2', params: { material: 'iron', secondary: 'bronze', weight: 0.55, force: 1.26, weapon: 'sword', flag: true, trimDb: 2.0 } },
+  { key: 'winClangBronze', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:bronze:iron', params: { material: 'iron', secondary: 'bronze', weight: 0.5, force: 1, weapon: 'sword' } },
+  { key: 'winClangWood', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:iron:wood', params: { material: 'iron', secondary: 'wood', weight: 0.66, force: 1, weapon: 'sword' } },
+  { key: 'winClangIron', group: 'winning', recipe: 'winClang', cacheKey: 'winClang:iron:iron', params: { material: 'iron', secondary: 'iron', weight: 0.45, force: 1, weapon: 'sword' } },
   { key: 'winSkyBlade', group: 'winning', recipe: 'winSky', cacheKey: 'winSky:sword', params: wParams('sword', 1.0) },
   { key: 'winSkyShield', group: 'winning', recipe: 'winSky', cacheKey: 'winSky:roundShield', params: wParams('roundShield', 1.0) },
   { key: 'winBoot', group: 'winning', recipe: 'winBoot', cacheKey: 'winBoot:step', params: { material: 'sand', secondary: 'flesh', weight: 0.75, force: 1.0 } },
