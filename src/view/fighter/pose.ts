@@ -39,6 +39,11 @@ export function mixBody(out: Pose, a: Pose, b: Pose, w: number): void {
   mixNumbers(out, a, b, 0, TURNS, w);
   mixTurns(out, a, b, TURNS, FEET, w);
 }
+/** Hip, back and head, without what hangs from them */
+export function mixTrunk(out: Pose, a: Pose, b: Pose, w: number): void {
+  mixNumbers(out, a, b, 0, TURNS, w);
+  mixTurns(out, a, b, TURNS, ARMS[0], w);
+}
 export function mixArm(out: Pose, a: Pose, b: Pose, side: HandSide, w: number): void { mixTurns(out, a, b, ARMS[side], ARMS[side] + ARM_SIZE, w); }
 export function mixFeet(out: Pose, a: Pose, b: Pose, w: number): void {
   for (let f = FEET; f < SIZE; f += FOOT) {
@@ -51,6 +56,28 @@ export function mixFeet(out: Pose, a: Pose, b: Pose, w: number): void {
 export function mix(out: Pose, a: Pose, b: Pose, w: number): void {
   mixBody(out, a, b, w);
   mixFeet(out, a, b, w);
+}
+
+/**
+ * As mix(), for a b that moves while w grows. Two poses far from each other, as head down in a roll and standing, may change on the way which
+ * way around is the shorter one, and the body would be somewhere else at once: so it stays with the one it began with.
+ * toward: b in the last picture, it is filled with this one. begins: there was none yet.
+ */
+export function mixOn(out: Pose, a: Pose, b: Pose, w: number, toward: Pose, begins: boolean): void {
+  if (begins) toward.set(a);
+  for (let i = TURNS; i < FEET; i += 4) {
+    const same = b[i]! * toward[i]! + b[i + 1]! * toward[i + 1]! + b[i + 2]! * toward[i + 2]! + b[i + 3]! * toward[i + 3]! < 0 ? -1 : 1;
+    for (let k = i; k < i + 4; k++) toward[k] = b[k]! * same;
+  }
+  mix(out, a, b, w);
+  for (let i = TURNS; i < FEET; i += 4) {
+    const dot = a[i]! * toward[i]! + a[i + 1]! * toward[i + 1]! + a[i + 2]! * toward[i + 2]! + a[i + 3]! * toward[i + 3]!;
+    if (dot >= 0) continue;
+    const angle = Math.acos(Math.max(-1, dot)), sin = Math.sin(angle);
+    if (sin < 1e-3) continue;
+    const from = Math.sin((1 - w) * angle) / sin, to = Math.sin(w * angle) / sin;
+    for (let k = i; k < i + 4; k++) out[k] = a[k]! * from + toward[k]! * to;
+  }
 }
 
 function mirrorTurns(out: Float32Array, to: number, a: Float32Array, from: number, count: number): void {

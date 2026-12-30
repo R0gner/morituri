@@ -4,7 +4,7 @@ export * from './weapons';
 export * as numbers from './numbers';
 export * from './rng';
 export { ARENAS, arenaOf } from './arenas';
-export { createWorld, emptyInput, leave, midway, remember, shelter, stepWorld } from './world';
+export { createWorld, emptyInput, leave, midway, paceOf, remember, restOf, shelter, stepWorld } from './world';
 export { strikeOf } from './fighter';
 export { wouldTake } from './hands';
 export { isOpen, openGround } from './edge';

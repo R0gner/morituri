@@ -32,7 +32,7 @@ function seen(world: World, comes: (step: number) => boolean, parts = 3): { sinc
       const now = frame.world.fighters.map((f, i) => midway(ARENA, frame.before.fighters[i], f, blend));
       now.forEach((f, i) => {
         const meets = meetingOf(ARENA, frame.meets!, now, i, f, (1 - blend) * numbers.STEP);
-        figures[i]!.show(f, { x: f.x, z: f.y, turn: -f.angle - Math.PI / 2, rise: 0 }, seconds, blend, { meets });
+        figures[i]!.show(f, { x: f.x, z: f.y, turn: -f.angle - Math.PI / 2, rise: 0 }, seconds, (1 - blend) * numbers.STEP, { meets });
         if (!i) out.push({ since: meets && meets.since, head: new Vector3().setFromMatrixPosition(figures[0]!.head as Matrix4), hit: world.fighters[0]!.struck.length > 0 });
       });
     }

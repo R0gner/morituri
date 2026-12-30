@@ -8,7 +8,7 @@ import { createRng, shuffled, whole } from './rng';
 import { outOfWalls, place, turnTo, wrapDelta, wrapDeltaIn } from './space';
 import { boxes, firstBoxes, landStones, spears } from './stands';
 import { moveThings } from './things';
-import type { Arena, Before, Fighter, Going, Input, World } from './types';
+import type { Arena, Before, Fighter, Frame, Going, Input, World } from './types';
 
 export const emptyInput = (): Input => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false });
 const NOTHING: Input = emptyInput();
@@ -126,8 +126,13 @@ export function midway(arena: Arena, before: Going | undefined, now: Fighter, bl
     vx: now.vx - (now.vx - before.vx) * rest, vy: now.vy - (now.vy - before.vy) * rest, walked: now.walked - (now.walked - before.walked) * rest,
   };
 }
+/** So many seconds of the rules go by in one that is seen, never less than one: after the last kill the movements themselves are slow */
+export const paceOf = (slow: number): number => Math.max(1, slow);
+/** Seconds of the rules from this picture to the last step: whatever takes its time from the world is so much too late. Not every picture is between two steps next to each other. */
+export const restOf = ({ world, before, blend }: Pick<Frame, 'world' | 'before' | 'blend'>): number => (1 - blend) * Math.max(0, world.step - before.step) * STEP;
 /** Where everything is now, to be called before a step. */
 export const remember = (world: World): Before => ({
+  step: world.step,
   fighters: world.fighters.map(({ x, y, angle, vx, vy, walked }) => ({ x, y, angle, vx, vy, walked })),
   things: new Map(world.things.map(({ id, x, y, angle, height }) => [id, { x, y, angle, height }])),
 });

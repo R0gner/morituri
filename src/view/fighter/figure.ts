@@ -13,7 +13,7 @@ import { Legs, type Place } from './legs';
 import { makeBones, makeMesh, SKIRTS } from './model';
 import { EMPTY, FISTS, MOVES } from './moves';
 import { mainHand } from './moves/winning';
-import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixArm, mixFeet, newPose, sample, spin, TURNS, turnOf, type Clip, type Pose } from './pose';
+import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixOn, mixArm, mixFeet, mixTrunk, newPose, sample, spin, TURNS, turnOf, type Clip, type Pose } from './pose';
 import { Reel } from './reel';
 import { cleared, Room } from './room';
 import { solve, type Hand, type Move } from './solve';
@@ -27,6 +27,8 @@ export interface Scene {
   wins?: Wins | null;
   /** Where the nearest enemy is, radians as `turn`: whoever stands or walks looks there */
   enemy?: number | null;
+  /** So many seconds of the rules go by in one that is seen, `paceOf`: 1, or 2 while only bots are left */
+  pace?: number;
   /** Whom their strike has met: the weapon goes there */
   meets?: Meets | null;
   thrown?: boolean;                                 // something thrown is in them
@@ -103,8 +105,10 @@ const INTO = 1.6;
 const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number => blow + (over - blow) * (kind && strikeOf(kind).arc > 0.8 && !WEAPONS[kind].shield ? 0.5 : 0.85);
 /** Walking sideways the hip turns so much of the way along, so that the legs go past each other. The back twists so far, in degrees. */
 const SIDEWAYS = 0.8, TWIST = 62, HIP_TURNS = 24;
-/** No joint turns quicker, radians per second. A blade that hits is still slower. */
-const QUICKEST = 34 * RAD * 60, KNEE = 24 * RAD * 60, BENDS = 20 * RAD * 60, TOES = 18 * RAD * 60;
+/** No joint turns quicker, radians per second. A blade that hits is still slower, and so is one that catches up afterwards. */
+const QUICKEST = 34 * RAD * 60, CATCHES_UP = 26 * RAD * 60, KNEE = 24 * RAD * 60, BENDS = 20 * RAD * 60, TOES = 18 * RAD * 60;
+/** Radians, a little less than half a turn */
+const BEHIND = 2.4;
 /** Whoever stands, walks or strikes takes steps */
 const STEPS = new Set(['free', 'strike', 'throw', 'raise', 'getup', 'rising', 'stagger', 'roll']);
 /** The ball of a foot, seen from the body */
@@ -112,6 +116,8 @@ function ballOf(p: Pose, side: HandSide, out: Vector3): Vector3 {
   const i = FEET + side * FOOT;
   return out.copy(BACK_OF_FOOT[side]!).negate().applyQuaternion(qa.fromArray(p, i + 3)).add(vc.set(p[i]!, p[i + 1]!, p[i + 2]!));
 }
+/** How far around the hip is turned */
+const yawOf = (p: Pose): number => 2 * Math.atan2(p[TURNS + 1]!, p[TURNS + 3]!);
 /** Four numbers of a rotation, no further from the last one than that */
 function slower(p: Pose, last: Pose, i: number, most: number): void {
   qa.fromArray(last, i);
@@ -135,10 +141,14 @@ function fadeInto(f: Fighter, last: string, killed: boolean, over: boolean, wins
   if (f.state === 'dead' && thrown) return 0.24;
   // Out of the middle of a blow it is a long way back
   if (f.state === 'stagger' && last === 'strike') return 0.12;
+  // Whoever is hit in a roll is head down, and has further to go than somebody who stands
+  if (last === 'roll' && HURT.has(f.state)) return 0.2;
   if (HURT.has(f.state)) return 0.07;
   if (last === 'roll' && f.state === 'free') return 0.16;
   if (last === 'strike' && f.state === 'free') return 0.18;
-  return f.state === 'strike' || f.state === 'throw' || f.state === 'pin' ? 0.07 : 0.11;
+  // The arm has a longer way back than for a blow
+  if (f.state === 'throw') return 0.09;
+  return f.state === 'strike' || f.state === 'pin' ? 0.07 : 0.11;
 }
 
 /** So far a thigh turns until it reaches the skirt, which is wider than the legs */
@@ -164,8 +174,17 @@ export class Figure {
   private readonly actPose = newPose();
   private readonly from = newPose();
   private readonly last = newPose();
+  /** What the fade goes to, as it was in the last picture. begins: there was none yet */
+  private readonly toward = newPose();
+  private begins = true;
+  /** It comes out of a roll, head down */
+  private rolled = false;
   private fade = 1;
   private fadeTime = 0.1;
+  /** From one movement into the next, and how quickly a joint turns at most: that takes as long as it is seen, however quickly the rules go by */
+  private pace = 1;
+  /** So far the trunk and the arms swing: twice as quick as far as always would take four times the force, and they would shake */
+  private ease = 1;
   private shown = false;
   private state = '';
   private time = 0;
@@ -211,17 +230,20 @@ export class Figure {
     void makeMesh(this.bones, color).then((mesh) => { this.object.add(mesh); this.ready = true; });
   }
 
-  /** seconds: since the last picture, 0 while time stands still. blend: how far this picture is between the last two steps. */
-  show(f: Fighter, spot: Spot, seconds: number, blend = 1, scene: Scene = {}): void {
+  /** seconds: since the last picture, 0 while time stands still. rest: so many seconds of the rules it is before the last step. */
+  show(f: Fighter, spot: Spot, seconds: number, rest = 0, scene: Scene = {}): void {
     const { at } = this, before = at.turn;
-    this.whole.notice(f, spot.turn, seconds, scene.other?.whole, scene.thrown);
+    const time = Math.max(0, f.time - rest);
+    this.pace = scene.pace ?? 1;
+    this.ease = 1 / this.pace ** 2;
+    this.whole.notice(f, time, spot.turn, seconds, scene.other?.whole, scene.thrown);
     at.x = spot.x;
     at.z = spot.z;
     at.rise = spot.rise;
     at.turn = this.whole.turn;
-    if (seconds > 0 || !this.shown) this.think(f, at, before, seconds, Math.max(0, f.time - (1 - blend) * numbers.STEP), scene);
+    if (seconds > 0 || !this.shown) this.think(f, at, before, seconds, time, scene);
     this.palms.next(f, this.shown ? seconds : 9, scene.wins ? palmsOf(f, scene.wins) : null);
-    this.seconds = this.shown ? seconds : 0;
+    this.seconds = this.shown ? seconds / this.pace : 0;
     this.place(f, at);
     this.swing(seconds);
     this.shown = true;
@@ -236,7 +258,7 @@ export class Figure {
     this.state = state;
     this.held = held;
     this.time = f.time;
-    this.breath += seconds;
+    this.breath += seconds / this.pace;
     // The pose it comes from stays as it was in the arena while the body turns
     if (before !== spot.turn) { if (this.fade < 1) spin(this.from, before - spot.turn); spin(this.last, before - spot.turn); }
     this.reel.next(seconds);
@@ -245,24 +267,29 @@ export class Figure {
     if (!act) this.pose.set(this.walkPose);
     else this.over(f, act, speed);
     if (this.fade < 1) {
-      this.fade = Math.min(1, this.fade + seconds / this.fadeTime);
+      this.fade = Math.min(1, this.fade + seconds / this.pace / this.fadeTime);
       const e = this.fade * this.fade * (3 - 2 * this.fade);
-      mix(this.pose, this.from, this.pose, e);
+      if (!this.rolled) this.comesAlong();
+      if (this.rolled) mixOn(this.pose, this.from, this.pose, e, this.toward, this.begins);
+      else mix(this.pose, this.from, this.pose, e);
+      this.begins = false;
     }
-    if (seconds > 0 && this.shown) this.calm(seconds, (f.state === 'strike' && f.phase === 'active') || this.meeting(f));
+    if (seconds > 0 && this.shown) this.calm(seconds / this.pace, (f.state === 'strike' && f.phase === 'active') || this.meeting(f), this.goesOn(f) ? CATCHES_UP : QUICKEST);
     if (seconds > 0) this.steps(f, spot, seconds);
     this.last.set(this.pose);
     // In a movement the feet belong to it. Afterwards they go on from where they are then.
     if (act && speed < 0.5) for (const side of SIDES) this.giveBack(side, spot);
   }
   /** The weapon hurries to whoever it meets, and nothing may hold it back. Only the feet take their time. */
-  private meeting(f: Fighter): boolean { return f.state === 'strike' && !!this.met && this.met.since >= 0 && this.met.since < ON; }
+  private meeting(f: Fighter): boolean { return f.state === 'strike' && !!this.met && this.met.since >= 0 && this.met.since < this.met.there + STAYS; }
+  /** It has been in them and catches up with the movement of the rules */
+  private goesOn(f: Fighter): boolean { return f.state === 'strike' && !!this.met && this.met.since >= this.met.there + STAYS && this.met.since < BACK; }
   /** It is in them. As soon as it goes on, arms make way for the own body again. */
   private sticks(f: Fighter): boolean { return f.state === 'strike' && !!this.met && this.met.since < this.met.there + STAYS; }
   /** Two poses far from each other may change from one picture to the next which way around is the shorter one: then a joint takes its time. feet: only those */
-  private calm(seconds: number, feet: boolean): void {
+  private calm(seconds: number, feet: boolean, quickest: number): void {
     const { pose, last } = this;
-    if (!feet) for (let i = TURNS + 4; i < FEET; i += 4) slower(pose, last, i, QUICKEST * seconds);
+    if (!feet) for (let i = TURNS + 4; i < FEET; i += 4) slower(pose, last, i, quickest * seconds);
     for (const side of SIDES) {
       const i = FEET + side * FOOT, toes = i + 7, most = TOES * seconds;
       slower(pose, last, i + 3, QUICKEST * seconds);
@@ -298,11 +325,19 @@ export class Figure {
   /** Another state, or the same one again */
   private changes(f: Fighter, last: string, turn: number, thrown: boolean): void {
     this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
+    this.rolled = last === 'roll' && HURT.has(f.state);
     if (f.state !== 'strike' || last !== 'strike' || f.time < 0.03) { this.met = this.aim = null; this.aims = this.ahead = 0; }
     if (f.state === 'stagger') this.reel.begin(f, turn);
   }
+  /** The pose they come from stays as it was in the arena while the body turns, but never as far around as BEHIND from the new one: at half a turn the short way between the two is the one around the other side, and they would flip */
+  private comesAlong(): void {
+    const far = yawOf(this.from) - yawOf(this.pose), behind = Math.atan2(Math.sin(far), Math.cos(far));
+    if (Math.abs(behind) > BEHIND) spin(this.from, Math.sign(behind) * BEHIND - behind);
+  }
   private begin(seconds: number): void {
     this.from.set(this.pose);
+    this.begins = true;
+    this.rolled = false;
     this.fade = 0;
     this.fadeTime = seconds;
   }
@@ -334,8 +369,8 @@ export class Figure {
     this.slow.z += kz * (1 - Math.exp(-seconds * 9));
     const pushRight = kx * c - kz * s, pushFore = -kx * s - kz * c;
 
-    const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w, sign = this.against += ((back ? -1 : 1) - this.against) * (1 - Math.exp(-seconds * 12)), low = this.raised * (MOVES[f.holds[f.hand] ?? 'sword'].raise?.low ?? 0.07), breath = Math.sin(this.breath * 1.9) * (1 - w * 0.6), shift = (Math.sin(this.breath * 0.83) + 0.5 * Math.sin(this.breath * 0.37 + 1)) * (1 - w);
-    const bob = Math.cos(2 * Math.PI * (phase - 0.2)) * w * Math.min(1, speed / 4);
+    const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w * this.ease, sign = this.against += ((back ? -1 : 1) - this.against) * (1 - Math.exp(-seconds * 12)), low = this.raised * (MOVES[f.holds[f.hand] ?? 'sword'].raise?.low ?? 0.07), breath = Math.sin(this.breath * 1.9) * (1 - w * 0.6), shift = (Math.sin(this.breath * 0.83) + 0.5 * Math.sin(this.breath * 0.37 + 1)) * (1 - w);
+    const bob = Math.cos(2 * Math.PI * (phase - 0.2)) * w * this.ease * Math.min(1, speed / 4);
     p[0] = 0.02 * this.stance * (1 - w) + 0.012 * beat + 0.022 * shift;
     p[1] = MathUtils.lerp(0.832, 0.895, w) - 0.03 * bob - low + breath * 0.006 - 0.006 * Math.abs(shift);
     p[2] = 0.04 * (1 - w) + 0.012 * shift * this.stance;
@@ -436,12 +471,12 @@ export class Figure {
     met.since = now.since;
     if (other || (met.soft && Math.hypot(right - met.right, fore - met.fore) > STRAYS)) {
       // No sooner in the movement than the blow gets to them by itself
-      const from = Math.max(at + this.ahead, now.since < 0 ? timeAt(beats, time - now.since) : 0);
+      const from = Math.max(at + this.ahead, now.since < 0 ? timeAt(beats, time - now.since * this.pace) : 0);
       Object.assign(met, { right, fore, goal: now.how === 'clash' ? null : aimAt(clip, kind, hand, gripOf(kind, hand), right, fore, now.how, from, this.aims > 0 ? this.aim : null) });
     }
     // As much of the rest of the way as this picture is of the rest of the time: so it is there when it has to be, also if that turns out
     // to be sooner or later, and goes on in the picture in which the hit is known instead of standing still in it
-    const left = now.there - now.since, after = -left, share = left <= 0 ? 1 : seconds / (left + seconds);
+    const left = now.there - now.since, after = -left, seen = seconds / this.pace, share = left <= 0 ? 1 : seen / (left + seen);
     if (!other || now.since >= 0) met.part += (1 - met.part) * share;
     if (met.goal) this.aim = this.aim && this.aims > 0 ? between(this.aim, met.goal, share) : met.goal;
     const { part, goal } = met, there = Math.max(met.clip, goal?.clip ?? contact(clip, kind)), rests = there + 0.02 * smoothstep(after, 0, STAYS);
@@ -468,6 +503,8 @@ export class Figure {
       p[2]! *= 1 - speed * 0.35;
     }
     if (f.state !== 'roll' && f.state !== 'free' && !act.clip?.both && f.holds[other] && !isTwo(f.holds[other])) mixArm(p, p, this.walkPose, other, 1);
+    // At double speed the head would be half a metre further at once
+    if (f.state === 'throw' && this.ease < 1) mixTrunk(p, p, this.walkPose, 1 - this.ease);
     // What was thrown is gone, and the arms go back to how empty hands are held, not to where the handle was
     if (f.state === 'throw' && !f.holds[act.hand]) {
       // The left hand on a long handle lets go first

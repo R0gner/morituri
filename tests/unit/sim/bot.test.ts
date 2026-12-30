@@ -102,6 +102,37 @@ test.each(['easy', 'middle', 'hard'] as const)('%s bots keep moving, do not run 
   expect(hits / swings).toBeLessThan(0.7);
 });
 
+test.each(['easy', 'middle', 'hard'] as const)('%s bots stay with what they have decided, and their bodies do not shake (#68)', SLOW, (grade) => {
+  let steps = 0, wavers = 0, shakes = 0;
+  for (let seed = 0; seed < 4 * ARENAS.length; seed++) {
+    const world = start(4, seed), brains = world.fighters.map((f) => createBrain(grade, seed * 10 + f.id));
+    const last = world.fighters.map(() => ({ moveX: 0, moveY: 0, toX: 0, toY: 0, at: -99, vx: 0, vy: 0, dx: 0, dy: 0, turns: [] as number[] }));
+    while (world.phase !== 'over') {
+      const inputs = world.fighters.map((f) => botInput(world, f.id, brains[f.id]!));
+      stepWorld(world, inputs);
+      for (const f of world.fighters) {
+        const was = last[f.id]!, { moveX, moveY } = inputs[f.id]!, toX = moveX - was.moveX, toY = moveY - was.moveY, dx = f.vx - was.vx, dy = f.vy - was.vy, walks = f.state === 'free' || f.state === 'raise';
+        if (walks) steps++;
+        // Wants to go somewhere else, and a third of a second later back again
+        if (Math.hypot(toX, toY) > 0.5) {
+          if (walks && world.step - was.at <= 20 && toX * was.toX + toY * was.toY < 0) wavers++;
+          Object.assign(was, { toX, toY, at: world.step });
+        }
+        // Three times in a third of a second another way than just before
+        if (Math.hypot(dx, dy) > 0.3) {
+          if (walks && dx * was.dx + dy * was.dy < 0) was.turns = [...was.turns, world.step].filter((n) => world.step - n < 20);
+          if (was.turns.length > 2 && was.turns[was.turns.length - 1] === world.step) shakes++;
+          Object.assign(was, { dx, dy });
+        }
+        Object.assign(was, { moveX, moveY, vx: f.vx, vy: f.vy });
+      }
+    }
+  }
+  // Each second. They were 1.5 to 2.1 and 0.7 to 1.9.
+  expect(wavers / (steps / 60)).toBeLessThan(0.9);
+  expect(shakes / (steps / 60)).toBeLessThan(0.45);
+});
+
 test.each(['easy', 'middle', 'hard'] as const)('whoever walks straight at %s bots gets at them (#51)', (grade) => {
   let soon = 0;
   for (let seed = 0; seed < 40; seed++) {

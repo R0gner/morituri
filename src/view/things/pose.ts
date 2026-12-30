@@ -42,13 +42,13 @@ export function lying(kind: WeaponKind, id: number, out: Pose): Pose {
   return Object.assign(out, { y: lift, pitch: pitch * way, roll: roll * side, pivot: isShield(kind) ? 0 : (tip + pommel) / 2 });
 }
 
-/** From the air to the ground. `left`: 1 it has just stopped flying, 0 it lies. It tumbles once around itself. */
-export function falling(kind: WeaponKind, id: number, height: number, left: number, out: Pose): Pose {
+/** From the air to the ground. `left`: 1 it has just stopped flying, 0 it lies. It tumbles once around itself. flew: how a stone was turned when it stopped, it goes on from there. */
+export function falling(kind: WeaponKind, id: number, height: number, left: number, out: Pose, flew = { pitch: 0, roll: 0 }): Pose {
   lying(kind, id, out);
   const down = 1 - left, tumble = Math.PI * 2 * left * left * (3 - 2 * left);
   out.y += height;
-  out.pitch = mix(out.pitch, 0, left) + Math.sin(left * Math.PI) * 0.35;
-  out.roll = kind === 'stone' ? out.roll + tumble : mix(0, out.roll, down) - tumble;
+  out.pitch = mix(out.pitch, flew.pitch, left) + Math.sin(left * Math.PI) * 0.35;
+  out.roll = kind === 'stone' ? mix(out.roll, flew.roll, left) + tumble : mix(0, out.roll, down) - tumble;
   out.pivot = mix(out.pivot, SHAPES[kind].pivot, left);
   return out;
 }
@@ -67,5 +67,5 @@ export function bounced(kind: WeaponKind, angle: number, way: number, done: numb
 /** From where the rules stop it to the skin. A stone is small and meets the middle of the chest. */
 const TO_SKIN = 0.36;
 
-/** What has just stuck trembles: a small angle, soon over */
-export const tremble = (seconds: number): number => seconds < 0 || seconds > 0.9 ? 0 : 0.13 * Math.exp(-seconds / 0.16) * Math.sin(seconds * Math.PI * 2 * 13);
+/** What has just stuck trembles: a small angle, soon over. often: times a second, a long handle in a wall is slower */
+export const tremble = (seconds: number, often = 13): number => seconds < 0 || seconds > 0.9 ? 0 : 0.13 * Math.exp(-seconds / 0.16) * Math.sin(seconds * Math.PI * 2 * often);

@@ -45,24 +45,24 @@ export class Whole {
   private missed = false;                          // threw themselves there, with everything still in their hands
   private lay = false;                             // came from the sand
 
-  /** Before everything else. Whether something new begins. */
-  notice(f: Fighter, turn: number, seconds: number, on: Whole | undefined, thrown = false): void {
+  /** Before everything else. Whether something new begins. time: how long they are in their state in this picture, which is less than in the last step. */
+  notice(f: Fighter, time: number, turn: number, seconds: number, on: Whole | undefined, thrown = false): void {
     if (f.state !== this.was) this.enter(f, turn, thrown);
     if (f.punches > this.punches && f.state === 'pinned') this.jolt = 1;
     this.punches = f.punches;
     this.jolt = Math.max(0, this.jolt - seconds * 5);
     if (f.state === 'pin') this.under = on;
-    this.last = this.sat && this.under?.was === 'dead' && this.under.punches >= numbers.PIN.kills && f.time < LAST;
-    this.turn = this.looks(f, turn, on);
+    this.last = this.sat && this.under?.was === 'dead' && this.under.punches >= numbers.PIN.kills && time < LAST;
+    this.turn = this.looks(f, time, turn, on);
   }
-  private looks(f: Fighter, turn: number, on: Whole | undefined): number {
+  private looks(f: Fighter, time: number, turn: number, on: Whole | undefined): number {
     if (LIES.has(f.state)) return this.dir;
-    if (f.state === 'getup' && !this.sat) return turn + around(this.dir - turn) * (1 - smoothstep(f.time, 0, f.lasts));
+    if (f.state === 'getup' && !this.sat) return turn + around(this.dir - turn) * (1 - smoothstep(time, 0, f.lasts));
     if (this.last) return this.under!.headed;
-    if (f.state === 'pin' && on && f.time < TURNS_THERE / 4) this.swings = Math.abs(around(on.headed - turn)) / Math.PI;
-    if (f.state === 'pin' && on) return this.rode = turn + around(on.headed - turn) * smoothstep(f.time, 0, TURNS_THERE);
+    if (f.state === 'pin' && on && time < TURNS_THERE / 4) this.swings = Math.abs(around(on.headed - turn)) / Math.PI;
+    if (f.state === 'pin' && on) return this.rode = turn + around(on.headed - turn) * smoothstep(time, 0, TURNS_THERE);
     // Whoever sat on somebody turns around while they get up
-    if (f.state === 'getup') return turn + around(this.rode - turn) * (1 - smoothstep(f.time, 0, Math.min(f.lasts, 0.3)));
+    if (f.state === 'getup') return turn + around(this.rode - turn) * (1 - smoothstep(time, 0, Math.min(f.lasts, 0.3)));
     return turn;
   }
   private enter(f: Fighter, turn: number, thrown: boolean): void {

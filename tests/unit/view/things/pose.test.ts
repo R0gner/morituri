@@ -33,6 +33,11 @@ describe('what kills with its blade only', () => {
 });
 
 describe('on the ground', () => {
+  it('lets a stone fall on as it was turned when it stopped', () => {
+    const flew = { pitch: 1.1, roll: -2.3 }, p = falling('stone', 5, 1.2, 1, pose(), flew);
+    expect(p.pitch).toBeCloseTo(flew.pitch, 5);
+    expect(Math.sin((p.roll - flew.roll) / 2)).toBeCloseTo(0, 5);
+  });
   it('stays in the sand and close to it, however it lies', () => {
     for (const kind of WEAPON_KINDS) for (let id = 0; id < 60; id++) {
       const p = lying(kind, id, pose({ angle: id })), { tip, pommel } = SHAPES[kind];

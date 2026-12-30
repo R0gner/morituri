@@ -41,7 +41,7 @@ test.each(['sky', 'clang', 'boot', 'roar', 'joy'] as const)('%s: no hand and no 
     const joints = (): Vector3[] => (figure as unknown as { bones: { bones: { matrixWorld: import('three/webgpu').Matrix4 }[] } }).bones.bones.map((b) => new Vector3().setFromMatrixPosition(b.matrixWorld));
     let before: Vector3[] | null = null;
     for (let since = 0; since < (way === 'joy' ? JOY : move.length * 2); since += numbers.STEP) {
-      figure.show(f, { x: 0, z: 0, turn: 0, rise: 0 }, numbers.STEP, 1, { wins: { way, since } });
+      figure.show(f, { x: 0, z: 0, turn: 0, rise: 0 }, numbers.STEP, 0, { wins: { way, since } });
       const now = joints();
       now.forEach((p, i) => {
         if (!(p.y > -0.01)) throw new Error(`${held} ${way} at ${since.toFixed(2)}: joint ${i} at ${p.y}`);

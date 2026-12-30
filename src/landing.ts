@@ -11,7 +11,7 @@
  *
  * Nothing of this changes the rules, and online nothing of it goes back: it only sees what is shown, and an event once.
  */
-import { midway, numbers, strikeOf, turnTo, wrapDeltaIn, type Arena, type Before, type Fighter, type Frame, type GameEvent, type Meeting, type Thing, type World } from './sim';
+import { midway, numbers, paceOf, restOf, strikeOf, turnTo, wrapDeltaIn, type Arena, type Before, type Fighter, type Frame, type GameEvent, type Meeting, type Thing, type World } from './sim';
 
 /** Seconds of the rules until the weapon is there. The last kill is seen slowly: it comes when the camera is almost down there. */
 const LANDS = { there: 2 * numbers.STEP, last: 0.06 };
@@ -27,6 +27,8 @@ const ALMOST = 1e-6;
 interface Late {
   left: number;
   since: number;
+  /** As long as the first picture of it was: whoever is struck in the middle of a blow goes on in it already, or they would stand still for one. Whose blow it is goes by its own clock. */
+  first: number;
   events: GameEvent[];
   /** Who is shown as they were. on: whom they have met, if it was their strike that ends here */
   people: { was: Fighter; on: number }[];
@@ -59,9 +61,10 @@ export class Landing {
   next(frame: Frame): Frame {
     const { world } = frame, time = frame.seconds * frame.slow, out: GameEvent[] = [], soon: GameEvent[] = [];
     if (this.last.length !== world.fighters.length) { this.clear(); this.keep(world, frame); }
-    for (const l of this.late) { l.left -= time; l.since += time; }
-    for (const m of this.met.values()) this.goOn(m, world, time);
-    for (const f of world.fighters) this.meet(world, f, time);
+    const seen = time / paceOf(frame.slow);
+    for (const l of this.late) { l.left -= seen; l.since += time; }
+    for (const m of this.met.values()) this.goOn(m, world, seen);
+    for (const f of world.fighters) this.meet(world, f, seen);
     for (const l of this.late) if (l.left <= ALMOST) out.push(...l.events);
     this.late = this.late.filter((l) => l.left > ALMOST);
     this.fly(frame, time);
@@ -76,9 +79,10 @@ export class Landing {
     return { ...shown, events: out, soon, meets: this.met };
   }
   /** As they were seen: whoever is held back goes on from there and does not jump to the step of the rules */
-  private keep(world: World, { before, blend }: Frame): void {
+  private keep(world: World, frame: Frame): void {
+    const { before, blend } = frame, rest = restOf(frame);
     const late = new Set(this.late.flatMap((l) => l.people.map((p) => p.was.id)));
-    this.last = world.fighters.map((f, i) => (late.has(f.id) ? this.last[i]! : { ...midway(world.arena, before.fighters[i], f, blend), time: Math.max(0, f.time - (1 - blend) * numbers.STEP), struck: f.struck.slice(), holds: [...f.holds] }));
+    this.last = world.fighters.map((f, i) => (late.has(f.id) ? this.last[i]! : { ...midway(world.arena, before.fighters[i], f, blend), time: Math.max(0, f.time - rest), struck: f.struck.slice(), holds: [...f.holds] }));
     this.things = world.nextThing;
   }
 
@@ -172,16 +176,16 @@ export class Landing {
     const met = this.met.get(by), there = met?.there ?? landsIn(world), left = there - (met?.since ?? 0);
     if (left <= ALMOST || time > 0.1) return null;
     for (const [who, on] of people) if (on >= 0 && !this.met.has(who)) this.met.set(who, { who: on, since: 0, there, known: 1, time: 0, waited: WAITS });
-    const l: Late = { left, since: 0, events: [], things: this.things, people: people.filter(([who]) => !this.ofPerson(who) && world.fighters[who]).map(([who, on]) => ({ was: this.last[who]!, on })) };
+    const l: Late = { left, since: 0, first: time, events: [], things: this.things, people: people.filter(([who]) => !this.ofPerson(who) && world.fighters[who]).map(([who, on]) => ({ was: this.last[who]!, on })) };
     this.late.push(l);
     return l;
   }
 
   private asTheyWere(frame: Frame): Frame {
     const { world, before } = frame, fighters = world.fighters.slice(), places = before.fighters.slice(), hidden = new Set<number>();
-    for (const { people, since, events, things } of this.late) {
+    for (const { people, since, first, events, things } of this.late) {
       for (const { was, on } of people) {
-        const f: Fighter = { ...was, time: was.time + since + (1 - frame.blend) * numbers.STEP };
+        const f: Fighter = { ...was, time: was.time + since + (was.phase && on < 0 ? first : 0) + restOf(frame) };
         if (on >= 0) f.struck = [...was.struck, on];
         // The last punch: begins now, and goes on when they have got up from whoever is dead
         if (was.state === 'pin') f.lasts = was.time + numbers.PIN.every;

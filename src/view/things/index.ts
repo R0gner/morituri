@@ -3,7 +3,7 @@
  * between begin() and end() of its pen and its flat pictures. Nothing here changes the rules, it only remembers when it saw what.
  */
 import { Color, Matrix4, Vector3, type Object3D } from 'three/webgpu';
-import { numbers, WEAPONS, type Arena, type Frame, type Person, type Stone, type Thing, type World } from '../../sim';
+import { numbers, restOf, turnTo, WEAPONS, type Arena, type Frame, type Person, type Stone, type Thing, type World } from '../../sim';
 import type { Pen } from '../pen';
 import type { Quads } from '../quads';
 import { CHEST } from '../fighter/bones';
@@ -42,6 +42,7 @@ interface Memory {
   angle: number;                                    // in the last picture, not brought back into one turn
   crossed: number;                                  // edges since the throw
   drawn: Matrix4 | null;                            // how it flew in the last picture
+  turned: { pitch: number; roll: number };           // and how it was turned then, within half a turn
   stuck: Stuck | null;                              // in a body
   hit: number;                                      // where it flew when it bounced off somebody, radians. NaN: it has not
 }
@@ -67,8 +68,8 @@ export class Things {
   }
 
   /** bodies: of whom something can stick in, as they are in this picture */
-  show({ world, before, blend, events }: Frame, tools: Tools, bodies: readonly (Body | undefined)[] = []): void {
-    const now = (world.step - 1 + blend) * numbers.STEP, { arena } = world, passed = Math.max(0, now - this.last);
+  show(frame: Frame, tools: Tools, bodies: readonly (Body | undefined)[] = []): void {
+    const { world, before, blend, events } = frame, rest = restOf(frame), now = world.step * numbers.STEP - rest, { arena } = world, passed = Math.max(0, now - this.last);
     this.last = now;
     this.pictures++;
     this.landed.length = 0;
@@ -82,10 +83,10 @@ export class Things {
       if (t.owner >= 0) m.color.copy(this.colors[t.owner] ?? NOBODY);
       m.owned = t.owner >= 0 && t.mode === 'air' ? 1 : Math.max(0, m.owned - passed / 0.6);
       const body = GOES[t.kind] && bodies[t.into];
-      if (body) this.inBody(t, m, at, height, now, world, body, tools);
-      else this.thing(t, m, at, height, now, blend, arena, tools);
+      if (body) this.inBody(t, m, at, height, now, passed, world, body, tools);
+      else this.thing(t, m, at, height, now, rest, arena, tools);
     }
-    for (const s of world.stones) this.coming(s, blend, arena, tools);
+    for (const s of world.stones) this.coming(s, rest, arena, tools);
     // Whatever is gone still fades away
     for (const [id, m] of this.memories) {
       if (!m.trail.empty) this.drawTrail(m, now, arena, tools);
@@ -109,7 +110,7 @@ export class Things {
     let m = this.memories.get(t.id);
     if (!m) {
       const { landed } = this, upright = t.mode === 'ground' && t.kind === 'spear' && landed.some((e) => Math.hypot(e.x - t.x, e.y - t.y) < 0.6);
-      m = { kind: t.kind, seen: 0, mode: t.mode, since: upright ? now : now - 10, spin: 0, upright, owned: 0, color: NOBODY.clone(), trail: new Trail(), angle: t.angle, crossed: 0, drawn: null, stuck: null, hit: NaN };
+      m = { kind: t.kind, seen: 0, mode: t.mode, since: upright ? now : now - 10, spin: 0, upright, owned: 0, color: NOBODY.clone(), trail: new Trail(), angle: t.angle, crossed: 0, drawn: null, turned: { pitch: 0, roll: 0 }, stuck: null, hit: NaN };
       this.memories.set(t.id, m);
     }
     if (m.mode !== t.mode) { m.mode = t.mode; m.since = now; }
@@ -117,19 +118,19 @@ export class Things {
     return m;
   }
 
-  private thing(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, blend: number, arena: Arena, { pen, air }: Tools): void {
+  private thing(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, rest: number, arena: Arena, { pen, air }: Tools): void {
     const { kind } = t, p = this.pose, since = now - m.since;
     p.x = at.x - arena.width / 2;
     p.z = at.y - arena.height / 2;
     p.angle = at.angle;
     switch (t.mode) {
-      case 'air': this.inAir(t, m, at, height, now, blend, arena); break;
+      case 'air': this.inAir(t, m, at, height, now, rest, arena); break;
       case 'stuck':
         p.y = height;
         p.pivot = SHAPES[kind].pivot;
-        p.pitch = -0.07 - lot(t.id, 3) * 0.06 + tremble(since) * 0.5;
+        p.pitch = -0.07 - lot(t.id, 3) * 0.06 + tremble(since, 9) * 0.5;
         p.roll = 0;
-        p.angle += tremble(since) + (lot(t.id, 4) - 0.5) * 0.12;
+        p.angle += tremble(since, 9) + (lot(t.id, 4) - 0.5) * 0.12;
         break;
       case 'ground': this.onGround(t, m, since, p); break;
     }
@@ -139,13 +140,14 @@ export class Things {
     this.solid(t, m, now, t.mode === 'air' ? -1 : since, { pen, air });
   }
   /** In whoever has died of it */
-  private inBody(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, { arena, fighters }: World, body: Body, { pen, air }: Tools): void {
+  private inBody(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, passed: number, { arena, fighters }: World, body: Body, { pen, air }: Tools): void {
     const { width, height: high } = arena, x = at.x - width / 2, z = at.y - high / 2, dead = fighters[t.into]!.state === 'dead';
     if (!m.stuck) {
+      // It was drawn in the air one picture ago, and goes on from there: begun now, it would stand for a picture.
       // Whoever comes in late has not seen it fly: it came from where it lies now
       const flew = m.drawn && t.mode === 'air', chest = middle.setFromMatrixPosition(body.joint(CHEST)), way = flew ? Math.atan2(t.vy, t.vx) : Math.atan2(chest.z - z, chest.x - x);
       if (flew) nearer(m.drawn!, chest, width, high);
-      m.stuck = goesInto(t.kind, t.id, { x, y: flew ? height : chest.y, z, way, angle: flew ? t.angle : way }, flew ? m.drawn : null, body, flew ? now : now - 9, dead ? GOES_IN.there : GOES_IN.last);
+      m.stuck = goesInto(t.kind, t.id, { x, y: flew ? height : chest.y, z, way, angle: flew ? t.angle : way }, flew ? m.drawn : null, body, flew ? now - passed : now - 9, dead ? GOES_IN.there : GOES_IN.last);
       if (dead) m.stuck.died = flew ? now : now - 9;
     }
     if (dead && m.stuck.died < 0) m.stuck.died = now;
@@ -164,11 +166,11 @@ export class Things {
     if (kind !== 'stone') this.glint(t, now, air, pen);
   }
 
-  private inAir(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, blend: number, arena: Arena): void {
+  private inAir(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, rest: number, arena: Arena): void {
     const { kind } = t, p = this.pose;
     if (t.falls) {
-      const left = Math.min(1, (t.falls + (1 - blend) * numbers.STEP) / numbers.FALL.time);
-      falling(kind, t.id, height, left, p);
+      const left = Math.min(1, (t.falls + rest) / numbers.FALL.time);
+      falling(kind, t.id, height, left, p, m.turned);
       if (!Number.isNaN(m.hit)) bounced(kind, at.angle, m.hit, 1 - left, p);
       return;
     }
@@ -176,15 +178,16 @@ export class Things {
     p.pitch = kind === 'stone' ? now * 9 : 0;
     p.roll = kind === 'stone' ? now * 5 : 0;
     p.pivot = SHAPES[kind].pivot;
+    m.turned = { pitch: turnTo(0, p.pitch), roll: turnTo(0, p.roll) };
     this.follow(t, m, at, height, now, arena);
   }
 
   private onGround(t: Thing, m: Memory, since: number, p: Pose): void {
     if (m.upright) {
       p.y = 0;
-      p.pitch = 0.85 + tremble(since) * 0.6;
+      p.pitch = 0.85 + tremble(since, 9) * 0.6;
       p.roll = 0;
-      p.angle += tremble(since);
+      p.angle += tremble(since, 9);
       p.pivot = SHAPES[t.kind].tip - 0.14;
       return;
     }
@@ -221,8 +224,8 @@ export class Things {
   }
 
   /** From the stands: first a shadow that gets smaller and darker and a ring that closes, then the thing itself */
-  private coming(s: Stone, blend: number, arena: Arena, { pen, ground }: Tools): void {
-    const left = Math.max(0, s.landsIn + (1 - blend) * numbers.STEP), part = Math.min(1, left / numbers.STONE.shadow), radius = numbers.STONE.radius[s.kind];
+  private coming(s: Stone, rest: number, arena: Arena, { pen, ground }: Tools): void {
+    const left = Math.max(0, s.landsIn + rest), part = Math.min(1, left / numbers.STONE.shadow), radius = numbers.STONE.radius[s.kind];
     const x = s.x - arena.width / 2, z = s.y - arena.height / 2, wide = radius * 2 * (1.25 + part * 1.6), ring = radius * 2 * (1.1 + part * 2.2);
     const owner = this.colors[s.from] ?? RIM, spear = s.kind === 'spear', p = this.pose;
     pen.at(arena, s.x, s.y);

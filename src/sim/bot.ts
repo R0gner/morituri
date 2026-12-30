@@ -61,11 +61,22 @@ const RECKLESS: Readonly<Record<Grade, Skill>> = { easy: recklessly(SKILLS.easy)
 const STEP_BACK = { bold: 0.15, other: 0.35 };
 /** What is left of their speed when they give way without such a reason, and with bare hands before a blade */
 const YIELDS = { other: 0.1, bare: 0.5 };
+/** Whoever has decided something about their way stays with it until it is clearly wrong. Decided anew in every step at one sharp limit, they would only step to and fro at it.
+ *  Metres at which whoever has no idea begins to walk around the other one, and at which they come after them again */
+const DOZES = { comes: 2.5, leaves: 3.6 };
+/** By how many metres something else has to be better than what they already go to */
+const KEPT = 1.5;
+/** Steps for which somebody counts as hidden after a wall was between them, and for which they go around something on the same side */
+const HIDDEN = 10, BEGUN = 30, ROUND = 45;
+/** How much slower they get for every metre that is left to the distance they want to keep. Steeper than the feet can brake, and they walk past it, back, and past it again. */
+const SLOWS = 1.2;
+/** Metres from a box at which they wait until it opens, and how much stronger it pulls for every metre further away: enough to hold on to it when somebody comes */
+const BOX = { keeps: 1.2, pulls: 2 };
 /** Seconds from one roll to the next at least, whatever comes */
 const ROLL_REST = 2.5;
 
 export const createBrain = (grade: Grade, seed: number): Brain => ({
-  grade, rng: createRng(seed), foe: -1, until: 0, side: 1, bold: false, throws: false, dozes: false, open: 0, error: 0, slip: 0, back: 0, ready: 0, rolled: -999, noticed: [], pounce: null, answer: null, via: null, viaUntil: 0,
+  grade, rng: createRng(seed), foe: -1, until: 0, side: 1, bold: false, throws: false, dozes: false, open: 0, error: 0, slip: 0, back: 0, ready: 0, rolled: -999, noticed: [], pounce: null, answer: null, via: null, viaTo: null, viaUntil: 0, there: false, wants: '', hidden: 0, bend: 0, bendUntil: 0, turned: 0,
 });
 
 type Way = [number, number];
@@ -286,29 +297,43 @@ function sitting(world: World, f: Fighter, { wary }: Skill, input: Input): Input
   return input;
 }
 
+/** Whoever walks around something and comes to a wall turns round and goes the other way, once, and not at every step again */
+function turnsRound(world: World, f: Fighter, brain: Brain, at: Point): void {
+  if (world.step < brain.turned) return;
+  const way = toward(world, f, at), isClear = (which: number): boolean => { const [x, y] = side(way[0], way[1], which, 1); return clearStep(world, f, x, y, 0.7); };
+  if (isClear(brain.side) || !isClear(-brain.side)) return;
+  brain.side = brain.side === 1 ? -1 : 1;
+  brain.turned = world.step + ROUND;
+}
 /** Where they want to go now. Presses what belongs to it. */
 function goal(world: World, f: Fighter, foe: Fighter, brain: Brain, skill: Skill, input: Input): Way {
   const way = toward(world, f, foe), far = length(way), fled = away(world, f, foe);
+  if (far > 2 && far < 5) turnsRound(world, f, brain, foe);
   [input.lookX, input.lookY] = way;
   // Without an idea: they come as well, but then only walk around. These moments are what beginners win by.
-  if (brain.dozes && far > 2.5) return onTheWay(world, f, brain, foe);
+  brain.there = brain.dozes && far < (brain.there ? DOZES.leaves : DOZES.comes);
+  if (brain.dozes && !brain.there) return onTheWay(world, f, brain, foe);
   if (brain.dozes) { const [x, y] = side(way[0], way[1], brain.side, 0.5); return [x + fled[0], y + fled[1]]; }
-  const lying = wanted(world, f, far);
+  const lying = wanted(world, f, brain, far);
   if (lying) {
     const to = onTheWay(world, f, brain, lying.at), hand = HANDS.find((h) => !f.holds[h])!;
     const dist = between2(world, f, lying.at), [x, y] = away(world, f, null), step = Math.max(1, length(to));
     if (!lying.box && f.state === 'free' && dist < PICKUP_REACH - 0.1) press(f, input, hand);
-    if (lying.box && dist < 1.75) { const [sx, sy] = waits(to, 1.35, brain); return [sx + x, sy + y]; }
-    return [(to[0] / step) * 2 + x, (to[1] / step) * 2 + y];
+    if (!lying.box) return [(to[0] / step) * 2 + x, (to[1] / step) * 2 + y];
+    // The pull of a box fades with the distance and has no edge: at one, whoever is pushed by others would be sent in and out again
+    if (dist < 2.5) turnsRound(world, f, brain, lying.at);
+    const pull = Math.max(-1, Math.min(2, (dist - BOX.keeps) * BOX.pulls)) / (length(to) || 1), around = (brain.side * 0.6 * Math.max(0, Math.min(1, 1 + BOX.keeps - dist))) / (length(to) || 1);
+    return [to[0] * pull - to[1] * around + x, to[1] * pull + to[0] * around + y];
   }
-  if (!sees(world.arena, f, foe)) { const to = onTheWay(world, f, brain, foe); [input.lookX, input.lookY] = to; return to; }
+  if (!sees(world.arena, f, foe)) brain.hidden = world.step + HIDDEN;
+  if (world.step < brain.hidden) { const to = onTheWay(world, f, brain, foe); [input.lookX, input.lookY] = to; return to; }
   const [x, y] = attack(world, f, foe, way, brain, skill, input);
   return [x + fled[0], y + fled[1]];
 }
 /** The edge closes: to the middle, before anything else (grabbing a weapon right beside the path if empty-handed) */
 function inwards(world: World, f: Fighter, brain: Brain, input: Input): Way {
   if (!armed(f)) {
-    const near = wanted(world, f, 99);
+    const near = wanted(world, f, brain, 99);
     if (near && !near.box && isOpen(world, near.at, 0.5) && between2(world, f, near.at) < 2) {
       if (between2(world, f, near.at) < PICKUP_REACH - 0.1 && f.state === 'free') press(f, input, HANDS.find((h) => !f.holds[h])!);
       const to = onTheWay(world, f, brain, near.at);
@@ -322,11 +347,16 @@ function inwards(world: World, f: Fighter, brain: Brain, input: Input): Way {
 }
 function onTheWay(world: World, f: Fighter, brain: Brain, to: Point): Way {
   if (!world.arena.walls.length && !world.arena.columns.length) return toward(world, f, to);
-  if (world.step >= brain.viaUntil || !brain.via || between2(world, f, brain.via) < 0.4) {
-    brain.via = { ...firstOnTheWay(world.arena, f, to) };
+  const other = !brain.viaTo || between2(world, to, brain.viaTo) > 1.5;
+  if (world.step >= brain.viaUntil || !brain.via || other || between2(world, f, brain.via) < 0.4) {
+    const { x, y } = firstOnTheWay(world.arena, f, to, other ? null : brain.via);
+    brain.via = { x, y };
+    brain.viaTo = { x: to.x, y: to.y };
     brain.viaUntil = world.step + 12;
   }
-  return toward(world, f, brain.via);
+  const way = toward(world, f, brain.via), far = length(way);
+  // Past a corner at a walk, not slower and slower up to it
+  return far > 0 && far < 1 && between2(world, brain.via, to) > 0.5 ? [way[0] / far, way[1] / far] : way;
 }
 
 /** Away from everybody else who could strike, so that nobody stands in a queue. Whoever has no blade keeps far from those who have one. */
@@ -350,18 +380,19 @@ function worth(f: Fighter, kind: WeaponKind): number {
   return blade ? 2.5 : 10;
 }
 /** What lies there or comes out of a box soon, if a hand is free and nobody with a blade is much nearer to it */
-function wanted(world: World, f: Fighter, foeFar: number): { at: Point; box: boolean } | null {
+function wanted(world: World, f: Fighter, brain: Brain, foeFar: number): { at: Point; box: boolean } | null {
   if ((f.holds[0] && f.holds[1]) || f.state === 'raise') return null;
-  let best: { at: Point; box: boolean } | null = null, most = 0;
+  let best: { at: Point; box: boolean } | null = null, most = 0, wants = '';
   const consider = (p: Point, kind: WeaponKind, later: number, box: boolean): void => {
-    const far = between2(world, f, p), value = worth(f, kind);
-    if (!value || (armed(f) && foeFar < 3 && far > 1.2) || (world.edge && !isOpen(world, p, 0.3))) return;
-    const taken = world.fighters.some((o) => o !== f && o.state !== 'dead' && armed(o) && between2(world, o, p) < Math.min(2.5, far - 0.5));
-    const score = value + 4 - far * (armed(f) ? 1.6 : 0.85) - later * 2.2 - (taken ? 6 : 0);
-    if (score > most) { most = score; best = { at: p, box }; }
+    const far = between2(world, f, p), value = worth(f, kind), place = `${p.x}.${p.y}`, kept = place === brain.wants;
+    if (!value || (armed(f) && foeFar < (kept ? 2.5 : 3) && far > (kept ? 1.5 : 1.2)) || (world.edge && !isOpen(world, p, 0.3))) return;
+    const taken = world.fighters.some((o) => o !== f && o.state !== 'dead' && armed(o) && between2(world, o, p) < Math.min(2.5, far - (kept ? 0.9 : 0.5)));
+    const score = value + 4 - far * (armed(f) ? 1.6 : 0.85) - later * 2.2 - (taken ? 6 : 0) + (kept ? KEPT : 0);
+    if (score > most) { most = score; best = { at: p, box }; wants = place; }
   };
   for (const t of world.things) if (t.mode !== 'air' || t.falls) consider(t, t.kind, 0, false);
   for (const b of world.boxes) if (b.opensIn < 1.5) consider(b, 'sword', b.opensIn, true);   // nobody sees what is inside
+  brain.wants = wants;
   return best;
 }
 
@@ -399,7 +430,7 @@ function attack(world: World, f: Fighter, foe: Fighter, way: Way, brain: Brain, 
   if (guards) input.hand[shield] = true;
   // A step back after a strike or before one that comes. Otherwise they only give way a little: whoever wants to get at them does.
   const reason = resting || (known && foe.state === 'strike' && foe.phase !== 'recover'), least = reason ? -1 : -(bare ? YIELDS.bare : YIELDS.other);
-  const k = Math.max(least, Math.min(1, (far - keeps) * 2.5)) / (far || 1), around = far < keeps + 1.5 ? (brain.side * (covered ? 1.0 : bold ? 0.3 : 0.6)) / (far || 1) : 0;
+  const k = Math.max(least, Math.min(1, (far - keeps) * SLOWS)) / (far || 1), around = far < keeps + 1.5 ? (brain.side * (covered ? 1.0 : bold ? 0.3 : 0.6)) / (far || 1) : 0;
   return [way[0] * k - way[1] * around, way[1] * k + way[0] * around];
 }
 
@@ -423,7 +454,7 @@ function overWhoLies(world: World, f: Fighter, foe: Fighter, way: Way, brain: Br
 
 /** Around somebody at a distance */
 function waits([x, y]: Way, keeps: number, brain: Brain): Way {
-  const far = hypot(x, y) || 1, k = Math.max(-1, Math.min(1, (far - keeps) * 2.5)) / far, around = (brain.side * 0.6) / far;
+  const far = hypot(x, y) || 1, k = Math.max(-1, Math.min(1, (far - keeps) * SLOWS)) / far, around = (brain.side * 0.6) / far;
   return [x * k - y * around, y * k + x * around];
 }
 /** From the first chance until they strike there is a moment, for all to see. After a while without a chance it begins anew. An opening is quicker. */
@@ -451,15 +482,27 @@ function tryThrow(f: Fighter, foe: Fighter, way: Way, weak: boolean, covered: bo
   return waits(way, far, brain);
 }
 
-const BENDS = [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
-/** Around what is in the way right now, preferring open ground when the edge closes */
+/** Whoever hardly wants to go anywhere stands. From there on they begin slowly, or they would take single steps on the spot. */
+const STANDS = 0.05;
+/** Radians by which they try to bend their way, one after the other */
+const BENDS = Array.from({ length: 12 }, (_, i) => i * 0.2);
+/** Around what is in the way right now, preferring open ground when the edge closes. Whoever has begun to go around it on one side stays on that side, or they would only step to and fro before it. */
 function walk(world: World, f: Fighter, brain: Brain, input: Input, x: number, y: number): void {
   const far = hypot(x, y);
-  if (far < 0.05) return;
-  const angle = atan2(y, x), much = Math.min(1, far * 2);
-  const bend = BENDS.find((b) => clearStep(world, f, cos(angle + b * brain.side), sin(angle + b * brain.side), 0.85))
-    ?? BENDS.find((b) => !firstWall(world.arena, f.x, f.y, cos(angle + b * brain.side) * 0.5, sin(angle + b * brain.side) * 0.5, RADIUS - 0.05, true))
-    ?? 0;
-  input.moveX = cos(angle + bend * brain.side) * much;
-  input.moveY = sin(angle + bend * brain.side) * much;
+  if (far < STANDS) return;
+  const angle = atan2(y, x), much = Math.min(1, far * 2, (far - STANDS) * 3), begun = world.step < brain.bendUntil, first = begun ? brain.bend : brain.side;
+  const isClear = (bend: number): boolean => clearStep(world, f, cos(angle + bend), sin(angle + bend), 0.85);
+  const isFree = (bend: number): boolean => !firstWall(world.arena, f.x, f.y, cos(angle + bend) * 0.5, sin(angle + bend) * 0.5, RADIUS - 0.05, true);
+  const ways = [...BENDS.map((b) => b * first), ...BENDS.map((b) => -b * first)];
+  let bend = ways.find(isClear) ?? ways.find(isFree) ?? 0;
+  if (bend) {
+    const which = bend > 0 ? 1 : -1;
+    // Not longer each time: two who meet at a wall and both stay on their side would stand there for ever
+    if (!begun || which !== brain.bend) brain.bendUntil = world.step + BEGUN;
+    brain.bend = which;
+    // As little as possible, to a hundredth: along a wall they walk in a line and not in zigzags
+    for (let part = 0.1; part > 0.01; part /= 2) if (isClear(bend - part * brain.bend)) bend -= part * brain.bend;
+  }
+  input.moveX = cos(angle + bend) * much;
+  input.moveY = sin(angle + bend) * much;
 }

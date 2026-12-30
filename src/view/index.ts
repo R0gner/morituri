@@ -5,7 +5,7 @@
  *   hatches.ts  boxes from below       closing.ts the open middle gets smaller
  */
 import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SkinnedMesh, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
-import { midway, numbers, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
+import { midway, numbers, paceOf, restOf, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
 import { below, Eye, shotAt, type Shot } from './camera';
@@ -252,7 +252,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   function drawnAt(i: number, { world, before, blend }: Frame): { x: number; y: number; angle: number } { return effects.held(i, blended(arena!, before.fighters[i], world.fighters[i]!, blend)); }
   /** seen: everybody as they are in this picture. Whoever looks at somebody from there and takes them from the step sees them come and go. */
   function fighter(sure: Fighter, i: number, frame: Frame, seen: readonly Fighter[], slowed: number): void {
-    const { world, blend, meets } = frame, won = triumph.shown(sure), f = won?.f ?? seen[i]!, at = won?.at ?? drawnAt(i, frame), time = won?.seconds ?? slowed, x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
+    const { world, meets } = frame, pace = paceOf(frame.slow), won = triumph.shown(sure), f = won?.f ?? seen[i]!, at = won?.at ?? drawnAt(i, frame), time = won?.seconds ?? slowed, x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
     pen.at(arena!, at.x, at.y);
     let rise = hatches.heightAt(at.x, at.y);
     if (world.phase === 'rise') {
@@ -261,7 +261,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       if (up < 1 || world.time < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, world.time - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
-    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, blend, { wins: won?.wins, other: figures[f.other]?.figure, thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, f), meets: won ? null : meets && meetingOf(arena!, meets, seen, i, at, (1 - blend) * numbers.STEP) });
+    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, restOf(frame), { pace, wins: won?.wins, other: figures[f.other]?.figure, thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, f), meets: won ? null : meets && meetingOf(arena!, meets, seen, i, at, restOf(frame), pace) });
     twins.show(arena!, at.x, at.y);
     if (figure.ready) pen.draw(helmet(i), figure.head, cloths[i], figure.crest);
     const paint = PAINT.copy(cloths[i]!).multiplyScalar(1.4);
