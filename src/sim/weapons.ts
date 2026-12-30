@@ -27,7 +27,7 @@ export interface Weapon {
   /** Only shields: the whole angle that is covered, and how fast one walks behind it */
   shield: { arc: number; walk: number } | null;
   walk: number;                                     // m/s while it is held
-  breaksBlock: boolean;                             // the one behind the shield goes down
+  breaksBlock: boolean;                             // the shield is gone, and the one behind it staggers for long
   tearsShield: boolean;                             // out of the hand
 }
 

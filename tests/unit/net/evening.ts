@@ -130,7 +130,7 @@ export function evening(lines: readonly LineShape[], { seed = 1, perDevice = 1, 
     const from = performance.now(), before = p.client.shown();
     p.pressed = p.people.map((id) => {
       const f = before?.world.fighters.find((o) => o.person === id);
-      return pack(before && f ? botInput(before.world, f.id, brains.get(id)!) : { moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false });
+      return pack(before && f ? botInput(before.world, f.id, brains.get(id)!) : { moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false, block: false });
     });
     if (p.session && p.session.way !== null) p.client.roundTrip = p.session.way / 1000;
     p.client.pass(1 / rate, () => Object.fromEntries(p.people.map((id, i) => [id, p.pressed[i]!])));

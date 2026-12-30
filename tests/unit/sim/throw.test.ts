@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { read, write } from '../../../src/net/copy';
 import { createStage } from '../../../src/net/stage';
 import { numbers, WEAPON_KINDS, WEAPONS, type Thing, type WeaponKind, type World } from '../../../src/sim';
-import { all, fight, go, LEFT, RIGHT, ROLL, states, tap, THROW_RIGHT, type Setup } from './help';
+import { all, BLOCK, fight, go, LEFT, RIGHT, ROLL, states, tap, THROW_RIGHT, type Setup } from './help';
 
 const facing = Math.PI;
 const two = (kind: WeaponKind, other: Setup): World => fight([WEAPONS[kind].hands === 2 ? { x: 5, both: kind } : { x: 5, right: kind }, other]);
@@ -158,22 +158,24 @@ test('an empty hand catches it at the last moment, not earlier and not from behi
   expect(states(grab(1.2, 0))[1]).toBe('dead');
 });
 
-test('a shield that is up already saves the life, but is torn out of the hand', () => {
-  const world = two('spear', { x: 10, angle: facing, left: 'largeShield' });
-  go(world, 0.2, null, LEFT);
-  const events = go(world, 0.8, THROW_RIGHT, LEFT);
-  expect(all(events, 'block')).toMatchObject([{ who: 1, by: 0, perfect: false }]);
-  expect(all(events, 'hit')).toHaveLength(0);
-  expect(world.fighters[1]).toMatchObject({ state: 'stagger', holds: [null, null] });
+test('a shield that is up already saves the life and stays in the hand, unless it is an axe or something heavy', () => {
+  for (const [kind, stays] of [['spear', true], ['sword', true], ['longSpear', true], ['roundShield', true], ['stone', true], ['axe', false], ['greatsword', false], ['halberd', false]] as const) {
+    const world = two(kind, { x: 9, angle: facing, left: 'largeShield' });
+    go(world, 0.2, null, BLOCK);
+    const events = go(world, 0.75, THROW_RIGHT, BLOCK);
+    expect(all(events, 'block'), kind).toMatchObject([{ who: 1, by: 0, perfect: false }]);
+    expect(all(events, 'hit'), kind).toHaveLength(0);
+    expect(world.fighters[1]!.holds, kind).toEqual([stays ? 'largeShield' : null, null]);
+  }
 });
 
 test('a shield raised at the last moment sends it back, faster, and it hits the one who threw it', () => {
   const world = two('spear', { x: 12, angle: facing, left: 'roundShield' });
   tap(world, 1 / 60, THROW_RIGHT);
   until(world, 1, 1.4);
-  expect(all(go(world, 0.1, null, LEFT), 'block')).toMatchObject([{ perfect: true }]);
+  expect(all(go(world, 0.1, null, BLOCK), 'block')).toMatchObject([{ perfect: true }]);
   expect(flying(world).vx).toBeCloseTo(-WEAPONS.spear.throw.speed * numbers.BACK);
-  expect(all(go(world, 0.6, null, LEFT), 'death')).toMatchObject([{ who: 0, by: 1, kind: 'spear' }]);
+  expect(all(go(world, 0.6, null, BLOCK), 'death')).toMatchObject([{ who: 0, by: 1, kind: 'spear' }]);
 });
 
 test('everything can be thrown and lies somewhere in the end', () => {

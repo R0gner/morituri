@@ -58,7 +58,7 @@ test('whoever has another stage gets the whole one and goes on', () => {
 });
 
 test('an input is one number, and never longer than before', () => {
-  const input = { moveX: -0.6, moveY: 0.8, lookX: 1, lookY: -1, hand: [true, false] as [boolean, boolean], throw: [false, true] as [boolean, boolean], roll: true, jump: false };
+  const input = { moveX: -0.6, moveY: 0.8, lookX: 1, lookY: -1, hand: [true, false] as [boolean, boolean], throw: [false, true] as [boolean, boolean], roll: true, jump: false, block: true };
   expect(unpack(pack(input))).toEqual(input);
   expect(pack(unpack(NOTHING))).toBe(NOTHING);
   const { moveX, moveY } = unpack(pack({ ...input, moveX: Math.SQRT1_2, moveY: Math.SQRT1_2 }));

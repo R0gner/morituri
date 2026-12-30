@@ -14,7 +14,7 @@ test('the lobby understands the description', () => expect(checkDescription(json
 test.each(buttons)('button $button does what it is called', ({ button, name }) => {
   const pressed = Array.from({ length: 17 }, (_, i) => ({ pressed: i === button, touched: false, value: Number(i === button) }));
   const input = readController({ connected: true, axes: [0, 0, 0, 0], buttons: pressed } as unknown as Parameters<typeof readController>[0]);
-  const does = { handLeft: input.hand[0], handRight: input.hand[1], throwLeft: input.throw[0], throwRight: input.throw[1], roll: input.roll, jump: input.jump };
+  const does = { handLeft: input.hand[0], handRight: input.hand[1], throwLeft: input.throw[0], throwRight: input.throw[1], roll: input.roll, jump: input.jump, block: input.block };
   const [action] = Object.entries(does).filter(([, on]) => on).map(([k]) => k);
   expect([en.ui.phone[action!], de.ui.phone[action!]]).toEqual([name.en, name.de]);
 });

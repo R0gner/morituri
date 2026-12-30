@@ -66,12 +66,12 @@ export const createStage = (): Stage => ({
   tick: 0, round: 0, match: null, world: null, arena: '', people: [], inRound: [], away: [], grade: 'middle', brains: {}, inputs: {}, rest: 0, over: 0, counted: false,
 });
 
-// An input in one number that JSON keeps: four directions with 11 bits each, below them six buttons
-const FINE = 1000, SIZE = 2048, BUTTONS = 64;
+// An input in one number that JSON keeps: four directions with 11 bits each, below them seven buttons
+const FINE = 1000, SIZE = 2048, BUTTONS = 128;
 /** Towards zero, so that a stick never gets longer than it was */
 const whole = (v: number): number => Math.trunc(Math.max(-1, Math.min(1, v)) * FINE) + FINE;
-export function pack({ moveX, moveY, lookX, lookY, hand, throw: throws, roll, jump }: Input): number {
-  const buttons = [hand[0], hand[1], throws[0], throws[1], roll, jump].reduce((sum, on, i) => sum + (on ? 1 << i : 0), 0);
+export function pack({ moveX, moveY, lookX, lookY, hand, throw: throws, roll, jump, block }: Input): number {
+  const buttons = [hand[0], hand[1], throws[0], throws[1], roll, jump, block].reduce((sum, on, i) => sum + (on ? 1 << i : 0), 0);
   return [moveX, moveY, lookX, lookY].reduce((sum, v) => sum * SIZE + whole(v), 0) * BUTTONS + buttons;
 }
 export const NOTHING = (((FINE * SIZE + FINE) * SIZE + FINE) * SIZE + FINE) * BUTTONS;
@@ -80,7 +80,7 @@ export function unpack(packed: number): Input {
   let rest = Math.floor(packed / BUTTONS);
   const next = (): number => { const v = rest % SIZE; rest = Math.floor(rest / SIZE); return (v - FINE) / FINE; };
   const lookY = next(), lookX = next(), moveY = next(), moveX = next();
-  return { moveX, moveY, lookX, lookY, hand: [on(0), on(1)], throw: [on(2), on(3)], roll: on(4), jump: on(5) };
+  return { moveX, moveY, lookX, lookY, hand: [on(0), on(1)], throw: [on(2), on(3)], roll: on(4), jump: on(5), block: on(6) };
 }
 /** Could it have come from pack()? For what the network brings. */
 export const isPacked = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < SIZE ** 4 * BUTTONS;

@@ -16,6 +16,7 @@ const KINDS: readonly (readonly [seconds: number, kind: Kind])[] = [
   [numbers.STAGGER.clash, { lean: 30, twist: 14, drop: 0.09, arms: 34, busy: 66, long: 0.42 }],
   [numbers.STAGGER.blocked, { lean: 34, twist: 40, drop: 0.07, arms: 12, busy: 92, long: 0.48 }],
   [numbers.STAGGER.torn, { lean: 42, twist: 62, drop: 0.08, arms: 30, busy: 96, long: 0.6 }],
+  [numbers.STAGGER.broken, { lean: 52, twist: 56, drop: 0.15, arms: 44, busy: 100, long: 0.72 }],
   [numbers.STAGGER.perfect, { lean: 60, twist: 26, drop: 0.17, arms: 84, busy: 100, long: 0.85 }],
 ];
 /** Behind a shield that holds: into the knees, not away */
@@ -41,7 +42,7 @@ export class Reel {
     this.kind = KINDS.reduce((best, k) => (Math.abs(k[0] - f.lasts) < Math.abs(best[0] - f.lasts) ? k : best))[1];
     this.start(f.vx, f.vy, turn, f.hand);
   }
-  /** Something heavy meets the shield, from there */
+  /** Something meets the block, from there */
   jar(x: number, z: number, turn: number, hand: number): void {
     this.kind = JAR;
     this.start(x, z, turn, hand);

@@ -13,7 +13,7 @@ import { settings } from './settings';
 /** Metres. gap: from ring to ring if two would take the same. */
 const RING = 0.62, WIDE = 0.055, RIM = 0.035, GAP = 0.13, DOT = 0.085, PIECES = 22;
 /** In these they can take something at once, or in a moment */
-const READY: ReadonlySet<Fighter['state']> = new Set(['free', 'raise', 'roll', 'strike', 'throw']);
+const READY: ReadonlySet<Fighter['state']> = new Set(['free', 'roll', 'strike', 'throw']);
 
 /** Who would take what, one entry for each person */
 export function grabs(world: World, people: readonly { id: string; bot: boolean }[]): { who: Fighter; thing: Thing }[] {

@@ -8,5 +8,5 @@ import { spear } from './spear';
 import { sword } from './sword';
 import type { WeaponMoves } from './types';
 
-export { EMPTY, FISTS } from './fists';
+export { EMPTY, FISTS, FISTS_UP } from './fists';
 export const MOVES: Readonly<Record<WeaponKind, WeaponMoves>> = { sword, axe, spear, roundShield, largeShield, stone, greatsword, halberd, longSpear };

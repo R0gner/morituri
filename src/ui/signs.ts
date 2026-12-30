@@ -1,17 +1,17 @@
 /** Signs above the fight, nearly nothing: who is there and how many rounds they have, names while the platforms rise, "two are left", who has how many after a round. */
 import { t } from '../i18n';
 import type { DeviceKind } from '../input';
-import { numbers, WEAPONS, wouldTake, wrapDeltaIn, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
+import { guardOf, numbers, WEAPONS, wouldTake, wrapDeltaIn, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { fill, icon, inColor, make } from './dom';
 import { glyph, type Action } from './glyph';
 import { fitted, nameTag } from './name';
 
 /**
  * What a button does is said for a moment, where the name of this person stands: so it never covers more of the field than the name.
- * Seconds: how long, and when in a fight throwing and rolling are told. Whoever has done it so often is not told again, and nobody
+ * Seconds: how long, and when in a fight throwing, rolling and blocking are told. Whoever has done it so often is not told again, and nobody
  * is told the same for ever.
  */
-const LESSON = { lasts: 2.5, dead: 5, throws: 6, roll: 10, done: 2, most: 6 };
+const LESSON = { lasts: 2.5, dead: 5, throws: 6, roll: 10, block: 14, done: 2, most: 6 };
 /** Seconds: names above the heads */
 const NAMES = { from: 0.5, fight: 3 };
 const HEAD = 2.1;
@@ -37,7 +37,7 @@ interface Chip {
   /** Throwing and rolling were told in this round */
   told: Set<Word>;
 }
-type Word = 'walk' | 'pick' | 'strike' | 'shield' | 'throws' | 'roll' | 'jump' | 'off' | 'stones';
+type Word = 'walk' | 'pick' | 'strike' | 'bash' | 'shield' | 'block' | 'throws' | 'roll' | 'jump' | 'off' | 'stones';
 /** How often somebody has done something, and was told it */
 type Pupil = Record<'done' | 'heard', Partial<Record<Word, number>>>;
 /** Buttons of a hand and what they do: a line like 'handLeft:pick' */
@@ -164,7 +164,7 @@ export class Signs implements Part {
     }
     for (const [i, f] of world.fighters.entries()) {
       const chip = this.chips[i]!, raised = f.state === 'raise';
-      if (raised && !chip.raised) did(i, 'shield');
+      if (raised && !chip.raised) did(i, guardOf(f)!.by === 'shield' ? 'shield' : 'block');
       chip.raised = raised;
       // Got up by themselves, and not because it was over
       if (chip.sits && f.state === 'getup' && !events.some((e) => e.type === 'death' && e.by === i)) did(i, 'off');
@@ -186,7 +186,7 @@ export class Signs implements Part {
       return;
     }
     const does = f.holds.map((held, i) => {
-      if (held) return WEAPONS[held].shield ? 'shield' : 'strike';
+      if (held) return WEAPONS[held].shield ? 'bash' : 'strike';
       return wouldTake(world, f, i ? 1 : 0) ? 'pick' : 'strike';
     });
     if (chip.does !== does.join()) {
@@ -197,9 +197,11 @@ export class Signs implements Part {
       chip.next = [...lines, ...[chip.said, ...chip.next].filter((l) => l && !ofHands(l))];
       chip.left = 0;
     }
+    if (does.includes('bash')) once('shield', 'block:shield');
     const armed = f.holds[1] ? 'throwRight' : f.holds[0] && 'throwLeft';
     if (armed && time > LESSON.throws) once('throws', `${armed}:throws`);
     if (time > LESSON.roll) once('roll', 'roll:roll');
+    if (time > LESSON.block && !told.has('shield')) once('block', 'block:block');
   }
   /** One after the other, and then the name again */
   private go(chip: Chip, seconds: number, on: boolean): void {

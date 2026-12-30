@@ -1,4 +1,4 @@
-/** Fingers in the fight: the left half walks wherever the thumb is put down, on the right are the hands, throwing, rolling and jumping on. */
+/** Fingers in the fight: the left half walks wherever the thumb is put down, on the right are the hands, throwing, rolling, jumping on and blocking. */
 import { fingers, letGo } from '../input';
 import { icon, make } from './dom';
 
@@ -41,7 +41,7 @@ export function touchButtons(): HTMLElement {
   return make('div.fingers', {}, half,
     button('hand-left', 'fist', (on) => { fingers.hand[0] = on; }), button('hand-right', 'fist', (on) => { fingers.hand[1] = on; }),
     button('throw-left', 'throw', (on) => { fingers.throw[0] = on; }), button('throw-right', 'throw', (on) => { fingers.throw[1] = on; }),
-    button('roll', 'roll', (on) => { fingers.roll = on; }), button('jump', 'jump', (on) => { fingers.jump = on; }));
+    button('roll', 'roll', (on) => { fingers.roll = on; }), button('jump', 'jump', (on) => { fingers.jump = on; }), button('block', 'block', (on) => { fingers.block = on; }));
 }
 
 /** Where the buttons are, in pixels: only looked at again when the window has changed */

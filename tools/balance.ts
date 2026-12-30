@@ -18,7 +18,7 @@ export function optionsOf(args: readonly string[]): Options {
 /** What both begin a duel with that only asks which weapon is better */
 const SETS = {
   sword: ['sword'], spear: ['spear'], axe: ['axe'], greatsword: ['greatsword'], halberd: ['halberd'], longSpear: ['longSpear'],
-  'sword + round': ['sword', 'roundShield'], 'spear + round': ['spear', 'roundShield'], 'axe + round': ['axe', 'roundShield'], 'sword + large': ['sword', 'largeShield'],
+  'sword + round': ['sword', 'roundShield'], 'spear + round': ['spear', 'roundShield'], 'axe + round': ['axe', 'roundShield'], 'sword + large': ['sword', 'largeShield'], 'two swords': ['sword', 'sword'],
 } as const satisfies Record<string, readonly WeaponKind[]>;
 type SetName = keyof typeof SETS;
 const SET_NAMES = Object.keys(SETS) as SetName[];
@@ -112,7 +112,7 @@ function conditionOf(f: Fighter): string {
   if (f.phase === 'recover') return 'after an own strike or throw';
   if (f.phase) return 'in an own strike or throw';
   const armed = f.holds.some((k) => k && k !== 'stone' && !WEAPONS[k].shield);
-  if (f.state === 'raise') return 'behind a shield, from the side';
+  if (f.state === 'raise') return 'while blocking';
   return armed ? 'ready, with a blade' : f.holds.some(Boolean) ? 'ready, without a blade' : 'ready, with empty hands';
 }
 function equip(world: World, setOf: (k: number) => SetName): void {

@@ -1,9 +1,9 @@
 /** What flies, falls and lies around. */
 import { covers, faces, hurt, perfect, tear, type After } from './blows';
-import { CAN, enter, HANDS } from './fighter';
+import { CAN, enter, guardOf, HANDS, push } from './fighter';
 import { empty, hold } from './hands';
 import { atan2, cos, hypot, sin } from './math';
-import { BACK, CATCH, CATCH_ARC, FALL, FLIGHT, RADIUS, STEP } from './numbers';
+import { BACK, CATCH, CATCH_ARC, FALL, FLIGHT, PUSH, RADIUS, STEP } from './numbers';
 import { firstWall, meets, outOfWalls, place, sees, turnTo, wrapDelta, type Touch } from './space';
 import type { Fighter, HandSide, Thing, WeaponKind, World } from './types';
 import { WEAPONS, type Effect } from './weapons';
@@ -109,12 +109,16 @@ function knockAway(world: World, t: Thing, by: Fighter): void {
 function arrive(world: World, t: Thing, f: Fighter, after: After): void {
   if (caught(world, t, f)) return;
   const angle = atan2(t.vy, t.vx), by = t.owner, { kind } = t;
-  if (covers(f, -t.vx, -t.vy)) {
-    const inTime = perfect(f);
+  // Nothing but a shield stops what flies
+  if (covers(f, -t.vx, -t.vy) && guardOf(f)!.by === 'shield') {
+    const inTime = perfect(f), { tearsShield, breaksBlock } = WEAPONS[kind];
     world.events.push({ type: 'block', who: f.id, by, kind, perfect: inTime, broken: false, x: f.x, y: f.y });
     if (inTime) { sendBack(t, f); return; }
     comeDown(t, -t.vx * FALL.body, -t.vy * FALL.body);
-    after.push(() => tear(world, f, angle));
+    after.push(() => {
+      if (tearsShield || breaksBlock) { tear(world, f, angle); return; }
+      if (f.state === 'raise') push(f, angle, PUSH.block);
+    });
     return;
   }
   const effect = effectNow(world, t, f);
@@ -144,7 +148,7 @@ function sendBack(t: Thing, by: Fighter): void {
   t.passed = [];
 }
 function caught(world: World, t: Thing, f: Fighter): boolean {
-  const ready = f.state === 'free' || f.state === 'raise' || (f.state === 'strike' && !f.holds[f.hand] && f.phase !== 'recover');
+  const ready = f.state === 'free' || (f.state === 'strike' && !f.holds[f.hand] && f.phase !== 'recover');
   if (!ready || !faces(f, -t.vx, -t.vy, CATCH_ARC)) return false;
   const free = (hand: HandSide): boolean => !f.holds[hand] && f.fresh[hand] && f.held[hand] <= CATCH;
   const hand = HANDS.find(free);

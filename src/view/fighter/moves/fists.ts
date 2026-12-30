@@ -28,6 +28,9 @@ const HOOK: Move = {
 export const FISTS: readonly Move[] = [CROSS, HOOK];
 export const EMPTY: { back: Hand; front: Hand } = { back: BACK, front: free([0.17, 0.44, 1.3], [0.75, -0.2, -0.7], 25, 0) };
 
+/** Both fists before the face, the lower arms upright */
+export const FISTS_UP: { hand: Hand; low: number } = { hand: free([0.1, 0.5, 1.56], [0.7, 0.05, -0.75], 25, 0), low: 0.12 };
+
 const STONE = hold([0.3, 0.2, 1.26], [-0.5, 0.3, 0.8], [0, 0.9, 0.4], [0.7, -0.5, -0.6]);
 /** Down on the head */
 const SMASH: Move = {
@@ -51,5 +54,5 @@ const PITCH: Move = {
 };
 export const stone: WeaponMoves = {
   tilt: 0, swings: 0.5, carry: { back: STONE, front: hold([0.24, 0.34, 1.2], [-0.5, 0.3, 0.8], [0, 0.9, 0.4], [0.7, -0.5, -0.6]) },
-  strikes: [SMASH], throw: PITCH,
+  block: { hand: hold([0.13, 0.42, 1.46], [-0.5, 0.3, 0.8], [0, 0.9, 0.4], [0.75, -0.1, -0.7]), low: 0.07 }, strikes: [SMASH], throw: PITCH,
 };

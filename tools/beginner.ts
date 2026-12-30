@@ -68,13 +68,14 @@ export function beginnerInput(world: World, who: number, me: Beginner): Input {
   if (random(rng) < THUMBS.slips / numbers.STEPS_PER_SECOND) { input.throw[blade ?? 1] = true; return input; }
 
   const cover = hands.find((h) => f.holds[h]?.includes('Shield'));
-  if (cover !== undefined && me.shield && far < 3) { input.hand[cover] = true; if (blade !== undefined && far > 2) return input; }
+  if (cover !== undefined && me.shield && far < 3) { input.block = true; if (blade === undefined || far > 2) return input; }
   if (now < at.press) return input;
   if (thing && empty !== undefined && distance(thing) < 1.2) { at.press = now + steps(THUMBS.presses); input.hand[empty] = true; return input; }
   if (foe.state === 'down' && blade === undefined && far < numbers.JUMP.far + numbers.JUMP.near - 0.3) { at.press = now + steps(THUMBS.presses); input.jump = random(rng) < THUMBS.jumps; return input; }
   const uses = blade ?? cover ?? 1;
   if (far > strikeOf(f.holds[uses]).reach + numbers.RADIUS + me.reach) return input;
   at.press = now + steps(THUMBS.presses + random(rng) * 0.4);
+  input.block = false;
   input.hand[uses] = true;
   return input;
 }

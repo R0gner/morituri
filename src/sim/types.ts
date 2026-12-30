@@ -18,13 +18,14 @@ export interface Input {
   throw: [boolean, boolean];
   roll: boolean;
   jump: boolean;
+  block: boolean;                                   // held down
 }
 
 export type Button = 'roll' | 'jump' | 'throw0' | 'throw1' | 'hand0' | 'hand1';
 
 export type FighterState =
   | 'rising' | 'free' | 'strike' | 'raise' | 'throw' | 'roll' | 'stagger'
-  | 'down' | 'getup' | 'jump' | 'missed' | 'pin' | 'pinned' | 'dead';   // jump: throws themselves forward, missed: lies there on the belly after it
+  | 'down' | 'getup' | 'jump' | 'missed' | 'pin' | 'pinned' | 'dead';   // raise: blocks, with fists, a weapon or a shield (guardOf). jump: throws themselves forward, missed: lies there on the belly after it
 
 export type StrikePhase = 'windup' | 'active' | 'recover';
 
@@ -52,7 +53,9 @@ export interface Fighter {
   before: Input;                                    // of the last step: what is new in this one has just been pressed
   early: Record<Button, number>;                    // seconds left in which something pressed still counts
   held: [number, number];                           // seconds since each hand button was pressed, also after it was let go
-  fresh: [boolean, boolean];                        // that press came after a rest: only then it can catch or block perfectly
+  fresh: [boolean, boolean];                        // that press came after a rest: only then it can catch
+  blocks: number;                                   // seconds since the block button was pressed, also after it was let go
+  sharp: boolean;                                   // that press came after a rest: only then it can block perfectly or parry
   spared: number;                                   // seconds until a stone from the stands can hit again
   safe: number;                                     // seconds in which nothing hits: their device has just gone
   mark: Mark | null;                                // only the dead: where their next stone comes down
@@ -173,6 +176,7 @@ export interface Brain {
   hidden: number;                                   // until this step they look for a way to somebody behind a wall
   bend: number; bendUntil: number;                  // on which side they go around what is in the way, and until when they stay with it
   turned: number;                                   // until this step they do not turn round before a wall again
+  runs: boolean;                                    // nobody is near: they look where they go, and are quicker
 }
 export type Answer = 'roll' | 'raise' | 'catch' | 'strike' | 'punch' | 'walk' | 'nothing';
 

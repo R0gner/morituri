@@ -4,7 +4,7 @@
  * with the hip, the front foot and a turn of the body, within what looks natural.
  */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import { numbers, strikeOf, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type HandSide, type Meeting, type WeaponKind } from '../../sim';
+import { guardOf, numbers, strikeOf, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type HandSide, type Meeting, type WeaponKind } from '../../sim';
 import { turned } from './bones';
 import { FEET, FOOT, newPose, sample, TURNS, type Clip, type Pose } from './pose';
 import { handIn, HITS } from './touch';
@@ -17,9 +17,14 @@ export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, fig
   if (!m || !o) return null;
   // Whom it will meet is aimed at where they will be then
   const [x, z] = soon ? [soon.x, soon.z] : wrapDeltaIn(arena, o.x - at.x, o.y - at.y), lies = o.state === 'down' || o.state === 'missed' || o.state === 'pinned' || o.state === 'dead';
-  return { who: m.who, since: m.since, there: m.there, x, z, how: meets.get(m.who)?.who === by && o.state === 'strike' ? 'clash' : o.state === 'raise' ? 'shield' : lies ? 'lies' : 'stands' };
+  return { who: m.who, since: m.since, there: m.there, x, z, how: meets.get(m.who)?.who === by && o.state === 'strike' ? 'clash' : isStopped(fighters[by]!, o) ? 'shield' : lies ? 'lies' : 'stands' };
 }
 
+/** What is held up stops a strike before the body: a shield every one, fists and weapons whatever does not kill, or at the last moment */
+function isStopped(a: Fighter, o: Fighter): boolean {
+  const guard = guardOf(o);
+  return !!guard && (guard.by === 'shield' || strikeOf(a.holds[a.hand]).effect !== 'kill' || (guard.by === 'weapon' && o.sharp && o.time <= numbers.PARRY + 0.1));
+}
 const LIES = new Set(['down', 'missed', 'pinned']);
 /** So long before the blow somebody looks for whom it will meet, in seconds, and steps towards them */
 const LOOKS = 0.3;

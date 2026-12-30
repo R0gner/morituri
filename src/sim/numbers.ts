@@ -14,10 +14,12 @@ export const RADIUS = 0.4;
 /** Nothing in the hands. What a weapon or a raised shield makes of it stands in weapons.ts. */
 export const WALK = 4.8;
 
-/** How fast somebody turns, per second: on their feet, behind a shield. In the active time of a strike and after it not at all. */
+/** How fast somebody turns, per second: on their feet, while blocking. In the active time of a strike and after it not at all. */
 export const TURN = { free: 1100 * DEG, raise: 540 * DEG };
-/** What is left of the speed while striking and throwing */
-export const SLOWED = { strike: 0.4, throw: 0.6 };
+/** What is left of the speed while striking, throwing, and blocking without a shield. Behind one the shield says it. */
+export const SLOWED = { strike: 0.4, throw: 0.6, block: 0.5 };
+/** What is left of the speed to the side of where one looks, and backwards. In between it changes evenly, see `pace` in fighter.ts. */
+export const ASKEW = { side: 0.85, back: 0.65 };
 /** m/s per second: feet that want somewhere, and a body that was pushed */
 export const GRIP = { feet: 60, slide: 20 };
 /** Metres between two feet */
@@ -30,9 +32,7 @@ export const APART_UP = 0.034;
 export const ROLL = { time: 0.45, far: 2.6, low: 0.32, again: 0.4 };
 /** Pressed so much too early still counts: strike, roll, throw */
 export const EARLY = 0.12;
-/** A shield let go within this time bashes */
-export const TAP = 0.15;
-/** Catching and perfect blocks need a button that was left alone for so long before: nobody gets them by hammering */
+/** Catching, perfect blocks and parries need a button that was left alone for so long before: nobody gets them by hammering */
 export const REST = 0.4;
 /** The next strike within this time belongs to the same row */
 export const ROW = 0.5;
@@ -47,7 +47,7 @@ export const PUNCHES = { count: 3, within: 1.5 };
 /** A strike that would be there so many seconds later still meets the one of the other: whoever is a hair quicker has not won yet */
 export const CLASH = 0.08;
 /** How long somebody staggers after what */
-export const STAGGER = { fist: 0.15, clash: 0.2, blocked: 0.3, torn: 0.4, perfect: 0.6, stone: 0.35 };
+export const STAGGER = { fist: 0.15, clash: 0.2, blocked: 0.3, torn: 0.4, broken: 0.5, perfect: 0.6, stone: 0.35 };
 /** m/s with which somebody is pushed by what */
 export const PUSH = { fist: 4, clash: 3, block: 2, down: 5, dead: 4 };
 
@@ -70,6 +70,10 @@ export const FLIGHT = {
 /** So long before something arrives */
 export const CATCH = 0.08;
 export const PERFECT = 0.10;
+/** The block of a weapon stops a blade only if it came up so long before it */
+export const PARRY = 0.15;
+/** The whole angle in front that fists or a weapon cover. A shield has its own, in weapons.ts. */
+export const GUARD_ARC = 90 * DEG;
 /** The whole angle in front in which a hand catches */
 export const CATCH_ARC = 140 * DEG;
 /** Sent back by a perfect block: so much faster */

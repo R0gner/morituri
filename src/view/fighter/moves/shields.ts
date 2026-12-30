@@ -29,7 +29,7 @@ const DISC: Move = {
 };
 export const roundShield: WeaponMoves = {
   tilt: 0, swings: 0.15, handle: 'up', carry: { back: hold([0.42, 0.18, 1.08], [-0.25, 0.2, 0.95], [0.75, 0.62, 0.3], [0.7, -0.7, -0.4]), front: ROUND },
-  raise: { front: ROUND_UP, low: 0.07 }, strikes: [PUNCH], throw: DISC,
+  block: { hand: ROUND_UP, low: 0.07 }, strikes: [PUNCH], throw: DISC,
 };
 
 const LARGE = hold([0.27, 0.38, 1.0], [-0.85, 0.5, 0], [0.5, 0.85, 0.12], [0.8, -0.4, -0.5]);
@@ -55,5 +55,5 @@ const HEAVE: Move = {
 };
 export const largeShield: WeaponMoves = {
   tilt: 0, swings: 0.08, handle: 'across', carry: { back: hold([0.4, 0.2, 0.98], [-0.6, 0.75, 0], [0.75, 0.62, 0.1], [0.7, -0.6, -0.4]), front: LARGE },
-  raise: { front: LARGE_UP, low: 0.11 }, strikes: [PUSH], throw: HEAVE,
+  block: { hand: LARGE_UP, low: 0.11 }, strikes: [PUSH], throw: HEAVE,
 };

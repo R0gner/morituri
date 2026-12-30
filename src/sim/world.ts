@@ -10,7 +10,7 @@ import { boxes, firstBoxes, landStones, spears } from './stands';
 import { moveThings } from './things';
 import type { Arena, Before, Fighter, Frame, Going, Input, World } from './types';
 
-export const emptyInput = (): Input => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false });
+export const emptyInput = (): Input => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, hand: [false, false], throw: [false, false], roll: false, jump: false, block: false });
 const NOTHING: Input = emptyInput();
 
 export function createWorld({ arena, people, seed }: { arena: Arena; people: string[]; seed: number }): World {
@@ -23,7 +23,7 @@ export function createWorld({ arena, people, seed }: { arena: Arena; people: str
     return {
       id, person, x, y, vx: 0, vy: 0, angle: atan2(arena.height / 2 - y, arena.width / 2 - x), state: 'rising', time: 0, lasts: 0, phase: null,
       hand: 1, combo: 0, row: 0, struck: [], holds: [null, null], low: false, other: -1, punches: 0, fists: 0, fistsFor: 0, rollAgain: 0, walked: 0,
-      before: emptyInput(), early: { roll: 0, jump: 0, throw0: 0, throw1: 0, hand0: 0, hand1: 0 }, held: [9, 9], fresh: [false, false], spared: 0, safe: 0, mark: null,
+      before: emptyInput(), early: { roll: 0, jump: 0, throw0: 0, throw1: 0, hand0: 0, hand1: 0 }, held: [9, 9], fresh: [false, false], blocks: 9, sharp: false, spared: 0, safe: 0, mark: null,
     };
   });
   return {

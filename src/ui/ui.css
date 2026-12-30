@@ -250,6 +250,8 @@ body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padd
 .throw-left { right: 96px; bottom: 134px; }
 .roll { right: 176px; bottom: 10px; }
 .jump { right: 24px; bottom: 10px; }
+/* Held while the other thumb walks and turns */
+.block { right: 180px; bottom: 76px; width: 66px; height: 66px; }
 /* The thumbs are at the bottom, so the signs go to the top */
 .touch .chips { transform-origin: top; bottom: auto; top: calc(max(.5 * var(--u), 5px) + var(--in-top)); }
 /* Below the names, which are as wide as the screen */

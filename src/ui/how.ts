@@ -5,10 +5,10 @@ import { make, svg } from './dom';
 import { glyph, type Action } from './glyph';
 import { plate, type Screen } from './menu';
 
-const LEFT = ['handLeft', 'throwLeft', 'move', 'pause'] as const, RIGHT = ['handRight', 'throwRight', 'names', 'jump', 'roll', 'look'] as const;
+const LEFT = ['handLeft', 'throwLeft', 'move', 'pause'] as const, RIGHT = ['handRight', 'throwRight', 'names', 'jump', 'roll', 'look', 'block'] as const;
 /** Where the lines from the words end on the controller */
 const SPOTS: Readonly<Record<(typeof LEFT)[number] | (typeof RIGHT)[number], readonly [number, number]>> = {
-  throwLeft: [108, 72], handLeft: [112, 40], move: [112, 116], pause: [222, 104], throwRight: [292, 72], handRight: [288, 40], look: [240, 158], names: [291, 96], jump: [270, 116], roll: [291, 136],
+  throwLeft: [108, 72], handLeft: [112, 40], move: [112, 116], pause: [222, 104], throwRight: [292, 72], handRight: [288, 40], look: [240, 152], block: [240, 164], names: [291, 96], jump: [270, 116], roll: [291, 136],
 };
 const HIGH = 260;
 
@@ -32,13 +32,13 @@ ${dot(291, 96, 9, true)}${dot(312, 116, 9, true)}${dot(270, 116, 9, true)}${dot(
 export function howScreen(kind: DeviceKind, close: () => void): Screen {
   const words = t().ui.how, pad = kind === 'pad' || kind === 'nintendo';
   const name: Record<string, string> = { ...words, pause: t().ui.pause.title };
-  const small: Partial<Record<Action, string>> = { handLeft: words.hand, handRight: words.hand, jump: words.jumpOn };
+  const small: Partial<Record<Action, string>> = { handLeft: words.hand, handRight: words.hand, jump: words.jumpOn, block: words.blockWith };
   const item = (a: Action): HTMLElement | null => {
     const sign = glyph(kind, a);
     // What a device does not have is not explained
     if (!sign.childElementCount) return null;
     // The buttons of a phone say it themselves
-    const said = kind === 'phone' && a !== 'move' && a !== 'jump';
+    const said = kind === 'phone' && a !== 'move' && a !== 'jump' && a !== 'block';
     return make('div.item', {}, sign, make('div', {}, said ? null : make('span', {}, name[a] ?? ''), small[a] ? make('small', {}, small[a]) : null));
   };
   const done = plate('done', words.close, close);

@@ -205,7 +205,7 @@ const pinned = (degrees: number, press: Demo['press'], holds?: Demo['holds']): D
 const meet = (id: string, right: WeaponKind | null, right2: WeaponKind | null, far = right ? 1.5 : 0.95, left: WeaponKind | null = null, other?: Demo['other']): Named => {
   const heavy = !!right && WHOLE.has(right);
   return demo(id, 1.8, { two: true, holds: heavy ? [right, right] : [left, right], other, press: (t) => ({ hand: [!!left && t > 0.3 && t < 0.34, !left && t > 0.3 && t < 0.34] }),
-    begin({ fighters: [f, o] }) { f!.y = 6 + far / 2; o!.y = 6 - far / 2; o!.holds = [id.startsWith('block') ? 'roundShield' : null, right2]; o!.held = [1, 1]; } });
+    begin({ fighters: [f, o] }) { f!.y = 6 + far / 2; o!.y = 6 - far / 2; o!.holds = [id.startsWith('block') ? 'roundShield' : null, right2]; o!.blocks = 1; o!.held = [1, 1]; } });
 };
 
 /** How far the rules let a strike reach, and somebody who stands there: straight ahead, at the side, near, or on the sand. The moment of the hit is at about 0.6 s. */
@@ -255,9 +255,11 @@ export const DEMOS: readonly Named[] = [
   meet('hit-spear', 'spear', null, 1.75),
   meet('hit-bash', null, null, 1.1, 'roundShield'),
   meet('clash', 'sword', 'sword', 1.5, null, (t) => ({ hand: [false, t > 0.3 && t < 0.34] })),
-  meet('block', 'sword', null, 1.5, null, (t) => ({ hand: [t > 0.05, false] })),
-  meet('block-axe', 'axe', null, 1.5, null, (t) => ({ hand: [t > 0.05, false] })),
-  meet('block-perfect', 'sword', null, 1.5, null, (t) => ({ hand: [t > 0.44, false] })),
+  meet('block', 'sword', null, 1.5, null, (t) => ({ block: t > 0.05 })),
+  meet('block-axe', 'axe', null, 1.5, null, (t) => ({ block: t > 0.05 })),
+  meet('block-perfect', 'sword', null, 1.5, null, (t) => ({ block: t > 0.44 })),
+  meet('parry', 'sword', 'sword', 1.5, null, (t) => ({ block: t > 0.4 })),
+  meet('fists-up', null, null, 0.95, null, (t) => ({ block: t > 0.05 })),
   demo('rising', 3, { begin: ({ fighters: [f] }) => { f!.state = 'rising'; }, each: ({ fighters: [f] }, t) => { if (t >= numbers.RISE && f!.state === 'rising') Object.assign(f!, { state: 'free', time: 0 }); } }),
   ...HELD.flatMap(([name, left, right]) => [...waysWith([left, right], true), 'joy' as const].map((way) => demo(`win-${way}-${name}`, way === 'joy' ? JOY : 5, { holds: [left, right], wins: way }))),
   ...HELD.map(([name, left, right]) => demo(`stand-${name}`, 3, { holds: [left, right] })),
@@ -266,8 +268,9 @@ export const DEMOS: readonly Named[] = [
   demo('turn', 4, { holds: ['roundShield', 'sword'], press: (t) => ({ lookX: Math.cos(UP + Math.floor(t) * 2.2), lookY: Math.sin(UP + Math.floor(t) * 2.2) }) }),
   ...HELD.map(([name, left, right]) => demo(`strike-${name}`, 3, { holds: [left, right], press: (t) => ({ hand: [name === 'left' && t % 1.5 < 0.05, name !== 'left' && (t % 0.5 < 0.05) && t < 1.6] }) })),
   ...HELD.filter(([, , right]) => right).map(([name, left, right]) => demo(`throw-${name}`, 1.2, { holds: [left, right], press: (t) => ({ throw: [false, t > 0.18 && t < 0.24] }) })),
+  ...HELD.filter(([, left]) => left !== 'roundShield' && left !== 'largeShield').map(([name, left, right]) => demo(`guard-${name}`, 4, { holds: [left, right], follow: true, press: (t) => ({ block: t > 0.3 && t < 3.6, moveX: t > 1.2 && t < 2.2 ? 1 : 0, moveY: t > 2.2 && t < 3.2 ? -1 : 0, lookY: -1 }) })),
   ...(['roundShield', 'largeShield'] as const).flatMap((kind) => [
-    demo(`raise-${kind}`, 4, { holds: [kind, 'sword'], follow: true, press: (t) => ({ hand: [t > 0.3 && t < 3.6, false], moveX: t > 1.2 && t < 2.2 ? 1 : 0, moveY: t > 2.2 && t < 3.2 ? -1 : 0, lookY: -1 }) }),
+    demo(`raise-${kind}`, 4, { holds: [kind, 'sword'], follow: true, press: (t) => ({ block: t > 0.3 && t < 3.6, moveX: t > 1.2 && t < 2.2 ? 1 : 0, moveY: t > 2.2 && t < 3.2 ? -1 : 0, lookY: -1 }) }),
     demo(`bash-${kind}`, 1.2, { holds: [kind, 'sword'], press: (t) => ({ hand: [t > 0.2 && t < 0.24, false] }) }),
     demo(`throw-${kind}-left`, 1.2, { holds: [kind, 'sword'], press: (t) => ({ throw: [t > 0.18 && t < 0.24, false] }) }),
   ]),

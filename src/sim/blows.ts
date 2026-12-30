@@ -1,9 +1,9 @@
 /** Who hits whom. First everything of a step is found out, then all of it happens: whoever dies in a step still kills in it. */
-import { CAN, enter, push, shieldIn, strikeOf } from './fighter';
+import { CAN, enter, guardOf, push, strikeOf } from './fighter';
 import { letGo } from './ground';
 import { drop, dropAll } from './hands';
 import { asin, atan2, hypot } from './math';
-import { CLASH, DOWN, PERFECT, PUNCHES, PUSH, RADIUS, STAGGER } from './numbers';
+import { CLASH, DOWN, PARRY, PERFECT, PUNCHES, PUSH, RADIUS, STAGGER } from './numbers';
 import { sees, turnTo, wrapDelta } from './space';
 import type { Fighter, WeaponKind, World } from './types';
 import { WEAPONS, type Effect } from './weapons';
@@ -43,7 +43,7 @@ function strikeOne(world: World, a: Fighter, b: Fighter, after: After): void {
   a.struck.push(b.id);
   if (b.state === 'pin') a.struck.push(b.other);    // the strike that frees somebody does not hit them as well
   const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = dx || dy ? atan2(dy, dx) : a.angle;
-  if (covers(b, -dx, -dy)) { blockStrike(world, a, b, angle, after); return; }
+  if (covers(b, -dx, -dy) && stops(b, effect)) { blockStrike(world, a, b, angle, after); return; }
   after.push(() => hurt(world, b, { by: a.id, kind: kind ?? 'fist', effect, angle, thrown: false }));
 }
 
@@ -65,26 +65,35 @@ function clash(world: World, a: Fighter, b: Fighter, after: After): void {
   });
 }
 
-/** Whether a raised shield is between them and what comes from there */
-export const covers = (f: Fighter, dx: number, dy: number): boolean =>
-  f.state === 'raise' && shieldIn(f, f.hand) && faces(f, dx, dy, WEAPONS[f.holds[f.hand]!].shield!.arc);
-/** Whether the shield was raised at the last moment */
-export const perfect = (f: Fighter): boolean => f.fresh[f.hand] && f.held[f.hand] <= PERFECT;
+/** Whether somebody blocks towards what comes from there, with whatever they have */
+export function covers(f: Fighter, dx: number, dy: number): boolean {
+  const guard = guardOf(f);
+  return !!guard && faces(f, dx, dy, guard.arc);
+}
+/** Whether the block came up at the last moment. With a weapon there is a little more time, for without it a blade kills. Fists have nothing to stop one with. */
+export function perfect(f: Fighter): boolean {
+  const by = guardOf(f)?.by;
+  return !!by && by !== 'fists' && f.sharp && f.blocks <= (by === 'shield' ? PERFECT : PARRY);
+}
+/** Only a shield stops a blade at any time. Everything else that strikes is stopped by whatever is held up. */
+const stops = (f: Fighter, effect: Effect): boolean => effect !== 'kill' || guardOf(f)!.by === 'shield' || perfect(f);
 
 function blockStrike(world: World, a: Fighter, b: Fighter, angle: number, after: After): void {
-  const kind = a.holds[a.hand], weapon = kind ? WEAPONS[kind] : null, inTime = perfect(b), broken = !inTime && !!weapon?.breaksBlock;
+  const kind = a.holds[a.hand], weapon = kind ? WEAPONS[kind] : null, inTime = perfect(b), broken = !inTime && !!weapon?.breaksBlock, bare = guardOf(b)!.by !== 'shield';
   world.events.push({ type: 'block', who: b.id, by: a.id, kind: kind ?? 'fist', perfect: inTime, broken, x: b.x, y: b.y });
   after.push(() => {
-    if (broken) { knock(world, b, angle); return; }
+    if (broken) { tear(world, b, angle, STAGGER.broken); return; }
+    // A shield or a stone against fists or a blade: the arms hold, but it pushes them away
+    if (bare && kind && !inTime) { if (b.state === 'raise') push(b, angle, PUSH.fist); return; }
     stagger(a, inTime ? STAGGER.perfect : STAGGER.blocked, angle + Math.PI, PUSH.block);
     if (!inTime && weapon?.tearsShield) tear(world, b, angle);
   });
 }
 /** The raised shield is gone */
-export function tear(world: World, f: Fighter, angle: number): void {
+export function tear(world: World, f: Fighter, angle: number, seconds = STAGGER.torn): void {
   if (f.state !== 'raise') return;
   drop(world, f, f.hand);
-  stagger(f, STAGGER.torn, angle, PUSH.block);
+  stagger(f, seconds, angle, PUSH.block);
 }
 
 export function stagger(f: Fighter, seconds: number, angle: number, speed: number): void {
