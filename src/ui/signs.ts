@@ -4,6 +4,7 @@ import type { DeviceKind } from '../input';
 import { numbers, WEAPONS, wouldTake, wrapDeltaIn, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { fill, icon, inColor, make } from './dom';
 import { glyph, type Action } from './glyph';
+import { fitted, nameTag } from './name';
 
 /**
  * What a button does is said for a moment, where the name of this person stands: so it never covers more of the field than the name.
@@ -15,7 +16,7 @@ const LESSON = { lasts: 2.5, dead: 5, throws: 6, roll: 10, done: 2, most: 6 };
 const NAMES = { from: 0.5, fight: 3 };
 const HEAD = 2.1;
 /** Metres: how high somebody is, and in hundredths of the window: how high the bar is, and how wide each name in it */
-const TALL = 1.8, BAR = { high: 6, wide: 26, many: 21.6 };
+const TALL = 1.8, BAR = { high: 6, wide: 28.6, many: 21.6 };
 
 export interface SignsOptions {
   winsOf(person: string): number;
@@ -112,7 +113,7 @@ export class Signs implements Part {
   tally(winner: Person | null, rows: readonly { person: Person; wins: number }[]): void {
     const title = make('h2', {}, winner ? fill(t().ui.round.wins, { name: winner.name }) : t().ui.round.nobody);
     this.score.replaceChildren(title, make('div.places', {}, ...rows.map(({ person, wins }) =>
-      make(person === winner ? 'div.place.won' : 'div.place', {}, make('div.shield', {}, icon('shield', person.color), make('b', {}, String(wins))), make('div.name', {}, person.name)))));
+      make(person === winner ? 'div.place.won' : 'div.place', {}, make('div.shield', {}, icon('shield', person.color), make('b', {}, String(wins))), fitted(make('div.name', {}, person.name))))));
     this.score.hidden = false;
     this.bar.classList.add('away');
   }
@@ -130,7 +131,7 @@ export class Signs implements Part {
   }
   private chipOf(person: Person): Chip {
     const wins = make('b', {}, String(this.options.winsOf(person.id))), sign = make('div.sign', { hidden: true });
-    const element = make('div.chip', {}, make('div.shield', {}, icon('shield', person.color), wins), make('span.name', {}, person.name), sign), head = make('div.tag', {}, person.name);
+    const element = make('div.chip', {}, make('div.shield', {}, icon('shield', person.color), wins), nameTag(person.name), sign), head = make('div.tag', {}, person.name);
     inColor(head, person.color);
     return { person: person.id, element, sign, head, kind: this.options.kindOf(person.id), dead: false, raised: false, sits: false, said: '', left: 0, next: [], does: '', told: new Set() };
   }

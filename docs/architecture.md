@@ -270,12 +270,22 @@ export interface Part {
 
 `couchgames-check/check` plays recorded games without drawing them, at 60, 75, 144 and 165 pictures per second, and finds what goes back and forth, jumps, flickers, is suddenly there or gone, or is outside of the picture: heads, chests, what is in the hands, and what lies or flies. `adapter.ts` says where that is, which limits there are, and what is fine although it looks wrong. The rules themselves: `docs/check.md` in Couchgames.
 
-- **`couchgames-check` in devDependencies is the package `couchgames-sdk` once more, under another name and newer:** the check is only in 1.0.0-beta.16 and later, here beta.19, and the game itself stays with the version of its connection. Only `tools/check/` and tests take something from it, never `src/` or `server/`. As soon as `couchgames-sdk` is at beta.16 or later the second entry goes away, and the imports are `couchgames-sdk/check`. Until then npm links the command `couchgames-lobby` from the newer one as well, because both have it and the name comes first. The test lobby is the same in both.
+- **`couchgames-check` in devDependencies is the package `couchgames-sdk` once more, under another name and newer:** the check is only in 1.0.0-beta.16 and later, here beta.19, and the game itself stays with the version of its connection. Only `tools/check/` and tests take something from it (`couchgames-check/playwright` for the menus), never `src/` or `server/`. As soon as `couchgames-sdk` is at beta.16 or later the second entry goes away, and the imports are `couchgames-sdk/check`. Until then npm links the command `couchgames-lobby` from the newer one as well, because both have it and the name comes first. The test lobby is the same in both.
 - `steady.test.ts` does it with every `npm test`. `npm run look` says the same as text, `npm run look -- --play "eight bots" --rate 144 --thing "head 3" --at 412` shows one thing picture by picture.
 - `npm run same` says whether the rules still play the recorded games exactly as on `origin/main`, and otherwise the first step and field that is different. Whoever changes a rule or a bot is different, and that is no mistake.
 - Chance is held still while it looks (`sameChance()` in `pretended.ts`): where a breath begins decides how far a head shakes, and otherwise the same code would be fine in one run and not in the next. Limits have to hold for other numbers in `CHANCE` as well.
 - `tests/plays/` are the recorded games: seed, setup and inputs. `node tools/check.mjs --record` makes them anew, only needed when an input has another form.
 - **A finding is repaired and not hidden behind a wider limit.** What is meant like this gets an exception with a reason in `adapter.ts`, for the event that does it. Whoever changes the bots gets other plays from the same recordings, and with them other old faults: they are repaired as well.
+
+## Menus and signs (`tests/e2e/surface.spec.ts`)
+
+`couchgames-check/playwright` looks at every page and moment and finds text that is cut off, covered, outside of the picture, too small or too pale, and buttons that a finger does not hit (`docs/surfaces.md` in Couchgames). On a screen at 1280 x 720, 1920 x 1080 and 3840 x 2160 with the code of the lobby in its corner, on a phone lying at 560 x 360 and 780 x 390 and held upright, in both languages, with four and eight people.
+
+- `everything.ts` puts each page there as full as it gets: the longest names, two digits of points, every sign for every device. Whoever adds a page or a sign adds it there.
+- `known.ts` has how small letters may be here and why, and every exception with its limit and reason. A finding is repaired and not declared, unless it is meant to be like that.
+- It cannot see the picture of the fight. Letters above it are judged against the colour of the sand in the sun.
+- Names go through `fitted()` in `src/ui/name.ts`: up to twelve letters, written smaller if that makes them fit.
+- One spec with pictures: `SHOTS=<folder> npm run test:browser -- e2e/surface.spec`.
 
 ## The gladiators (`src/view/fighter/`)
 
