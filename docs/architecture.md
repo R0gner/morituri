@@ -48,7 +48,7 @@ A test checks the column on the right.
 
 ## Time
 
-The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps: places, but also speed, stride and time (`midway`). Whatever is taken from a step as it is comes in jumps at 75, 144 or 165 pictures per second, and a head then goes back and forth; `tests/unit/view/steady.test.ts` looks for it. The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor. Once every person of a round is dead and only bots are left, a tick does two steps (`HURRY`), at one screen and online, and the bots get `reckless`.
+The rules run at **60 steps per second**, always. The picture runs as fast as the screen and blends between the last two steps: places, but also speed, stride and time (`midway`). Whatever is taken from a step as it is comes in jumps at 75, 144 or 165 pictures per second, and a head then goes back and forth; `tests/unit/view/steady.test.ts` looks for it, see "What looks wrong". The slow motion after the last kill does not change the rules: `net/stage.ts` does fewer steps per second (`slowOf`), and the view gets the same factor. Once every person of a round is dead and only bots are left, a tick does two steps (`HURRY`), at one screen and online, and the bots get `reckless`.
 
 Everything random comes from `world.rng` (seeded). The same seed and the same inputs give the same round, bit by bit. A test plays the same round twice and compares.
 
@@ -263,6 +263,17 @@ export interface Part {
 - `#lab`: every figure, weapon, movement, thing of the arena and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests. `#lab=<id>&t=<seconds>` opens one and stops it there, `&path=1` shows the way of the blade and what the rules count as a hit, `&helmet=0..3` and `&color=0..7` dress them. The settings lead there. Several versions of a model are compared there: `public/models/versions/<name>/<version>.glb` (`fighter`, `spear`, `helmetFins`, ...) shows up by itself as a button that goes on to the next one, `&v.<name>=<version>` in the address. The game never loads one. Whoever has decided moves the file to `public/models/<name>.glb` and deletes the folder. Each folder has a `lab.ts` with a list of `LabItem` (`src/labitem.ts`).
 - `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster. `#play=keys`: into the fight with the keyboard, past the menu.
 - `window.morituri` in test builds: `flow.state`, `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
+
+## What looks wrong (`tools/check/`)
+
+`couchgames-check/check` plays recorded games without drawing them, at 60, 75, 144 and 165 pictures per second, and finds what goes back and forth, jumps, flickers, is suddenly there or gone, or is outside of the picture: heads, chests, what is in the hands, and what lies or flies. `adapter.ts` says where that is, which limits there are, and what is fine although it looks wrong. The rules themselves: `docs/check.md` in Couchgames.
+
+- **`couchgames-check` in devDependencies is the package `couchgames-sdk` once more, under another name and newer:** the check is only in 1.0.0-beta.16, and the game itself stays with the version of its connection. Only `tools/check/` and tests take something from it, never `src/` or `server/`. As soon as `couchgames-sdk` is at beta.16 or later the second entry goes away, and the imports are `couchgames-sdk/check`. Until then npm links the command `couchgames-lobby` from the newer one as well, because both have it and the name comes first. The test lobby is the same in both.
+- `steady.test.ts` does it with every `npm test`. `npm run look` says the same as text, `npm run look -- --play "eight bots" --rate 144 --thing "head 3" --at 412` shows one thing picture by picture.
+- `npm run same` says whether the rules still play the recorded games exactly as on `origin/main`, and otherwise the first step and field that is different. Whoever changes a rule or a bot is different, and that is no mistake.
+- Chance is held still while it looks (`sameChance()` in `pretended.ts`): where a breath begins decides how far a head shakes, and otherwise the same code would be fine in one run and not in the next. Limits have to hold for other numbers in `CHANCE` as well.
+- `tests/plays/` are the recorded games: seed, setup and inputs. `node tools/check.mjs --record` makes them anew, only needed when an input has another form.
+- **A finding is repaired and not hidden behind a wider limit.** What is meant like this gets an exception with a reason in `adapter.ts`, for the event that does it. `KNOWN` are real faults nobody has repaired yet: whoever does takes the exception out, the check asks for it.
 
 ## The gladiators (`src/view/fighter/`)
 

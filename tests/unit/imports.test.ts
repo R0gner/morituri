@@ -45,6 +45,10 @@ test('everybody imports only what they may', () => {
   expect(wrong).toEqual([]);
 });
 
+test('nothing of the check gets into the page or the server', () => {
+  expect([...filesIn('src', /\.ts$/), ...filesIn('server', /\.ts$/)].filter((file) => /couchgames-(check|sdk\/check)/.test(read(file)))).toEqual([]);
+});
+
 test('from outside the rules are only imported through their index', () => {
   const wrong = imports.filter(({ file, to }) => partOf(file) !== 'sim' && to.startsWith('.') && /^src\/sim\/(?!index$)/.test(normalize(join(dirname(file), to))));
   expect(wrong).toEqual([]);

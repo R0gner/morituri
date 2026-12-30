@@ -17,6 +17,8 @@
     "check": "tsc && vitest run",
     "balance": "node tools/balance.mjs",
     "moves": "node tools/moves.mjs",
+    "look": "couchgames-check dist-check/adapter.js --build \"node tools/check.mjs\"",
+    "same": "npm run look -- --against origin/main",
     "art": "node art/build.mjs"
   },
   "dependencies": {
@@ -29,6 +31,7 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",
+    "couchgames-check": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.16/couchgames-sdk-1.0.0-beta.16.tgz",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2",
