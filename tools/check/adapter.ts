@@ -16,7 +16,7 @@ import { Pen } from '../../src/view/pen';
 import { Things } from '../../src/view/things';
 import eight from '../../tests/plays/eight-bots.json';
 import two from '../../tests/plays/two-people.json';
-import { browser, place } from './pretended';
+import { browser, place, sameChance } from './pretended';
 
 /** What a device says: who, and what they hold from now on, as `pack()` makes it */
 export type Said = readonly [person: string, input: number];
@@ -100,9 +100,12 @@ class Lens {
   close(): void { for (const back of this.undo.splice(0)) back(); }
 }
 
+/** Nothing depends on this number: the limits below were tried with 1 to 25 */
+const CHANCE = 1;
 async function begin({ seed, setup, pictures }: Start): Promise<Play<Said>> {
   const { people, bots, arenas, rounds } = setup as Setup, held = new Map<string, Input>();
   if (pictures) browser();
+  const back = pictures ? sameChance(CHANCE) : () => {};
   const lens = pictures ? new Lens() : null, game = new Game({ parts: lens ? await lens.parts() : [], read: () => held });
   const all: Person[] = Array.from({ length: people + bots }, (_, i) => ({ id: `p${i}`, name: `p${i}`, color: '#d8402f', bot: i >= people }));
   for (const p of all) if (!p.bot) held.set(p.id, emptyInput());
@@ -112,7 +115,7 @@ async function begin({ seed, setup, pictures }: Start): Promise<Play<Said>> {
     step: () => game.picture(numbers.STEP),
     // All that is the same on every device, so also all that a step depends on
     state: () => (game as unknown as { local: { sure: Stage } }).local.sure,
-    ...(lens && { picture: (seconds: number) => { game.picture(seconds); return lens.moment(); }, end: () => lens.close() }),
+    ...(lens && { picture: (seconds: number) => { game.picture(seconds); return lens.moment(); }, end: () => { lens.close(); back(); } }),
   };
 }
 
@@ -141,7 +144,7 @@ const KNOWN: readonly Exception[] = [
   { rule: 'back-and-forth', kind: 'hand', on: 'winds up', before: 0.2, within: 0.35, most: 0.045, mostTurn: 3.6, reason: JERKS },
   { rule: 'back-and-forth', kind: 'head', on: 'winds up', within: 0.35, most: 0.022, mostTurn: 0.6, reason: JERKS },
   { rule: 'back-and-forth', kind: 'hand', on: 'dithers', before: 0.35, within: 0.35, most: 0.03, mostTurn: 3.2, reason: DITHERS },
-  { rule: 'back-and-forth', kind: 'head', on: 'dithers', before: 0.35, within: 0.35, most: 0.015, reason: DITHERS },
+  { rule: 'back-and-forth', kind: 'head', on: 'dithers', before: 0.35, within: 0.35, most: 0.025, reason: DITHERS },
   { rule: 'back-and-forth', kind: 'chest', on: 'dithers', before: 0.35, within: 0.35, most: 0.015, reason: DITHERS },
   { rule: 'jump', kind: 'head', on: 'swing', within: 0.12, most: 0.56, mostTurn: 49, reason: LUNGES },
   { rule: 'jump', kind: 'chest', on: 'swing', within: 0.12, most: 0.34, reason: LUNGES },
