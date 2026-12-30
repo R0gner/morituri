@@ -17,10 +17,12 @@
     "check": "tsc && vitest run",
     "balance": "node tools/balance.mjs",
     "moves": "node tools/moves.mjs",
+    "look": "couchgames-check dist-check/adapter.js --build \"node tools/check.mjs\"",
+    "same": "npm run look -- --against origin/main",
     "art": "node art/build.mjs"
   },
   "dependencies": {
-    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.14/couchgames-sdk-1.0.0-beta.14.tgz",
+    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.16/couchgames-sdk-1.0.0-beta.16.tgz",
     "qrcode-generator": "2.0.4",
     "three": "0.187.0"
   },
