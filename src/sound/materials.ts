@@ -73,6 +73,58 @@ export const MATERIALS: Readonly<Record<Material, MaterialProps>> = {
   },
 };
 
+/** Darker material voicing used by the reworked single sounds. */
+export const DARK_MATERIALS: Readonly<Record<Material, MaterialProps>> = {
+  iron: {
+    partials: [1, 2.32, 3.87, 5.64],
+    decaySlope: 1.55,
+    sustain: 0.62,
+    bodyModes: [780, 1740, 3100],
+    noiseQ: 3.8,
+    brightness: 1.15,
+  },
+  bronze: {
+    partials: [1, 1.48, 2.13, 2.86, 3.74],
+    decaySlope: 1.05,
+    sustain: 1.05,
+    bodyModes: [420, 920, 1680],
+    noiseQ: 3.6,
+    brightness: 0.78,
+  },
+  wood: {
+    partials: [],
+    decaySlope: 1.6,
+    sustain: 0,
+    bodyModes: [175, 385, 790, 1340],
+    noiseQ: 5.2,
+    brightness: 0.62,
+  },
+  stone: {
+    partials: [1, 1.83, 3.17],
+    decaySlope: 2.1,
+    sustain: 0.16,
+    bodyModes: [580, 1320, 2450],
+    noiseQ: 4.8,
+    brightness: 0.95,
+  },
+  flesh: {
+    partials: [],
+    decaySlope: 1.7,
+    sustain: 0,
+    bodyModes: [115, 270, 560],
+    noiseQ: 1.8,
+    brightness: 0.48,
+  },
+  sand: {
+    partials: [],
+    decaySlope: 1.3,
+    sustain: 0,
+    bodyModes: [920, 1950, 3400],
+    noiseQ: 1.1,
+    brightness: 1.1,
+  },
+};
+
 export type StrikeWeapon = WeaponKind | 'fist';
 
 export interface WeaponAudio {
@@ -231,6 +283,88 @@ export const WEAPON_AUDIO: Readonly<Record<StrikeWeapon, WeaponAudio>> = {
   },
 };
 
+/** Lower, shorter weapon voicing used by the reworked single sounds. */
+export const DARK_WEAPON_AUDIO: Readonly<Record<StrikeWeapon, WeaponAudio>> = {
+  fist: WEAPON_AUDIO.fist,
+  sword: {
+    ...WEAPON_AUDIO.sword,
+    fundamental: 1120,
+    swingFreq: [960, 2350],
+    swingLen: 0.17,
+    swingQ: 2.2,
+    ringLen: 0.24,
+    flightFreq: 760,
+  },
+  spear: {
+    ...WEAPON_AUDIO.spear,
+    fundamental: 940,
+    swingFreq: [1650, 3600],
+    swingLen: 0.18,
+    swingQ: 3.4,
+    ringLen: 0.19,
+    flightFreq: 1280,
+  },
+  axe: {
+    ...WEAPON_AUDIO.axe,
+    fundamental: 640,
+    swingFreq: [380, 1080],
+    swingLen: 0.23,
+    swingQ: 1.7,
+    ringLen: 0.22,
+    flightFreq: 490,
+  },
+  roundShield: {
+    ...WEAPON_AUDIO.roundShield,
+    fundamental: 340,
+    swingFreq: [280, 660],
+    ringLen: 0.36,
+    flightFreq: 380,
+  },
+  largeShield: {
+    ...WEAPON_AUDIO.largeShield,
+    fundamental: 210,
+    swingFreq: [165, 390],
+    ringLen: 0.2,
+    flightFreq: 250,
+  },
+  greatsword: {
+    ...WEAPON_AUDIO.greatsword,
+    fundamental: 330,
+    swingFreq: [150, 480],
+    swingLen: 0.41,
+    swingQ: 1.35,
+    ringLen: 0.42,
+    flightFreq: 310,
+  },
+  halberd: {
+    ...WEAPON_AUDIO.halberd,
+    fundamental: 275,
+    swingFreq: [120, 390],
+    swingLen: 0.39,
+    swingQ: 1.3,
+    ringLen: 0.36,
+    flightFreq: 265,
+  },
+  longSpear: {
+    ...WEAPON_AUDIO.longSpear,
+    fundamental: 720,
+    swingFreq: [1250, 2900],
+    swingLen: 0.28,
+    swingQ: 3.0,
+    ringLen: 0.22,
+    flightFreq: 980,
+  },
+  stone: {
+    ...WEAPON_AUDIO.stone,
+    fundamental: 740,
+    swingFreq: [560, 1320],
+    swingLen: 0.15,
+    swingQ: 1.6,
+    ringLen: 0.08,
+    flightFreq: 560,
+  },
+};
+
 export interface MaterialPair {
   /** Acoustic character of the collision between two materials. */
   kind: 'ironIron' | 'ironBronze' | 'ironWood' | 'bronzeWood' | 'woodWood' | 'stoneHit';
@@ -265,4 +399,23 @@ const DEFAULT_PAIR: MaterialPair = {
 export function materialPair(a: Material, b: Material): MaterialPair {
   const key = a <= b ? `${a}:${b}` : `${b}:${a}`;
   return PAIR_TABLE[key] ?? DEFAULT_PAIR;
+}
+
+const DARK_PAIR_TABLE: Readonly<Record<string, MaterialPair>> = {
+  'iron:iron': { kind: 'ironIron', ringMix: 1.0, woodMix: 0.08, ringMaterial: 'iron', brightness: 1.2 },
+  'bronze:iron': { kind: 'ironBronze', ringMix: 0.95, woodMix: 0.24, ringMaterial: 'bronze', brightness: 0.92 },
+  'iron:wood': { kind: 'ironWood', ringMix: 0.18, woodMix: 1.0, ringMaterial: 'iron', brightness: 0.72 },
+  'bronze:bronze': { kind: 'ironBronze', ringMix: 0.95, woodMix: 0.14, ringMaterial: 'bronze', brightness: 0.85 },
+  'bronze:wood': { kind: 'bronzeWood', ringMix: 0.22, woodMix: 1.0, ringMaterial: 'bronze', brightness: 0.68 },
+  'wood:wood': { kind: 'woodWood', ringMix: 0.0, woodMix: 1.0, ringMaterial: 'wood', brightness: 0.6 },
+  'iron:stone': { kind: 'stoneHit', ringMix: 0.42, woodMix: 0.4, ringMaterial: 'iron', brightness: 1.05 },
+  'bronze:stone': { kind: 'stoneHit', ringMix: 0.45, woodMix: 0.35, ringMaterial: 'bronze', brightness: 0.88 },
+  'stone:wood': { kind: 'stoneHit', ringMix: 0.1, woodMix: 0.9, ringMaterial: 'stone', brightness: 0.78 },
+  'stone:stone': { kind: 'stoneHit', ringMix: 0.18, woodMix: 0.45, ringMaterial: 'stone', brightness: 1.0 },
+};
+
+/** Darker material pairing used by the reworked single sounds. */
+export function darkMaterialPair(a: Material, b: Material): MaterialPair {
+  const key = a <= b ? `${a}:${b}` : `${b}:${a}`;
+  return DARK_PAIR_TABLE[key] ?? DEFAULT_PAIR;
 }

@@ -4,12 +4,12 @@
  * Every sound has a button that plays its four variations one after another;
  * dual-version sounds include an A/B toggle so the user can switch and compare.
  */
-import { t } from '../i18n';
+import { LANGUAGES, t } from '../i18n';
 import type { LabItem, LabView } from '../labitem';
 import { WEAPON_AUDIO } from './materials';
 import { summarizeVariations, type SoundMetrics, type VariationSummary } from './measure';
 import { Mixer } from './mixer';
-import { VARIATIONS, renderRecipe, type RecipeId, type RecipeParams } from './recipes';
+import { RECIPES, VARIATIONS, renderRecipe, type RecipeId, type RecipeParams, type RenderedTake } from './recipes';
 import { DUAL_SOUND_IDS, soundSettings, soundVariants, type DualSoundId, type SoundVariant } from './settings';
 
 type SoundText = ReturnType<typeof t>['sound'];
@@ -387,8 +387,144 @@ export async function measureLabSounds(keys?: readonly string[]): Promise<Measur
   return results;
 }
 
+export interface LabCatalogItem {
+  key: string;
+  group: string;
+  recipe: RecipeId;
+  dual?: DualSoundId;
+  labelDe: string;
+  labelEn: string;
+  groupDe: string;
+  groupEn: string;
+}
+
+export interface RenderedLabWav {
+  key: string;
+  group: string;
+  duration: number;
+  takes: number;
+  peakDb: number;
+  loudnessDb: number;
+  centroidHz: number;
+  wavBase64: string;
+}
+
+function encodePcm16Wav(buffer: AudioBuffer): string {
+  const numCh = buffer.numberOfChannels;
+  const frames = buffer.length;
+  const rate = buffer.sampleRate;
+  const dataSize = frames * numCh * 2;
+  const raw = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(raw);
+  const putStr = (off: number, str: string): void => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+  putStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  putStr(8, 'WAVE');
+  putStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numCh, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * numCh * 2, true);
+  view.setUint16(32, numCh * 2, true);
+  view.setUint16(34, 16, true);
+  putStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  const channels = Array.from({ length: numCh }, (_, c) => buffer.getChannelData(c));
+  let pos = 44;
+  for (let i = 0; i < frames; i++) {
+    for (let c = 0; c < numCh; c++) {
+      const s = Math.max(-1, Math.min(1, channels[c]![i]!));
+      view.setInt16(pos, s < 0 ? s * 32768 : s * 32767, true);
+      pos += 2;
+    }
+  }
+  const bytes = new Uint8Array(raw);
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+/** Catalog of all lab sounds with German and English labels for offline rendering tools. */
+export function labCatalog(): LabCatalogItem[] {
+  const de = LANGUAGES['de']!.sound;
+  const en = LANGUAGES['en']!.sound;
+  return LAB_SOUNDS.map((e) => ({
+    key: e.key,
+    group: e.group,
+    recipe: e.recipe,
+    dual: e.dual,
+    labelDe: de.items[e.key],
+    labelEn: en.items[e.key],
+    groupDe: de.groups[e.group],
+    groupEn: en.groups[e.group],
+  }));
+}
+
+/** Render a single lab sound (variations in sequence) through the real Mixer and speakers chain into a WAV. */
+export async function renderLabSound(key: string, version?: SoundVariant): Promise<RenderedLabWav> {
+  const entry = LAB_SOUNDS.find((e) => e.key === key);
+  if (!entry) throw new Error(`Unknown lab sound: ${key}`);
+  const sampleRate = 48_000;
+  const takeCount = RECIPES[entry.recipe].len <= 0.75 ? 4 : 2;
+  const gap = 0.22;
+  const usedVersion = version ?? (entry.dual ? soundVariants[entry.dual] : undefined);
+
+  const takes: RenderedTake[] = [];
+  for (let v = 0; v < takeCount; v++) {
+    takes.push(await renderRecipe(entry.recipe, { ...entry.params, variation: v, version: usedVersion }, sampleRate));
+  }
+
+  let cursor = 0.04;
+  const starts: number[] = [];
+  for (const take of takes) {
+    starts.push(cursor);
+    cursor += take.buffer.duration + gap;
+  }
+  const totalSec = cursor + 0.06;
+  const offline = new OfflineAudioContext(2, Math.ceil(totalSec * sampleRate), sampleRate);
+
+  const prevSettings = { ...soundSettings };
+  soundSettings.master = 1;
+  soundSettings.sounds = 1;
+  soundSettings.crowd = 1;
+  const mixer = new Mixer(offline as unknown as AudioContext);
+  soundSettings.master = prevSettings.master;
+  soundSettings.sounds = prevSettings.sounds;
+  soundSettings.crowd = prevSettings.crowd;
+
+  for (let i = 0; i < takes.length; i++) {
+    const src = offline.createBufferSource();
+    src.buffer = takes[i]!.buffer;
+    src.connect(mixer.sfxBus);
+    src.start(starts[i]!);
+  }
+
+  const rendered = await offline.startRendering();
+  const mean = (fn: (m: SoundMetrics) => number): number =>
+    takes.reduce((sum, tk) => sum + fn(tk.metrics), 0) / takes.length;
+  return {
+    key: entry.key,
+    group: entry.group,
+    duration: rendered.duration,
+    takes: takeCount,
+    peakDb: Math.max(...takes.map((tk) => tk.metrics.peakDb)),
+    loudnessDb: mean((m) => m.loudnessDb),
+    centroidHz: mean((m) => m.centroidHz),
+    wavBase64: encodePcm16Wav(rendered),
+  };
+}
+
 if (typeof window !== 'undefined' && (import.meta.env.DEV || import.meta.env.MODE === 'test')) {
-  Object.assign(window, { morituriSoundLab: { measureLabSounds, soundSettings, soundVariants } });
+  Object.assign(window, {
+    morituriSoundLab: { measureLabSounds, renderLabSound, labCatalog, soundSettings, soundVariants },
+  });
 }
 
 export const items: LabItem[] = [
