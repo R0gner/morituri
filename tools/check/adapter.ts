@@ -31,7 +31,7 @@ const points = new Vector3(), pointed = new Vector3(), way = new Quaternion();
 const body = (n: number): string[] => [`head ${n}`, `chest ${n}`, ...WEAPON_KINDS.flatMap((kind) => [`left hand ${n} ${kind}`, `right hand ${n} ${kind}`])];
 /** The things an event is about. What is taken or falls has no id in the event: it is one of this kind that is new or not there any more. */
 function told(e: GameEvent, changed: ReadonlyMap<string, string>): Happened {
-  const all = e as Partial<Record<'who' | 'by' | 'a' | 'b' | 'on' | 'thing', number> & { kind: string }>, who = [all.who, all.by, all.a, all.b, all.on].filter((n) => n !== undefined);
+  const all = e as Partial<Record<'who' | 'by' | 'a' | 'b' | 'on' | 'thing', number> & { kind: string }>, who = e.type === 'roundOver' ? [0, 1, 2, 3, 4, 5, 6, 7] : [all.who, all.by, all.a, all.b, all.on].filter((n) => n !== undefined);
   const same = Array.from(changed).filter(([, kind]) => kind === all.kind).map(([id]) => id);
   return { name: e.type, of: [...who.flatMap(body), ...same, ...(all.thing === undefined ? [] : [`thing ${all.thing}`])] };
 }
@@ -127,6 +127,9 @@ const BLOWS: readonly Exception[] = [
   { rule: 'back-and-forth', kind: 'hand', on: 'throw', before: 0.4, within: 0.1, most: 0.05, mostTurn: 8, reason: 'the shield goes down, and that arm swings against the one that throws' },
 ];
 
+/** Time is eight times slower at once from the last kill on, `LAST_KILL`: whoever is in the middle of a blow has been quick until then. It is told when the weapon is there, half a second later. */
+const LAST: readonly Exception[] = (['head', 'hand'] as const).map((kind) => ({ rule: 'jump', kind, on: 'roundOver', before: 0.6, within: 0, most: 0.3, reason: 'the last kill: from one picture to the next time goes slowly' }));
+
 const subject: Subject<Said> = {
   name: 'morituri',
   step: 1000 * numbers.STEP,
@@ -136,7 +139,7 @@ const subject: Subject<Said> = {
   kinds: { head: { back: 0.0025, backTurn: 0.25, outside: 0.01 }, chest: {}, hand: { back: 0.005, jump: 0.15 }, thing: {} },
   // Eight helmets, a weapon and a shield for each of eight, and boxes that are open: 61 since everybody finds both
   counts: { pieces: 64 },
-  exceptions: [...HANDED_ON, ...BLOWS],
+  exceptions: [...HANDED_ON, ...BLOWS, ...LAST],
 };
 export default subject;
 
