@@ -39,19 +39,18 @@ export function beginnerInput(world: World, who: number, me: Beginner): Input {
     me.foe = others.reduce((a, b) => (distance(b) < distance(a) ? b : a)).id;
     me.shield = random(rng) < THUMBS.shields;
   }
-  if (f.state === 'pin') { input.hand = [now % 20 < 10, now % 20 < 10]; return input; }
-  const foe = others.find((o) => o.id === me.foe)!, far = distance(foe), hands = [0, 1] as const;
-  const blade = hands.find((h) => isBlade(f.holds[h])), empty = hands.find((h) => !f.holds[h]);
+  if (f.state === 'pin') { input.strike = now % 20 < 10; return input; }
+  const foe = others.find((o) => o.id === me.foe)!, far = distance(foe), blade = isBlade(f.holds[1]);
 
   // Where the thumb goes: to a weapon first, then straight at somebody, and to the middle when the edge closes
-  const lying = blade !== undefined || empty === undefined ? [] : [...world.things.filter((t) => t.mode !== 'air' && isBlade(t.kind)), ...world.boxes.filter((b) => b.opensIn < 2)];
+  const lying = blade ? [] : [...world.things.filter((t) => t.mode !== 'air' && isBlade(t.kind)), ...world.boxes.filter((b) => b.opensIn < 2)];
   const thing = lying.length ? lying.reduce((a, b) => (distance(b) < distance(a) ? b : a)) : null;
   if (now >= at.steer) {
     at.steer = now + steps(THUMBS.steers);
     const goal = !isOpen(world, f, 0.5) ? { x: world.arena.width / 2, y: world.arena.height / 2 } : thing ?? foe, [x, y] = to(firstOnTheWay(world.arena, f, goal));
     const eighth = (Math.PI * 2) / DIRECTIONS;
     me.way = Math.round((Math.atan2(y, x) + (goal === foe ? me.off : 0)) / eighth) * eighth;
-    const close = goal === foe && far < strikeOf(f.holds[blade ?? 1]).reach;
+    const close = goal === foe && far < strikeOf(f.holds[1]).reach;
     me.far = close ? (random(rng) < 0.5 ? -1 : 0) : 1;       // too near: half of the time they step back
   }
   input.moveX = Math.cos(me.way) * me.far;
@@ -65,17 +64,16 @@ export function beginnerInput(world: World, who: number, me: Beginner): Input {
   // Late and seldom: out of the way of a strike
   const danger = foe.state === 'strike' && far < strikeOf(foe.holds[1] ?? foe.holds[0]).reach + 1;
   if (danger && now > me.rolledFor) { me.rolledFor = now + steps(1); if (random(rng) < THUMBS.rolls) { input.roll = true; return input; } }
-  if (random(rng) < THUMBS.slips / numbers.STEPS_PER_SECOND) { input.throw[blade ?? 1] = true; return input; }
+  if (random(rng) < THUMBS.slips / numbers.STEPS_PER_SECOND) { input.throw = true; return input; }
 
-  const cover = hands.find((h) => f.holds[h]?.includes('Shield'));
-  if (cover !== undefined && me.shield && far < 3) { input.block = true; if (blade === undefined || far > 2) return input; }
+  const cover = !!f.holds[0]?.includes('Shield');
+  if (cover && me.shield && far < 3) { input.block = true; if (!blade || far > 2) return input; }
   if (now < at.press) return input;
-  if (thing && empty !== undefined && distance(thing) < 1.2) { at.press = now + steps(THUMBS.presses); input.hand[empty] = true; return input; }
-  if (foe.state === 'down' && blade === undefined && far < numbers.JUMP.far + numbers.JUMP.near - 0.3) { at.press = now + steps(THUMBS.presses); input.jump = random(rng) < THUMBS.jumps; return input; }
-  const uses = blade ?? cover ?? 1;
-  if (far > strikeOf(f.holds[uses]).reach + numbers.RADIUS + me.reach) return input;
+  if (thing && distance(thing) < 1.2) { at.press = now + steps(THUMBS.presses); input.take = true; return input; }
+  if (foe.state === 'down' && !blade && far < numbers.JUMP.far + numbers.JUMP.near - 0.3) { at.press = now + steps(THUMBS.presses); input.jump = random(rng) < THUMBS.jumps; return input; }
+  if (far > strikeOf(f.holds[1] ?? f.holds[0]).reach + numbers.RADIUS + me.reach) return input;
   at.press = now + steps(THUMBS.presses + random(rng) * 0.4);
   input.block = false;
-  input.hand[uses] = true;
+  input.strike = true;
   return input;
 }

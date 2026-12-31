@@ -2,15 +2,16 @@
 import { ARENAS, arenaOf, botInput, createBrain, createRng, createWorld, stepWorld, WEAPONS, WEAPON_KINDS, type Brain, type Fighter, type Grade, type WeaponKind, type World } from '../src/sim';
 
 import { beginnerInput, createBeginner } from './beginner';
+import { createTurtle, turtleInput } from './turtle';
 import { feelJobs, feelRows, playFeel, type FeelJob, type FeelResult } from './feel';
 
-export interface Options { feel: boolean; beginner: boolean; rounds: number; people: number[]; grades: Grade[]; threads: number; seed: number; arenas: string[]; duels: boolean; only: boolean }
+export interface Options { feel: boolean; turtle: boolean; beginner: boolean; rounds: number; people: number[]; grades: Grade[]; threads: number; seed: number; arenas: string[]; duels: boolean; only: boolean }
 const GRADES: readonly Grade[] = ['easy', 'middle', 'hard'];
 
 export function optionsOf(args: readonly string[]): Options {
   const read = (name: string, other: string): string => { const i = args.indexOf(`--${name}`); return i < 0 ? other : args[i + 1]!; };
   return {
-    feel: args.includes('--feel'), beginner: args.includes('--beginner'), rounds: Number(read('rounds', '2000')), people: read('people', '2,4,8').split(',').map(Number), grades: read('grades', GRADES.join(',')).split(',') as Grade[],
+    feel: args.includes('--feel'), turtle: args.includes('--turtle'), beginner: args.includes('--beginner'), rounds: Number(read('rounds', '2000')), people: read('people', '2,4,8').split(',').map(Number), grades: read('grades', GRADES.join(',')).split(',') as Grade[],
     threads: Number(read('threads', '4')), seed: Number(read('seed', '1')), arenas: read('arenas', ARENAS.map((a) => a.id).join(',')).split(','), duels: !args.includes('--no-duels'), only: args.includes('--only-duels'),
   };
 }
@@ -18,25 +19,29 @@ export function optionsOf(args: readonly string[]): Options {
 /** What both begin a duel with that only asks which weapon is better */
 const SETS = {
   sword: ['sword'], spear: ['spear'], axe: ['axe'], greatsword: ['greatsword'], halberd: ['halberd'], longSpear: ['longSpear'],
-  'sword + round': ['sword', 'roundShield'], 'spear + round': ['spear', 'roundShield'], 'axe + round': ['axe', 'roundShield'], 'sword + large': ['sword', 'largeShield'], 'two swords': ['sword', 'sword'],
+  'sword + round': ['sword', 'roundShield'], 'spear + round': ['spear', 'roundShield'], 'axe + round': ['axe', 'roundShield'], 'sword + large': ['sword', 'largeShield'],
 } as const satisfies Record<string, readonly WeaponKind[]>;
 type SetName = keyof typeof SETS;
 const SET_NAMES = Object.keys(SETS) as SetName[];
 
 /** beginner: the first one is no bot but somebody on their first evening */
-export interface Job { beginner?: boolean; id: number; from: number; count: number; seed: number; arenas: string[]; people: number; grades: Grade[]; sets: [SetName, SetName] | null }
+export interface Job { beginner?: boolean; turtle?: boolean; id: number; from: number; count: number; seed: number; arenas: string[]; people: number; grades: Grade[]; sets: [SetName, SetName] | null }
 type Count = Record<string, number>;
-export interface Result { id: number; people: number; name: string; seconds: number[]; waits: number[]; lives: number[]; arena: string; nobody: number; kills: Count; events: Count; picked: Count; held: Count; victims: Count; heldWon: Count; expected: Count; won: Count; played: Count; sets: [SetName, SetName] | null }
+export interface Result { id: number; people: number; name: string; seconds: number[]; waits: number[]; lives: number[]; arena: string; nobody: number; kills: Count; events: Count; picked: Count; held: Count; victims: Count; heldWon: Count; expected: Count; won: Count; played: Count; sets: [SetName, SetName] | null; turtle: boolean }
 
 const PIECE = 20;
+/** With these somebody hides */
+const HIDES: readonly SetName[] = ['sword + round', 'sword + large'];
 /** A stone from the stands has decided a round if the last one to die still suffered from it, or had only been free for so many seconds */
 const DECIDES = 0.5;
 const SUFFERS: readonly string[] = ['stagger', 'down', 'missed', 'getup', 'pinned'];
-export function jobsOf({ feel, beginner, rounds, people, grades, seed, arenas, duels, only }: Options): Job[] | FeelJob[] {
+export function jobsOf({ feel, turtle, beginner, rounds, people, grades, seed, arenas, duels, only }: Options): Job[] | FeelJob[] {
   if (feel) return feelJobs(rounds, grades, seed);
   const jobs: Job[] = [], add = (count: number, more: Pick<Job, 'people' | 'grades' | 'sets'>): void => {
     for (let from = 0; from < count; from += PIECE) jobs.push({ id: jobs.length, from, count: Math.min(PIECE, count - from), seed, arenas, ...more });
   };
+  // The first set is that of whoever hides, and half of the rounds a hard bot has it instead
+  if (turtle) { for (const mine of HIDES) for (const b of SET_NAMES) for (const hides of [true, false]) { const from = jobs.length; add(Math.ceil(rounds / HIDES.length / SET_NAMES.length / 2), { people: 2, grades: ['hard'], sets: [mine, b] }); for (const j of jobs.slice(from)) j.turtle = hides; } return jobs; }
   if (beginner) {
     for (const g of grades) for (const arena of arenas) for (let from = 0, most = Math.ceil(rounds / grades.length / arenas.length); from < most; from += PIECE) {
       jobs.push({ id: jobs.length, from, count: Math.min(PIECE, most - from), seed, arenas: [arena], people: people.length === 1 ? people[0]! : 4, grades: [g], sets: null, beginner });
@@ -58,24 +63,25 @@ const add = (count: Count, what: string, much = 1): void => { count[what] = (cou
 export function playJob(job: Job | FeelJob): Result | FeelResult {
   if ('scene' in job) return playFeel(job);
   const { id, people, grades, sets } = job, result: Result = {
-    id, people, name: grades.join(' : '), seconds: [], waits: [], lives: [], arena: job.arenas[0]!, nobody: 0, kills: {}, events: {}, picked: {}, held: {}, victims: {}, heldWon: {}, expected: {}, won: {}, played: {}, sets,
+    id, people, name: grades.join(' : '), seconds: [], waits: [], lives: [], arena: job.arenas[0]!, nobody: 0, kills: {}, events: {}, picked: {}, held: {}, victims: {}, heldWon: {}, expected: {}, won: {}, played: {}, sets, turtle: !!job.turtle,
   };
   for (let i = job.from; i < job.from + job.count; i++) playRound(job, i, result);
   return result;
 }
 
-function playRound({ people, grades, sets, arenas, seed, beginner }: Job, i: number, out: Result): void {
+function playRound({ people, grades, sets, arenas, seed, beginner, turtle }: Job, i: number, out: Result): void {
   const rng = createRng(seed * 7919 + i * 104729 + people), arena = arenaOf(arenas[i % arenas.length]!, people);
   const world = createWorld({ arena, people: Array.from({ length: people }, (_, k) => `${k}`), seed: rng.state }), turn = i % 2;
   const gradeOf = (k: number): Grade => grades[(k + turn) % grades.length]!, setOf = (k: number): SetName => sets![(k + turn) % 2]!;
   const brains = world.fighters.map((f): Brain => createBrain(gradeOf(f.id), rng.state + f.id * 31 + 1)), had = world.fighters.map(() => new Set<WeaponKind>());
   const beginning = beginner ? createBeginner(rng.state + 77) : null;
+  const hides = turtle ? createTurtle() : null, hidden = turn;
   const stoned = world.fighters.map(() => -Infinity);
   let first = -1, last = -1, closed = false, lived = 0;
   if (sets) equip(world, setOf);
   while (world.phase !== 'over' && world.step < 18000) {
     const were = world.fighters.map(conditionOf);
-    stepWorld(world, world.fighters.map((f) => (beginning && !f.id ? beginnerInput(world, 0, beginning) : botInput(world, f.id, brains[f.id]!))));
+    stepWorld(world, world.fighters.map((f) => (beginning && !f.id ? beginnerInput(world, 0, beginning) : hides && f.id === hidden ? turtleInput(world, f.id, hides) : botInput(world, f.id, brains[f.id]!))));
     for (const f of world.fighters) if (stoned[f.id] === world.step - 1 && SUFFERS.includes(f.state)) stoned[f.id] = world.step;
     if (world.edge && !closed) { closed = true; add(out.events, 'the edge closes'); }
     for (const e of world.events) {
@@ -99,7 +105,7 @@ function playRound({ people, grades, sets, arenas, seed, beginner }: Job, i: num
   if (winner < 0) out.nobody++;
   for (const f of world.fighters) {
     for (const kind of had[f.id]!) { add(out.held, kind); add(out.expected, kind, 1 / people); if (f.id === winner) add(out.heldWon, kind); }
-    const name = sets ? setOf(f.id) : gradeOf(f.id);
+    const name = turtle !== undefined ? (f.id === hidden ? 'mine' : 'other') : sets ? setOf(f.id) : gradeOf(f.id);
     add(out.played, name);
     if (f.id === winner) add(out.won, name);
   }
@@ -169,6 +175,7 @@ export function report(options: Options, all: (Result | FeelResult)[]): string {
   if (options.feel) { const { head, rows } = feelRows(all as FeelResult[]); return table(head, rows); }
   const results = all as Result[];
   const { people, grades, only, beginner } = options;
+  if (options.turtle) return hiding(results);
   if (beginner) return evening(options, results);
   if (only) return duels(results);
   const free = results.filter((r) => !r.sets && !r.name.includes(':')), out: string[] = [];
@@ -193,6 +200,11 @@ export function report(options: Options, all: (Result | FeelResult)[]): string {
   })));
   if (sets.length) out.push('Duels with these weapons from the beginning, hard against hard', duels(sets));
   return out.join('\n\n');
+}
+/** Whoever only blocks and strikes back against a hard bot, next to a hard bot in their place */
+function hiding(results: Result[]): string {
+  const share = (mine: SetName, other: SetName | null, turtle: boolean): string => { const won = merge(results.filter((r) => r.sets![0] === mine && (!other || r.sets![1] === other) && r.turtle === turtle).map((r) => r.won)); return percent((won.mine ?? 0) / Math.max(1, sum(won))); };
+  return HIDES.map((mine) => table([`${mine}, against a hard bot with`, 'only blocks and strikes back wins', 'a hard bot wins'], [...SET_NAMES, null].map((o) => [o ?? 'all', share(mine, o, true), share(mine, o, false)]))).join('\n\n');
 }
 function duels(results: Result[]): string {
   const won = merge(results.map((r) => r.won)), played = merge(results.map((r) => r.played)), share = (n: SetName): number => (won[n] ?? 0) / (played[n] ?? 1);

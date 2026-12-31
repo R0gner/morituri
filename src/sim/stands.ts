@@ -10,25 +10,25 @@ import { layDown, newThing } from './things';
 import type { Fighter, Input, Point, Stone, Thing, WeaponKind, World } from './types';
 import { IN_BOXES, WEAPONS } from './weapons';
 
-/** The boxes of the beginning. What lies opposite is the same, so nobody has it better: first shields, then blades, then something heavy in the middle. */
+/** So many in all places around the middle. What lies opposite is the same, so nobody has it better. */
+function around(world: World, kinds: readonly WeaponKind[], opensIn: number): void {
+  const places = world.arena.boxes.slice(1), half = Math.ceil(places.length / 2), inside = Array.from({ length: half }, () => pick(world.rng, kinds));
+  places.forEach(({ x, y }, i) => world.boxes.push({ x, y, inside: inside[i % half]!, opensIn }));
+}
+/** The boxes of the beginning: as many places as people, so everybody finds a shield, and later in the same places a blade. Then something heavy in the middle. */
 export function firstBoxes(world: World): void {
-  const [middle, ...around] = world.arena.boxes, { rng } = world;
-  const [shields, blades, heavy] = BOXES.first as [number, number, number];
-  const put = (places: Point[], first: readonly WeaponKind[], opensIn: number): void => {
-    const half = Math.ceil(places.length / 2), kinds = Array.from({ length: half }, () => pick(rng, first));
-    places.forEach(({ x, y }, i) => world.boxes.push({ x, y, inside: kinds[i % half]!, opensIn }));
-  };
-  put(around.filter((_, i) => i % 2 === 0), IN_BOXES.shields, shields);
-  put(around.filter((_, i) => i % 2 === 1), IN_BOXES.blades, blades);
-  if (middle) put([middle], IN_BOXES.heavy, heavy);
-  world.nextBox = heavy + BOXES.every;
+  const [middle] = world.arena.boxes, [shields, blades, heavy] = BOXES.first as [number, number, number];
+  around(world, IN_BOXES.shields, shields);
+  if (middle) world.boxes.push({ x: middle.x, y: middle.y, inside: pick(world.rng, IN_BOXES.heavy), opensIn: heavy });
+  world.nextBox = blades - BOXES.ahead;
   world.nextSpear = SPEARS_AFTER;
 }
 
 export function boxes(world: World): void {
   if (world.time >= world.nextBox) {
-    world.nextBox += BOXES.every;
-    moreBoxes(world);
+    const [, blades, heavy] = BOXES.first as [number, number, number];
+    if (world.nextBox < blades) { around(world, IN_BOXES.blades, BOXES.ahead); world.nextBox = heavy + BOXES.every; }
+    else { world.nextBox += BOXES.every; moreBoxes(world); }
   }
   for (const box of world.boxes) {
     box.opensIn -= STEP;
@@ -38,25 +38,27 @@ export function boxes(world: World): void {
   }
   world.boxes = world.boxes.filter((b) => b.opensIn > 0);
 }
-const isBlade = (t: Thing): boolean => WEAPONS[t.kind].strike.effect === 'kill';
-/** Only if fewer blades lie on the open ground than people are alive */
+const isBlade = (kind: WeaponKind | null): boolean => !!kind && WEAPONS[kind].strike.effect === 'kill';
+/** Only if somebody would not find one: fewer blades, or fewer shields, lie on the open ground than there are people alive without one */
 function moreBoxes(world: World): void {
-  const lying = world.things.filter((t) => isBlade(t) && isOpen(world, t)).length + world.boxes.filter((b) => isOpen(world, b)).length;
-  if (lying >= world.fighters.filter((f) => f.state !== 'dead').length) return;
+  const alive = world.fighters.filter((f) => f.state !== 'dead'), open = [...world.things, ...world.boxes.map((b) => ({ ...b, kind: b.inside }))].filter((t) => isOpen(world, t));
+  const blades = alive.filter((f) => !isBlade(f.holds[1])).length - open.filter((t) => isBlade(t.kind)).length;
+  const shields = alive.filter((f) => !f.holds[0]).length - open.filter((t) => WEAPONS[t.kind].shield).length;
+  if (blades <= 0 && shields <= 0) return;
   const { boxes: places } = world.arena, { rng } = world, any = random(rng) < BOXES.heavy ? 0 : 1 + Math.floor(random(rng) * (places.length - 1));
   const index = places[any] && isOpen(world, places[any], 0.5) ? any : 0, { x, y } = places[index]!;
-  world.boxes.push({ x, y, inside: pick(rng, index ? [...IN_BOXES.blades, ...IN_BOXES.shields] : IN_BOXES.heavy), opensIn: BOXES.ahead });
+  world.boxes.push({ x, y, inside: pick(rng, index ? IN_BOXES[blades >= shields ? 'blades' : 'shields'] : IN_BOXES.heavy), opensIn: BOXES.ahead });
 }
 
-/** The dead move their mark and throw with any hand button */
+/** The dead move their mark and throw with the button to strike, or the one to throw */
 export function aim(world: World, f: Fighter, input: Input): void {
   if (world.phase !== 'fight') return;
   const mark = (f.mark ??= { x: f.x, y: f.y, again: STONE.first }), far = Math.max(1, hypot(input.moveX, input.moveY));
   place(world.arena, mark, mark.x + (input.moveX / far) * MARK * STEP, mark.y + (input.moveY / far) * MARK * STEP);
   mark.again = Math.max(0, mark.again - STEP);
   const { early } = f;
-  if (mark.again || !(early.hand0 || early.hand1 || early.throw0 || early.throw1)) return;
-  early.hand0 = early.hand1 = early.throw0 = early.throw1 = 0;
+  if (mark.again || !(early.strike || early.throw)) return;
+  early.strike = early.throw = 0;
   mark.again = AGAIN.four - AGAIN.sooner * Math.max(0, world.fighters.length - 4);
   fromTheStands(world, { x: mark.x, y: mark.y, from: f.id, landsIn: STONE.shadow, kind: 'stone' });
 }
@@ -101,8 +103,8 @@ export function landStones(world: World, after: After): void {
 }
 /** The oldest that lies beyond the closing edge goes, then the oldest stone, then the oldest of everything else. The last weapons on the open ground stay. */
 function clearOne(world: World): boolean {
-  const { things } = world, few = things.filter((t) => t.mode !== 'air' && isBlade(t) && isOpen(world, t)).length <= WEAPONS_STAY;
-  const goes = [(t: Thing) => !isOpen(world, t), (t: Thing) => t.kind === 'stone', (t: Thing) => !few || !isBlade(t)];
+  const { things } = world, few = things.filter((t) => t.mode !== 'air' && isBlade(t.kind) && isOpen(world, t)).length <= WEAPONS_STAY;
+  const goes = [(t: Thing) => !isOpen(world, t), (t: Thing) => t.kind === 'stone', (t: Thing) => !few || !isBlade(t.kind)];
   for (const may of goes) {
     const index = things.findIndex((t) => t.mode !== 'air' && may(t));
     if (index < 0) continue;

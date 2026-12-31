@@ -3,7 +3,7 @@ import { CAN, enter, guardOf, push, strikeOf } from './fighter';
 import { letGo } from './ground';
 import { drop, dropAll } from './hands';
 import { asin, atan2, hypot } from './math';
-import { CLASH, DOWN, PARRY, PERFECT, PUNCHES, PUSH, RADIUS, STAGGER } from './numbers';
+import { CLASH, DOWN, PERFECT, PUNCHES, PUSH, RADIUS, STAGGER } from './numbers';
 import { sees, turnTo, wrapDelta } from './space';
 import type { Fighter, WeaponKind, World } from './types';
 import { WEAPONS, type Effect } from './weapons';
@@ -70,23 +70,20 @@ export function covers(f: Fighter, dx: number, dy: number): boolean {
   const guard = guardOf(f);
   return !!guard && faces(f, dx, dy, guard.arc);
 }
-/** Whether the block came up at the last moment. With a weapon there is a little more time, for without it a blade kills. Fists have nothing to stop one with. */
-export function perfect(f: Fighter): boolean {
-  const by = guardOf(f)?.by;
-  return !!by && by !== 'fists' && f.sharp && f.blocks <= (by === 'shield' ? PERFECT : PARRY);
-}
-/** Only a shield stops a blade at any time. Everything else that strikes is stopped by whatever is held up. */
-const stops = (f: Fighter, effect: Effect): boolean => effect !== 'kill' || guardOf(f)!.by === 'shield' || perfect(f);
+/** Whether the shield came up at the last moment */
+export const perfect = (f: Fighter): boolean => guardOf(f)?.by === 'shield' && f.sharp && f.blocks <= PERFECT;
+/** Only a shield stops more than a fist */
+const stops = (f: Fighter, effect: Effect): boolean => effect === 'push' || guardOf(f)!.by === 'shield';
 
 function blockStrike(world: World, a: Fighter, b: Fighter, angle: number, after: After): void {
-  const kind = a.holds[a.hand], weapon = kind ? WEAPONS[kind] : null, inTime = perfect(b), broken = !inTime && !!weapon?.breaksBlock, bare = guardOf(b)!.by !== 'shield';
+  const kind = a.holds[a.hand], weapon = kind ? WEAPONS[kind] : null, inTime = perfect(b), broken = !inTime && !!weapon?.breaksBlock;
   world.events.push({ type: 'block', who: b.id, by: a.id, kind: kind ?? 'fist', perfect: inTime, broken, x: b.x, y: b.y });
   after.push(() => {
     if (broken) { tear(world, b, angle, STAGGER.broken); return; }
-    // A shield or a stone against fists or a blade: the arms hold, but it pushes them away
-    if (bare && kind && !inTime) { if (b.state === 'raise') push(b, angle, PUSH.fist); return; }
     stagger(a, inTime ? STAGGER.perfect : STAGGER.blocked, angle + Math.PI, PUSH.block);
-    if (!inTime && weapon?.tearsShield) tear(world, b, angle);
+    if (inTime) return;
+    if (weapon?.tearsShield) { tear(world, b, angle); return; }
+    if (b.state === 'raise') push(b, angle, PUSH.held);
   });
 }
 /** The raised shield is gone */

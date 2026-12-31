@@ -14,14 +14,16 @@ export type WeaponKind =
 export interface Input {
   moveX: number; moveY: number;                     // -1..1, length at most 1
   lookX: number; lookY: number;                     // 0,0: look where one walks
-  hand: [boolean, boolean];                         // held down
-  throw: [boolean, boolean];
+  strike: boolean;
+  block: boolean;                                   // held down
+  throw: boolean;
+  take: boolean;                                    // a tap picks up, held it swaps
   roll: boolean;
   jump: boolean;
-  block: boolean;                                   // held down
 }
 
-export type Button = 'roll' | 'jump' | 'throw0' | 'throw1' | 'hand0' | 'hand1';
+/** What still counts for a moment after it was pressed */
+export type Button = 'strike' | 'throw' | 'take' | 'roll' | 'jump';
 
 export type FighterState =
   | 'rising' | 'free' | 'strike' | 'raise' | 'throw' | 'roll' | 'stagger'
@@ -42,7 +44,7 @@ export interface Fighter {
   combo: number;                                    // which strike of the row, for the movement: 0, 1, 2 ...
   row: number;                                      // seconds left in which the next strike still belongs to the row
   struck: number[];                                 // whom this strike has met already
-  holds: [WeaponKind | null, WeaponKind | null];    // both hands: the same in both
+  holds: [WeaponKind | null, WeaponKind | null];    // a shield is always in the left hand, a weapon in the right one, something for both hands is the same in both
   low: boolean;                                     // rolling: what flies passes above
   other: number;                                    // the one below or above, else -1
   punches: number;                                  // taken while pinned
@@ -52,10 +54,12 @@ export interface Fighter {
   walked: number;                                   // metres on the feet: a foot touches the sand every numbers.STRIDE
   before: Input;                                    // of the last step: what is new in this one has just been pressed
   early: Record<Button, number>;                    // seconds left in which something pressed still counts
-  held: [number, number];                           // seconds since each hand button was pressed, also after it was let go
-  fresh: [boolean, boolean];                        // that press came after a rest: only then it can catch
+  held: number;                                     // seconds since the button to pick up was pressed, also after it was let go
+  fresh: boolean;                                   // that press came after a rest: only then it can catch
+  wants: boolean;                                   // that press has not taken anything yet
   blocks: number;                                   // seconds since the block button was pressed, also after it was let go
-  sharp: boolean;                                   // that press came after a rest: only then it can block perfectly or parry
+  sharp: boolean;                                   // that press came after a rest: only then a shield can block perfectly
+  lowers: number;                                   // seconds until a hand can strike again after a shield was held up
   spared: number;                                   // seconds until a stone from the stands can hit again
   safe: number;                                     // seconds in which nothing hits: their device has just gone
   mark: Mark | null;                                // only the dead: where their next stone comes down

@@ -1,10 +1,10 @@
 /** On the ground: throwing oneself onto somebody who is down, or beside them, sitting on them, getting off. `other` is the one below or above. */
 import { die } from './blows';
-import { enter, HAND_BUTTON, HANDS, push } from './fighter';
+import { enter, push, strikesWith } from './fighter';
 import { hypot } from './math';
 import { GETUP, JUMP, PIN, STEP } from './numbers';
 import { place, sees, wrapDelta } from './space';
-import type { Fighter, HandSide, Input, World } from './types';
+import type { Fighter, Input, World } from './types';
 import { WEAPONS } from './weapons';
 
 /** Whoever can be jumped on: on the ground, and nobody sits on them yet */
@@ -53,22 +53,15 @@ export function onTop(world: World, f: Fighter, input: Input): void {
     enter(f, 'getup', JUMP.off);
     return;
   }
-  const hand = punching(f, input);
-  if (hand === null || f.time < f.lasts) return;
-  const kind = f.holds[hand], blade = !!kind && WEAPONS[kind].strike.effect === 'kill';
+  if (!(input.strike || f.early.strike) || f.time < f.lasts) return;
+  const hand = strikesWith(f, ++f.combo), kind = f.holds[hand], blade = !!kind && WEAPONS[kind].strike.effect === 'kill';
   f.hand = hand;
   f.lasts = f.time + PIN.every;
-  f.early.hand0 = f.early.hand1 = 0;
+  f.early.strike = 0;
   o.punches = blade ? PIN.kills : o.punches + 1;
   world.events.push({ type: 'punch', who: f.id, on: o.id, left: PIN.kills - o.punches, x: o.x, y: o.y });
   if (o.punches >= PIN.kills) die(world, o, f.id, kind ?? 'fist', f.angle);
 }
-/** The hand that is pressed, or held. Both: one after the other. */
-function punching(f: Fighter, input: Input): HandSide | null {
-  const pressed = HANDS.filter((hand) => input.hand[hand] || f.early[HAND_BUTTON[hand]]);
-  return pressed.length === 2 ? (f.hand ? 0 : 1) : pressed[0] ?? null;
-}
-
 /** Whoever sits on somebody or lies below somebody comes free of them, because something happens to one of them */
 export function letGo(world: World, f: Fighter): void {
   const o = world.fighters[f.other];

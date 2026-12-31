@@ -1,11 +1,11 @@
 /** What flies, falls and lies around. */
 import { covers, faces, hurt, perfect, tear, type After } from './blows';
-import { CAN, enter, guardOf, HANDS, push } from './fighter';
-import { empty, hold } from './hands';
+import { CAN, guardOf, push } from './fighter';
+import { empty, hasRoom, hold } from './hands';
 import { atan2, cos, hypot, sin } from './math';
 import { BACK, CATCH, CATCH_ARC, FALL, FLIGHT, PUSH, RADIUS, STEP } from './numbers';
 import { firstWall, meets, outOfWalls, place, sees, turnTo, wrapDelta, type Touch } from './space';
-import type { Fighter, HandSide, Thing, WeaponKind, World } from './types';
+import type { Fighter, Thing, WeaponKind, World } from './types';
 import { WEAPONS, type Effect } from './weapons';
 
 /** In the air, at the height of the chest, still without speed */
@@ -117,7 +117,7 @@ function arrive(world: World, t: Thing, f: Fighter, after: After): void {
     comeDown(t, -t.vx * FALL.body, -t.vy * FALL.body);
     after.push(() => {
       if (tearsShield || breaksBlock) { tear(world, f, angle); return; }
-      if (f.state === 'raise') push(f, angle, PUSH.block);
+      if (f.state === 'raise') push(f, angle, PUSH.held);
     });
     return;
   }
@@ -148,14 +148,10 @@ function sendBack(t: Thing, by: Fighter): void {
   t.passed = [];
 }
 function caught(world: World, t: Thing, f: Fighter): boolean {
-  const ready = f.state === 'free' || (f.state === 'strike' && !f.holds[f.hand] && f.phase !== 'recover');
-  if (!ready || !faces(f, -t.vx, -t.vy, CATCH_ARC)) return false;
-  const free = (hand: HandSide): boolean => !f.holds[hand] && f.fresh[hand] && f.held[hand] <= CATCH;
-  const hand = HANDS.find(free);
-  if (hand === undefined || (WEAPONS[t.kind].hands === 2 && (f.holds[0] || f.holds[1]))) return false;
-  if (f.state === 'strike') enter(f, 'free');
-  hold(f, hand, t.kind);
-  f.early.hand0 = f.early.hand1 = 0;                // the press was for this
+  if (f.state !== 'free' || !f.wants || !f.fresh || f.held > CATCH || !hasRoom(f, t.kind) || !faces(f, -t.vx, -t.vy, CATCH_ARC)) return false;
+  hold(f, t.kind);
+  f.wants = false;                                  // the press was for this
+  f.early.take = 0;
   world.things.splice(world.things.indexOf(t), 1);
   world.events.push({ type: 'catch', who: f.id, thing: t.id, x: t.x, y: t.y });
   return true;
