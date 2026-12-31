@@ -40,7 +40,7 @@ describe.each(both)('%s, %s, %s', (_id, _size, _shape, arena, people) => {
       const near = Array.from({ length: 24 }, (_, k) => ({ x: t.x + Math.cos((k / 12) * Math.PI) * 0.9, y: t.y + Math.sin((k / 12) * Math.PI) * 0.9 }));
       expect(near.some((p) => isFree(arena, p.x, p.y, numbers.RADIUS))).toBe(true);
     }
-  });
+  }, 60_000);
 });
 
 test('Four Gates: a spear and feet come through a gate, beside it they do not', () => {

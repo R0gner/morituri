@@ -18,7 +18,7 @@ import eight from '../../tests/plays/eight-bots.json';
 import narrow from '../../tests/plays/narrow.json';
 import two from '../../tests/plays/two-people.json';
 import wide from '../../tests/plays/wide.json';
-import { browser, place, sameChance } from './pretended';
+import { browser, place } from './pretended';
 
 /** What a device says: who, and what they hold from now on, as `pack()` makes it */
 export type Said = readonly [person: string, input: number];
@@ -91,14 +91,12 @@ class Lens {
   close(): void { for (const back of this.undo.splice(0)) back(); }
 }
 
-/** Nothing depends on this number: the limits below were tried with 1 to 25 */
-const CHANCE = 1;
+/** `Math.random()` is a row of numbers of couchgames-check while it plays, `--chance` says which one: nothing here may put another in its place */
 async function begin({ seed, setup, pictures }: Start): Promise<Play<Said>> {
   const { people, bots, arenas, rounds, window } = setup as Setup, held = new Map<string, Input>();
   const [clientWidth, clientHeight] = window ?? [1920, 1080];
   Object.assign(place, { clientWidth, clientHeight });
   if (pictures) browser();
-  const back = pictures ? sameChance(CHANCE) : () => {};
   const lens = pictures ? new Lens() : null, game = new Game({ parts: lens ? await lens.parts() : [], read: () => held, ...(window && { shape: () => shapeOf(...window) }) });
   const all: Person[] = Array.from({ length: people + bots }, (_, i) => ({ id: `p${i}`, name: `p${i}`, color: '#d8402f', bot: i >= people }));
   for (const p of all) if (!p.bot) held.set(p.id, emptyInput());
@@ -108,7 +106,7 @@ async function begin({ seed, setup, pictures }: Start): Promise<Play<Said>> {
     step: () => game.picture(numbers.STEP),
     // All that is the same on every device, so also all that a step depends on
     state: () => (game as unknown as { local: { sure: Stage } }).local.sure,
-    ...(lens && { picture: (seconds: number) => { game.picture(seconds); return lens.moment(); }, end: () => { lens.close(); back(); } }),
+    ...(lens && { picture: (seconds: number) => { game.picture(seconds); return lens.moment(); }, end: () => lens.close() }),
   };
 }
 

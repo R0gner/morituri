@@ -32,5 +32,5 @@ The look: simple, strong shapes with good light. Late afternoon in an arena, war
 - The figure stays where the rules put it: movements do not move the root. Feet do not slide.
 
 ## Files
-- One Blender script for each model, `art/<kind>/<name>.py`, built without a window by `npm run art -- <name>` into `public/models/<name>.glb`. The script is the source, the `.glb` is committed as well, so that nobody needs Blender to play or to test. `art/pack.mjs` makes each file smaller right after it is built (numbers in fewer bits, equal corners only once); a test looks that none was forgotten.
+- One Blender script for each model, `art/<kind>/<name>.py`, built without a window by `npm run art -- <name>` into `public/models/<name>.glb`. The script is the source, the `.glb` is committed as well, so that nobody needs Blender to play or to test. `art/pack.mjs` makes each file smaller right after it is built (numbers in fewer bits, equal corners only once); a test looks that none was forgotten, and that no corner looks into its model: such a face is lit from behind.
 - Every script also makes a preview: from above at the size of the game, and from close by.
