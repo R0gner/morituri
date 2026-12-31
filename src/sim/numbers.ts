@@ -10,6 +10,10 @@ export const SMALL_PEOPLE = 4;
 export const SMALL = { width: 17, height: 9.5625 };
 export const LARGE = { width: 23, height: 12.9375 };
 
+/** Width by height. When all play at one screen the arena has the shape of the screen, with the same area, from 4:3 to the widest screens
+ * that are sold as 21:9 (3440 x 1440 is 2.39). hair: what is so close to 16:9 is 16:9. */
+export const SHAPE = { usual: 16 / 9, least: 4 / 3, most: 2.4, hair: 0.001 };
+
 export const RADIUS = 0.4;
 /** Nothing in the hands. What a weapon or a raised shield makes of it stands in weapons.ts. */
 export const WALK = 4.8;

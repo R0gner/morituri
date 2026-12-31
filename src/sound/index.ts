@@ -5,6 +5,7 @@
  */
 import { audioContext } from '../audio';
 import type { Frame, Part, Person, World } from '../sim';
+import { mood } from '../mood';
 import { Audience } from './audience';
 import { Blows, type Piece, type Playing } from './blows';
 import { CrowdAudio } from './crowd';
@@ -126,6 +127,7 @@ export function createSound(): SoundPart {
 
     begin(world: World, _people: readonly Person[]): void {
       lastWorld = world;
+      mood.begin();
       edgeIgnited = world.edge > 0;
       hatches.begin(world);
       triumph.begin();
@@ -156,6 +158,13 @@ export function createSound(): SoundPart {
       const justIgnited = !edgeIgnited && frame.world.edge > 0 && frame.world.phase === 'fight';
       if (justIgnited) edgeIgnited = true;
 
+      // Skip huge fast-forwarded test step batches (frame.seconds > 0.25) to avoid saturating the audio thread
+      const long = frame.seconds > 0.25, events = long ? frame.events.slice(-6) : frame.events, outcomes = events.map((event) => mapEvent(event, frame.world));
+      // The audience is seen as well, so it notices everything before anything is heard
+      for (const { crowd: cue } of long ? outcomes : [...outcomes, triumphOutcome]) if (cue) mood.react(cue);
+      if (justIgnited && !long) mood.react('angry');
+      mood.next(frame.world, Math.min(0.25, frame.seconds));
+
       if (anyGamepadPressed()) unlock();
       if (!ctx || !mixer || !flight || !crowd || !fire || ctx.state !== 'running') return;
 
@@ -185,16 +194,14 @@ export function createSound(): SoundPart {
       const piece = (p: Piece): Playing | null => mixer!.playPiece(p, reserved);
       blows.next(frame, piece);
 
-      // Skip huge fast-forwarded test step batches (frame.seconds > 0.25) to avoid saturating the audio thread
-      const events = frame.seconds > 0.25 ? frame.events.slice(-6) : frame.events;
-      for (const event of events) {
-        const outcome = mapEvent(event, frame.world);
+      for (const [i, event] of events.entries()) {
+        const outcome = outcomes[i]!;
         if (outcome.crowd) reacts(outcome.crowd, frame.world);
         if (blows.hears(event, frame.world, piece)) continue;
         for (const trig of outcome.triggers) emit(trig);
       }
 
-      if (frame.seconds <= 0.25) {
+      if (!long) {
         for (const trig of hatchTriggers) emit(trig);
         if (triumphOutcome.crowd) reacts(triumphOutcome.crowd, frame.world);
         for (const trig of triumphOutcome.triggers) emit(trig);
@@ -212,7 +219,7 @@ export function createSound(): SoundPart {
 
       fire.update(frame, pitch);
       crowd.update(frame, pitch);
-      audience?.update(frame.world);
+      audience?.update();
     },
 
     preview(slot: Slot): void {

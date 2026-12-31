@@ -3,7 +3,7 @@ export * from './types';
 export * from './weapons';
 export * as numbers from './numbers';
 export * from './rng';
-export { ARENAS, arenaOf } from './arenas';
+export { ARENAS, arenaOf, isShape, shapeOf } from './arenas';
 export { createWorld, emptyInput, leave, midway, paceOf, remember, restOf, shelter, stepWorld } from './world';
 export { blocksWith, guardOf, strikeOf, strikesWith, throwsWith } from './fighter';
 export { handFor, hasRoom, somethingNear, wouldTake } from './hands';

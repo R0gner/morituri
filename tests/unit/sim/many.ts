@@ -5,8 +5,8 @@
 import { ARENAS, arenaOf, between, botInput, createBrain, createRng, createWorld, emptyInput, numbers, random, stepWorld, whole, wrapDeltaIn, type Brain, type Input, type Rng, type World } from '../../../src/sim';
 
 const LONGEST = 240 * 60;                           // steps
-export const start = (people: number, seed: number): World =>
-  createWorld({ arena: arenaOf(ARENAS[seed % ARENAS.length]!.id, people), people: Array.from({ length: people }, (_, i) => `p${i}`), seed });
+export const start = (people: number, seed: number, shape?: number): World =>
+  createWorld({ arena: arenaOf(ARENAS[seed % ARENAS.length]!.id, people, shape), people: Array.from({ length: people }, (_, i) => `p${i}`), seed });
 
 /** Somebody who hammers on everything */
 function hammer(rng: Rng, last: Input): Input {
@@ -66,4 +66,12 @@ export function quarter(part: number): void {
     play(world, () => (last = last.map((input) => hammer(rng, input))));
   }
   for (let seed = part; seed < 200; seed += 4 * EVERY) playBots(start(2 + (seed % 7), seed), seed);
+  // The same in windows that are not 16:9
+  const { SHAPE: { least, most } } = numbers;
+  for (let seed = part; seed < 400; seed += 4 * EVERY) {
+    const rng = createRng(seed + 5000), world = start(2 + whole(rng, 7), whole(rng, 6), between(rng, least, most));
+    let last = world.fighters.map(emptyInput);
+    play(world, () => (last = last.map((input) => hammer(rng, input))));
+    playBots(start(2 + whole(rng, 7), whole(rng, 6), whole(rng, 2) ? least : most), seed);
+  }
 }

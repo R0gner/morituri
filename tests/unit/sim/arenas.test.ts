@@ -1,35 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { ARENAS, arenaOf, numbers, wrapDeltaIn, type Arena, type Point } from '../../../src/sim';
+import { ARENAS, arenaOf, numbers, type Point } from '../../../src/sim';
 import { all, fight, go, tap, THROW } from './help';
+import { isFree, walkFrom } from './ways';
 
-const GRID = 0.25;
-const isFree = (arena: Arena, x: number, y: number, radius: number): boolean =>
-  !arena.walls.some((w) => {
-    const [dx, dy] = wrapDeltaIn(arena, x - w.x - w.width / 2, y - w.y - w.height / 2);
-    return Math.hypot(Math.max(0, Math.abs(dx) - w.width / 2), Math.max(0, Math.abs(dy) - w.height / 2)) < radius;
-  }) && !arena.columns.some((c) => Math.hypot(...wrapDeltaIn(arena, x - c.x, y - c.y)) < c.radius + radius);
-
-/** Metres on foot from one place to everywhere, on a grid, also through open edges. Infinity: nobody gets there. */
-function walkFrom(arena: Arena, from: Point): (to: Point) => number {
-  const cols = Math.round(arena.width / GRID), lines = Math.round(arena.height / GRID), far = new Float64Array(cols * lines).fill(Infinity);
-  const cell = ({ x, y }: Point): number => (Math.round(y / GRID) % lines) * cols + (Math.round(x / GRID) % cols);
-  const free = Array.from(far, (_, i) => isFree(arena, (i % cols) * GRID, Math.floor(i / cols) * GRID, numbers.RADIUS - 0.05));
-  let edge = [cell(from)];
-  far[edge[0]!] = 0;
-  while (edge.length) {
-    const next = new Set<number>();
-    for (const i of edge) for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
-      const j = ((Math.floor(i / cols) + dy + lines) % lines) * cols + (((i % cols) + dx + cols) % cols), d = far[i]! + Math.hypot(dx, dy) * GRID;
-      if (free[j] && d < far[j]! - 1e-9) { far[j] = d; next.add(j); }
-    }
-    edge = [...next];
-  }
-  const missed = free.filter((f, i) => f && far[i] === Infinity).length;
-  return Object.assign((to: Point) => far[cell(to)]!, { missed });
-}
-
-const both = ARENAS.flatMap((plan) => [[plan.id, 'small', plan.small, 4] as const, [plan.id, 'large', plan.large, 8] as const]);
-describe.each(both)('%s, %s', (_id, _size, arena, people) => {
+const { SHAPE } = numbers;
+/** 16:9, and the narrowest and the widest there is. What lies between them is in shapes.test.ts. */
+const both = [SHAPE.usual, SHAPE.least, SHAPE.most].flatMap((shape) => ARENAS.flatMap(({ id }) => [[id, 'small', shape.toFixed(2), arenaOf(id, 4, shape), 4] as const, [id, 'large', shape.toFixed(2), arenaOf(id, 8, shape), 8] as const]));
+describe.each(both)('%s, %s, %s', (_id, _size, _shape, arena, people) => {
   const walks = arena.places.map((p) => walkFrom(arena, p));
   test('every place can be reached from everywhere', () => {
     for (const walk of walks) for (const p of [...arena.places, ...arena.boxes]) expect(walk(p)).toBeLessThan(60);
@@ -45,12 +22,13 @@ describe.each(both)('%s, %s', (_id, _size, arena, people) => {
       const far = next(list);
       expect(list).toHaveLength(list === arena.places ? people : people / 2);
       expect(Math.max(...far) / Math.min(...far), far.join(' ')).toBeLessThan(1.2);
-      expect(Math.min(...far)).toBeGreaterThan(1.8);
+      // The Pit is the lowest: 1.81 m at its widest, and the grid is 0.25 m
+      expect(Math.min(...far)).toBeGreaterThan(arena.shape ? 1.7 : 1.8);
     }
   });
 
   test('no throw gets stuck: all of them lie or stick somewhere where they can be taken', () => {
-    for (const { x, y } of arena.places) for (let i = 0; i < 16; i++) {
+    for (const { x, y } of arena.places) for (let i = 0; i < 16; i += arena.shape ? 5 : 1) {
       const world = fight([{ x, y, angle: (i / 16) * Math.PI * 2, right: i % 2 ? 'spear' : 'sword' }, { x, y }], arena);
       Object.assign(world.fighters[1]!, { state: 'down', lasts: 99 });
       go(world, 0.35, THROW);

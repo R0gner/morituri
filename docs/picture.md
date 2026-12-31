@@ -7,7 +7,7 @@
 3. `ground.ts` paints what stays (blood, footprints, scuffs) into the picture of the ground, once. After that it costs nothing.
 4. One sun with shadows, one sky that lights and mirrors (`light.ts`), one camera (`camera.ts`).
 
-Walls, columns, gates and stands are put together out of the `Arena` of the rules (`arenas/solids.ts`): a gap of up to 6 m between two walls gets a gate, a wall thicker than 1.2 m gets seats on it. Nothing is built for a fixed size. The picture ends just behind the walls, with one row of people, and right at the edge where a side is open from end to end (`arenas/edges.ts`). There the sand goes on, a faint broken light lies on the edge, and both sides flash in the colour of whoever or whatever goes through. Walls throw a shadow as if they were only 0.75 m high, so that nobody disappears at the edge. A new arena only needs a line in `MOODS` (`arenas/index.ts`): sun, sky, sand, old blood, banners. Without one it is the evening of The Sands.
+Walls, columns, gates and stands are put together out of the `Arena` of the rules (`arenas/solids.ts`): a gap of up to 6 m between two walls gets a gate, a wall thicker than 1.2 m gets seats on it. Nothing is built for a fixed size: at one screen the arena has the shape of the window, see `docs/rules.md`. The picture ends just behind the walls, with one row of people, and right at the edge where a side is open from end to end (`arenas/edges.ts`). There the sand goes on, a faint broken light lies on the edge, and both sides flash in the colour of whoever or whatever goes through. Walls throw a shadow as if they were only 0.75 m high, so that nobody disappears at the edge. A new arena only needs a line in `MOODS` (`arenas/index.ts`): sun, sky, sand, old blood, banners. Without one it is the evening of The Sands.
 
 ## Drawing something
 
@@ -51,6 +51,20 @@ A weapon lies with its point on a rest (`lifted()` in `things/pose.ts`). One tha
 ## Colours of people
 
 The lobby also gives out dark colours. `colors.ts` says what they need: `rimOf()` is a thin light rim around the ring at the feet and around the mark of the dead, for everything darker than the sand outside of the edge can bear. `clothOf()` is what cloth, crest and shield are drawn with: the light of the arena is warm and makes bordeaux as red as red, so a dark red gets less red there. Rings, marks and names keep the colour of the person. Measured on pictures of all six arenas, inside and outside of the edge: rings and marks are at least 0.17 (OKLab) away from the ground, red and bordeaux cloth 0.14 to 0.23 from each other.
+
+## The people in the stands
+
+`arenas/crowd.ts`. Eight bodies, `art/arena/spectator*.py`, all put together from the parts in `art/arena/folk.py`, and two light ones for whoever is far away.
+
+- **Who sits where** is decided by `settle()` and `row()`, the same way every time: in groups with gaps between them, everybody with their own size, width, turn, skin and clothes, nobody next to the same body or the same colour. Behind the last row some stand, a few with a child on their shoulders. The colours are those of wool and linen, none close to the full colour of a player.
+- **No skeletons.** Each file has a body that sits and four poses with the same corners: `stand`, `lean`, `clap`, `arms` (`POSES` in `models.ts`). Everybody mixes them by four numbers of their own, which the shader reads from a small picture (`morphTexture`). Both renderers can do that without a shader of ours. The normals of the poses are worked out when a file is loaded.
+- **`materials.posed`** looks like `team`. It is there because the old renderer remembers one shader for a material: with a shared one it looked for the shader again at every turn between a body with poses and a thing without, 0.4 ms for each picture.
+- **What they do** follows `mood` (`src/mood.ts`), the same number that the sound goes by: they murmur and look at their neighbours, lean forward when it gets close, and at a kill `cry()` runs around the arena from the place where it happened, 17 m per second, and everybody has a delay of their own on top. After the last kill they come up again and again for as long as the cheering is heard. In the first row most of them stay seated and throw up their arms: the edge of the picture would cut off their heads.
+- **The light bodies**: `bodies` of the quality says up to how many metres somebody has a detailed one (0 with the lowest quality). From above all have a light one, except for the straw hats in the first row. The two rows that are seen from there have only four of the eight bodies.
+- Only who is in the picture is moved and drawn. They move with every third picture from above and with every second one from close by, and colours are only sent when somebody else is at a place.
+- `#lab=audience` shows all of them in one row: it gets close, somebody dies, then the long cheering.
+
+What it costs against the three stiff bodies before, eight bots at the gates, a machine at a load of 13 to 34. Scripts alone: from above 0 to 4 % more, after a kill 3 to 12 %. Whole pictures of the same moment, drawn by the processor and taken in turn: from above 9 % less with the new renderer and 4 to 6 % more with the old one, after a kill 3 and 4 % more. A graphics chip was not measured.
 
 ## The mark of the dead
 
@@ -151,7 +165,7 @@ On a calm machine (load 4), with the hatches: 3.2 / 4.9 / 6.1 with WebGPU and 3.
 
 What the limit is good for, 4K with WebGPU, one after the other at a load of 18: 5.6 / 9.0 / 15.3 with it, 7.3 / 11.1 / 13.6 with 2564 x 1442, 9.9 / 18.3 / 31.1 with all pixels. Waiting for a screen of 60 Hz, eight bots at 4K got 60 pictures per second, 5 of 358 came late with WebGPU and 12 of 362 with WebGL 2. How busy the processor is matters more than the size of the page: at a load of 28 to 37 all of them were half as slow again up to twice as slow. All of this without a window, so what a real television adds is not in it.
 
-Nearly all of it is the processor, not the graphics chip, and most of that is three.js itself. About 65 objects are drawn, however much lies around. The crowd moves with every third picture. Not measured: phones and weak chips, where the chip may be what takes long. `#lab=speed` says it there.
+Nearly all of it is the processor, not the graphics chip, and most of that is three.js itself. About 65 objects are drawn, however much lies around. The crowd moves with every third picture from above. Not measured: phones and weak chips, where the chip may be what takes long. `#lab=speed` says it there.
 
 **What is left out because nobody sees it.** From above only the first rows of the crowd are in the picture, and around an open arena nothing of the stands at all, so only what is seen is moved and drawn (`Stands.seenFrom`). All of it is there as soon as the camera comes down, and it is drawn twice at the start so that its shaders are ready. Close to an open edge everything is drawn twice, and how close depends on the side: a low sun throws the shadow of a raised sword more than 5 m, but only to one side (`copiesOf` in `pen.ts`).
 
