@@ -6,7 +6,7 @@ import { atan2, cos, hypot, sin } from './math';
 import { APART, APART_UP, RADIUS, RISE, SAFE, STEP } from './numbers';
 import { createRng, shuffled, whole } from './rng';
 import { outOfWalls, place, turnTo, wrapDelta, wrapDeltaIn } from './space';
-import { boxes, firstBoxes, landStones, spears } from './stands';
+import { boxes, firstBoxes, landStones, outOfHoles, spears } from './stands';
 import { moveThings } from './things';
 import type { Arena, Before, Fighter, Frame, Going, Input, World } from './types';
 
@@ -113,7 +113,7 @@ function apart(world: World): void {
     place(arena, a, a.x - nx * much, a.y - ny * much);
     place(arena, b, b.x + nx * much, b.y + ny * much);
   }
-  for (const f of fighters) outOfWalls(arena, f, RADIUS);
+  for (const f of fighters) { outOfHoles(world, f); outOfWalls(arena, f, RADIUS); }
 }
 
 /** Somebody between two steps, 0: as before, 1: as now, the short way around the edge. Without their speed and their stride a body would
