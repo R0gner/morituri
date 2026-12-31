@@ -36,6 +36,9 @@ else:
 scene = bpy.context.scene
 sets = paint.bake_and_paint(SAMPLE, BASE, body, high, gear, SIZE, LOOK, say)
 
+if len(sets) < 2:
+    raise SystemExit(0)                              # the other half comes with the next run
+
 # ---------------------------------------------------------------- one body, three materials: skin, gear, and what takes the colour of the player
 bpy.data.objects.remove(high)
 for ob, pictures in ((body, sets['skin']), (gear, sets['gear'])):

@@ -151,13 +151,13 @@ class Gear:
         rows = [(LOW, 0.006), (LOW + 0.001, 0.019), (LOW + 0.010, 0.021), (LOW + 0.014, 0.016), (HIGH - 0.014, 0.015), (HIGH - 0.010, 0.020), (HIGH - 0.001, 0.019), (HIGH, -0.002)]
         self.sheet([waist(z, N, o) for z, o in rows], 'leather', hips)
         AROUND = 144
-        rounds = [waist(z, AROUND, 0) for z in (LOW + 0.018, 1.045, HIGH - 0.018)]
+        rounds = [waist(z, AROUND, 0) for z in (LOW + 0.018, HIGH - 0.018)]
 
         def on_belt(a, h, off):
             f = (a / 360 * AROUND) % AROUND
             k, t = int(f), f % 1
-            low, mid, high = (r[k % AROUND].lerp(r[(k + 1) % AROUND], t) for r in rounds)
-            p = low.lerp(mid, h * 2) if h < 0.5 else mid.lerp(high, h * 2 - 1)
+            low, high = (r[k % AROUND].lerp(r[(k + 1) % AROUND], t) for r in rounds)
+            p = low.lerp(high, h)                     # straight as the belt is, not into the hollow of the waist
             return p + Vector((p.x, p.y - MIDDLE.y, 0)).normalized() * off
 
         def plate(a, wide):
@@ -172,7 +172,7 @@ class Gear:
                     out.append(on_belt(a + x * wide * s, 0.5 + y * 0.5 * s, off))
                 return out
             boss = lambda q, off: [on_belt(a + cos(TAU * (k + 0.5) / 12) * wide * q * min(1, 9.5 / wide), 0.5 + sin(TAU * (k + 0.5) / 12) * 0.46 * q, off) for k in range(12)]
-            self.dome([grid(1.0, 0.012), grid(0.96, 0.025), grid(0.82, 0.025), grid(0.76, 0.019), boss(0.52, 0.020), boss(0.32, 0.031), [on_belt(a, 0.5, 0.034)]], 'bronze', hips, 1.2)
+            self.dome([grid(1.0, 0.012), grid(0.96, 0.029), grid(0.82, 0.029), grid(0.76, 0.0245), boss(0.52, 0.0245), boss(0.32, 0.035), [on_belt(a, 0.5, 0.038)]], 'bronze', hips, 1.2)
 
         for a in (50, 80, 110, 140, 220, 250, 280, 310, 180):
             plate(a, 9.5 if a != 180 else 15)
@@ -180,13 +180,13 @@ class Gear:
             for h in (0.22, 0.78):
                 p = on_belt(a, h, 0.015)
                 self.stud(p, p - Vector((0, MIDDLE.y, p.z)), 0.0085, 0.007, hips)
-        front = on_belt(0, 0.5, 0)
+        front = on_belt(0, 0.5, 0.009)
         ring = lambda r, d, n=28: [front + Vector((r * cos(TAU * k / n), d, r * 0.98 * sin(TAU * k / n))) for k in range(n)]
         self.dome([ring(0.066, 0.002), ring(0.0660, 0.023), ring(0.061, 0.030), ring(0.057, 0.029), ring(0.051, 0.022), ring(0.041, 0.021), ring(0.035, 0.027),
                    ring(0.030, 0.022), ring(0.023, 0.032), ring(0.012, 0.039), [front + Vector((0, 0.041, 0))]], 'bronze', hips, 1.4)
         for s in (-1, 1):
             g = lambda x, off: [on_belt(s * x, h, off) for h in (0.10, 0.5, 0.90)][::s]
-            self.sheet([g(14, 0.022), g(24, 0.023), g(34, 0.022), g(36, 0.020), g(36.5, 0.013)], 'leather', hips, False)
+            self.sheet([g(20, 0.0185), g(27, 0.022), g(34, 0.022), g(36, 0.020), g(36.5, 0.013)], 'leather', hips, False)
 
     def skirt(self):
         waist, MIDDLE, dice = self.waist, self.MIDDLE, self.dice
@@ -349,7 +349,7 @@ class Gear:
         c = C(0.445)
         p = c + Vector((0, far(c, UP.cross(Vector((1, 0, 0))), 0.125) + 0.013, 0))
         disc = lambda r, h, m=14: [p + Vector((r * cos(TAU * k / m), h - 0.20 * abs(r * cos(TAU * k / m)), r * sin(TAU * k / m))) for k in range(m)]
-        self.dome([disc(0.026, -0.004), disc(0.024, 0.009), disc(0.017, 0.005), disc(0.010, 0.011), [p + Vector((0, 0.0145, 0))]], 'bronze', calf, 1.3)
+        self.dome([disc(0.026, -0.004), disc(0.024, 0.013), disc(0.017, 0.010), disc(0.010, 0.015), [p + Vector((0, 0.0185, 0))]], 'bronze', calf, 1.3)
         pad = lambda z, o: leg(z, o, 0.80, 0)
         self.sheet([pad(0.494, 0.012), pad(0.513, 0.0150), pad(0.513, 0.001)], 'cloth', calf, False)
         for z, wide in ((0.215, 0.019), (0.400, 0.022)):
@@ -388,8 +388,11 @@ class Gear:
                 out.append(p + o * d + Vector((0, 0, z)))
             return out
         foot = lambda p: {'foot_' + x: 1 - soft(0.03, 0.09, p.y), 'ball_' + x: soft(0.03, 0.09, p.y)}
-        self.sheet([grown(0.004, -0.009), grown(0.007, -0.002), grown(0.0045, 0.000), grown(0.0060, 0.007), grown(0.002, 0.0095), grown(-0.012, 0.0095), grown(-0.030, 0.0085)], 'leather', foot)
-        self.sheet([grown(0.004, -0.009), grown(-0.030, -0.009)], 'leather', foot, size=0.4)
+        self.sheet([grown(0.004, -0.009), grown(0.007, -0.002), grown(0.0045, 0.000), grown(0.0060, 0.007), grown(0.002, 0.0095)], 'leather', foot)
+        # above and below, straight across from edge to edge
+        for d, z, size in ((0.002, 0.0095, 0.8), (0.004, -0.009, 0.5)):
+            g = grown(d, z)
+            self.sheet([[g[i].lerp(g[N - 1 - i], k) for i in range(N // 2)] for k in (0, 0.5, 1)], 'leather', foot, False, size)
         FOOT = lambda y: Vector((s * (0.128 + 0.05 * (y + 0.04) * (0.25 if y > 0 else 0)), y, 0.006))
         for y, lean, wide in ((0.074, 0.10, 0.017), (0.046, 0.05, 0.015), (0.018, -0.10, 0.015), (-0.012, -0.30, 0.016)):
             self.strap(FOOT(y), (0, 1, lean), (s, 0, 0), 180 if s > 0 else 0, 360 if s > 0 else 180, 14, wide, 0.0045, on, most=0.13, other=0.045)
@@ -561,6 +564,8 @@ class Gear:
             if c.z > 1.60 and f.material_index != KINDS.index('eye'):
                 # fin and comb stand on the middle line: to their side
                 way = Vector((c.x, 0, 0)) if 0.0015 < abs(c.x) < 0.047 and (c - middle).length > 0.166 and c.z > 1.66 else c - middle
+            elif 0.008 < c.z < 0.011 and abs(f.normal.z) > 0.99:
+                way = Vector((0, 0, 1))              # the sole of a sandal is seen from above, where the foot is
             else:
                 way = c - self.near.find(c)[0]
             sides[f[piece]] = sides.get(f[piece], 0) + f.normal.dot(way) * f.calc_area() * (-1 if f.material_index == KINDS.index('dark') else 1)

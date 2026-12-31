@@ -153,7 +153,7 @@ def pack_places(ob, edit=None, margin=0.004, shape='CONVEX'):
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.uv.select_all(action='SELECT')
     say('   packs')
-    bpy.ops.uv.pack_islands(rotate=True, rotate_method='CARDINAL', scale=True, margin_method='FRACTION', margin=margin, shape_method=shape)
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=margin, shape_method=shape)
     bpy.ops.object.mode_set(mode='OBJECT')
 
 

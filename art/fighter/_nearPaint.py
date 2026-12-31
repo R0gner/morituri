@@ -303,7 +303,7 @@ class Canvas:
         self.P, self.N, self.shade = P, N, shade
         du, dv = (np.gradient(P, axis=k) for k in (1, 0))
         self.long = [np.linalg.norm(d, axis=-1) for d in (du, dv)]
-        inside = np.abs(P).max(-1) < 3.5
+        inside = self.inside = np.abs(P).max(-1) < 3.5
         usual = np.median(self.long[0][inside & (self.long[0] > 1e-6)])
         self.steady = inside & np.all([(l > usual * 0.2) & (l < usual * 4) for l in self.long], axis=0)
         self.h = np.zeros(P.shape[:2], np.float32)
@@ -336,7 +336,7 @@ def blurred(a, k):
 def line(P, points, front=True):
     """How far each pixel is from a line drawn on the front or the back, and how far along it from 0 to 1"""
     q = P[..., [0, 2]]
-    best, along, n = np.full(q.shape[:2], 9.0), np.zeros(q.shape[:2]), len(points) - 1
+    best, along, n = np.full(q.shape[:-1], 9.0), np.zeros(q.shape[:-1]), len(points) - 1
     for i, (a, b) in enumerate(zip(points, points[1:])):
         a, b = np.array(a), np.array(b)
         t = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
@@ -353,7 +353,16 @@ CUTS = [([(-0.110, 1.265), (-0.075, 1.243), (-0.052, 1.240)], True, 0.0016), ([(
 
 
 def skin(c, bold):
-    """bold: C, a stronger one. Returns colour, roughness, metalness."""
+    """bold: C, a stronger one. Returns colour, roughness, metalness. Only where there is a body."""
+    size, at, some = c.shade.shape, np.nonzero(c.inside), Some()
+    some.P, some.shade, some.h, some.crease, some.face = c.P[at], c.shade[at], np.zeros(len(at[0]), np.float32), c.hollow()[at], c.face
+    colour, rough, metal = np.full(size + (3,), 0.3), np.full(size, 0.7), np.zeros(size)
+    colour[at], rough[at], metal[at] = body_of(some, bold)
+    c.h[at] = some.h
+    return colour, rough, metal
+
+
+def body_of(c, bold):
     P, S = c.P, c.shade
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
     ax = np.abs(x)
@@ -361,7 +370,7 @@ def skin(c, bold):
     head = (z > 1.53) & (ax < 0.14)
     broad, spots, fine = noise(P, 7, 1, 3), noise(P, 38, 5, 3), noise(P, 170, 9, 2)
     k = 1 + 0.11 * broad + 0.08 * spots + 0.06 * fine
-    colour = np.array([0.455, 0.218, 0.122]) * k[..., None]
+    colour = np.array([0.425, 0.200, 0.110]) * k[..., None]
     # blood below it: warmer where the skin is thin and at the joints, paler where it stretches over a bone
     red = 0.35 * soft(0.0, 0.9, spots * 0.6 + noise(P, 15, 21, 2) * 0.8)
     for at, wide, much in [((0.114, 0.05, 0.545), 0.06, 0.8), ((0.463, -0.11, 1.445), 0.055, 0.8), ((0.83, -0.05, 1.45), 0.05, 0.9), ((0.0, 0.05, 1.49), 0.09, 0.45), ((0.10, 0.05, 1.37), 0.05, 0.12), ((0.11, 0.1, 0.03), 0.07, 0.6), ((0.08, -0.01, 1.67), 0.035, 0.8)]:
@@ -371,14 +380,14 @@ def skin(c, bold):
     # sun: shoulders and forearms have seen more of it
     sun = soft(1.33, 1.50, z) * (1 - head) * 0.5 + soft(0.45, 0.62, ax) * (z > 1.2) * 0.45
     colour = colour * (1 - sun[..., None] * np.array([0.10, 0.17, 0.20]))
-    crease = c.hollow()
+    crease = c.crease
     colour = colour * (1 - np.clip(crease, 0, 1)[..., None] * np.array([0.30, 0.42, 0.46]) * (1.25 if bold else 1)) * (1 + np.clip(-crease, 0, 1)[..., None] * np.array([0.13, 0.10, 0.08]))
     c.h += 0.000055 * noise(P, 640, 31) + 0.00007 * noise(P, 310, 33, 2) + 0.00012 * noise(P, 90, 35, 2)
     # veins on forearms, biceps and shins, along the limb
     along = P * np.where((arm > 0.5)[..., None], np.array([9, 34, 34]), np.array([32, 32, 9]))
     v = np.abs(noise(along + noise(P, 20, 41)[..., None] * 0.6, 1, 43))
     vein = np.exp(-(v / 0.055) ** 2) * soft(-0.1, 0.5, noise(P, 9, 47)) * np.maximum(soft(0.30, 0.42, ax) * (z > 1.2) * (ax < 0.74), 0.6 * soft(0.60, 0.50, z) * (z > 0.08))
-    c.h += 0.00055 * blurred(vein.astype(np.float32), 1)
+    c.h += 0.00055 * vein
     colour = colour * (1 - 0.10 * vein[..., None] * np.array([1.0, 0.35, 0.2]))
     rough = 0.56 + 0.07 * noise(P, 60, 51, 2) + 0.05 * fine + 0.10 * np.clip(crease, 0, 1)
     # sweat: it runs over chest, shoulders and belly, and beads
@@ -457,9 +466,11 @@ def after_the_fight(c, colour, rough, wet):
     c.h += 0.00045 * caked * (0.6 + noise(P, 300, 209, 2))
     # thrown there in drops, thin and dried
     drops = 0
-    for often, least, seed in ((95, 0.86, 211), (170, 0.92, 213), (48, 0.90, 215)):
-        drops = np.maximum(drops, soft(least, least + 0.06, noise(P * np.array([1, 1, 0.7]), often, seed)))
-    drops = drops * soft(-0.05, 0.35, noise(P, 7, 217)) * (z > 0.95)
+    slant = np.stack([x * 0.8 + z * 0.6, y, (z * 0.8 - x * 0.6) * 0.45], -1)
+    # one blow, from one side: thick in its middle, single drops around
+    near = np.maximum(np.exp(-(((x - 0.10) / 0.10) ** 2 + ((z - 1.36) / 0.09) ** 2)), 0.8 * np.exp(-(((x + 0.40) / 0.09) ** 2))) * (y > -0.09) * (z > 0.95)
+    for often, least, seed in ((120, 1.02, 211), (210, 1.06, 213)):
+        drops = np.maximum(drops, soft(least, least + 0.05, noise(slant, often, seed) + 0.42 * near) * soft(0.10, 0.35, near))
     colour = mix(colour, np.array([0.130, 0.012, 0.008]), drops * 0.88)
     rough[...] = np.clip(rough - 0.15 * drops, 0.2, 0.95)
     return colour
@@ -474,7 +485,7 @@ def gear(c, kind, chance, M, edge, bold):
     size, crease = c.shade.shape, c.hollow()
     colour, rough, metal = np.full(size + (3,), 0.3), np.full(size, 0.7), np.zeros(size)
     for k in np.unique(kind[c.steady]):
-        at = np.nonzero(kind == k)
+        at = np.nonzero((kind == k) & c.inside)
         some = Some()
         some.P, some.shade, some.h, some.crease = c.P[at], c.shade[at], np.zeros(len(at[0]), np.float32), crease[at]
         colour[at], rough[at], metal[at] = stuff(some, kind[at], chance[at], M[at], edge[at], bold)
@@ -612,7 +623,14 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
     big = size * 2
     up = lambda a: np.repeat(np.repeat(a, 2, 0), 2, 1)
     bake_ = lambda ob, kind, m, n=1, **k: bake(ob, kind, m, big, n, **k)
+    only = os.environ.get('ONLY')                     # skin or gear: the other one as it was painted last time
+    kept = lambda name: os.path.join(os.environ.get('KEPT') or '', f'{sample}-{name}-{size}.npz')
     for name, ob in (('skin', body), ('gear', gear_)):
+        if only and only != name:
+            if os.path.exists(kept(name)):
+                was = np.load(kept(name))
+                out[name] = {k: picture(f'{name}-{k}', was[k], k != 'colour') for k in was.files}
+            continue
         high.hide_render = name == 'gear'
         gear_.hide_render = False
         P = bake_(ob, 'EMIT', emits(place))[..., :3] - 4
@@ -625,6 +643,8 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
             N = bake_(ob, 'NORMAL', shiny(lambda nt: bevelled(nt, 0.0016)), 4)[..., :3] * 2 - 1
         S = up(bake(ob, 'AO', shiny(), size, 20)[..., :1])[..., 0]
         S = blurred(S[..., None], 1)[..., 0]
+        if name == 'gear':                            # the soles of the sandals: their edge would be black, and that is what one sees of them
+            S = np.where((P[..., 2] > 0.0085) & (P[..., 2] < 0.0105), np.maximum(S, 0.55), S)
         say(name, 'baked')
         N = np.where((np.linalg.norm(N, axis=-1, keepdims=True) > 0.5) & (N[..., 2:] > 0.05), N, np.array([0, 0, 1]))
         c = Canvas(P.astype(np.float32), N.astype(np.float32), soft(0.0, 0.92, S))
@@ -641,6 +661,8 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
         # what gets lost of the small shapes is roughness
         all_ = {'colour': (halved(colour), False), 'normal': (n * 0.5 + 0.5, True), 'surface': (halved(np.stack([0.25 + 0.75 * c.shade, rough, metal], -1)), True)}
         out[name] = {k: picture(f'{name}-{k}', a, data) for k, (a, data) in all_.items()}
+        if os.environ.get('KEPT'):
+            np.savez(kept(name), **{k: a.astype(np.float32) for k, (a, _) in all_.items()})
         if look:
             for k, im in out[name].items():
                 im.filepath_raw, im.file_format = os.path.join(look, f'{sample}-{name}-{k}.png'), 'PNG'
@@ -670,9 +692,3 @@ def finished(name, pictures):
     nt.links.new(t['normal'].outputs[0], n.inputs['Color'])
     nt.links.new(n.outputs[0], p.inputs['Normal'])
     return m
-
-
-def workbench(obs, folder):
-    """The bare shapes, quickly"""
-    s = bpy.context.scene
-    s.render.engine = 'BLENDER_WORKBENCH'
