@@ -1,5 +1,5 @@
 /** What somebody thinks of each variant, and which ones play now. Kept in this browser, and a text to send to somebody. */
-import { fill } from '../ui';
+import { fill } from '../ui/dom';
 import { t } from '../i18n';
 import { ALL, recordings, type Slot } from '../sound';
 
@@ -12,14 +12,18 @@ const MARKS: readonly (Mark | null)[] = ['super', 'fine', 'no', null];
 export const TODAY = '';
 
 const STORED = 'morituri-ring';
-interface Kept { marks: Record<string, Mark>; chosen: Partial<Record<Place, string>> }
+/** seen: the variants that were there on another day, or were heard since. undefined: nobody has been here yet. */
+interface Kept { marks: Record<string, Mark>; chosen: Partial<Record<Place, string>>; seen?: string[] }
+/** So many are kept, the last ones */
+const SEEN = 600;
 
 function load(): Kept {
   const out: Kept = { marks: {}, chosen: {} };
   try {
-    const { marks, chosen } = JSON.parse(localStorage.getItem(STORED) ?? '{}') as Partial<Kept>;
+    const { marks, chosen, seen } = JSON.parse(localStorage.getItem(STORED) ?? '{}') as Partial<Kept>;
     for (const [key, mark] of Object.entries(marks ?? {})) if (MARKS.includes(mark)) out.marks[key] = mark;
     for (const place of PLACES) if (typeof chosen?.[place] === 'string') out.chosen[place] = chosen[place];
+    if (Array.isArray(seen)) out.seen = seen.filter((s) => typeof s === 'string');
   } catch { /* nothing is kept here */ }
   return out;
 }
@@ -27,6 +31,7 @@ const save = (kept: Kept): void => { try { localStorage.setItem(STORED, JSON.str
 
 export class Marks {
   private readonly kept = load();
+  private readonly fresh = new Set<string>();
 
   /** Before anything is loaded: what was chosen here last */
   constructor() { Object.assign(recordings.chosen, this.kept.chosen); }
@@ -49,6 +54,29 @@ export class Marks {
     const key = `${place}/${this.now(place)}`, next = MARKS[(MARKS.indexOf(this.of(place)) + 1) % MARKS.length];
     if (next) this.kept.marks[key] = next; else delete this.kept.marks[key];
     save(this.kept);
+  }
+  set(place: Place, take: string, mark: Mark): void { this.kept.marks[`${place}/${take}`] = mark; save(this.kept); }
+
+  /** All packs are there: what is new since the last time? A variant that sounds different is new as well. */
+  learn(): number {
+    const all = PLACES.flatMap((place) => [...new Set(recordings.all(place).map((c) => c.take))].map((take) => this.print(place, take)));
+    this.kept.seen ??= all;
+    for (const one of all) if (!this.kept.seen.includes(one)) this.fresh.add(one);
+    for (const one of this.fresh) if (!all.includes(one)) this.fresh.delete(one);
+    save(this.kept);
+    return this.fresh.size;
+  }
+  private print(place: Place, take: string): string { return [place, take, ...recordings.all(place).filter((c) => c.take === take).map((c) => c.size)].join('/'); }
+  isFresh(place: Place, take = this.now(place)): boolean { return this.fresh.has(this.print(place, take)); }
+  /** How many new ones there are for a place */
+  freshOf(place: Place): number { return [...this.fresh].filter((one) => one.startsWith(`${place}/`)).length; }
+  /** Whoever has heard it knows it. true: it was new. */
+  heard(place: Place, take: string): boolean {
+    const print = this.print(place, take);
+    if (!this.fresh.delete(print)) return false;
+    this.kept.seen = [...this.kept.seen ?? [], print].slice(-SEEN);
+    save(this.kept);
+    return true;
   }
   /** The letter, and the few words for it */
   name(place: Place, take = this.now(place)): { letter: string; words: string } {

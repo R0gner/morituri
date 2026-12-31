@@ -25,6 +25,8 @@ export const BODY: readonly Stick[] = [
     stick(`hand ${x}`, `hand_${x}`, [s * 0.73, 1.45, 0.058], [s * 0.81, 1.435, 0.058], 0.03),
   ]),
 ];
+/** What everybody wears on it: without brim and crest, which an arm may touch */
+export const HELMET: Stick = stick('helmet', 'Head', [0, 1.625, -0.01], [0, 1.74, 0.01], 0.125);
 /** Shafts and blades, seen from the grip */
 export interface Rod { a: Vector3; b: Vector3; r: number }
 const rod = (a: Spot, b: Spot, r = 0.014): Rod => ({ a: new Vector3(...a), b: new Vector3(...b), r });

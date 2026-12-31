@@ -126,7 +126,6 @@ const HANDED_ON: readonly Exception[] = [
 /** docs/architecture.md: nothing of a body jumps, "except in the blow of a strike" */
 const BLOWS: readonly Exception[] = [
   { rule: 'jump', kind: 'hand', on: 'swing', within: 0.12, most: 1.15, mostTurn: 135, reason: 'the blow itself: the weapon is at the other side within two or three steps' },
-  { rule: 'back-and-forth', kind: 'hand', on: 'swing', before: 0.3, within: 0.3, most: 0.05, mostTurn: 8, reason: 'a weapon is drawn back, goes through and comes back again' },
 ];
 
 /** Time is eight times slower at once from the last kill on, `LAST_KILL`: whoever is in the middle of a blow has been quick until then. It is told when the weapon is there, half a second later. */
