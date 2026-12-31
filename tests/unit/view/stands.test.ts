@@ -2,9 +2,9 @@ import { expect, test } from 'vitest';
 import { Color, InstancedMesh, Matrix4, Mesh } from 'three/webgpu';
 import { arenaOf } from '../../../src/sim';
 import { Stands } from '../../../src/view/arenas/solids';
-import { heightFor, inPicture } from '../../../src/view/camera';
+import { inPicture, shapeFor } from '../../../src/view/camera';
 
-const walled = arenaOf('gates', 8), open = arenaOf('sands', 8), aspect = 16 / 9, high = heightFor(walled, aspect);
+const walled = arenaOf('gates', 8), open = arenaOf('sands', 8), { aspect, high } = shapeFor(walled, 16 / 9);
 const crowd = (stands: Stands): InstancedMesh[] => stands.group.children.filter((o): o is InstancedMesh => o instanceof InstancedMesh && !!o.instanceColor);
 const total = (meshes: InstancedMesh[]): number => meshes.reduce((n, m) => n + m.count, 0);
 
@@ -27,7 +27,8 @@ test('from above only those are drawn who can be seen, and all of them once the 
 
 test('around an open arena nothing is drawn from above, after everything has been drawn once', () => {
   const stands = new Stands(open, { crowd: 1, tiers: 3 }, new Color()), seen = (): number => stands.group.children.filter((o) => o instanceof Mesh && o.visible).length;
-  stands.seenFrom(heightFor(open, aspect), aspect);
+  const { high: above, aspect: wide } = shapeFor(open, 16 / 9);
+  stands.seenFrom(above, wide);
   const all = seen();
   stands.next(1 / 60, false, true);
   expect(seen()).toBe(all);
@@ -35,8 +36,8 @@ test('around an open arena nothing is drawn from above, after everything has bee
   expect(seen()).toBe(0);
   stands.next(1 / 60, false, false);
   expect(seen()).toBe(all);
-  // A window that is much wider than the arena shows more of what is beside it
-  stands.seenFrom(heightFor(open, 4), 4);
+  // From higher up there is more beside it
+  stands.seenFrom(above * 1.6, wide);
   for (let i = 0; i < 3; i++) stands.next(1 / 60, false, true);
   expect(seen()).toBeGreaterThan(0);
 });

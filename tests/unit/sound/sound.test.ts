@@ -221,7 +221,7 @@ describe('winner celebration, hatches, and closing edge timing', () => {
     throw new Error(`No seed for ${want}`);
   }
 
-  test('clang strikes three times at BEATS (0.50, 0.86, 1.22 s), material-matched, third strongest, once each', () => {
+  test('of the three blows against the shield only the last one is heard, once, with the right materials', () => {
     const holds: [WeaponKind | null, WeaponKind | null] = ['sword', 'roundShield'];
     const seed = findSeed(holds, false, 'clang');
     const world = overWorld(holds, 6);
@@ -239,17 +239,13 @@ describe('winner celebration, hatches, and closing edge timing', () => {
     }
 
     expect(triumph.currentWay).toBe('clang');
-    expect(hits).toHaveLength(3);
-    expect(hits[0]!.at).toBeCloseTo(WIN_TIMES.beats[0], 1);
-    expect(hits[1]!.at).toBeCloseTo(WIN_TIMES.beats[1], 1);
-    expect(hits[2]!.at).toBeCloseTo(WIN_TIMES.beats[2], 1);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.at).toBeCloseTo(WIN_TIMES.beat, 1);
     expect(hits[0]!.trig.recipe).toBe('winClang');
     expect(hits[0]!.trig.realTime).toBe(true);
     expect(hits[0]!.trig.params.material).toBe('iron');
     expect(hits[0]!.trig.params.secondary).toBe('bronze');
-    expect(hits[2]!.trig.params.force).toBeGreaterThan(hits[1]!.trig.params.force);
-    expect(hits[2]!.trig.params.force).toBeGreaterThan(hits[0]!.trig.params.force);
-    expect(hits[2]!.crowd).toBe('winSwell');
+    expect(hits[0]!.crowd).toBe('winSwell');
   });
 
   test('sky, boot, roar, and match-win joy fire at exact movement times with crowd swells', () => {

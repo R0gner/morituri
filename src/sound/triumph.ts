@@ -16,7 +16,8 @@ export const WIN_TIMES = {
   joy: 1.15,
   joyLand: 0.84,
   sky: 0.6,
-  beats: [0.5, 0.86, 1.22] as const,
+  /** The last of the three blows against the shield */
+  beat: 1.22,
   bootLands: 0.42,
   roar: 0.7,
 } as const;
@@ -82,10 +83,6 @@ export interface TriumphOutcome {
   triggers: SoundTrigger[];
   crowd?: CrowdCue;
 }
-
-const BEAT_FORCES = [0.76, 0.92, 1.26] as const;
-const BEAT_TRIMS = [-1.5, 0, 2.0] as const;
-const BEAT_GAINS = [0.88, 0.95, 1.05] as const;
 
 export class TriumphSound {
   private readonly before = new Map<string, WinWay>();
@@ -209,35 +206,29 @@ export class TriumphSound {
 
     switch (this.way) {
       case 'clang': {
-        const triggers: SoundTrigger[] = [];
-        let crowd: CrowdCue | undefined;
-        for (let i = 0; i < WIN_TIMES.beats.length; i++) {
-          const id = `beat:${i}`;
-          if (this.there < WIN_TIMES.beats[i]! || this.fired.has(id)) continue;
-          this.fired.add(id);
-          const strong = i === 2;
-          const pairKey = mainAudio.material <= otherAudio.material
-            ? `${mainAudio.material}:${otherAudio.material}`
-            : `${otherAudio.material}:${mainAudio.material}`;
-          triggers.push({
-            recipe: 'winClang',
-            cacheKey: `winClang:${pairKey}:${i}`,
-            params: {
-              material: mainAudio.material,
-              secondary: otherAudio.material,
-              weight: (mainAudio.weight + otherAudio.weight) * 0.5,
-              force: BEAT_FORCES[i]!,
-              weapon: mainKind,
-              flag: strong,
-              trimDb: BEAT_TRIMS[i]!,
+        // They strike three times, and one hears the last one: three rings one after the other are too much of it
+        if (this.there < WIN_TIMES.beat || this.fired.has('beat')) return { triggers: [] };
+        this.fired.add('beat');
+        const pairKey = [mainAudio.material, otherAudio.material].sort().join(':');
+        return {
+          triggers: [
+            {
+              recipe: 'winClang',
+              cacheKey: `winClang:${pairKey}`,
+              params: {
+                material: mainAudio.material,
+                secondary: otherAudio.material,
+                weight: (mainAudio.weight + otherAudio.weight) * 0.5,
+                force: 1,
+                weapon: mainKind,
+              },
+              pan,
+              gain: 1,
+              realTime: true,
             },
-            pan,
-            gain: BEAT_GAINS[i]!,
-            realTime: true,
-          });
-          if (strong) crowd = swell;
-        }
-        return { triggers, crowd };
+          ],
+          crowd: swell,
+        };
       }
 
       case 'sky': {

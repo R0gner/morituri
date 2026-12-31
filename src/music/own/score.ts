@@ -10,7 +10,7 @@ export const STEP = 0.15;
 export const STEPS = 16;
 export const BAR = STEP * STEPS;
 
-export type Voice = 'skin' | 'far' | 'dum' | 'tek' | 'iron' | 'chain' | 'shake' | 'lyre' | 'horn' | 'blast' | 'drone' | 'voices';
+export type Voice = 'skin' | 'far' | 'dum' | 'tek' | 'shake' | 'lyre' | 'horn' | 'blast' | 'drone' | 'voices';
 export interface Note {
   /** Sixteenths since the beginning of the bar */
   step: number;
@@ -61,7 +61,7 @@ export function chance(seed: number): () => number {
   };
 }
 
-interface Section { bars: number; front: Front; scale: readonly number[]; skin: [string, string]; frame: [readonly [string, string], readonly [string, string]]; phrase: Phrase; riff: readonly (readonly [number, number])[]; shake: boolean; iron: number }
+interface Section { bars: number; front: Front; scale: readonly number[]; skin: [string, string]; frame: [readonly [string, string], readonly [string, string]]; phrase: Phrase; riff: readonly (readonly [number, number])[]; shake: boolean }
 
 export class Composer {
   private readonly random: () => number;
@@ -105,27 +105,24 @@ export class Composer {
   fight(out: Note[]): void {
     const { at, since, section: s } = this, end = at === s.bars - 1, other = at % 4 === 2 ? 1 : 0, thin = s.front === 'thin';
     // A breath: one blow, and then only what rings
-    if (end && since > 6 && this.random() < 0.22) { out.push({ step: 0, voice: 'skin', pitch: 0, gain: 0.8 }, { step: 0, voice: 'chain', pitch: 0, gain: 0.5 }); return; }
+    if (end && since > 6 && this.random() < 0.22) { out.push({ step: 0, voice: 'skin', pitch: 0, gain: 0.8 }); return; }
     if (!thin || at === 0) this.play(out, 'skin', s.skin[other], 0.85);
     if (end && !thin) this.play(out, 'skin', this.pick(FILLS), 0.6);
     this.play(out, 'dum', s.frame[other]![0], 0.85);
     this.play(out, 'tek', s.frame[other]![1], thin ? 0.6 : 0.8);
     if (s.shake) this.play(out, 'shake', '3.2.4.2.3.2.4.2.', 0.8);
-    if (since >= 2 && s.iron && at % s.iron === s.iron - 1) out.push({ step: this.random() < 0.5 ? 12 : 4, voice: this.random() < 0.6 ? 'iron' : 'chain', pitch: 0, gain: 0.35 + this.random() * 0.25 });
     if (s.front === 'horns') this.blow(out, 0.8);
     if (s.front === 'voices' && this.voicesFor < 0) this.sing(out, 0.75);
     if (s.front === 'lyre') this.riff(out, 0.6);
   }
   last(out: Note[]): void {
-    const { at, since, section: s } = this, end = at === s.bars - 1;
-    if (!since) out.push({ step: 0, voice: 'iron', pitch: 0, gain: 0.7 });
+    const { at, section: s } = this, end = at === s.bars - 1;
     this.play(out, 'skin', LAST_SKIN[this.index(LAST_SKIN)]!, 1);
     if (end) this.play(out, 'skin', this.pick(FILLS), 0.8);
     const frame = this.at % 4 === 3 || !this.lastFrame ? this.lastFrame = this.pick(LAST_FRAME) : this.lastFrame;
     this.play(out, 'dum', frame[0], 1);
     this.play(out, 'tek', frame[1], 1);
     this.play(out, 'shake', '4.3.5.3.4.3.5.3.', 0.8);
-    if (at % 2) out.push({ step: 4 + 8 * Math.floor(this.random() * 2), voice: 'iron', pitch: 0, gain: 0.4 + this.random() * 0.2 });
     // The half step above, and back: it wants to go on
     if (at % 2 === 0) {
       const high = this.random() < 0.5 ? 7 : 0;
@@ -145,7 +142,7 @@ export class Composer {
     while (!this.since && front === 'thin') front = any(FRONTS);
     this.section = {
       bars: front === 'thin' ? 4 : [4, 4, 6, 8][Math.floor(r() * 4)]!, front, scale, skin: [any(SKIN), any(SKIN)], frame: [any(FRAME), any(FRAME)], phrase: any(PHRASES),
-      riff: beats.filter(() => r() < 0.8).map((step) => [step, low[Math.floor(r() * low.length)]!] as const), shake: r() < 0.4, iron: Math.floor(r() * 4),
+      riff: beats.filter(() => r() < 0.8).map((step) => [step, low[Math.floor(r() * low.length)]!] as const), shake: r() < 0.4,
     };
     this.at = 0;
   }
@@ -162,7 +159,7 @@ export class Composer {
     for (let step = 0; step < pattern.length; step++) {
       const force = Number(pattern[step]) || 0, r = this.random();
       // A drum has one skin: where it is struck already, a fill adds nothing
-      if (!force || (step && force < 6 && r < 0.1) || out.some((n) => n.voice === voice && Math.round(n.step) === step)) continue;
+      if (!force || (step && force < 6 && r < 0.13) || out.some((n) => n.voice === voice && Math.round(n.step) === step)) continue;
       out.push({ step: step ? step + (this.random() - 0.5) * 0.09 : 0, voice, pitch: 0, gain: Math.min(1, (force / 9) * loud * (0.85 + this.random() * 0.25)) });
     }
   }
@@ -193,6 +190,6 @@ export const VICTORY: { bars: number; notes: readonly Note[] } = {
   notes: ([
     [0, 'skin', 0, 1], [0, 'drone', 0, 0.8], [0, 'blast', 0, 0.8], [0, 'blast', 7, 0.7], [6, 'dum', 0, 0.8], [8, 'skin', 0, 0.8], [8, 'blast', 3, 0.8], [8, 'blast', 10, 0.7],
     [14, 'dum', 0, 0.8], [16, 'skin', 0, 0.9], [16, 'blast', 5, 0.9], [16, 'blast', 12, 0.8], [20, 'dum', 0, 0.6], [21, 'dum', 0, 0.7], [22, 'skin', 0, 0.7], [23, 'skin', 0, 0.8],
-    [24, 'skin', 0, 1], [24, 'iron', 0, 0.5], [24, 'horn', 0, 0.9], [24, 'horn', 7, 0.8], [24, 'horn', 16, 0.7], [24, 'voices', 0, 1], [40, 'skin', 0, 0.6], [44, 'far', 0, 0.8],
+    [24, 'skin', 0, 1], [24, 'horn', 0, 0.9], [24, 'horn', 7, 0.8], [24, 'horn', 16, 0.7], [24, 'voices', 0, 1], [40, 'skin', 0, 0.6], [44, 'far', 0, 0.8],
   ] as const).map(([step, voice, pitch, gain]) => ({ step, voice, pitch, gain })),
 };

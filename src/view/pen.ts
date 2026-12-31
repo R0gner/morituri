@@ -8,11 +8,12 @@ import { Color, DynamicDrawUsage, InstancedMesh, Matrix4, type BufferGeometry, t
 import type { Arena } from '../sim';
 import { moodOf } from './arenas';
 import { openParts } from './arenas/edges';
-import { MARGIN } from './camera';
 import { materials, type Slot } from './models';
 
 /** What sticks out farthest from where somebody stands, in metres and how high that is: a long weapon that strikes, and one held up */
 const FARTHEST = [[2.4, 1.3], [0.9, 2.6]] as const;
+/** Seen from the middle, whatever is high leans over the edge a little */
+const LEANS = 0.25;
 const FIRST = 24, WHITE = new Color(1, 1, 1);
 
 /** The sides that are open anywhere, and how close to each something is drawn twice. A low sun throws long shadows, but only to one side. */
@@ -24,7 +25,7 @@ function openingsOf(arena: Arena): Openings {
   const parts = openParts(arena), { sun } = moodOf(arena.id);
   /** `falls`: how far the shadow of something one metre high reaches towards this side */
   const near = (along: 'x' | 'y', low: boolean, falls: number): number =>
-    parts.some((p) => p.along === along && p.low === low) ? MARGIN.open + Math.max(...FARTHEST.map(([out, high]) => out + high * Math.max(0, falls))) : 0;
+    parts.some((p) => p.along === along && p.low === low) ? LEANS + Math.max(...FARTHEST.map(([out, high]) => out + high * Math.max(0, falls))) : 0;
   const open: Openings = {
     left: near('y', true, sun.x / sun.y), right: near('y', false, -sun.x / sun.y),
     top: near('x', true, sun.z / sun.y), bottom: near('x', false, -sun.z / sun.y),

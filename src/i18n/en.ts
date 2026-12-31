@@ -159,7 +159,6 @@ export const en = {
       winClangBronze: 'Win clang: Blade on round shield',
       winClangWood: 'Win clang: Blade on large shield',
       winClangIron: 'Win clang: Blade on blade',
-      winClangFinal: 'Win clang: Third strike (strongest)',
       winSkyBlade: 'Win sky: Blade ring',
       winSkyShield: 'Win sky: Shield lift',
       winBoot: 'Win boot: Step on loser',

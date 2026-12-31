@@ -1,7 +1,9 @@
 /* The page fills the window and never shows a scrollbar */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1c130c; color: #f2e4c8; font: 16px/1.4 system-ui, sans-serif; }
 #stage, #signs { position: fixed; inset: 0; }
-#stage canvas { display: block; width: 100%; height: 100%; }
+/* The picture ends where the arena ends. What the window has beyond that is a quiet frame. */
+#stage { overflow: hidden; background: radial-gradient(ellipse at center, #22160d 40%, #0d0704); }
+#stage canvas { display: block; position: absolute; box-shadow: 0 0 0 1px rgba(165, 121, 61, .3), 0 0 32px 4px rgba(0, 0, 0, .7); }
 #signs { pointer-events: none; }
 #signs > * { pointer-events: auto; }
 

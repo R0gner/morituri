@@ -2,14 +2,15 @@
  * The picture. Knows the state and the events, nothing of it changes the rules.
  *   settings.ts what people choose     camera.ts  above, and the last kill     effects.ts  what events look like
  *   ground.ts   sand, blood            arenas/    walls, stands, moods               pen.ts      draws solid things, edges
- *   hatches.ts  boxes from below       closing.ts the open middle gets smaller
+ *   hatches.ts  boxes from below       closing.ts the open middle gets smaller       covers.ts  dark behind the gates
  */
 import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SkinnedMesh, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
 import { midway, numbers, paceOf, restOf, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
-import { below, Eye, shotAt, type Shot } from './camera';
+import { below, Eye, pictureIn, shotAt, type Shot } from './camera';
 import { Closing } from './closing';
+import { Covers } from './covers';
 import { Effects } from './effects';
 import { createFighter, loadFighters, meetingOf, type Figure } from './fighter';
 import { Ground } from './ground';
@@ -65,7 +66,7 @@ export const createView = async (place: HTMLElement, which: string | undefined, 
 async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), triumph = new Triumph();
+  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), covers = new Covers(), triumph = new Triumph();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
   let warm: 'waits' | 'cold' | 'makes' | 'hidden' | 'ready' = 'waits', hidden = 0, coldFor = 0, done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
@@ -94,7 +95,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   // Under and behind everything, where nothing is built
   const nothing = new Mesh(new PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#140c07' }));
   nothing.position.y = -0.3;
-  scene.add(sun, sun.target, nothing);
+  scene.add(sun, sun.target, nothing, covers.group);
 
   let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [], cloths: Color[] = [];
   let size = '', last: { who: number; by: number; angle: number } | null = null, overFor = 0, pictures = 0;
@@ -107,13 +108,16 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   const whereabouts = (): DOMRect => onPage ??= canvas.getBoundingClientRect();
   const fit = (): void => {
     onPage = null;
-    const w = place.clientWidth, h = place.clientHeight, { pixels, most } = GRADES[quality];
-    if (!arena || !w || !h) return;
-    const ratio = Math.min(pixels, devicePixelRatio, Math.sqrt((most * 1e6) / (w * h))), now = `${w} ${h} ${ratio}`;
-    eye.fit(arena, w, h);
-    stands?.seenFrom(eye.height, w / h);
+    const wide = place.clientWidth, tall = place.clientHeight, { pixels, most } = GRADES[quality];
+    if (!arena || !wide || !tall) return;
+    const { left, top, width: w, height: h } = pictureIn(arena, wide, tall);
+    const ratio = Math.min(pixels, devicePixelRatio, Math.sqrt((most * 1e6) / (w * h))), now = `${left} ${top} ${w} ${h} ${ratio}`;
+    eye.fit(arena, wide, tall);
+    covers.build(arena, eye.height);
+    stands?.seenFrom(eye.height, eye.camera.aspect);
     if (now === size) return;
     size = now;
+    Object.assign(canvas.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
   };
@@ -211,6 +215,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       }
       eye.next(seconds, settings.shake);
       const k = eye.close;
+      covers.show(k);
       if (k > 0) {
         // Closer: the shadows of a smaller piece of ground, so they are sharper
         const near = Math.min(1, k * 1.4), focus = eye.middle, wide = arena.width + 3, high = arena.height + 3;

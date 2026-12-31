@@ -248,12 +248,12 @@ export class Synth {
     });
   }
 
-  /** Dry mineral stone impact: sharp crack, resonant grit, and low rock mass. */
+  /** Dry mineral stone impact: short crack, grit, and low rock mass. */
   stoneHit(fundamental: number, len: number, vol: number, at = 0): void {
     this.crack(fundamental * 2.1, vol * 0.55, at, 0.01);
-    this.woodKnock([fundamental * 0.78, fundamental * 1.65, fundamental * 3.1], len * 0.55, vol * 0.65, at);
+    this.woodKnock([fundamental * 0.78, fundamental * 1.65], len * 0.55, vol * 0.65, at);
     this.thump(fundamental * 0.24, fundamental * 0.09, len * 0.75, vol * 0.6, at, 0.032);
-    this.grains(5, len * 0.65, vol * 0.26, fundamental * 1.1, fundamental * 4.2, at + 0.008, 3.2, 0.018);
+    this.dust(len * 0.8, vol * 0.3, fundamental * 1.6, at + 0.004);
   }
 
   /** Flesh impact: low body thump + filtered noise smack, optionally with wet squelch sweep. */
@@ -268,35 +268,12 @@ export class Synth {
     this.burst(len * 0.6, vol * 0.4, 'bandpass', baseHz * 1.4, baseHz * 0.42, 4.2, at + len * 0.28, 0.008);
   }
 
-  /** Many short granular impulses: dry sand, dust, rubble, splinters, applause. */
-  grains(
-    count: number,
-    span: number,
-    vol: number,
-    lowHz: number,
-    highHz: number,
-    at = 0,
-    q = 2.6,
-    grainLen = 0.02,
-  ): void {
-    const ratio = highHz / Math.max(40, lowHz);
-    for (let i = 0; i < count; i++) {
-      const progress = (i + this.rand()) / Math.max(1, count);
-      const f = lowHz * ratio ** this.rand();
-      const v = vol * (1 - 0.52 * progress) * this.jitter(0.28);
-      this.burst(grainLen * this.jitter(0.32), v, 'bandpass', f, f * 0.82, q, at + progress * span, 0.0015);
-    }
-  }
-
-  /** Rattling iron chains for arena gates and opening weapon boxes. */
-  chains(links: number, span: number, vol: number, at = 0, baseHz = 1850): void {
-    for (let i = 0; i < links; i++) {
-      const when = at + ((i + this.rand() * 0.65) / Math.max(1, links)) * span;
-      const f = baseHz * this.jitter(0.24);
-      const v = vol * (0.65 + 0.35 * this.rand());
-      this.metalRing('iron', f, 0.055, v * 0.42, when, 0.04);
-      this.burst(0.016, v * 0.5, 'bandpass', f * 1.4, f * 0.9, 3.2, when, 0.0008);
-    }
+  /**
+   * Dry sand, dust and rubble: one soft breath of broad noise without any pitch. Never single grains with a pitch each:
+   * so few of them are heard one by one, and that is clinking.
+   */
+  dust(len: number, vol: number, hz: number, at = 0): void {
+    this.burst(len, vol, 'lowpass', hz, hz * 0.45, 0.5, at, len * 0.3);
   }
 
   /** Warm bronze arena horn (Roman cornu). */
