@@ -12,13 +12,15 @@ import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people'
 import type { Member } from './net/messages';
 import { linkTo, RoomTable } from './room';
 import { ARENAS, endRound, numbers, shapeOf, somebodyDown, somethingNear, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, showUseful, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Elsewhere, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, leaveScreen, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, showUseful, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Elsewhere, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
 const DEAF = { end: 3, lost: 0.6, join: 0.45 };
 /** Seconds: whoever has just joined does not begin the fight yet, and to begin it the button is held */
 const NEW = 1.5, HOLD = 0.6;
+/** Seconds: a click on the button that begins counts only after its page has been there for a moment */
+const SETTLES = 0.5;
 /** Seconds until it is said that the picture is still being made */
 const PREPARES = 3;
 /** After somebody was lost it goes on in so many seconds */
@@ -72,7 +74,7 @@ export class Flow {
   private readonly signs: Signs;
   private readonly fps = new Fps();
   private readonly news = new News();
-  /** The page of somebody is open. by: the device that opened it, the others leave it alone. null: a finger or the mouse. */
+  /** The page of somebody is open, or whether they want to leave. by: the device that opened it, the others leave it alone. null: a finger or the mouse. */
   private card: { screen: Screen; by: string | null } | null = null;
   /** The device whose press the menu is told now */
   private by: string | null = null;
@@ -203,6 +205,7 @@ export class Flow {
     if (this.roster instanceof LobbyRoster) this.roster.pass(seconds);
     this.deaf -= seconds;
     this.joined -= seconds;
+    this.menu.pass(seconds);
     this.menu.waits(this.deaf > 0, Math.min(1, Math.max(0, 1 - this.deaf / this.deafFor)));
     const { menu } = this, fights = !menu.open;
     for (const command of this.options.devices.commands(seconds)) {
@@ -391,12 +394,14 @@ export class Flow {
     this.paused = by === KEYBOARD && (this.page?.keyboards ?? 1) > 1 ? undefined : by;
     this.guard(0, this.paused);
   }
+  /** What is chosen begins a fight for everybody: the first one, or another one after the end */
+  private get begins(): boolean { const { menu, state } = this; return menu.open && menu.top === this.base && ((state === 'menu' && menu.at === 'fight') || (state === 'end' && menu.at === 'again')); }
   /** To begin takes a moment, and shows how long still */
   private holdOn(seconds: number): void {
     for (const [device, left] of this.fresh) if (left > seconds) this.fresh.set(device, left - seconds); else this.fresh.delete(device);
     const { holds, menu } = this;
     if (!holds) return;
-    if (this.state !== 'menu' || menu.top !== this.base || menu.at !== 'fight' || !this.options.devices.saysYes(holds.device)) { this.holds = null; menu.ring(0); return; }
+    if (!this.begins || !this.options.devices.saysYes(holds.device)) { this.holds = null; menu.ring(0); return; }
     if (!this.fresh.has(holds.device)) holds.time += seconds;
     menu.ring(Math.min(1, holds.time / HOLD));
     if (holds.time < HOLD) return;
@@ -464,6 +469,15 @@ export class Flow {
     this.news.say(fill(t().ui.start.left, { name: person.name }), person);
     this.changed();
   }
+  /** by: the device of this person, nobody else answers for them */
+  private askLeave(id: string): void {
+    const { page, menu } = this, person = page?.people().find((p) => p.id === id);
+    if (!person || menu.has(this.card?.screen ?? null)) return;
+    const close = (): void => { if (this.card) menu.remove(this.card.screen); this.card = null; this.refresh(); };
+    const screen = leaveScreen({ ...person }, () => { close(); this.leave(id); }, close);
+    this.card = { screen, by: this.by };
+    menu.push(screen);
+  }
   private personPage(id: string): void {
     const { page, menu } = this, person = page?.people().find((p) => p.id === id), device = person && page!.deviceOf(id);
     if (!page || !person || !device || menu.has(this.card?.screen ?? null)) return;
@@ -492,22 +506,28 @@ export class Flow {
     if (this.options.lobby?.paused) return;
     const { menu, page } = this, kind = this.options.devices.kind(device), other = kind !== this.kind;
     Object.assign(this, { kind, used: true });
+    // Escape pauses the fight, and in a menu it goes back
+    const escapes = device === KEYBOARD && what === 'pause';
     // The signs on the buttons are those of the device in the hand
     if (other) this.refresh();
     if (this.joins(device, what)) { this.join(device); return; }
     if (!menu.open) { if (what === 'pause') this.pause(device); return; }
     if (busy || this.deaf > 0) return;
+    // Whoever only looks around breaks nothing, and to begin it has to be held anyway
+    if (menu.young && !isWay(what) && !(what === 'ok' && this.begins)) return;
     // Everybody types their own name. Unless whoever began it has lost their controller.
     if (this.card?.by && menu.has(this.card.screen) && this.card.by !== device && this.options.devices.has(this.card.by)) return;
     if (this.state === 'menu' && page && menu.top === this.base) {
       const person = page.personOf(device);
-      if (person && what === 'color') { this.ways.recolor(person); return; }
-      if (person && what === 'name') { this.by = device; this.personPage(person); this.by = null; return; }
-      if (person && what === 'back') { this.leave(device === KEYBOARD ? page.lastAtKeys() ?? person : person); return; }
+      this.by = device;
+      if (person && what === 'person') this.personPage(person);
+      if (person && (what === 'back' || escapes)) this.askLeave(device === KEYBOARD ? page.lastAtKeys() ?? person : person);
+      this.by = null;
+      if (menu.top !== this.base) return;
     }
-    if (what === 'ok' && this.state === 'menu' && menu.top === this.base && menu.at === 'fight') { if (!this.awaited.length) this.holds = { device, time: 0 }; return; }
+    if (what === 'ok' && this.begins) { if (!this.awaited.length) this.holds = { device, time: 0 }; return; }
     this.by = device;
-    menu.command(what);
+    if (escapes) menu.quit(); else menu.command(what);
     this.by = null;
   }
 
@@ -579,6 +599,8 @@ export class Flow {
     if (!this.moved) return;
     menu.remove(this.moved);
     this.moved = null;
+    // The press that has brought us back is not for the fight that goes on
+    if (!menu.open) this.options.devices.hush();
     this.still();
   }
   /** Every picture: who is waited for, and who waits */
@@ -611,7 +633,7 @@ export class Flow {
     this.base = next;
     this.menu.replace(old, next);
   }
-  private open(screen: Screen): void { this.reset(); this.base = screen; this.menu.show(screen); this.still(); }
+  private open(screen: Screen): void { this.reset(); this.joined = Math.max(this.joined, SETTLES); this.base = screen; this.menu.show(screen); this.still(); }
   private reset(): void { this.waits = false; this.question = null; if (this.count > 0) this.signs.say('', 0); this.count = 0; }
   private close(): void { this.reset(); this.base = null; this.menu.show(null); this.options.devices.hush(); this.still(); }
   private still(): void {

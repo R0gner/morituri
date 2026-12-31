@@ -2,36 +2,37 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
 import { openLobby, type Button } from 'couchgames-sdk/playwright';
 import type { Input } from '../../src/sim';
-import { choose, controllers, started, steps, until } from './helpers';
+import { calm, choose, controllers, started, steps, until } from './helpers';
 
 const SHORT = { goal: { kind: 'first', rounds: 2 }, grade: 'hard' };
-/** On a Nintendo controller the right button says yes */
-const YES = 1, DOWN = 13;
-type Inside = { deaf: number; joined: number; menu: { open: boolean }; options: { devices: { rested(): void; read(device: string): Input; kind(device: string): string } } };
+/** The lower button says yes, on a Nintendo controller as well */
+const YES = 0, DOWN = 13;
+type Inside = { deaf: number; joined: number; menu: { open: boolean; pass(seconds: number): void }; options: { devices: { rested(): void; read(device: string): Input; kind(device: string): string } } };
 /** Seconds in which presses do not count, without waiting for the clock of a slow machine. 0: at once, from every device. */
 const deaf = (page: Page | Frame, seconds: number): Promise<void> => page.evaluate((s) => {
   const flow = window.morituri.flow as unknown as Inside;
   flow.deaf = s;
   flow.joined = 0;
+  if (!s) flow.menu.pass(9);
   if (!s) flow.options.devices.rested();
 }, seconds);
-/** Pictures by hand, so many seconds long, while these controllers press this button six times a second. What the menu was in between. */
-const mash = (page: Page, who: readonly number[], seconds: number, button: number, meanwhile?: { pad: number; there: boolean; at: number }): Promise<{ open: number; states: string[]; texts: string }> =>
-  page.evaluate(([list, long, b, change]) => {
+/** Pictures by hand, so many seconds long, while these controllers press this button six times a second, or hold it. What the menu was in between. */
+const mash = (page: Page, who: readonly number[], seconds: number, button: number, meanwhile?: { pad: number; there: boolean; at: number } | null, holds = false): Promise<{ open: number; states: string[]; texts: string }> =>
+  page.evaluate(([list, long, b, change, on]) => {
     const { flow } = window.morituri, { pads } = window as unknown as { pads: (object | null)[] }, before = pads.slice();
     const pad = (index: number, on: boolean): object => ({ index, id: 'Xbox', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, n) => ({ pressed: on && n === b, value: Number(on && n === b) })) });
     const states = new Set<string>();
     let open = 0;
     for (let i = 0; i < long * 60; i++) {
       if (change && i === Math.round(change.at * 60)) before[change.pad] = pads[change.pad] = change.there ? pad(change.pad, false) : null;
-      for (const p of list) if (before[p]) pads[p] = pad(p, i % 10 < 5);
+      for (const p of list) if (before[p]) pads[p] = pad(p, on || i % 10 < 5);
       flow.picture(1 / 60);
       states.add(flow.state);
       if (flow.menu.open) open++;
     }
     for (const p of list) if (before[p]) pads[p] = pad(p, false);
     return { open: open / 60, states: [...states], texts: document.querySelector<HTMLElement>('.menu')!.innerText };
-  }, [who, seconds, button, meanwhile ?? null] as const);
+  }, [who, seconds, button, meanwhile ?? null, holds] as const);
 
 test('with a controller alone: join, a whole match, again, back to the menu', async ({ page }) => {
   await choose(page, SHORT);
@@ -59,8 +60,13 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
   await pads.press(1, YES);
   expect(await state()).toBe('end');
   await deaf(page, 0);
+  // The next one is for everybody as well: a tap does not begin it
   await pads.press(1, YES);
+  expect(await state()).toBe('end');
+  // The right button of a Nintendo controller says yes too
+  await pads.hold(1, 1);
   await expect.poll(state).toBe('fight');
+  await pads.hold(1, -1);
   expect(await page.evaluate(() => window.morituri.game.match!.wins)).toEqual({});
 
   // From here on by hand: on a slow machine the match would be over before the next question
@@ -219,7 +225,9 @@ test.describe('while everybody rolls all the time', () => {
     const seen = await mash(page, [0, 1, 2], 8, ROLL);
     expect(seen.states).toEqual(['end']);
     await mash(page, [], 0.6, ROLL);
-    expect((await mash(page, [0], 0.2, ROLL)).states).toContain('fight');
+    // A tap is not enough, whoever holds it begins
+    expect((await mash(page, [0], 0.2, ROLL)).states).toEqual(['end']);
+    expect((await mash(page, [0], 1, ROLL, null, true)).states).toContain('fight');
   });
   test('for three seconds nobody chooses anything at the end, however calm they are', async ({ page }) => {
     expect(await until(page, 'end')).toBe(true);
@@ -232,7 +240,9 @@ test.describe('while everybody rolls all the time', () => {
     expect((await mash(page, [0], 0.1, ROLL)).states).toEqual(['end']);
     await mash(page, [], 0.6, ROLL);
     expect(await full()).toBe(-1);
-    expect((await mash(page, [0], 0.2, ROLL)).states).toContain('fight');
+    // A tap is not enough, whoever holds it begins
+    expect((await mash(page, [0], 0.2, ROLL)).states).toEqual(['end']);
+    expect((await mash(page, [0], 1, ROLL, null, true)).states).toContain('fight');
   });
 });
 
@@ -242,11 +252,36 @@ test('on a slow machine nothing is lost: to pause, to choose and to press Enter 
   const seen = await page.evaluate(() => {
     const { flow } = window.morituri, press = (...codes: string[]): void => { for (const code of codes) for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code })); }, out: string[] = [];
     press('Escape'); flow.picture(0.1); out.push(`${flow.state} ${flow.menu.open}`);
+    // For half a second the pause takes nothing
     press('Enter'); flow.picture(0.1); out.push(`${flow.state} ${flow.menu.open}`);
-    press('Escape', 'ArrowUp', 'Enter'); flow.picture(0.1); out.push(`${flow.state} ${flow.menu.open}`);
+    flow.picture(0.5); press('Enter'); flow.picture(0.1); out.push(`${flow.state} ${flow.menu.open}`);
+    press('Escape'); flow.picture(0.1); flow.picture(0.5);
+    press('ArrowUp', 'Enter'); flow.picture(0.1); out.push(`${flow.state} ${flow.menu.open}`);
     return out;
   });
-  expect(seen).toEqual(['fight true', 'fight false', 'menu true']);
+  expect(seen).toEqual(['fight true', 'fight true', 'fight false', 'menu true']);
+});
+
+test('a page that has just come up: directions count at once, whoever holds the button that begins begins, and nothing else happens', async ({ page }) => {
+  await page.goto('/?draw=off&seed=2&language=en');
+  await started(page);
+  await page.keyboard.press('Enter');
+  const seen = await page.evaluate(() => {
+    const { flow } = window.morituri, key = (type: string, code: string): void => { window.dispatchEvent(new KeyboardEvent(type, { code })); }, press = (code: string): void => { key('keydown', code); key('keyup', code); flow.picture(0.02); };
+    const out: unknown[] = [];
+    flow.toMenu();
+    press('ArrowUp'); out.push(flow.menu.young, flow.menu.at);
+    press('Enter'); press('Escape'); press('KeyN'); out.push(flow.menu.young, flow.menu.at);
+    press('ArrowDown'); out.push(flow.menu.at);
+    // One press, from the first moment on, and never let go
+    flow.toMenu();
+    key('keydown', 'Enter'); flow.picture(0.02); out.push(flow.menu.young, flow.state);
+    // They have only just joined, that takes a moment as well
+    for (let i = 0; i < 120; i++) flow.picture(0.02);
+    out.push(flow.state);
+    return out;
+  });
+  expect(seen).toEqual([true, 'grade', true, 'grade', 'fight', true, 'menu', 'fight']);
 });
 
 test('with the keyboard alone, and a second one at it', async ({ page }) => {
@@ -280,6 +315,7 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
     // On the button stands what whoever is there has in the hand: a phone has words
     const fight = lobby.game().getByRole('button', { name: 'Kämpfen' });
     await expect(fight.locator('svg')).toHaveCount(1);
+    await calm(frame);
     await lobby.press('Ben', 'y');
     await expect(fight).toContainText('OK');
     lobby.hold('Ada', { buttons: ['a'] });
@@ -293,8 +329,9 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
     await expect.poll(() => lobby.results.length).toBe(1);
     expect(Object.keys(lobby.results[0]!.points).sort()).toEqual(['Ada', 'Ben', 'Cem'].map((n) => lobby.idOf(n)).sort());
     await deaf(frame, 0);
-    await lobby.press('Ben', 'a');
+    lobby.hold('Ben', { buttons: ['a'] });
     await expect.poll(state).toBe('fight');
+    lobby.hold('Ben');
     lobby.check();
   } finally { await lobby.close(); }
 });
@@ -359,10 +396,10 @@ test('a Switch controller in the lobby: the right sign before the first press, a
     const frame = await lobby.frame(), id = lobby.idOf('Ada');
     /** Which of the four buttons is lit */
     const lit = (within: string): Promise<string | undefined> => lobby.game().locator(`${within} .glyph circle[r="8.5"]`).first().evaluate((e) => `${e.getAttribute('cx')} ${e.getAttribute('cy')}`);
-    expect(await lit('[data-go=fight]')).toBe('38 24');
+    expect(await lit('[data-go=fight]')).toBe('24 38');
     await frame.evaluate(() => window.morituri.flow.fight(true));
     await frame.evaluate(() => window.morituri.flow.pause());
-    expect(await lit('[data-go=on]')).toBe('38 24');
+    expect(await lit('[data-go=on]')).toBe('24 38');
     expect(await frame.evaluate((d) => (window.morituri.flow as unknown as Inside).options.devices.kind(d), `seat-${id}`)).toBe('nintendo');
     await frame.evaluate(() => { (window.morituri.flow as unknown as { goOn(): void }).goOn(); });
     await allButtons(frame, `seat-${id}`);

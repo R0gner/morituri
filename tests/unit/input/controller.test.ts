@@ -17,7 +17,7 @@ test('sticks, cross, triggers, shoulders and buttons', () => {
 });
 
 test('where the buttons are, by the name of the controller', () => {
-  expect(['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', '057e-2009-Pro Controller', 'Xbox 360 Controller', undefined].map((id) => kindOf(id))).toEqual(['nintendo', 'nintendo', 'pad', 'pad']);
+  expect(['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', '057e-2009-Pro Controller', 'Xbox 360 Controller', undefined].map((id) => kindOf(id))).toEqual(['nintendo', 'nintendo', 'xbox', 'pad']);
 });
 
 test('pressing the right stick makes it jump, and nobody turns by that', () => {

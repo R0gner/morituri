@@ -13,11 +13,11 @@ export const MENUS = ['rules', 'settings', 'credits', 'how to play'] as const;
 /** Everything around a fight. The notes are above it and above menus. */
 export const FIGHT = ['names above the heads', 'what the buttons do', 'who does not fight', 'the dead', 'a round is over', 'pause', 'somebody is gone', 'without them?', 'the end'] as const;
 /** Only without a lobby */
-export const ALONE = ['a name with the keys', 'a name with a controller', 'online', 'a code with the keys', 'a code with a controller', 'a room', 'invite', 'the room is closed', 'a wrong code too often', 'the home screen'] as const;
+export const ALONE = ['a name with the keys', 'a name with a controller', 'whether to leave', 'online', 'a code with the keys', 'a code with a controller', 'a room', 'invite', 'the room is closed', 'a wrong code too often', 'the home screen'] as const;
 type Moment = (typeof MENUS | typeof FIGHT | typeof ALONE)[number];
 
 /** Kinds of devices, as src/input calls them. Each has other signs. */
-export type Kind = 'keys' | 'mouse' | 'pad' | 'nintendo' | 'phone' | 'touch';
+export type Kind = 'keys' | 'mouse' | 'pad' | 'nintendo' | 'xbox' | 'phone' | 'touch';
 
 interface Inside {
   kind: string; card: unknown; table: object | null; known: Map<string, unknown>; members: unknown;
@@ -37,7 +37,7 @@ export const sit = (page: Page, people: number, fingers: boolean): Promise<void>
   const { flow } = window.morituri, f = flow as unknown as Inside;
   // Controllers that nobody has plugged in
   const { devices } = f.options as unknown as { devices: { kind(device: string): string } }, kind = devices.kind.bind(devices);
-  devices.kind = (d) => (d.startsWith('pad-') ? 'pad' : kind(d));
+  devices.kind = (d) => (d.startsWith('pad-') ? 'nintendo' : kind(d));
   f.page!.has = () => true;
   for (const device of all) if (!f.roster.personOf(device)) flow.join(device);
   f.page!.people().forEach((p, i) => f.page!.rename(p.id, names[i]!));
@@ -97,6 +97,7 @@ export const show = (at: Page | Frame, moment: Moment, kind?: Kind): Promise<voi
     },
     'a name with the keys': () => f.ways['person']!('p1'),
     'a name with a controller': () => f.ways['person']!('p2'),
+    'whether to leave': () => call(flow, 'askLeave', 'p2'),
     online: () => f.ways['online']!(),
     'a code with the keys': () => { f.kind = 'keys'; call(flow, 'askCode'); },
     'a code with a controller': () => { f.kind = 'nintendo'; call(flow, 'askCode'); },

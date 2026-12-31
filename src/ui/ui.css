@@ -23,6 +23,8 @@
 .glyph:empty { display: none; }
 .glyph .icon { width: 1.35em; height: 1.35em; }
 .glyph .icon.wide { width: 2.1em; }
+/* The letter on the button, next to its place */
+.glyph b { font: 700 1em/1 system-ui, sans-serif; letter-spacing: 0; }
 kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linear-gradient(#fbeed2, #d6bd8c); border-radius: .25em; padding: .3em .5em; box-shadow: 0 .14em 0 #7d5a2b; white-space: nowrap; }
 
 /* A plate: dark wood with an edge of bronze, bronze when it is chosen */

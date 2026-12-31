@@ -1,7 +1,7 @@
 /** On a phone, on its side: as an app from the home screen, in full screen, and with everything inside of the picture. */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openLobby } from 'couchgames-sdk/playwright';
-import { started } from './helpers';
+import { calm, started } from './helpers';
 
 const phone = async (browser: Browser, baseURL: string | undefined, size = { width: 915, height: 412 }): Promise<Page> => (await browser.newContext({ baseURL: baseURL!, viewport: size, screen: size, hasTouch: true, isMobile: true, locale: 'de-DE' })).newPage();
 
@@ -197,6 +197,8 @@ test('bots without a mouse: left and right change what is chosen', async ({ page
   await expect(at).toHaveAttribute('data-go', 'bots');
   await keyboard.press('ArrowLeft');
   await expect(page.locator('.place.bot')).toHaveCount(2);
+  // Whatever confirms waits for half a second
+  await calm(page);
   await keyboard.press('Enter');
   await expect(page.locator('.place.bot')).toHaveCount(3);
   await keyboard.press('ArrowDown');
