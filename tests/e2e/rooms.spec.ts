@@ -58,6 +58,8 @@ test('keyboard and mouse open a room, the link brings somebody with fingers, a m
 
   await fight(ada);
   for (const p of [ada, ben]) await expect.poll(() => state(p)).toBe('fight');
+  // One window is 16:9 and the other one is not: the arena is the same for both
+  for (const p of [ada, ben]) expect(await p.evaluate(() => { const { width, height } = window.morituri.game.world!.arena; return width / height; })).toBe(16 / 9);
   await expect.poll(playing).toBeGreaterThan(0);
   const people = (p: Page): Promise<string[]> => p.evaluate(() => window.morituri.game.match!.people.filter((id) => !id.startsWith('bot-')));
   expect(await people(ada)).toEqual(await people(ben));

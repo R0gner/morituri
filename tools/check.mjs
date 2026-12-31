@@ -2,11 +2,11 @@
 import { build } from 'vite';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { setPriority } from 'node:os';
+import { getPriority, setPriority } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = process.cwd().replaceAll('\\', '/'), outDir = `${root}/dist-check`, pretended = `${root}/tools/check/pretended.ts`, SELF = '?own';
-setPriority(10);                                    // others work on this machine as well
+if (getPriority() < 10) setPriority(10);            // others work on this machine as well
 /** The same as `vi.mock` in the test: nobody draws, and no model is loaded */
 const instead = {
   name: 'instead', enforce: 'pre',

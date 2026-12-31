@@ -19,7 +19,7 @@ import { TriumphSound } from './triumph';
 
 export { soundSettings, soundVariants, DUAL_SOUND_IDS, type DualSoundId, type SoundVariant } from './settings';
 export { MAX_VOICES, slowRate } from './mixer';
-export { ALL, recordings, type Slot } from './files';
+export { ALL, recordings, type PackName, type Slot } from './files';
 
 export interface SoundPart extends Part {
   /** Unlock or resume the audio context (called automatically on first user input). */

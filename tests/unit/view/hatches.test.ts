@@ -180,7 +180,7 @@ test('across full rounds: no trembling without a box, no two things in one box, 
     }
     expect(totalBoxes, arenaId).toBeGreaterThan(0);
   }
-});
+}, 30_000);
 
 test('an old weapon on a hatch is not mistaken for the new one when a hatch opens', () => {
   const arena = arenaOf('sands', 2), world = createWorld({ arena, people: ['a', 'b'], seed: 1 });

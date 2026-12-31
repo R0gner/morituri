@@ -128,6 +128,7 @@ export class Audience {
     this.ducks.kill(now);
     // Two at most, and the older one steps back
     this.kills = this.kills.filter((p) => p.until > now);
+    if (!next.cry) this.files.heard?.('killCheer', '');
     if (next.cry) {
       this.kills.forEach((p, i) => this.fade(p, i < this.kills.length - 1 ? 0 : factor(-3), 0.07));
       this.kills = [...this.kills.slice(-1), this.shoot(next.cry, now)];
@@ -136,7 +137,7 @@ export class Audience {
   }
   private win(now: number): void {
     const { cry, accents } = this.cries.win(now);
-    if (!cry) return;
+    if (!cry) { this.files.heard?.('winCheer', ''); return; }
     this.ducks.win(now);
     // Whoever is seen cheers for as long as it is heard
     this.mood.cheers(cry.delay + cry.clip.length / cry.rate);
@@ -153,6 +154,7 @@ export class Audience {
     source.connect(level).connect(gain).connect(side).connect(this.out);
     source.onended = () => side.disconnect();
     source.start(now + delay, clip.from, clip.length);
+    this.files.heard?.(clip.slot, clip.take);
     return { gain, until };
   }
   /** to: of what it is now. seconds: after three times that it is there */
@@ -184,6 +186,7 @@ export class Audience {
     source.connect(gain).connect(this.out);
     source.onended = () => gain.disconnect();
     source.start(now, clip.from + ((now - start) % clip.length));
+    this.files.heard?.(clip.slot, clip.take);
     return { clip, source, gain };
   }
 

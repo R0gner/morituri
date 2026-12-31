@@ -3,19 +3,19 @@
  * goes neither through the legs nor into the sand, however long it is.
  */
 import type { WeaponKind } from '../../../sim';
-import { free, hold, type Hand, type Move } from '../solve';
+import { free, hold, type Hand, type Move, type Three } from '../solve';
 import { air, stands } from './feet';
 import { MOVES } from './index';
 
 const EMPTY = free([0.1, 0.36, -0.34], [0.9, 0.1, -0.5], 30, 15, 'chest');
 const across = (right: number, forward: number, up: number): Hand => hold([right, forward, up], [-1, 0, 0.1], [0, 0.9, 0.35], [0.8, -0.2, -0.6], { seen: 'chest', bend: 70 });
 /** With both hands on it: the point to the right */
-const both = (right: number, forward: number, up: number): Hand => hold([right, forward, up], [1, 0, 0.1], [0, 0.9, 0.35], [0.7, -0.2, -0.7], { seen: 'chest', bend: 70 });
+const both = (e: Three, el: Three): Hand => hold([0.15, 0.32, -0.1], [1, 0, 0.1], e, el, { seen: 'chest', bend: 70 });
 /** Seen from the root of the collar bone */
 export const TUCKS: Record<WeaponKind, Hand> = {
-  sword: across(0.2, 0.3, -0.1), axe: across(0.2, 0.3, -0.1), spear: across(0.2, 0.3, -0.1), stone: hold([0.14, 0.32, -0.16], [-0.5, 0.3, 0.8], [0, 0.9, 0.4], [0.8, -0.2, -0.6], { seen: 'chest', bend: 70 }),
-  greatsword: both(0.15, 0.32, -0.1), halberd: both(0.15, 0.32, -0.1), longSpear: both(0.15, 0.32, -0.1),
-  roundShield: hold([0.12, 0.36, -0.12], [0, -0.3, 0.95], [0.1, 0.95, 0.3], [0.8, -0.2, -0.6], { seen: 'chest', bend: 70 }), largeShield: hold([0.12, 0.36, -0.12], [-0.95, 0, 0.3], [0, 0.95, 0.1], [0.8, -0.2, -0.6], { seen: 'chest', bend: 70 }),
+  sword: across(0.2, 0.3, -0.1), axe: across(0.2, 0.3, -0.1), spear: across(0.2, 0.3, -0.1), stone: hold([0.14, 0.32, -0.16], [-0.18, -0.7, 0.69], [0.57, -0.1, 0.82], [-0.06, 0.88, -0.46], { seen: 'chest', bend: 70 }),
+  greatsword: both([-0.04, 0.59, 0.81], [-0.33, 0.32, -0.89]), halberd: both([-0.01, 0.96, 0.29], [0.08, -0.87, -0.49]), longSpear: both([-0.07, 0.42, 0.91], [-0.31, -0.26, -0.91]),
+  roundShield: hold([0.12, 0.36, -0.12], [0, -0.3, 0.95], [0.1, 0.95, 0.3], [0.8, -0.2, -0.6], { seen: 'chest', bend: 70 }), largeShield: hold([0.12, 0.36, -0.12], [-0.95, 0, 0.3], [0, 0.95, 0.1], [0.17, -0.66, -0.73], { seen: 'chest', bend: 70 }),
 };
 /** Two things lie one over the other */
 const OVER = 0.1;
@@ -39,7 +39,7 @@ export function rollOf(kind: WeaponKind | null, over: boolean): Move {
   if (there) return there;
   if (!kind) { known.set(key, ROLL); return ROLL; }
   const { tilt, second } = MOVES[kind], tuck = TUCKS[kind], [r, f, u] = tuck.p, made: Move = {
-    ...ROLL, tilt, right: [[0, over ? { ...tuck, p: [r, f, u + OVER] } : tuck]], ...(second ? { left: undefined, second: { below: second.below, elbow: [[0, [-0.7, -0.3, -0.6]]] } } : {}),
+    ...ROLL, tilt, right: [[0, over ? { ...tuck, p: [r, f, u + OVER] } : tuck]], ...(second ? { left: undefined, second: { below: second.below, elbow: [[0, kind === 'greatsword' ? [-0.63, 0.28, 0.73] : [-0.98, -0.16, -0.08]]] } } : {}),
   };
   known.set(key, made);
   return made;
