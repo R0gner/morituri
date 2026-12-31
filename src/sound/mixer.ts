@@ -6,11 +6,14 @@ import { speakers } from '../audio';
 import { LEVELS, RECIPES, VARIATIONS, renderRecipe, type Level, type RecipeId, type RecipeParams, type RenderedTake } from './recipes';
 import { soundSettings, soundVariants, type SoundVariant } from './settings';
 import { softCeilingCurve } from './synth';
+import type { Piece, Playing } from './blows';
 
 export const MAX_VOICES = 24;
 const STEAL_FADE = 0.006;
 const LATE_MS = 160;
 const MASTER_CEILING = 0.89;
+/** Seconds: whatever begins or ends in the middle of a file does it without a click */
+const CUT = { in: 0.0015, out: 0.012 };
 
 export interface VoiceSlot {
   priority: number;
@@ -301,6 +304,25 @@ export class Mixer {
     }
   }
 
+  /** A piece of a finished file, among the other voices and with the same rules */
+  playPiece({ clip, level, at, length, gain, pan, rate }: Piece, reservedVoices = 0): Playing | null {
+    const from = Math.max(0, at), long = Math.min(length || Infinity, clip.length - from);
+    if (long <= 0.001) return null;
+    const strip = this.startBuffer(clip.buffer, level, pan, gain, rate, reservedVoices, false, { from: clip.from + from, long, starts: from > 0, ends: length > 0 }), source = strip?.source;
+    if (!strip || !source) return null;
+    return {
+      stop: () => {
+        const now = this.ctx.currentTime;
+        // Somebody else may have this voice by now
+        if (strip.source !== source || strip.until <= now) return;
+        strip.gain.gain.cancelScheduledValues(now);
+        strip.gain.gain.setTargetAtTime(0.0001, now, CUT.out / 2);
+        try { source.stop(now + CUT.out * 3); } catch { /* it is over */ }
+        strip.until = now;
+      },
+    };
+  }
+
   private startBuffer(
     buffer: AudioBuffer,
     level: Level,
@@ -309,12 +331,14 @@ export class Mixer {
     rate: number,
     reservedVoices: number,
     realTime: boolean,
-  ): void {
+    /** Only a part of it, in seconds of the file */
+    piece?: { from: number; long: number; starts: boolean; ends: boolean },
+  ): ActiveStrip | null {
     const now = this.ctx.currentTime;
     const { priority, most } = LEVELS[level];
     const maxTotal = Math.max(1, MAX_VOICES - reservedVoices);
     const index = chooseVoiceSlot(this.strips, now, level, priority, most, maxTotal);
-    if (index < 0) return;
+    if (index < 0) return null;
 
     const strip = this.strips[index] ?? this.createStrip();
     let sameActive = 0;
@@ -335,21 +359,25 @@ export class Mixer {
     const finalGain = Math.max(0, gainScale * densityScale * (1 + (Math.random() * 2 - 1) * 0.05));
 
     strip.gain.gain.cancelScheduledValues(startAt);
-    strip.gain.gain.setValueAtTime(finalGain, startAt);
+    const lasts = (piece?.long ?? buffer.duration) / finalRate;
+    if (piece?.starts) strip.gain.gain.setValueAtTime(0, startAt).linearRampToValueAtTime(finalGain, startAt + CUT.in);
+    if (!piece?.starts) strip.gain.gain.setValueAtTime(finalGain, startAt);
+    if (piece?.ends) strip.gain.gain.setValueAtTime(finalGain, startAt + Math.max(CUT.in, lasts - CUT.out)).linearRampToValueAtTime(0, startAt + Math.max(CUT.in * 2, lasts));
     strip.pan.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), startAt);
 
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.setValueAtTime(finalRate, startAt);
     src.connect(strip.gain);
-    src.start(startAt);
+    if (piece) src.start(startAt, piece.from, piece.long); else src.start(startAt);
 
     strip.source = src;
     strip.baseRate = baseRate;
     strip.realTime = realTime;
     strip.level = level;
     strip.priority = priority;
-    strip.until = startAt + buffer.duration / finalRate;
+    strip.until = startAt + lasts;
+    return strip;
   }
 
   private createStrip(): ActiveStrip {

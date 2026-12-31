@@ -6,6 +6,7 @@
  */
 import type { Frame, World } from '../sim';
 import type { CrowdCue } from './events';
+import type { Slot } from './files';
 import { soundVariants } from './settings';
 import { Synth, makeRand, noiseBufferOf } from './synth';
 
@@ -34,7 +35,8 @@ export class CrowdAudio {
   private seed = 101;
   private disposed = false;
 
-  constructor(private readonly ctx: AudioContext, out: AudioNode) {
+  /** has: there are finished sounds for that (audience.ts), so nothing is drawn there */
+  constructor(private readonly ctx: AudioContext, out: AudioNode, private readonly has: (slot: Slot) => boolean = () => false) {
     this.masterLowpass = ctx.createBiquadFilter();
     this.masterLowpass.type = 'lowpass';
     this.masterLowpass.frequency.value = 1500;
@@ -220,7 +222,7 @@ export class CrowdAudio {
             ? 800
             : 1000 + 700 * this.excitement;
 
-    this.bedGain.gain.setTargetAtTime(targetLevel, now, this.hush ? 0.35 : 0.18);
+    this.bedGain.gain.setTargetAtTime(this.has('crowdBed') ? 0.0001 : targetLevel, now, this.hush ? 0.35 : 0.18);
     this.masterLowpass.frequency.setTargetAtTime(Math.max(600, brightHz * (0.65 + 0.35 * slowPitch)), now, 0.2);
 
     for (const band of this.bands) {
@@ -248,6 +250,7 @@ export class CrowdAudio {
   }
 
   private burstRoar(strength: number): void {
+    if (this.has('killCheer')) return;
     const s = this.cueSynth();
     const shift = soundVariants.crowd === 'b' ? 1.18 : 0.96;
     const vol = 0.26 * strength;
@@ -262,6 +265,7 @@ export class CrowdAudio {
   }
 
   private burstGasp(): void {
+    if (this.has('crowdBed')) return;
     const s = this.cueSynth();
     const shift = soundVariants.crowd === 'b' ? 1.18 : 0.96;
     const vol = 0.22;
@@ -270,6 +274,7 @@ export class CrowdAudio {
   }
 
   private burstCheer(): void {
+    if (this.has('winCheer')) return;
     const s = this.cueSynth();
     const shift = soundVariants.crowd === 'b' ? 1.18 : 0.96;
     const vol = 0.17;
@@ -283,6 +288,7 @@ export class CrowdAudio {
   }
 
   private burstWinSwell(match: boolean): void {
+    if (this.has('winCheer')) return;
     const s = this.cueSynth();
     const shift = soundVariants.crowd === 'b' ? 1.18 : 0.96;
     const vol = match ? 0.19 : 0.145;
@@ -297,6 +303,7 @@ export class CrowdAudio {
   }
 
   private burstAngry(strength: number): void {
+    if (this.has('crowdBed')) return;
     const s = this.cueSynth();
     const shift = soundVariants.crowd === 'b' ? 1.14 : 0.94;
     const vol = 0.18 * strength;

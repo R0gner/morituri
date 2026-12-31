@@ -46,6 +46,8 @@ function load(): Options {
 /** Old televisions do not know structuredClone */
 function copy(o: Options): Options { return JSON.parse(JSON.stringify(o)) as Options; }
 
+/** Ears do not count in steps of the same size */
+export const loud = (steps: number): number => (steps / 10) ** 1.6;
 export const options: Options = load();
 const listeners: ((o: Options) => void)[] = [];
 /** At once, and after every change */

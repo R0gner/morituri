@@ -6,3 +6,5 @@ playwright-report/
 .env
 *.blend1
 .vitest/
+# Finished sounds that may not be public, see docs/architecture.md
+/sounds/

@@ -324,3 +324,46 @@ body:not(.touch) .chip:is(.told, .waits) .hands { visibility: hidden; }
 }
 /* Smaller than any phone we know: the menu can be moved with a finger */
 @media (pointer: coarse) and (max-height: 319px) { .menu > section { justify-content: safe center; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; } }
+
+/* #lab=ring: the narrow list at the edge. On a phone a bar at the top and a few buttons at the right, above the thumb. */
+.trial { position: absolute; left: calc(1 * var(--u) + var(--in-left)); top: 50%; transform: translateY(-50%); width: calc(38 * var(--u)); display: grid; gap: calc(1 * var(--u)); padding: calc(1 * var(--u)); box-sizing: border-box; font-size: max(2 * var(--u), 13px); background: rgba(24, 12, 5, .82); border-radius: calc(.8 * var(--u)); }
+.trial.folded { width: auto; padding: 0; background: none; }
+.trial .slots { display: grid; gap: calc(.7 * var(--u)); width: auto; }
+#signs .trial button, #signs .trial-told button { min-height: max(3.4 * var(--u), 24px); padding: 0 .6em; background: rgba(74, 49, 25, .92); border: 1px solid #a5793d; border-radius: 4px; color: var(--bone); }
+.trial .slot { width: auto; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: calc(.4 * var(--u)); padding: calc(.6 * var(--u)); border: 2px solid transparent; border-radius: 4px; }
+.trial .slot.on { border-color: var(--light); background: rgba(138, 90, 38, .45); }
+#signs .trial .what { background: none; border-color: transparent; text-align: left; padding: 0; color: var(--light); }
+.trial .which { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .4em; }
+.trial .words { font-size: max(1.9 * var(--u), 12px); line-height: 1.15; min-height: 2.3em; display: flex; align-items: center; gap: .4em; }
+.trial .words b { font-size: 1.7em; color: var(--light); }
+#signs .trial .go { padding: 0 .4em; }
+.trial .go .icon { width: 1.2em; height: 1.2em; }
+#signs .trial .mark { font-size: max(1.7 * var(--u), 12px); }
+#signs .trial .super { background: #2f6b40; }
+#signs .trial .fine { background: #7a5a1c; }
+#signs .trial .no { background: #84332c; }
+.trial .does { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.7 * var(--u)); }
+#signs .trial .do.on { outline: 2px solid var(--light); background: #8a5a26; }
+.trial .keys { margin: 0; font-size: max(1.6 * var(--u), 12px); opacity: .85; }
+.trial-says { position: absolute; left: 50%; top: calc(9 * var(--u) + var(--in-top)); transform: translateX(-50%); display: flex; align-items: center; gap: .6em; max-width: 56vw; text-align: center; font-size: max(4.2 * var(--u), 20px); color: var(--light); padding: .3em .8em; border-radius: .3em; background: rgba(24, 12, 5, .78); pointer-events: none !important; }
+.trial-says small { font-size: .6em; padding: .1em .6em; border-radius: 1em; background: #7a5a1c; color: var(--bone); }
+.trial-says small.super { background: #2f6b40; }
+.trial-says small.no { background: #84332c; }
+.trial-says[hidden], .trial-told[hidden] { display: none; }
+.trial-told { position: absolute; inset: 5% 12%; z-index: 6; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: rgba(24, 12, 5, .96); border: 1px solid #a5793d; border-radius: 6px; }
+.trial-told pre { flex: 1; min-height: 0; margin: 0; overflow: auto; white-space: pre-wrap; font: 14px/1.5 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
+.trial-told p { margin: 0; }
+.trial-told button { min-height: 44px !important; }
+.touch .trial { display: contents; font-size: 13px; }
+.touch .trial .slots { position: absolute; left: 50%; top: calc(4px + var(--in-top)); transform: translateX(-50%); display: flex; gap: 4px; font-size: 13px; }
+.touch .trial .slot { display: none; }
+.touch .trial .slot.on { display: flex; gap: 4px; padding: 0; border: 0; background: rgba(24, 12, 5, .82); }
+.touch .trial .keys { display: none; }
+.touch #signs .trial button, .touch #signs .trial-told button { min-width: 44px; min-height: 44px; font-size: 13px; }
+.touch #signs .trial .what { width: 96px; white-space: normal; line-height: 1.1; }
+.touch .trial .which { display: flex; gap: 4px; }
+.touch .trial .words { width: 170px; min-height: 0; font-size: 12px; }
+.touch #signs .trial .mark { width: 88px; }
+.touch .trial .does { position: absolute; right: calc(4px + var(--in-right)); top: calc(4px + var(--in-top)); width: 84px; grid-template-columns: 1fr; gap: 4px; }
+.touch #signs .trial .do { padding: 0 2px; font-size: 12px; line-height: 1.1; }
+.touch .trial-says { top: calc(56px + var(--in-top)); }
