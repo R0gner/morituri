@@ -4,7 +4,7 @@
  */
 import { t } from '../i18n';
 import type { Spare } from '../input';
-import { fill, icon, make } from '../ui';
+import { fill, icon, make, scan } from '../ui';
 import { HeardLog, isPlace, type Heard } from './heard';
 import { GAME } from './listener';
 import type { List } from './list';
@@ -19,7 +19,7 @@ const DEAD = 1.2, ASKS = 0.4;
 /** Milliseconds */
 const SETTLES = 1500;
 
-type Mode = 'none' | 'ask' | 'opens' | 'talk' | 'write' | 'apart';
+type Mode = 'none' | 'ask' | 'opens' | 'talk' | 'write' | 'apart' | 'scan';
 export type By = 'pad' | 'keys' | 'fingers';
 /** What was going on when somebody began to say something */
 type Moment = Omit<About, 'sound' | 'before'>;
@@ -63,7 +63,7 @@ export class Notes {
 
   /** What the devices have to know, see Waits */
   get answers(): boolean { return this.mode === 'ask'; }
-  get drops(): boolean { return this.mode === 'talk' || this.mode === 'opens' || this.mode === 'write'; }
+  get drops(): boolean { return this.mode === 'talk' || this.mode === 'opens' || this.mode === 'write' || this.mode === 'scan'; }
   /** Somebody writes: then nobody fights */
   get writing(): boolean { return this.mode === 'write'; }
   get open(): boolean { return this.mode !== 'none' && this.mode !== 'apart'; }
@@ -187,11 +187,17 @@ export class Notes {
     if (text) this.post('text', { text }, subject);
   }
 
-  /** A phone talks for this page. false: this page is busy itself. */
+  /** The code for a phone, until somebody has opened it there */
+  offer(address: string): void {
+    if (this.mode !== 'none' && this.mode !== 'ask') return;
+    this.enter('scan', address);
+  }
+  phoneHere(): void { if (this.mode === 'scan') this.close(); this.say(t().ring.notes.phoneHere); }
+  /** A phone talks for this page */
   apart(what: 'begin' | 'end' | 'drop', id: string): void {
     switch (what) {
       case 'begin':
-        if (this.mode !== 'none' && this.mode !== 'ask') return;
+        if (!['none', 'ask', 'scan'].includes(this.mode)) return;
         this.begin();
         this.enter('apart');
         this.does.quiet(true);
@@ -272,6 +278,7 @@ export class Notes {
   }
 
   private close(): void { this.enter('none'); }
+  /** why: what stands above the field, or in the code */
   private enter(mode: Mode, why = ''): void {
     this.mode = mode;
     this.since = 0;
@@ -294,6 +301,7 @@ export class Notes {
         this.bar = make('i');
         return all(make('div.way', { className: 'way live' }, icon('microphone'), words.talks), make('div.loud', {}, this.bar), about, this.hint = make('p', {}, words.letGo), drops);
       case 'apart': return all(make('div.way', { className: 'way live' }, icon('microphone'), words.phoneTalks), about);
+      case 'scan': return all(scan(why), make('p', {}, words.scan), make('button', { type: 'button', onclick: () => this.close() }, t().ring.close));
       case 'write': {
         this.field = make('input', { type: 'text', maxLength: 500, autocomplete: 'off', enterKeyHint: 'send', placeholder: words.field });
         this.field.setAttribute('aria-label', words.field);

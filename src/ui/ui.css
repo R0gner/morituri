@@ -383,6 +383,7 @@ body:not(.touch) .chip:is(.told, .waits) .hands { visibility: hidden; }
 .opinion input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 .6em; font: 16px/1.2 system-ui, sans-serif; color: #1c0f05; background: var(--bone); border: 2px solid #a5793d; border-radius: 4px; user-select: text; -webkit-user-select: text; }
 .opinion input:focus { outline: 2px solid var(--light); }
 .opinion .row { display: flex; gap: 8px; }
+.opinion .scan { width: min(100%, 46vh); height: auto; }
 #signs .opinion button { min-height: 44px; padding: 0 .9em; background: rgba(74, 49, 25, .92); border: 1px solid #a5793d; border-radius: 4px; }
 #signs .opinion-state { position: absolute; z-index: 5; right: calc(2 * var(--u) + var(--in-right)); bottom: calc(3 * var(--u) + var(--in-bottom)); max-width: 40vw; padding: .35em .8em; font-size: max(2.2 * var(--u), 13px); color: var(--bone); background: #7a5a1c; border-radius: .4em; pointer-events: none; overflow-wrap: anywhere; }
 #signs .opinion-state.fine { background: #2f6b40; }

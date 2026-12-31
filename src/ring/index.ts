@@ -16,6 +16,7 @@ import { findLab } from './listener';
 import { List, type More, type Press } from './list';
 import { PLACES } from './marks';
 import { Notes, noteFingers, takeName, type By } from './notes';
+import { findPhone, type Phone } from './phone';
 import { openShelf, Post } from './post';
 import { ARMS_NAMES, PLAYER, RingStage, type Arms } from './stage';
 
@@ -51,12 +52,12 @@ export async function openRing(stage: HTMLElement, signs: HTMLElement): Promise<
     switch (what) {
       case 'write': notes.write(); return;
       case 'anew': void anew(); return;
-      default:
+      default: void phones();
     }
   };
   const list: List = new List({
     arms: () => ring.arms, take: (a) => ring.take(a), end: () => ring.end(), leave, changed: (place) => sound.preview(place),
-    more: lab ? ['write', 'anew'] : [], other, marked: (place) => notes.marked(place),
+    more: lab ? ['write', 'anew', ...(lab.phone ? ['phone'] as const : [])] : [], other, marked: (place) => notes.marked(place),
   });
   const notes: Notes = new Notes({
     list, log, post,
@@ -76,6 +77,12 @@ export async function openRing(stage: HTMLElement, signs: HTMLElement): Promise<
     addEventListener('online', () => void post.go());
     addEventListener('pagehide', () => notes.settle());
   }
+  let phone: Phone | null = null;
+  const phones = async (): Promise<void> => {
+    const words = t().ring.notes, lost = (): void => { phone = null; list.announce(words.phoneGone); };
+    phone ??= await findPhone((what, id) => { if (what === 'here') notes.phoneHere(); else notes.apart(what, id); }, lost);
+    if (phone) notes.offer(phone.address); else lost();
+  };
   /** What was put there since, without a new page */
   const anew = async (): Promise<void> => {
     const words = t().ring.notes;

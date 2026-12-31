@@ -33,6 +33,8 @@ export interface Shelf { all(): Promise<Waiting[]>; put(one: Waiting): Promise<v
 export type Trouble = 'line' | 'full' | 'stranger' | 'refused';
 export interface State { waiting: number; trouble: Trouble | null; /** Just now, at least one */ arrived: boolean }
 
+/** What an id looks like, also one from a phone */
+export const KNOWN = /^[0-9a-z]{6,12}-[0-9a-f]{16,32}$/;
 export const when = (h: Heard): string => new Date(h.at).toISOString();
 export function newId(): string {
   const chance = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');

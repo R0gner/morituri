@@ -36,7 +36,7 @@ the network ──────────────────────�
 | `src/kept.ts` | what a match needs to go on after the page was loaded again, because the picture did not come back | `sim` |
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
-| `src/ring/` | `#lab=ring`: a fight against three who only stand there, to try finished sounds. `stage.ts` (the rules, without an end), `list.ts` (the list at the edge), `marks.ts` (what is chosen and what somebody thinks of it), and for the notes below `notes.ts` (choice, recording, field), `heard.ts`, `told.ts`, `voice.ts` (the microphone), `post.ts` (the way there), `listener.ts` (whether somebody listens) | everything |
+| `src/ring/` | `#lab=ring`: a fight against three who only stand there, to try finished sounds. `stage.ts` (the rules, without an end), `list.ts` (the list at the edge), `marks.ts` (what is chosen and what somebody thinks of it), and for the notes below `notes.ts` (choice, recording, field), `heard.ts`, `told.ts`, `voice.ts` (the microphone), `phone.ts` (one that is somewhere else), `post.ts` (the way there), `listener.ts` (whether somebody listens) | everything |
 | `src/speed.ts`, `src/speedtext.ts` | `#lab=speed`: how quickly this device draws, as a text to be copied | everything |
 | `src/report.ts` | what has gone wrong on this device, and where a page stopped that hung. Kept on the device for the last three pages, shown by `#lab=speed` | nothing, all may import it |
 | `src/labitem.ts` | the types for it | nothing, all may import it |
@@ -295,6 +295,7 @@ Whoever tries sounds says what they think of them without stopping. The ring sen
 | thumb up, thumb down | press the right stick, then up or down with it or the cross. Left and right: another sound of the last ones | T, G | two buttons at the left edge |
 | talk, for as long as it is held, 60 s at most | hold the right stick (0.35 s) | V | the button below them |
 | throw it away | left button | Escape | slide off the button |
+| a phone as the microphone | "Phone as microphone" in the list, if there is one | the same | the same |
 | write | "Write something" in the list | B | in the list |
 
 In the ring the right stick is no shield, the left trigger is. Minus still marks what is chosen in the list. A thumb is for the sound heard last. A deadly blow and the cry about it are one moment, there the place chosen in the list decides (`heard.ts`).
@@ -305,6 +306,7 @@ What the other side has to answer, all on the same origin:
 - `POST /api/notes`: a `Note` (`post.ts`) as JSON. The id is made here, and the same note may come twice. It says the sound heard last and the five before it, everything chosen, what the player holds, the last events, the commit of the build, the hashes of the packs as in their `index.json`, and the device.
 - `POST /api/notes/<id>/voice`: the recording, `audio/webm`, `audio/mp4` or `audio/ogg`, after its note.
 - `GET /api/notes/<id>`: `{ "state": "waiting" | "text" | "failed", "text": "..." }`, what was understood of the recording.
+- With `"phone": true`, `POST /api/mic`: `{ "token", "address" }`. The address is shown as a code to scan, on that page somebody talks. `GET /api/mic/<token>/events` is a stream of events: `{ "what": "here" }`, and `begin`, `end` or `drop` with the `id` of a recording. The ring makes the note with this id, the phone sends the voice to it.
 - 400, 413 and 415 mean that it is never wanted, 401 that somebody has to sign in again, 507 that there is no room. After everything else it is sent again by itself. Until a yes it stays in the browser (IndexedDB).
 
 The microphone is only opened while somebody talks, and needs a page that allows it (`Permissions-Policy: microphone=(self)`), which the published game does not. The game is silent meanwhile.

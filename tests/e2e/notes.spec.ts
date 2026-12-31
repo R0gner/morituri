@@ -15,7 +15,7 @@ async function opens(page: Page, language = 'en'): Promise<Place> {
   const more = pack([...['A', 'B', 'K', 'T'].map((take, i) => made({ slot: 'blow', take, hitAt: 0.1, words: `Sound ${take}` }, 0.4, 300 + i * 50)), made({ slot: 'metalWood', take: 'A', hitAt: 0.01 }, 0.3, 500)]);
   page.on('pageerror', (e) => place.errors.push(String(e)));
   await page.route('**/sounds/*/*', (route) => { const [version, name] = route.request().url().split('/').slice(-2) as [string, 'fight' | 'ring']; return route.fulfill({ body: version === '2' && name === 'ring' ? more : first[name] }); });
-  await page.route('**/api/lab?*', (route) => route.fulfill({ json: { lab: 1, packs: place.packs } }));
+  await page.route('**/api/lab?*', (route) => route.fulfill({ json: { lab: 1, packs: place.packs, phone: true } }));
   await page.route('**/api/notes', (route) => { if (place.status === 200) place.notes.push(route.request().postDataJSON() as Note); return route.fulfill({ status: place.status, json: {} }); });
   await page.route('**/api/notes/*/voice', (route) => { place.voices.push({ id: route.request().url().split('/').slice(-2)[0]!, type: route.request().headers()['content-type']!, size: route.request().postDataBuffer()?.length ?? 0 }); return route.fulfill({ json: {} }); });
   await page.route('**/api/notes/*', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { state: 'text', text: 'Too much bass' } }) : route.fallback()));
@@ -131,6 +131,26 @@ test('without a microphone it says so and offers the field', async ({ page }) =>
   await page.keyboard.up('KeyV');
   await page.keyboard.type('fine'); await page.keyboard.press('Enter');
   await expect.poll(() => place.notes.map((n) => n.text)).toEqual(['fine']);
+  expect(place.errors).toEqual([]);
+});
+
+test('a phone talks for the ring, and the ring says what it is about', async ({ page, baseURL }) => {
+  const place = await opens(page), id = 'mk1a2b3c-0123456789abcdef01234567', says = (what: string): string => `data: ${JSON.stringify({ what, id })}\n\n`;
+  await page.route('**/api/mic', (route) => route.fulfill({ json: { token: 'abc', address: `${baseURL}/mikro?k=abc` } }));
+  let turn = 0;
+  // Each connection is one word, then it comes again
+  await page.route('**/api/mic/abc/events', async (route) => { const words = ['here', 'begin', 'end']; if (turn === 0) await new Promise((done) => setTimeout(done, 800)); await route.fulfill(turn < 3 ? { contentType: 'text/event-stream', body: `retry: 700\n\n${says(words[turn++]!)}` } : { status: 404 }); });
+  await page.reload();
+  await ready(page);
+  await page.getByRole('button', { name: 'Phone as microphone' }).click();
+  await expect(page.locator('.opinion .scan')).toBeVisible();
+  await expect(page.locator('.opinion .scan')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.trial-says')).toHaveText('The phone is connected.');
+  await expect(panel(page)).toContainText('The phone is recording');
+  await expect.poll(() => place.notes.map((n) => [n.id, n.kind, n.apart, n.about.sound.slot])).toEqual([[id, 'voice', true, 'blow']]);
+  await expect(state(page)).toHaveText('Understood: Too much bass');
+  await expect(page.locator('.trial-says')).toHaveText('The phone cannot be reached any more. Please open the code again.');
+  expect(place.voices).toEqual([]);
   expect(place.errors).toEqual([]);
 });
 
