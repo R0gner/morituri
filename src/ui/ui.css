@@ -231,6 +231,17 @@ body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padd
 .item small { display: block; font-size: max(2.4 * var(--u), 12px); color: #d8b885; white-space: nowrap; letter-spacing: -.01em; }
 .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: .2em 1.6em; color: var(--light); text-align: center; }
 
+/* What somebody holds: left hand, right hand. Clearly for whoever sits here, quietly for the others */
+.hands { position: absolute; left: 50%; bottom: calc(100% + .3 * var(--u)); transform: translateX(-50%); display: flex; gap: calc(.5 * var(--u)); opacity: .6; }
+.hands .icon { width: calc(2.7 * var(--u)); height: calc(2.7 * var(--u)); }
+.hands .none { opacity: .35; }
+.mine .hands { opacity: 1; padding: calc(.35 * var(--u)) calc(.9 * var(--u)); border-radius: calc(2 * var(--u)); background: rgba(24, 12, 5, .6); color: var(--light); }
+.mine .hands .icon { width: max(3.9 * var(--u), 18px); height: max(3.9 * var(--u), 18px); }
+.dead .hands { visibility: hidden; }
+.touch .hands { bottom: auto; top: calc(100% + .3 * var(--u)); }
+/* At a thing on the ground: what the button does there */
+.grab { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .35em; padding: .15em .5em; white-space: nowrap; font-size: max(2.4 * var(--u), 12px); border-radius: 1em; background: rgba(24, 12, 5, .7); text-shadow: 0 1px 3px #000; }
+
 /* Fingers */
 .fingers { position: absolute; inset: 0; touch-action: none; }
 .half { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; touch-action: none; }
@@ -241,17 +252,15 @@ body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padd
 .finger.pale { opacity: .3; }
 .finger.down { background: rgba(217, 169, 87, .75); color: #1c0f05; }
 .finger .icon { width: 32px; height: 32px; }
-.hand-left, .hand-right { width: 72px; height: 72px; }
-.hand-left .icon { transform: scaleX(-1); }
-.throw-left .icon { transform: scaleX(-1); }
-.hand-right { right: 14px; bottom: 78px; }
-.hand-left { right: 100px; bottom: 50px; }
-.throw-right { right: 20px; bottom: 160px; }
-.throw-left { right: 96px; bottom: 134px; }
-.roll { right: 176px; bottom: 10px; }
-.jump { right: 24px; bottom: 10px; }
-/* Held while the other thumb walks and turns */
-.block { right: 180px; bottom: 76px; width: 66px; height: 66px; }
+.finger.off { visibility: hidden; }
+/* Under the thumb: one slides from the block to the strike */
+.finger.strike { right: 16px; bottom: 46px; width: 92px; height: 92px; }
+.finger.block { right: 120px; bottom: 24px; width: 84px; height: 84px; }
+.finger.strike .icon, .finger.block .icon { width: 46px; height: 46px; }
+.finger.throw { right: 34px; bottom: 152px; }
+.finger.take { right: 104px; bottom: 122px; width: 62px; height: 62px; }
+.finger.roll { right: 216px; bottom: 12px; width: 62px; height: 62px; }
+.finger.jump { right: 216px; bottom: 90px; }
 /* The thumbs are at the bottom, so the signs go to the top */
 .touch .chips { transform-origin: top; bottom: auto; top: calc(max(.5 * var(--u), 5px) + var(--in-top)); }
 /* Below the names, which are as wide as the screen */

@@ -42,6 +42,10 @@ function lands(world: World, f: Fighter): Fighter | null {
   return best;
 }
 
+/** Whether somebody is down so near that jumping on is worth a thought */
+export const somebodyDown = (world: World, f: Fighter): boolean =>
+  world.fighters.some((o) => o !== f && below(o) && hypot(...wrapDelta(world, o.x - f.x, o.y - f.y)) < JUMP.far + JUMP.near + 1);
+
 /** Sitting on somebody. `lasts` is when the next punch is possible. A blade in the hand needs only one. */
 export function onTop(world: World, f: Fighter, input: Input): void {
   const o = world.fighters[f.other]!, [dx, dy] = wrapDelta(world, o.x - f.x, o.y - f.y), part = Math.min(1, STEP / Math.max(STEP, PIN.slide - f.time + STEP));

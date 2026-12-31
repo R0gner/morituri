@@ -51,6 +51,11 @@ export function wouldTake(world: World, f: Fighter): { tap: Thing | null; swap: 
   }
   return { tap, swap };
 }
+/** Whether the button to pick up may be of use in a moment: something is there, comes flying, or lies a step away. For devices that only show it then. */
+export function somethingNear(world: World, f: Fighter): boolean {
+  const { tap, swap } = wouldTake(world, f);
+  return !!tap || !!swap || world.things.some((t) => hasRoom(f, t.kind) && t.owner !== f.id && hypot(...wrapDelta(world, t.x - f.x, t.y - f.y)) < PICKUP.near);
+}
 /** Somebody has pressed it, and holds it still or not. As long as both a tap and holding on would do something, only letting go says which. */
 export function takes(world: World, f: Fighter, held: boolean): void {
   const { tap, swap } = wouldTake(world, f), long = held && f.held >= PICKUP.swap - STEP / 2;

@@ -11,8 +11,8 @@ import { CODE_ALPHABET, CODE_LENGTH, isCode, readCode } from './net/codes';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import type { Member } from './net/messages';
 import { linkTo, RoomTable } from './room';
-import { ARENAS, endRound, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Elsewhere, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { ARENAS, endRound, somebodyDown, somethingNear, type Input, type Match, type Part, type Person, type World } from './sim';
+import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, showUseful, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Elsewhere, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -221,6 +221,8 @@ export class Flow {
     if (!fingers || fingers.hidden || !world || !spot) return;
     const all = world.fighters.filter((f) => f.state !== 'dead').map((f) => spot(f.x, f.y, 1)), [a, b] = [spot(0, 0, 1), spot(BODY, 0, 1)];
     showBelow(fingers, all, Math.abs((b?.x ?? 0) - (a?.x ?? 0)));
+    const f = world.fighters.find((o) => o.person === this.roster.personOf(TOUCH));
+    showUseful(fingers, !!f && somethingNear(world, f), !!f && (f.state === 'pin' || somebodyDown(world, f)));
   }
 
   fight(now = false): void {

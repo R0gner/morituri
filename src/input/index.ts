@@ -141,7 +141,7 @@ export class Devices {
     if (!pad || this.still(device)) return emptyInput();
     if (!this.hushed.has(device)) return { ...readController({ ...pad, buttons: this.tapsOf(device).tell(pad.buttons) }), ...this.looks.get(device)?.get() };
     if (isFree(pad)) this.hushed.delete(device);
-    return { ...readController(pad), hand: [false, false], throw: [false, false], roll: false, jump: false, block: false };
+    return { ...readController(pad), strike: false, block: false, throw: false, take: false, roll: false, jump: false };
   }
   private withMouse(input: Input): Input {
     const { on, at } = this.mouse, aimed = on && at && this.aims(at);

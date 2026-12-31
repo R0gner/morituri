@@ -1,7 +1,7 @@
 /** Signs above the fight, nearly nothing: who is there and how many rounds they have, names while the platforms rise, "two are left", who has how many after a round. */
 import { t } from '../i18n';
 import type { DeviceKind } from '../input';
-import { guardOf, numbers, WEAPONS, wouldTake, wrapDeltaIn, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
+import { guardOf, numbers, WEAPONS, wouldTake, wrapDeltaIn, type Fighter, type Frame, type Part, type Person, type WeaponKind, type World } from '../sim';
 import { fill, icon, inColor, make } from './dom';
 import { glyph, type Action } from './glyph';
 import { fitted, nameTag } from './name';
@@ -16,7 +16,7 @@ const LESSON = { lasts: 2.5, dead: 5, throws: 6, roll: 10, block: 14, done: 2, m
 const NAMES = { from: 0.5, fight: 3 };
 const HEAD = 2.1;
 /** Metres: how high somebody is, and in hundredths of the window: how high the bar is, and how wide each name in it */
-const TALL = 1.8, BAR = { high: 6, wide: 28.6, many: 21.6 };
+const TALL = 1.8, BAR = { high: 11, wide: 28.6, many: 21.6 };
 
 export interface SignsOptions {
   winsOf(person: string): number;
@@ -27,22 +27,23 @@ export interface SignsOptions {
   spot(x: number, y: number, height: number): { x: number; y: number } | null;
 }
 interface Chip {
+  /** What is in both hands, and at a thing on the ground what the button does there */
+  hands: HTMLElement; held: string; grab: HTMLElement; grabs: string;
   person: string; element: HTMLElement; sign: HTMLElement; head: HTMLElement; kind: DeviceKind | null; dead: boolean; raised: boolean; sits: boolean;
   /** What stands there instead of the name, and for how long still */
   said: string; left: number;
   /** What comes after it */
   next: string[];
-  /** What the two hands did in the last picture */
+  /** What a strike was in the last picture */
   does: string;
   /** Throwing and rolling were told in this round */
   told: Set<Word>;
 }
-type Word = 'walk' | 'pick' | 'strike' | 'bash' | 'shield' | 'block' | 'throws' | 'roll' | 'jump' | 'off' | 'stones';
+type Word = 'walk' | 'pick' | 'swap' | 'strike' | 'bash' | 'shield' | 'block' | 'throws' | 'roll' | 'jump' | 'off' | 'stones';
 /** How often somebody has done something, and was told it */
 type Pupil = Record<'done' | 'heard', Partial<Record<Word, number>>>;
-/** Buttons of a hand and what they do: a line like 'handLeft:pick' */
+/** Buttons and what they do: a line like 'take:pick' */
 const wordOf = (line: string): Word => line.split(':')[1] as Word;
-const ofHands = (line: string): boolean => line.startsWith('hand');
 
 export class Signs implements Part {
   readonly element = make('div.fight', { hidden: true });
@@ -67,6 +68,8 @@ export class Signs implements Part {
     this.say('', 0);
     this.chips = world.fighters.map((f) => this.chipOf(people.find((p) => p.id === f.person)!));
     this.heads.replaceChildren(...this.chips.map((c) => c.head));
+    this.element.querySelectorAll('.grab').forEach((e) => e.remove());
+    this.element.append(...this.chips.map((c) => c.grab));
     this.fill();
   }
   show({ world, seconds, events }: Frame): void {
@@ -81,7 +84,9 @@ export class Signs implements Part {
     world.fighters.forEach((f, i) => {
       const chip = this.chips[i]!, dead = f.state === 'dead';
       if (named) this.place(chip.head, f.x, f.y, dead);
-      if (chip.dead !== dead) { chip.dead = dead; chip.element.classList.toggle('dead', dead); Object.assign(chip, { next: dead && chip.kind ? [`${chip.kind === 'mouse' ? 'look' : 'move'} handRight:stones`] : [], left: 0, does: '' }); }
+      if (chip.dead !== dead) { chip.dead = dead; chip.element.classList.toggle('dead', dead); Object.assign(chip, { next: dead && chip.kind ? [`${chip.kind === 'mouse' ? 'look' : 'move'} strike:stones`] : [], left: 0, does: '' }); }
+      this.holds(chip, f);
+      this.offers(world, f, chip);
       if (chip.kind && phase !== 'over') this.teach(world, f, chip);
       this.go(chip, seconds, phase !== 'over');
     });
@@ -129,11 +134,28 @@ export class Signs implements Part {
     e.hidden = !at;
     if (at) e.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -165%)`;
   }
+  /** What is in both hands: something for both is one picture */
+  private holds(chip: Chip, { holds: [left, right] }: Fighter): void {
+    const held = `${left} ${right}`;
+    if (chip.held === held) return;
+    chip.held = held;
+    const hand = (kind: WeaponKind | null): HTMLElement => { const e = icon(kind ?? 'fist'); e.classList.toggle('none', !kind); return e; };
+    chip.hands.replaceChildren(...(left && left === right ? [hand(left)] : [hand(left), hand(right)]));
+  }
+  /** At the thing itself: hold the button to swap, always, and that a tap picks up as long as somebody does not know it */
+  private offers(world: World, f: Fighter, chip: Chip): void {
+    const { tap, swap } = chip.kind && world.phase === 'fight' && f.state === 'free' ? wouldTake(world, f) : { tap: null, swap: null };
+    const thing = swap ?? (this.knows(chip, 'pick') ? null : tap), word = swap ? 'swap' : 'pick', at = thing && this.options.spot(thing.x, thing.y, 0);
+    chip.grab.hidden = !at;
+    if (!at) return;
+    if (chip.grabs !== `${word} ${chip.kind}`) { chip.grabs = `${word} ${chip.kind}`; chip.grab.replaceChildren(glyph(chip.kind!, 'take'), make('span', {}, t().ui.round[word])); }
+    chip.grab.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, 90%)`;
+  }
   private chipOf(person: Person): Chip {
-    const wins = make('b', {}, String(this.options.winsOf(person.id))), sign = make('div.sign', { hidden: true });
-    const element = make('div.chip', {}, make('div.shield', {}, icon('shield', person.color), wins), nameTag(person.name), sign), head = make('div.tag', {}, person.name);
+    const wins = make('b', {}, String(this.options.winsOf(person.id))), sign = make('div.sign', { hidden: true }), hands = make('div.hands'), kind = this.options.kindOf(person.id);
+    const element = make(kind ? 'div.chip.mine' : 'div.chip', {}, hands, make('div.shield', {}, icon('shield', person.color), wins), nameTag(person.name), sign), head = make('div.tag', {}, person.name);
     inColor(head, person.color);
-    return { person: person.id, element, sign, head, kind: this.options.kindOf(person.id), dead: false, raised: false, sits: false, said: '', left: 0, next: [], does: '', told: new Set() };
+    return { hands, held: '', grab: make('div.grab', { hidden: true }), grabs: '', person: person.id, element, sign, head, kind, dead: false, raised: false, sits: false, said: '', left: 0, next: [], does: '', told: new Set() };
   }
 
   /** The keyboard with or without the mouse: other buttons, and whatever nobody was told about those is told now */
@@ -143,7 +165,7 @@ export class Signs implements Part {
     if (kind === chip.kind || (kind !== 'keys' && kind !== 'mouse')) return;
     Object.assign(chip, { kind, does: '', next: [], left: 0 });
     chip.told.clear();
-    if (chip.dead) chip.next = [`${kind === 'mouse' ? 'look' : 'move'} handRight:stones`];
+    if (chip.dead) chip.next = [`${kind === 'mouse' ? 'look' : 'move'} strike:stones`];
   }
   private pupil({ person: id, kind }: Chip): Pupil {
     const person = `${id} ${kind}`, known = this.pupils.get(person) ?? { done: {}, heard: {} };
@@ -185,21 +207,13 @@ export class Signs implements Part {
       if (chip.said !== 'jump:jump') Object.assign(chip, { next: ['jump:jump', ...chip.next.filter((l) => l !== 'jump:jump')], left: 0 });
       return;
     }
-    const does = f.holds.map((held, i) => {
-      if (held) return WEAPONS[held].shield ? 'bash' : 'strike';
-      return wouldTake(world, f, i ? 1 : 0) ? 'pick' : 'strike';
-    });
-    if (chip.does !== does.join()) {
-      const before = chip.does.split(','), [left, right] = [0, 1].map((i) => before[i] !== does[i]);
-      const lines = left && right && does[0] === does[1] ? [`handLeft handRight:${does[0]!}`] : [...(left ? [`handLeft:${does[0]!}`] : []), ...(right ? [`handRight:${does[1]!}`] : [])];
-      chip.does = does.join();
-      // Whatever else was said comes again after it
-      chip.next = [...lines, ...[chip.said, ...chip.next].filter((l) => l && !ofHands(l))];
-      chip.left = 0;
+    const [left, right] = f.holds, does = left && !right ? 'bash' : 'strike';
+    if (chip.does !== does) {
+      chip.does = does;
+      once(does, `strike:${does}`);
     }
-    if (does.includes('bash')) once('shield', 'block:shield');
-    const armed = f.holds[1] ? 'throwRight' : f.holds[0] && 'throwLeft';
-    if (armed && time > LESSON.throws) once('throws', `${armed}:throws`);
+    if (left && WEAPONS[left].shield) once('shield', 'block:shield');
+    if ((left || right) && time > LESSON.throws) once('throws', 'throw:throws');
     if (time > LESSON.roll) once('roll', 'roll:roll');
     if (time > LESSON.block && !told.has('shield')) once('block', 'block:block');
   }
@@ -223,10 +237,8 @@ export class Signs implements Part {
     chip.sign.hidden = !line;
     chip.element.classList.toggle('told', !!line);
     if (!line) return;
-    const { kind } = chip, { round, phone } = t().ui, signs = line.split(':')[0]!.split(' ') as Action[];
-    // The buttons of a phone have words on them, and two of them have no room
-    const pictures = kind === 'phone' && signs.length > 1 && ofHands(line) ? [make('kbd', {}, phone['hands']!)] : signs.map((s) => glyph(kind!, s));
-    chip.sign.replaceChildren(...pictures, make('span', {}, round[wordOf(line)]));
+    const signs = line.split(':')[0]!.split(' ') as Action[];
+    chip.sign.replaceChildren(...signs.map((action) => glyph(chip.kind!, action)), make('span', {}, t().ui.round[wordOf(line)]));
   }
   /** In arenas without a wall below, and in gates, people walk behind the names */
   private isBehind({ fighters }: World): boolean {

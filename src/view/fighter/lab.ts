@@ -186,7 +186,7 @@ const walkAround = (time: number): Buttons => {
 };
 const HELD: readonly (readonly [string, WeaponKind | null, WeaponKind | null])[] = [
   ['fists', null, null], ['sword', null, 'sword'], ['spear', null, 'spear'], ['axe', null, 'axe'], ['stone', null, 'stone'], ['roundShield', 'roundShield', 'sword'], ['largeShield', 'largeShield', 'spear'],
-  ['greatsword', 'greatsword', 'greatsword'], ['halberd', 'halberd', 'halberd'], ['longSpear', 'longSpear', 'longSpear'], ['swords', 'sword', 'sword'], ['left', 'sword', null],
+  ['greatsword', 'greatsword', 'greatsword'], ['halberd', 'halberd', 'halberd'], ['longSpear', 'longSpear', 'longSpear'],
 ];
 
 /** The first one is pushed so, seen from them: 0 forward, 90 to the right */
@@ -204,14 +204,14 @@ const pinned = (degrees: number, press: Demo['press'], holds?: Demo['holds']): D
 /** The first one strikes at 0.3 s, the second one stands so far in front of them */
 const meet = (id: string, right: WeaponKind | null, right2: WeaponKind | null, far = right ? 1.5 : 0.95, left: WeaponKind | null = null, other?: Demo['other']): Named => {
   const heavy = !!right && WHOLE.has(right);
-  return demo(id, 1.8, { two: true, holds: heavy ? [right, right] : [left, right], other, press: (t) => ({ hand: [!!left && t > 0.3 && t < 0.34, !left && t > 0.3 && t < 0.34] }),
-    begin({ fighters: [f, o] }) { f!.y = 6 + far / 2; o!.y = 6 - far / 2; o!.holds = [id.startsWith('block') ? 'roundShield' : null, right2]; o!.blocks = 1; o!.held = [1, 1]; } });
+  return demo(id, 1.8, { two: true, holds: heavy ? [right, right] : [left, right], other, press: (t) => ({ strike: t > 0.3 && t < 0.34 }),
+    begin({ fighters: [f, o] }) { f!.y = 6 + far / 2; o!.y = 6 - far / 2; o!.holds = [id.startsWith('block') ? 'roundShield' : null, right2]; o!.blocks = 1; o!.held = 1; } });
 };
 
 /** How far the rules let a strike reach, and somebody who stands there: straight ahead, at the side, near, or on the sand. The moment of the hit is at about 0.6 s. */
 const REACHED = (['sword', 'axe', 'spear', 'greatsword', 'halberd', 'longSpear', 'stone', 'fists'] as const).flatMap((name) => {
   const kind = name === 'fists' ? null : name, { reach, arc } = strikeOf(kind), heavy = !!kind && WHOLE.has(kind), holds: Demo['holds'] = heavy ? [kind, kind] : [null, kind];
-  const at = (id: string, far: number, angle: number, lies = false): Named => demo(`${id}-${name}`, 1.8, { two: true, holds, press: (t) => ({ lookY: -1, hand: [false, t > 0.3 && t < 0.34] }), begin({ fighters: [f, o] }) {
+  const at = (id: string, far: number, angle: number, lies = false): Named => demo(`${id}-${name}`, 1.8, { two: true, holds, press: (t) => ({ lookY: -1, strike: t > 0.3 && t < 0.34 }), begin({ fighters: [f, o] }) {
     f!.y = 6.8; o!.x = 6 + Math.sin(angle) * far; o!.y = 6.8 - Math.cos(angle) * far; o!.angle = Math.PI / 2 + angle;
     if (lies) Object.assign(o!, { state: 'down', lasts: 9, vy: -0.5 });
   } });
@@ -221,14 +221,14 @@ const REACHED = (['sword', 'axe', 'spear', 'greatsword', 'halberd', 'longSpear',
 const KILLS_AT = { sword: 5.2, axe: 5.2, spear: 3.4, greatsword: 4.2, halberd: 4.2, longSpear: 3.4 } as const;
 /** Thrown at somebody who looks that way, in eighths of a turn: 0 at the one who throws. three: in the middle of a round, else it is the last kill. */
 export const thrownAt = (kind: keyof typeof KILLS_AT, way = 0, three = false, far: number = KILLS_AT[kind]): Named => demo(way || three ? `thrown-${way}-${three ? 'middle' : 'last'}-${kind}` : `thrown-${kind}`, 3.4, {
-  two: true, three, holds: WHOLE.has(kind) ? [kind, kind] : [null, kind], press: (t) => ({ lookY: -1, throw: [false, t > 0.3 && t < 0.35] }),
+  two: true, three, holds: WHOLE.has(kind) ? [kind, kind] : [null, kind], press: (t) => ({ lookY: -1, throw: t > 0.3 && t < 0.35 }),
   begin({ fighters: [f, o] }) { f!.y = 5.2 + far; o!.y = 5.2; o!.angle = Math.PI / 2 + (way * Math.PI) / 4; },
 });
 export const KILLERS = Object.keys(KILLS_AT) as (keyof typeof KILLS_AT)[];
 /** All that something can do, one after the other: its whole row of strikes, then the throw */
 const show = (name: string, left: WeaponKind | null, right: WeaponKind | null, strikes: number): Named => {
-  const side = left && !right ? 0 : 1, kind = side ? right : left, { windup, active, recover } = strikeOf(kind), each = windup + active + recover, last = 0.4 + strikes * (each + 0.03), one = (on: boolean): [boolean, boolean] => (side ? [false, on] : [on, false]);
-  return demo(`show-${name}`, last + 1, { holds: [left, right], begin({ fighters: [f] }) { f!.y = 6.6; }, press: (t) => ({ hand: one(t > 0.3 && t < last - each && (t - 0.3) % (each + 0.03) < 0.05), throw: one(!!kind && t > last && t < last + 0.05) }) });
+  const kind = right ?? left, { windup, active, recover } = strikeOf(kind), each = windup + active + recover, last = 0.4 + strikes * (each + 0.03);
+  return demo(`show-${name}`, last + 1, { holds: [left, right], begin({ fighters: [f] }) { f!.y = 6.6; }, press: (t) => ({ strike: t > 0.3 && t < last - each && (t - 0.3) % (each + 0.03) < 0.05, throw: !!kind && t > last && t < last + 0.05 }) });
 };
 /** Also played by tools/moves.ts, which looks for limbs and blades in the own body */
 export const DEMOS: readonly Named[] = [
@@ -242,23 +242,22 @@ export const DEMOS: readonly Named[] = [
     demo(`fall-${name}`, 3.6, { follow: true, press: () => ({ lookY: -1 }), each: pushed(degrees, numbers.PUSH.down, 'down', numbers.DOWN) }),
     demo(`die-${name}`, 2, { follow: true, each: pushed(degrees, numbers.PUSH.dead, 'dead') }),
   ]),
-  demo('pin-back', 4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [t > 1, t > 1] }))),
-  demo('pin-face', 3, pinned(0, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1 && t < 1.8], roll: t > 2.2 && t < 2.25 }))),
-  ...(['sword', 'greatsword', 'halberd'] as const).map((kind) => demo(`pin-${kind}`, 2.4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, hand: [false, t > 1.2] }), [WHOLE.has(kind) ? kind : null, kind]))),
+  demo('pin-back', 4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, strike: t > 1 }))),
+  demo('pin-face', 3, pinned(0, (t) => ({ jump: t > 0.6 && t < 0.65, strike: t > 1 && t < 1.8, roll: t > 2.2 && t < 2.25 }))),
+  ...(['sword', 'greatsword', 'halberd'] as const).map((kind) => demo(`pin-${kind}`, 2.4, pinned(180, (t) => ({ jump: t > 0.6 && t < 0.65, strike: t > 1.2 }), [WHOLE.has(kind) ? kind : null, kind]))),
   // Nobody there: thrown forward, lying there, up again
   demo('miss', 2, { press: (t) => ({ jump: t > 0.4 && t < 0.45 }) }),
-  ...(['sword', 'axe', 'spear', 'roundShield', 'largeShield', 'greatsword', 'halberd', 'longSpear'] as const).map((kind) => demo(`miss-${kind}`, 2, { holds: [WHOLE.has(kind) || kind === 'sword' ? kind : null, kind], press: (t) => ({ jump: t > 0.4 && t < 0.45 }) })),
+  ...(['sword', 'axe', 'spear', 'roundShield', 'largeShield', 'greatsword', 'halberd', 'longSpear'] as const).map((kind) => demo(`miss-${kind}`, 2, { holds: isShield(kind) ? [kind, null] : [WHOLE.has(kind) ? kind : null, kind], press: (t) => ({ jump: t > 0.4 && t < 0.45 }) })),
   ...REACHED,
   ...KILLERS.map((kind) => thrownAt(kind)),
   // Two against each other: what meets, and how it is felt
   ...(['', 'sword', 'axe', 'greatsword', 'halberd'] as const).map((kind) => meet(`hit-${kind || 'fists'}`, kind || null, null)),
   meet('hit-spear', 'spear', null, 1.75),
   meet('hit-bash', null, null, 1.1, 'roundShield'),
-  meet('clash', 'sword', 'sword', 1.5, null, (t) => ({ hand: [false, t > 0.3 && t < 0.34] })),
+  meet('clash', 'sword', 'sword', 1.5, null, (t) => ({ strike: t > 0.3 && t < 0.34 })),
   meet('block', 'sword', null, 1.5, null, (t) => ({ block: t > 0.05 })),
   meet('block-axe', 'axe', null, 1.5, null, (t) => ({ block: t > 0.05 })),
   meet('block-perfect', 'sword', null, 1.5, null, (t) => ({ block: t > 0.44 })),
-  meet('parry', 'sword', 'sword', 1.5, null, (t) => ({ block: t > 0.4 })),
   meet('fists-up', null, null, 0.95, null, (t) => ({ block: t > 0.05 })),
   demo('rising', 3, { begin: ({ fighters: [f] }) => { f!.state = 'rising'; }, each: ({ fighters: [f] }, t) => { if (t >= numbers.RISE && f!.state === 'rising') Object.assign(f!, { state: 'free', time: 0 }); } }),
   ...HELD.flatMap(([name, left, right]) => [...waysWith([left, right], true), 'joy' as const].map((way) => demo(`win-${way}-${name}`, way === 'joy' ? JOY : 5, { holds: [left, right], wins: way }))),
@@ -266,13 +265,13 @@ export const DEMOS: readonly Named[] = [
   ...HELD.map(([name, left, right]) => demo(`walk-${name}`, 19.2, { holds: [left, right], press: walkAround, follow: true })),
   demo('look', 6, { two: true, holds: ['roundShield', 'sword'], press: () => ({ lookY: -1 }), begin({ fighters: [, o] }) { o!.x = 3.5; }, other: (t) => ({ moveX: t > 1 && t < 2.2 ? 1 : 0 }) }),
   demo('turn', 4, { holds: ['roundShield', 'sword'], press: (t) => ({ lookX: Math.cos(UP + Math.floor(t) * 2.2), lookY: Math.sin(UP + Math.floor(t) * 2.2) }) }),
-  ...HELD.map(([name, left, right]) => demo(`strike-${name}`, 3, { holds: [left, right], press: (t) => ({ hand: [name === 'left' && t % 1.5 < 0.05, name !== 'left' && (t % 0.5 < 0.05) && t < 1.6] }) })),
-  ...HELD.filter(([, , right]) => right).map(([name, left, right]) => demo(`throw-${name}`, 1.2, { holds: [left, right], press: (t) => ({ throw: [false, t > 0.18 && t < 0.24] }) })),
+  ...HELD.map(([name, left, right]) => demo(`strike-${name}`, 3, { holds: [left, right], press: (t) => ({ strike: t % 0.5 < 0.05 && t < 1.6 }) })),
+  ...HELD.filter(([, , right]) => right).map(([name, left, right]) => demo(`throw-${name}`, 1.2, { holds: [left, right], press: (t) => ({ throw: t > 0.18 && t < 0.24 }) })),
   ...HELD.filter(([, left]) => left !== 'roundShield' && left !== 'largeShield').map(([name, left, right]) => demo(`guard-${name}`, 4, { holds: [left, right], follow: true, press: (t) => ({ block: t > 0.3 && t < 3.6, moveX: t > 1.2 && t < 2.2 ? 1 : 0, moveY: t > 2.2 && t < 3.2 ? -1 : 0, lookY: -1 }) })),
   ...(['roundShield', 'largeShield'] as const).flatMap((kind) => [
     demo(`raise-${kind}`, 4, { holds: [kind, 'sword'], follow: true, press: (t) => ({ block: t > 0.3 && t < 3.6, moveX: t > 1.2 && t < 2.2 ? 1 : 0, moveY: t > 2.2 && t < 3.2 ? -1 : 0, lookY: -1 }) }),
-    demo(`bash-${kind}`, 1.2, { holds: [kind, 'sword'], press: (t) => ({ hand: [t > 0.2 && t < 0.24, false] }) }),
-    demo(`throw-${kind}-left`, 1.2, { holds: [kind, 'sword'], press: (t) => ({ throw: [t > 0.18 && t < 0.24, false] }) }),
+    demo(`bash-${kind}`, 1.2, { holds: [kind, null], press: (t) => ({ strike: t > 0.2 && t < 0.24 }) }),
+    demo(`throw-${kind}-left`, 1.2, { holds: [kind, 'sword'], press: (t) => ({ block: t > 0.1 && t < 0.24, throw: t > 0.18 && t < 0.24 }) }),
   ]),
 ];
 export const items: LabItem[] = DEMOS.map(({ id, length, what }) => onStage({ id, group: 'fighter', length, wears: true, models: ['fighter', ...new Set((what.holds ?? []).flatMap((kind) => kind ?? []))], make: (shown) => new Played(what, shown) }));

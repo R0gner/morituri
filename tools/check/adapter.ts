@@ -132,8 +132,8 @@ export async function recorded(version: string): Promise<Record<string, Recordin
   const chance = (n: number): number => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
   const input = (step: number): Said | undefined => {
     if (step % 12) return undefined;
-    const n = step / 12, way = Math.floor(chance(n) * 8) * (Math.PI / 4), does = Math.floor(chance(n + 0.5) * 9);
-    return [`p${n % 2}`, does === 7 ? NOTHING : pack({ ...emptyInput(), moveX: Math.cos(way), moveY: Math.sin(way), hand: [does === 1, does === 2 || does === 3], throw: [does === 4, false], roll: does === 5, jump: does === 6, block: does === 8 })];
+    const n = step / 12, way = Math.floor(chance(n) * 8) * (Math.PI / 4), does = Math.floor(chance(n + 0.5) * 8);
+    return [`p${n % 2}`, does === 7 ? NOTHING : pack({ ...emptyInput(), moveX: Math.cos(way), moveY: Math.sin(way), strike: does === 1 || does === 2, take: does === 3, throw: does === 4, roll: does === 5, jump: does === 6, block: does === 0 })];
   };
   const bots = { seed: 1, steps: 1200, version, setup: { people: 0, bots: 8, arenas: ['sands'], rounds: 2 } satisfies Setup };
   return { 'eight-bots': await record(subject, bots), 'two-people': await record(subject, { ...bots, seed: 5, steps: 1800, setup: { people: 2, bots: 2, arenas: ['cross'], rounds: 3 } satisfies Setup, input }) };

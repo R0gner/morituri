@@ -5,10 +5,10 @@ import { make, svg } from './dom';
 import { glyph, type Action } from './glyph';
 import { plate, type Screen } from './menu';
 
-const LEFT = ['handLeft', 'throwLeft', 'move', 'pause'] as const, RIGHT = ['handRight', 'throwRight', 'names', 'jump', 'roll', 'look', 'block'] as const;
+const LEFT = ['block', 'move', 'pause'] as const, RIGHT = ['strike', 'throw', 'names', 'jump', 'take', 'roll', 'look'] as const;
 /** Where the lines from the words end on the controller */
 const SPOTS: Readonly<Record<(typeof LEFT)[number] | (typeof RIGHT)[number], readonly [number, number]>> = {
-  throwLeft: [108, 72], handLeft: [112, 40], move: [112, 116], pause: [222, 104], throwRight: [292, 72], handRight: [288, 40], look: [240, 152], block: [240, 164], names: [291, 96], jump: [270, 116], roll: [291, 136],
+  block: [112, 40], move: [112, 116], pause: [222, 104], strike: [288, 40], throw: [292, 72], look: [240, 152], names: [291, 96], jump: [312, 116], take: [270, 116], roll: [291, 136],
 };
 const HIGH = 260;
 
@@ -32,13 +32,13 @@ ${dot(291, 96, 9, true)}${dot(312, 116, 9, true)}${dot(270, 116, 9, true)}${dot(
 export function howScreen(kind: DeviceKind, close: () => void): Screen {
   const words = t().ui.how, pad = kind === 'pad' || kind === 'nintendo';
   const name: Record<string, string> = { ...words, pause: t().ui.pause.title };
-  const small: Partial<Record<Action, string>> = { handLeft: words.hand, handRight: words.hand, jump: words.jumpOn, block: words.blockWith };
+  const small: Partial<Record<Action, string>> = { block: words.blockWith, throw: words.throwBack, take: words.swap, jump: words.jumpOn };
   const item = (a: Action): HTMLElement | null => {
     const sign = glyph(kind, a);
     // What a device does not have is not explained
     if (!sign.childElementCount) return null;
     // The buttons of a phone say it themselves
-    const said = kind === 'phone' && a !== 'move' && a !== 'jump' && a !== 'block';
+    const said = kind === 'phone' && a !== 'move';
     return make('div.item', {}, sign, make('div', {}, said ? null : make('span', {}, name[a] ?? ''), small[a] ? make('small', {}, small[a]) : null));
   };
   const done = plate('done', words.close, close);
@@ -47,7 +47,7 @@ export function howScreen(kind: DeviceKind, close: () => void): Screen {
     element: make('section.how', {},
       make('h2', {}, words.title),
       make(pad ? 'div.buttons.pad' : 'div.buttons', {}, make('div.side.left', {}, ...LEFT.map(item)), pad ? svg(drawing(), 'controller') : null, make('div.side.right', {}, ...RIGHT.map(item))),
-      make('p.facts', {}, make('span', {}, words.one), make('span', {}, words.edge), make('span', {}, words.dead), kind === 'keys' && !matchMedia('(pointer: coarse)').matches ? make('span', {}, words.mouse) : null, kind === 'mouse' ? make('span', {}, glyph('keys', 'handLeft'), ' ', glyph('keys', 'handRight'), ` ${words.keys}`) : null),
+      make('p.facts', {}, make('span', {}, words.one), make('span', {}, words.edge), make('span', {}, words.dead), kind === 'keys' && !matchMedia('(pointer: coarse)').matches ? make('span', {}, words.mouse) : null, kind === 'mouse' ? make('span', {}, glyph('keys', 'strike'), ' ', glyph('keys', 'block'), ` ${words.keys}`) : null),
       done),
   };
 }

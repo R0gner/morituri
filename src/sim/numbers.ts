@@ -38,8 +38,9 @@ export const REST = 0.4;
 export const ROW = 0.5;
 /** Where a hand picks something up, from the middle of the gladiator, on all sides */
 export const PICKUP_REACH = 1.5;
-/** ahead: so much further where one runs or looks. early: a press waits so long for something to come into reach. swap: held for so long it takes what needs a full hand. */
-export const PICKUP = { ahead: 0.4, early: 0.4, swap: 0.33 };
+/** ahead: so much further where one runs or looks. early: a press waits so long for something to come into reach. swap: held for so long it takes what needs a full hand.
+ * near: a button on the screen is shown from here on. */
+export const PICKUP = { ahead: 0.4, early: 0.4, swap: 0.33, near: 3.5 };
 /** Seconds from lowering a shield to the first strike */
 export const LOWER = 0.15;
 

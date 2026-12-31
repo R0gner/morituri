@@ -20,10 +20,10 @@ export function meetingOf(arena: Arena, meets: ReadonlyMap<number, Meeting>, fig
   return { who: m.who, since: m.since, there: m.there, x, z, how: meets.get(m.who)?.who === by && o.state === 'strike' ? 'clash' : isStopped(fighters[by]!, o) ? 'shield' : lies ? 'lies' : 'stands' };
 }
 
-/** What is held up stops a strike before the body: a shield every one, fists and weapons whatever does not kill, or at the last moment */
+/** What is held up stops a strike before the body: a shield every one, everything else only a fist */
 function isStopped(a: Fighter, o: Fighter): boolean {
   const guard = guardOf(o);
-  return !!guard && (guard.by === 'shield' || strikeOf(a.holds[a.hand]).effect !== 'kill' || (guard.by === 'weapon' && o.sharp && o.time <= numbers.PARRY + 0.1));
+  return !!guard && (guard.by === 'shield' || !a.holds[a.hand]);
 }
 const LIES = new Set(['down', 'missed', 'pinned']);
 /** So long before the blow somebody looks for whom it will meet, in seconds, and steps towards them */

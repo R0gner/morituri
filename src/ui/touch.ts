@@ -1,4 +1,4 @@
-/** Fingers in the fight: the left half walks wherever the thumb is put down, on the right are the hands, throwing, rolling, jumping on and blocking. */
+/** Fingers in the fight: the left half walks wherever the thumb is put down, on the right are the six buttons. The thumb slides from the block to the strike and back. */
 import { fingers, letGo } from '../input';
 import { icon, make } from './dom';
 
@@ -29,19 +29,36 @@ export function touchButtons(): HTMLElement {
   half.addEventListener('pointerup', stop);
   half.addEventListener('pointercancel', stop);
 
-  const button = (name: string, picture: string, set: (on: boolean) => void): HTMLElement => {
-    const e = make('div.finger', { className: `finger ${name}` }, icon(picture));
-    const release = (): void => { set(false); e.classList.remove('down'); };
-    e.addEventListener('pointerdown', (p) => { e.setPointerCapture(p.pointerId); set(true); e.classList.add('down'); });
-    e.addEventListener('pointerup', release);
-    e.addEventListener('pointercancel', release);
-    return e;
+  type Name = 'strike' | 'block' | 'throw' | 'take' | 'roll' | 'jump';
+  const button = (name: Name, picture: string): HTMLElement => make('div.finger', { className: `finger ${name}` }, icon(picture));
+  const press = (e: HTMLElement, name: Name, on: boolean): void => { fingers[name] = on; e.classList.toggle('down', on); };
+  /** One finger is on one of these at a time, and may go over to another one without being lifted */
+  const together = (...all: (readonly [Name, HTMLElement])[]): HTMLElement[] => {
+    for (const [first, e] of all) {
+      let now = first;
+      const go = (to: Name | null): void => { for (const [name, other] of all) if (name === now || name === to) press(other, name, name === to); if (to) now = to; };
+      e.addEventListener('pointerdown', (p) => { e.setPointerCapture(p.pointerId); go(first); });
+      e.addEventListener('pointermove', (p) => {
+        if (!fingers[now]) return;
+        const over = all.find(([, other]) => { const r = other.getBoundingClientRect(); return Math.hypot(p.clientX - r.x - r.width / 2, p.clientY - r.y - r.height / 2) < r.width / 2; });
+        if (over && over[0] !== now) go(over[0]);
+      });
+      for (const type of ['pointerup', 'pointercancel'] as const) e.addEventListener(type, () => go(null));
+    }
+    return all.map(([, e]) => e);
   };
   letGo();
   return make('div.fingers', {}, half,
-    button('hand-left', 'fist', (on) => { fingers.hand[0] = on; }), button('hand-right', 'fist', (on) => { fingers.hand[1] = on; }),
-    button('throw-left', 'throw', (on) => { fingers.throw[0] = on; }), button('throw-right', 'throw', (on) => { fingers.throw[1] = on; }),
-    button('roll', 'roll', (on) => { fingers.roll = on; }), button('jump', 'jump', (on) => { fingers.jump = on; }), button('block', 'block', (on) => { fingers.block = on; }));
+    ...together(['block', button('block', 'block')], ['strike', button('strike', 'sword')]),
+    ...([['throw', 'throw'], ['take', 'take'], ['roll', 'roll'], ['jump', 'jump']] as const).flatMap(([name, picture]) => together([name, button(name, picture)])));
+}
+/** Picking up is only there when something is near, and jumping on when somebody is down */
+export function showUseful(buttons: HTMLElement, takes: boolean, jumps: boolean): void {
+  for (const [name, on] of [['take', takes], ['jump', jumps]] as const) {
+    const e = buttons.querySelector(`.finger.${name}`)!;
+    // What is held stays there until it is let go
+    e.classList.toggle('off', !on && !e.classList.contains('down'));
+  }
 }
 
 /** Where the buttons are, in pixels: only looked at again when the window has changed */

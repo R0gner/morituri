@@ -62,8 +62,9 @@ export function press(f: Fighter, input: Input): void {
   const { early, before } = f;
   const wait = (button: Button, lasts = EARLY): void => {
     if (input[button] && !before[button]) { early[button] = lasts; return; }
-    // Whoever strikes while the shield still comes down has not pressed for nothing
-    if (early[button] && !(button === 'strike' && f.lowers && !input.block)) early[button] = Math.max(0, early[button] - STEP);
+    // Whoever presses it behind the shield and then lowers that strikes as soon as it is down
+    const waits = button === 'strike' && (input.block ? input.strike : f.lowers > 0);
+    if (early[button] && !waits) early[button] = Math.max(0, early[button] - STEP);
   };
   wait('strike');
   wait('throw');
