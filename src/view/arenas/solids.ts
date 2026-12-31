@@ -256,7 +256,7 @@ export class Audience {
   constructor() {
     const roll = dice(5), seats: Seat[] = (['youth', 'veiled', 'elder', 'drinker', 'farmer', 'waver', 'hooded', 'father'] as const).map((kind, i) => ({ kind, x: 2.8 - i * 0.8, y: 0, z: -SEATS[0][0], turn: Math.PI, stands: kind === 'father', row: 0 as const, friend: i % 2 ? 0.7 : -0.7 }));
     for (const [deep, up] of [...SEATS.slice(1), BEHIND]) for (const { at, back, lean, friend } of row(-3.8, 3.8, up === BEHIND[1] ? 0.45 : 1, roll)) seats.push({ x: at, y: up, z: -deep + back, turn: Math.PI + lean, stands: up === BEHIND[1], row: 2, friend });
-    this.crowd = new Crowd(seats, person, light, 99, this.mood);
+    this.crowd = new Crowd(seats, person, light, Infinity, this.mood);
     this.object.add(...still(steps(), [put(-2, 0, 0, Math.PI), put(2, 0, 0, Math.PI)]), ...this.crowd.meshes);
   }
   readonly at = (time: number): void => {

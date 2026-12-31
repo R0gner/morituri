@@ -129,7 +129,7 @@ export class Crowd {
   private readonly ball = new Sphere(new Vector3(), REACH);
   private readonly seen = new Matrix4();
 
-  /** far: whoever is closer than so many metres to the camera has a detailed body. 0: nobody. */
+  /** far: whoever is closer than so many metres to the camera has a detailed body. 0: nobody, Infinity: always everybody. */
   constructor(seats: readonly Seat[], bodyOf: (kind: Kind) => Slot, lightOf: (n: 0 | 1) => Slot, public far: number, private readonly mood: Pick<Mood, 'level' | 'cheering'> = shared) {
     this.people = settle(seats);
     this.few = this.people;
@@ -175,7 +175,7 @@ export class Crowd {
         if (!this.view.intersectsSphere(ball)) continue;
         const away = Math.hypot(eye.x - p.x, eye.y - p.y, eye.z - p.z);
         p.near = away < far + (p.near ? SWAP : -SWAP);
-      } else p.near = far > 0 && (above ? !p.row && SPECIAL.includes(p.kind) : p.beat < 0.8);   // all of them only before anybody looks, so that both kinds of bodies are ready
+      } else p.near = far === Infinity || far > 0 && (above ? !p.row && SPECIAL.includes(p.kind) : p.beat < 0.8);   // all of them only before anybody looks, so that both kinds of bodies are ready
       this.live(p, time - p.shown > AWAY ? 1 : 0, Math.min(0.1, time - p.shown));
     }
     this.risen = 0;

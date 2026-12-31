@@ -3,7 +3,7 @@ import { Color, Matrix4, Mesh, PerspectiveCamera } from 'three/webgpu';
 import { mood } from '../../../src/mood';
 import { arenaOf } from '../../../src/sim';
 import { Crowd, row } from '../../../src/view/arenas/crowd';
-import { Stands } from '../../../src/view/arenas/solids';
+import { Audience, Stands } from '../../../src/view/arenas/solids';
 import { inPicture, shapeFor } from '../../../src/view/camera';
 import { dice } from '../../../src/view/noise';
 
@@ -44,6 +44,11 @@ test('down there only who is in the picture is drawn, close ones in detail, and 
   const weak = new Stands(walled, { crowd: 0.5, tiers: 2, bodies: 0 }, new Color());
   expect(crowdOf(weak).meshes).toHaveLength(4);
   expect(drawn(weak)).toBeGreaterThan(50);
+});
+
+test('the lab shows everybody in detail', () => {
+  const lab = new Audience(), { people } = (lab as unknown as { crowd: Crowd }).crowd;
+  for (const t of [0.5, 7, 12]) { lab.at(t); expect(people.every((p) => p.near)).toBe(true); }
 });
 
 test('around an open arena nothing is drawn from above, after everything has been drawn once', () => {
