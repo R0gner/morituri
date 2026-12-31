@@ -29,6 +29,8 @@ const FOLK: Readonly<Record<Kind, { often: number; light: 0 | 1 }>> = {
 };
 /** The two rows that are seen from above during the whole fight have only these, so that less is drawn one after the other. Their heads differ most from up there. */
 const FIRST: readonly Kind[] = ['veiled', 'elder', 'farmer', 'waver'];
+/** From above a light body does for a head, a veil and shoulders. Only the straw hat needs the detailed one, in the first row. */
+const SPECIAL: readonly Kind[] = ['farmer'];
 /** How they cheer: both arms and jump, clap, a fist or whatever is in the hand again and again */
 type Way = 'jump' | 'clap' | 'pump';
 const WAYS: Readonly<Record<Kind, readonly Way[]>> = {
@@ -157,7 +159,7 @@ export class Crowd {
   /** Nobody does anything that has to be seen */
   get quiet(): boolean { return this.time > this.busy && !this.mood.cheering; }
 
-  /** camera: only who is in its picture. null: all of them. above: seen from high up, there are few and all of them are detailed. */
+  /** camera: only who is in its picture. null: all of them. above: seen from high up, there are few and most of them are light. */
   next(seconds: number, camera: PerspectiveCamera | null, above: boolean): void {
     this.time += seconds;
     for (const b of this.near) b.count = 0;
@@ -173,7 +175,7 @@ export class Crowd {
         if (!this.view.intersectsSphere(ball)) continue;
         const away = Math.hypot(eye.x - p.x, eye.y - p.y, eye.z - p.z);
         p.near = away < far + (p.near ? SWAP : -SWAP);
-      } else p.near = far > 0 && (above || p.beat < 0.8);   // all of them only before anybody looks, so that both kinds of bodies are ready
+      } else p.near = far > 0 && (above ? !p.row && SPECIAL.includes(p.kind) : p.beat < 0.8);   // all of them only before anybody looks, so that both kinds of bodies are ready
       this.live(p, time - p.shown > AWAY ? 1 : 0, Math.min(0.1, time - p.shown));
     }
     this.risen = 0;
