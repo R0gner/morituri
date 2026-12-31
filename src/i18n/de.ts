@@ -5,7 +5,7 @@ export const de: Texts = {
   loading: 'Die Tore öffnen sich',
   back: 'Andere Spiele',
   lab: {
-    back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts', before: 'Ein Bild zurück', after: 'Ein Bild weiter', speed: 'Tempo', path: 'Weg und Treffer', helmet: 'Helm', usual: 'wie im Spiel', versions: { light: 'weniger Dreiecke' }, color: 'Farbe', above: 'Oben', front: 'Vorn', side: 'Seite', behind: 'Hinten',
+    back: 'Zurück zum Spiel', time: 'Zeit', play: 'Abspielen', stop: 'Anhalten', nothing: 'Hier ist noch nichts', before: 'Ein Bild zurück', after: 'Ein Bild weiter', speed: 'Tempo', path: 'Weg und Treffer', helmet: 'Helm', usual: 'wie im Spiel', versions: { light: 'weniger Dreiecke', near: 'aus der Nähe' }, color: 'Farbe', above: 'Oben', front: 'Vorn', side: 'Seite', behind: 'Hinten',
     // What is in the hands, and what is done with it (src/labsort.ts)
     things: { body: 'Körper', fists: 'Fäuste', sword: 'Schwert', axe: 'Axt', spear: 'Speer', stone: 'Stein', roundShield: 'Rundschild', largeShield: 'Großschild', greatsword: 'Großschwert', halberd: 'Hellebarde', longSpear: 'Langspeer', arena: 'Arena', sand: 'Auf dem Sand', ear: 'Töne' },
     moves: {

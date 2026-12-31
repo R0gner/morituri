@@ -1,5 +1,5 @@
 /** public/models/fighter.glb on a skeleton of its own for each gladiator: one shape, one material, drawn at once. */
-import { Bone, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FrontSide, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Skeleton, SkinnedMesh, Vector3, type InterleavedBufferAttribute } from 'three/webgpu';
+import { Bone, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FrontSide, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Skeleton, SkinnedMesh, Vector3, type InterleavedBufferAttribute, type Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEG, NAMES, RESTS, SKIRT } from './bones';
 import { FINGER_NAMES, FINGER_RESTS } from './fingers';
@@ -9,8 +9,11 @@ const ALL = [...NAMES, 'skirt', ...FINGER_NAMES, 'skirt2', 'skirt3', 'skirt4'], 
 /** The skirt: in front of the left and the right thigh, behind the left and the right one */
 export const SKIRTS = [[SKIRT, MORE], [MORE + 1, MORE + 2]] as const;
 
-/** materials: only of a fine one with pictures of its own, one for each group of the geometry */
-interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array; materials: MeshStandardMaterial[] | null }
+/**
+ * materials: only of a fine one with pictures of its own (../near.ts), one for each group of the geometry, the last one takes the colour of
+ * the player. skin: of a fine one, the bare body alone, a part of the same corners.
+ */
+export interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array; materials: MeshStandardMaterial[] | null; skin: { geometry: BufferGeometry; from: number; long: number } | null }
 
 /** Its address with the hash, see deploy/README.md */
 const ADDRESS = Object.values(import.meta.glob<string>('/public/models/fighter.glb', { query: '?url', import: 'default', eager: true }))[0]!;
@@ -20,6 +23,15 @@ let shape: Promise<Shape> | null = null;
 /** Loads it once. Asked for early, it is there when the round begins. */
 export const loadShape = (): Promise<Shape> => (shape ??= from(ADDRESS));
 const from = (address: string): Promise<Shape> => new GLTFLoader().loadAsync(address).then(({ scene }) => melt(scene));
+/** A fine one, in many small pieces with a `pause` in between: it comes while people play. Fails if it has no pictures. */
+export async function fineBody(address: string, pause: () => Promise<void>): Promise<Shape> {
+  const { scene } = await new GLTFLoader().loadAsync(address), melting = pieces(scene);
+  for (;;) {
+    const { done, value } = melting.next();
+    if (done) { if (!value.materials) throw new Error('No pictures'); return value; }
+    await pause();
+  }
+}
 /** Only for the lab: whoever is made from now on has the body in this file, null: that of the game */
 export async function anotherShape(file: string | null): Promise<void> {
   const next = from(file ?? ADDRESS);
@@ -32,10 +44,10 @@ const PLACES = 16, pixels = new Uint8Array(PLACES * 4).fill(255), surface = new 
 surface.minFilter = surface.magFilter = NearestFilter;
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface, side: DoubleSide, shadowSide: FrontSide });
 
-/** For near (#80): what a file brings along as pictures. Its places in them stay, and the colour of the player is multiplied with its own. */
-function pictured({ map, normalMap, roughnessMap }: MeshStandardMaterial): MeshStandardMaterial {
+/** What a fine file brings along as pictures (#80). Its places in them stay, and the colour of the player is multiplied with its own. */
+function pictured({ name, color, map, normalMap, roughnessMap }: MeshStandardMaterial): MeshStandardMaterial {
   for (const t of [map, normalMap, roughnessMap]) if (t) t.anisotropy = 4;
-  return new MeshStandardMaterial({ vertexColors: true, map, normalMap, roughness: 1, metalness: 1, roughnessMap, metalnessMap: roughnessMap, aoMap: roughnessMap, side: DoubleSide, shadowSide: FrontSide });
+  return new MeshStandardMaterial({ name, color, map, normalMap, roughness: 1, metalness: 1, roughnessMap, metalnessMap: roughnessMap, aoMap: roughnessMap, side: DoubleSide, shadowSide: FrontSide });
 }
 const smooth = (v: number): number => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
 /** Which joints a corner of the skirt hangs on, and how much on each. At the side it belongs to one thigh, in the middle to both. In front and behind meet at the side, a little behind the thigh: it goes forward much further than back. */
@@ -45,7 +57,13 @@ export function hangsOn(x: number, y: number, z: number): (readonly [number, num
   const four = all.sort((a, b) => b[1] - a[1]).slice(0, 4), sum = four.reduce((n, [, w]) => n + w, 0);
   return four.map(([bone, w]) => [bone, w / sum]);
 }
-export function melt(scene: import('three/webgpu').Object3D): Shape {
+export function melt(scene: Object3D): Shape {
+  const melting = pieces(scene);
+  for (;;) { const { done, value } = melting.next(); if (done) return value; }
+}
+/** So many corners at once */
+const PIECE = 2500;
+function* pieces(scene: Object3D): Generator<undefined, Shape> {
   const parts: SkinnedMesh[] = [], bind = new Matrix4(), v = new Vector3();
   scene.updateMatrixWorld(true);
   scene.traverse((o) => { if (o instanceof SkinnedMesh) parts.push(o); });
@@ -56,7 +74,7 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
   const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), base = new Float32Array(count * 3), uv = new Float32Array(count * 2), bones = new Uint16Array(count * 4), weights = new Float32Array(count * 4);
   const fine = parts.some((m) => (m.material as MeshStandardMaterial).map), materials: MeshStandardMaterial[] = [], groups: [number, number][] = [], bare = new Uint8Array(count);
   let first = 0, team = count;
-  parts.forEach((m, place) => {
+  for (const [place, m] of parts.entries()) {
     const g = m.geometry, get = (name: string): BufferAttribute | InterleavedBufferAttribute => g.getAttribute(name), at = get('position'), n = get('normal'), c = get('color'), j = get('skinIndex'), w = get('skinWeight');
     const { color, roughness, metalness } = m.material as MeshStandardMaterial, look = isTeam(m) ? new Color(1, 1, 1) : color, names = m.skeleton.bones.map((b) => ALL.indexOf(b.name));
     pixels.set([255, Math.round(roughness * 255), Math.round(metalness * 255), 255], place * 4);
@@ -66,6 +84,7 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
     // The file counts in small steps (art/pack.mjs), and its joints know how far they are
     bind.multiplyMatrices(m.skeleton.bones[0]!.matrixWorld, m.skeleton.boneInverses[0]!);
     for (let i = 0; i < at.count; i++) {
+      if (i % PIECE === PIECE - 1) yield;
       const k = first + i;
       v.fromBufferAttribute(at, i).applyMatrix4(bind).toArray(position, k * 3);
       v.fromBufferAttribute(n, i).normalize().toArray(normal, k * 3);
@@ -77,7 +96,8 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
     for (let i = 0; i < g.index!.count; i++) index.push(first + g.index!.getX(i));
     if (BODY.has((m.material as MeshStandardMaterial).name)) bare.fill(1, first, first + at.count);
     first += at.count;
-  });
+    yield;
+  }
   // The skirt hangs on joints of its own at the hips, one for each thigh in front and behind: only what the body wears, between belt and knee
   for (let k = 0; k < count; k++) {
     const x = position[k * 3]!, y = position[k * 3 + 1]!, z = position[k * 3 + 2]!, body = bare[k] === 1;
@@ -94,7 +114,17 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
   geometry.setAttribute('skinWeight', new BufferAttribute(weights, 4));
   geometry.setIndex(index);
   groups.forEach(([from, long], i) => geometry.addGroup(from, long, i));
-  return { geometry, team: [team, count], base, materials: fine ? materials : null };
+  const bareSkin = fine ? parts.findIndex((m) => (m.material as MeshStandardMaterial).name === 'skin') : -1, [begins, long] = groups[bareSkin] ?? [0, 0];
+  return { geometry, team: [team, count], base, materials: fine ? materials : null, skin: long ? { geometry: partOf(geometry, begins, long), from: begins, long } : null };
+}
+
+/** The same corners, but only some of the triangles */
+function partOf(geometry: BufferGeometry, from: number, long: number): BufferGeometry {
+  const part = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute);
+  part.setIndex(geometry.index);
+  part.setDrawRange(from, long);
+  return part;
 }
 
 const HIPS = LEG.map((j) => RESTS[j]!);
@@ -104,15 +134,34 @@ export function makeBones(): Skeleton {
   return new Skeleton(bones, [...RESTS, HIPS[0]!, ...FINGER_RESTS, HIPS[1]!, ...HIPS].map((p: Vector3) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
 }
 export async function makeMesh(skeleton: Skeleton, color: Color): Promise<SkinnedMesh> {
-  const { geometry, team: [from, to], base, materials } = await loadShape(), mine = new BufferGeometry(), colors = base.slice();
+  const shape = await loadShape(), { geometry, team: [from, to], base } = shape;
+  if (shape.materials) return makeFine(shape, skeleton, color);
+  const mine = new BufferGeometry(), colors = base.slice();
   for (let i = from; i < to; i++) { colors[i * 3]! *= color.r; colors[i * 3 + 1]! *= color.g; colors[i * 3 + 2]! *= color.b; }
   for (const [name, attribute] of Object.entries(geometry.attributes)) mine.setAttribute(name, attribute);
   mine.setAttribute('color', new BufferAttribute(colors, 3));
   mine.setIndex(geometry.index);
-  for (const { start, count, materialIndex } of geometry.groups) mine.addGroup(start, count, materialIndex);
-  const mesh = new SkinnedMesh(mine, materials ?? material);
-  // A fine one wears its helmet already
-  mesh.userData['helmet'] = !!materials;
+  return onBones(new SkinnedMesh(mine, material), skeleton);
+}
+/** All of them share one shape and its pictures. Only what is dyed has a material for each colour. */
+export function makeFine({ geometry, materials }: Shape, skeleton: Skeleton, color: Color): SkinnedMesh {
+  return onBones(new SkinnedMesh(geometry, materials!.map((m) => (m.name === 'team' ? dyed(m, color) : m))), skeleton);
+}
+/** Something that lies on the skin of a fine one */
+export function makeLayer({ skin }: Shape, skeleton: Skeleton, look: MeshStandardMaterial): SkinnedMesh {
+  const mesh = onBones(new SkinnedMesh(skin!.geometry, look), skeleton);
+  mesh.castShadow = false;
+  return mesh;
+}
+const dyes = new WeakMap<MeshStandardMaterial, Map<string, MeshStandardMaterial>>();
+function dyed(plain: MeshStandardMaterial, color: Color): MeshStandardMaterial {
+  const all = dyes.get(plain) ?? new Map<string, MeshStandardMaterial>(), key = color.getHexString();
+  dyes.set(plain, all);
+  let mine = all.get(key);
+  if (!mine) { mine = plain.clone(); mine.color.multiply(color); all.set(key, mine); }
+  return mine;
+}
+function onBones(mesh: SkinnedMesh, skeleton: Skeleton): SkinnedMesh {
   mesh.bind(skeleton, new Matrix4());
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;

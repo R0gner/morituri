@@ -9,12 +9,13 @@ import { slotOf } from './kinds';
 
 const colored = new Map<string, MeshStandardMaterial>(), nothing = new BufferGeometry();
 
-function teamOf(color: string): MeshStandardMaterial {
-  let m = colored.get(color);
+function teamOf(color: string, plain = materials.team): MeshStandardMaterial {
+  const key = `${color} ${plain.id}`;
+  let m = colored.get(key);
   if (!m) {
-    m = materials.team.clone();
+    m = plain.clone();
     m.color = new Color(color);
-    colored.set(color, m);
+    colored.set(key, m);
   }
   return m;
 }
@@ -22,6 +23,8 @@ function teamOf(color: string): MeshStandardMaterial {
 export function heldModel(kind: WeaponKind, color: string): Group {
   const slot = slotOf(kind), group = new Group(), plain = new Mesh(nothing, materials.plain), team = new Mesh(nothing, teamOf(color));
   const take = (): void => {
+    plain.material = slot.model.looks?.plain ?? materials.plain;
+    team.material = teamOf(color, slot.model.looks?.team);
     for (const [mesh, geometry] of [[plain, slot.model.plain], [team, slot.model.team]] as const) {
       mesh.geometry = geometry ?? nothing;
       mesh.visible = !!geometry;

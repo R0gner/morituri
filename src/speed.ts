@@ -12,7 +12,7 @@ import { reported } from './report';
 import { allRuns, isSoft, isTwice, threeOf, told, type Device, type Measured, type Result, type Run } from './speedtext';
 import { options } from './ui/options';
 import { createView, settings } from './view';
-import { take, versions } from './view/versions';
+import { fromAbove, take } from './view/versions';
 
 /** Seconds: the first pictures after the shaders are not counted. How long the idle screen is looked at, in pictures. */
 const SECONDS = 30, GIVES_UP = 180, SETTLES = 2, IDLE = 60, STORED = 'morituri-speed';
@@ -58,7 +58,7 @@ export async function openSpeed(stage: HTMLElement, signs: HTMLElement): Promise
   const begin = (runs: Run[]): void => { void go({ runs, done: [] }); };
   const starts = (): HTMLButtonElement[] => [
     button(words.once, () => begin([{ renderer: address().get('renderer') ?? '', body: null }])),
-    button(words.compare, () => begin(allRuns(versions.get('fighter') ?? []))),
+    button(words.compare, () => begin(allRuns(fromAbove('fighter')))),
     button(words.leave, leave),
   ];
   const go = async ({ runs, done }: Plan): Promise<void> => {

@@ -78,7 +78,7 @@ class Played implements Moving {
     this.before = remember(this.world);
     this.landing.clear();
     this.things.begin(this.world, this.world.fighters.map((f, i) => ({ id: f.person, name: f.person, color: this.colors[i]!, bot: false })));
-    for (const f of this.figures) { this.object.remove(f.object); forget(f); }
+    for (const f of this.figures) { this.object.remove(f.object); f.dispose(); }
     const more = (): Figure[] => this.world.fighters.map((_, i) => createFighter(this.cloth(i)));
     this.figures = this.next.length ? this.next : more();
     this.next = more();
@@ -99,7 +99,7 @@ class Played implements Moving {
       this.draw(plays ? world.events : [], world.step < steps ? 1 : 1 - (steps - time / numbers.STEP));
     } while (this.world.step < steps);
   };
-  readonly close = (): void => { for (const f of [...this.figures, ...this.next]) forget(f); };
+  readonly close = (): void => { for (const f of [...this.figures, ...this.next]) f.dispose(); };
   private draw(events: readonly GameEvent[], blend: number): void {
     const frame = this.landing.next({ world: this.world, before: this.before, blend: Math.min(1, Math.max(0, blend)), slow: 1, seconds: numbers.STEP, events }), { world, before, meets = new Map() } = frame, { pen } = this, now = Math.max(0, world.step - 1 + blend) * numbers.STEP, seconds = Math.max(0, now - this.drawn), mix = (a: number, b: number): number => a + (b - a) * blend;
     this.drawn = Math.max(now, this.drawn);
@@ -113,7 +113,7 @@ class Played implements Moving {
       const color = this.cloth(i), b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
       figure.show(seen[i]!, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, seconds, restOf(frame), { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, i), meets: meetingOf(ARENA, meets, seen, i, seen[i]!, restOf(frame)), threat: threatOf(ARENA, meets, seen, i, restOf(frame)) });
       if (this.demo.follow) toMiddle(figure, middle.x - 6, middle.y - 6);
-      if (helmet && !figure.object.children[0]?.userData['helmet']) pen.draw(modelOf(helmet, () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, color, figure.crest);
+      if (helmet) pen.draw(modelOf(helmet, () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, color, figure.crest);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], color); });
       const x = mix(b.x, f.x) - middle.x, z = mix(b.y, f.y) - middle.y;
       if (!i) this.follow(f, figure, now);
@@ -167,7 +167,6 @@ function bladeOf(kind: WeaponKind | null): readonly [number, number] {
 }
 /** So large is the picture of a ring that its line lies at the edge of a body */
 const RING = (2 * numbers.RADIUS * 64) / 56;
-const forget = ({ object }: Figure): void => object.traverse((o) => { const { geometry, skeleton } = o as SkinnedMesh; geometry?.dispose(); skeleton?.dispose(); });
 /** Only for looking at it. In the game the bones say where in the arena somebody is. */
 function toMiddle({ object, hands, head, crest }: Figure, x: number, z: number): void {
   const mesh = object.children[0] as SkinnedMesh | undefined;

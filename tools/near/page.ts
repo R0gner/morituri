@@ -17,15 +17,16 @@ import { Pen } from '../../src/view/pen';
 import { createRenderer } from '../../src/view/renderer';
 import { GRADES } from '../../src/view/settings';
 import { slotOf } from '../../src/view/things';
-import { take, takenOf } from '../../src/view/versions';
+import { firstOf, take, takenOf, versions } from '../../src/view/versions';
 
 /** round: radians from which side, aim: how high it looks, far: metres, angle: degrees that are seen */
-interface Wish { version: string | null; pose: string; time: number; round: number; high?: number; far?: number; aim?: number; angle?: number; count?: number; times?: number; width: number; height: number; ratio?: number; helmet?: boolean; color?: string }
+interface Wish { version: string | null; pose: string; time: number; round: number; high?: number; far?: number; aim?: number; angle?: number; count?: number; times?: number; width: number; height: number; ratio?: number; helmet?: string | null; color?: string }
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 async function draw(wish: Wish): Promise<{ first: number; each: number; triangles: number; calls: number }> {
-  const { version, pose, time, round, high = 0.2, far = 4.4, aim = 1.05, angle = 32, count = 1, times = 0, width, height, ratio = 1, helmet = true, color = '#d8402f' } = wish;
-  await take('fighter', version);
+  const { version, pose, time, round, high = 0.2, far = 4.4, aim = 1.05, angle = 32, count = 1, times = 0, width, height, ratio = 1, helmet = 'helmet', color = '#d8402f' } = wish;
+  // With a fine gladiator everything else is fine as well, where there is something
+  await Promise.all([...versions.keys()].map((name) => take(name, name === 'fighter' ? version : version ? firstOf(name) : null)));
   // Otherwise it would be the one of the game, under another name
   if (takenOf('fighter') !== version) throw new Error(`There is no version ${version}`);
   const canvas = document.createElement('canvas'), renderer = await createRenderer(canvas, 'webgl'), scene = new Scene(), mood = moodOf('sands'), sun = new Sun(), cloth = clothOf(new Color(color));
@@ -40,7 +41,7 @@ async function draw(wish: Wish): Promise<{ first: number; each: number; triangle
   const demo = DEMOS.find((d) => d.id === pose)!.what, arena = arenaOf('sands', 4), sand = new Mesh(new PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: new Color('#9b8566'), roughness: 1 }));
   sand.receiveShadow = true;
   scene.add(sun, sun.target, sand);
-  const head = modelOf('helmet', () => shape([new SphereGeometry(0.17, 12, 8), 'bronze']));
+  const head = modelOf(helmet ?? 'helmet', () => shape([new SphereGeometry(0.17, 12, 8), 'bronze']));
   let there: Group[] = [], built = -1;
   const surround = (): void => {
     built = arrived.count;
@@ -65,7 +66,7 @@ async function draw(wish: Wish): Promise<{ first: number; each: number; triangle
       pen.begin();
       pen.copies = [[0, 0]];
       for (const figure of figures) {
-        if (helmet && !figure.object.children[0]!.userData['helmet']) pen.draw(head, figure.head, cloth, figure.crest);
+        if (helmet) pen.draw(head, figure.head, cloth, figure.crest);
         const [left, right] = f.holds;
         if (left && left !== right) pen.draw(slotOf(left), figure.hands[0], left.endsWith('Shield') ? cloth.clone().multiplyScalar(1.4) : cloth);
         if (right) pen.draw(slotOf(right), figure.hands[1], cloth);

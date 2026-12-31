@@ -4,7 +4,7 @@
  *   ground.ts   sand, blood            arenas/    walls, stands, moods               pen.ts      draws solid things, edges
  *   hatches.ts  boxes from below       closing.ts the open middle gets smaller       covers.ts  dark behind the gates
  */
-import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SkinnedMesh, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
+import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SphereGeometry, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
 import { midway, numbers, paceOf, restOf, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
@@ -22,6 +22,7 @@ import { closely, doing, drawsWith, note, noteShaders } from '../report';
 import { clothOf } from './colors';
 import { showGrabs } from './grab';
 import { Marks } from './marks';
+import { Near } from './near';
 import { Pen } from './pen';
 import { createRenderer, instead, readable, wayOf } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
@@ -29,6 +30,7 @@ import { blended } from './space';
 import { slotOf, Things } from './things';
 import { Triumph, TRIUMPH } from './triumph';
 import { forget, Twins } from './twins';
+import { WornOn } from './worn';
 
 export type { Health, LastingView, Way } from './lasting';
 export { settings, type Quality } from './settings';
@@ -66,7 +68,7 @@ export const createView = async (place: HTMLElement, which: string | undefined, 
 async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), covers = new Covers(), triumph = new Triumph(), deadMarks = new Marks();
+  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), covers = new Covers(), triumph = new Triumph(), deadMarks = new Marks(), near = new Near(renderer, scene, eye.camera, pen), worn = new WornOn();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
   let warm: 'waits' | 'cold' | 'makes' | 'hidden' | 'ready' = 'waits', hidden = 0, coldFor = 0, done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
@@ -188,6 +190,8 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       for (const { figure, twins } of figures) leave(figure, twins);
       cloths = colors.map(clothOf);
       figures = cloths.map((c) => { const figure = createFighter(c, Math.random() * 6); scene.add(figure.object); return { figure, twins: new Twins(figure.object, scene) }; });
+      near.begin();
+      worn.begin(figures.length);
       last = null;
       overFor = 0;
       eye.back();
@@ -225,8 +229,14 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
         eye.aside = triumph.aside;
         if (overFor > TRIUMPH.until && !triumph.stays) eye.back();
       }
+      const above = !eye.close;
       eye.next(seconds, settings.shake);
-      const k = eye.close;
+      const k = eye.close, bodies = figures.map(({ figure }) => figure), fine = GRADES[quality].near;
+      // Which gladiators are seen is decided on the way down, for the whole shot. Whatever they need is made while nobody fights.
+      near.next(bodies, cloths, fine && warm === 'ready', !k && (world.phase === 'rise' || everybody.every((p) => p.bot)));
+      if (!k) near.close(false, bodies);
+      if (k && above) near.close(fine && near.ready(bodies), bodies);
+      worn.next(world, events, seconds);
       covers.show(k);
       if (k > 0) {
         // Closer: the shadows of a smaller piece of ground, so they are sharper
@@ -244,7 +254,8 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       const seen = world.fighters.map((f, i) => midway(arena!, frame.before.fighters[i], f, frame.blend));
       world.fighters.forEach((f, i) => fighter(f, i, frame, seen, time));
       hatches.draw(pen);
-      things.show(frame, { pen, ground: effects.ground, air: effects.air, on: (t) => hatches.on(t) }, figures.map(({ figure }) => figure));
+      things.show(frame, { pen, ground: effects.ground, air: effects.air, on: (t) => hatches.on(t) }, bodies);
+      bodies.forEach((figure, i) => near.mark(figure, (kind) => (kind === 'blood' && !settings.blood ? 0 : worn.of(i, kind))));
       effects.burn(stands!.fires);
       // Above everything else on the sand, also above the night
       showGrabs(world, everybody, colors, effects);
@@ -302,7 +313,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     twins.close();
     scene.remove(figure.object);
     forget(figure.object);
-    figure.object.traverse((o) => { if (o instanceof SkinnedMesh) { o.geometry.dispose(); o.skeleton.dispose(); } });
+    figure.dispose();
   }
   /** Whoever is hit is in the middle and falls away from the blow: on one side then stands who did it, or the weapon comes in. Across the hit. */
   function shotOf(world: World, { who, by, angle }: { who: number; by: number; angle: number }): Shot {

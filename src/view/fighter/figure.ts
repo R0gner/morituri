@@ -2,7 +2,7 @@
  * What a gladiator does with their body. Every picture: legs and carried weapons from how they walk, then the movement of the
  * state over it, then a short blend from the last pose, then knees and bones.
  */
-import { Color, MathUtils, Matrix4, Object3D, Quaternion, Vector3 } from 'three/webgpu';
+import { Color, MathUtils, Matrix4, Object3D, Quaternion, Vector3, type Skeleton, type SkinnedMesh } from 'three/webgpu';
 import { guardOf, numbers, strikeOf, WEAPONS, type Fighter, type HandSide, type WeaponKind } from '../../sim';
 import { aimAt, apply, between, type Aim, type Meets } from './aim';
 import { ARM, CHEST, frame, HEAD, LEG, NAMES, OFFSETS, PARENTS, RESTS, SKIRT, turned } from './bones';
@@ -246,8 +246,23 @@ export class Figure {
 
   /** breath: seconds, where in it they begin, so that not all breathe at once */
   constructor(color: Color, private breath = 0) {
-    void makeMesh(this.bones, color).then((mesh) => { this.object.add(mesh); this.ready = true; });
+    void makeMesh(this.bones, color).then((mesh) => { this.usual = mesh; this.object.add(mesh); this.ready = true; });
   }
+  private usual: SkinnedMesh | null = null;
+  private fine: SkinnedMesh[] = [];
+  /** Another body on the same bones, for a camera that is close (../near.ts). Not seen until then. */
+  dress(make: (bones: Skeleton) => SkinnedMesh[]): void {
+    this.fine = make(this.bones);
+    for (const mesh of this.fine) { mesh.visible = false; this.object.add(mesh); }
+  }
+  /** Which of the two is drawn. both: the usual one goes on */
+  closely(on: boolean, both = false): void {
+    if (!this.fine.length) return;
+    this.usual!.visible = !on || both;
+    for (const mesh of this.fine) mesh.visible = on;
+  }
+  /** What belongs to nobody else, once it is gone for good */
+  dispose(): void { this.usual?.geometry.dispose(); this.bones.dispose(); }
 
   /** seconds: since the last picture, 0 while time stands still. rest: so many seconds of the rules it is before the last step. */
   show(rules: Fighter, spot: Spot, seconds: number, rest = 0, scene: Scene = {}): void {

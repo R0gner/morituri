@@ -11,9 +11,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 /** POSES: what the people in the stands can do, as shape keys in their files (art/arena/folk.py) */
 export const POSES = ['stand', 'lean', 'clap', 'arms'] as const;
 
-export interface Model { plain: BufferGeometry | null; team: BufferGeometry | null; points: Readonly<Record<string, Vector3>> }
-/** What stands for a name. `model` changes once, when the file has arrived. */
-export interface Slot { name: string; model: Model; real: boolean }
+/** looks: only of a fine one, which has pictures of its own instead of the two materials for all */
+export interface Model { plain: BufferGeometry | null; team: BufferGeometry | null; points: Readonly<Record<string, Vector3>>; looks?: { plain: MeshStandardMaterial; team: MeshStandardMaterial } }
+/** What stands for a name. `model` changes once, when the file has arrived. close: a finer one for a camera that is close (near.ts). */
+export interface Slot { name: string; model: Model; real: boolean; close?: Model }
 
 type Look = readonly [r: number, g: number, b: number, rough: number, metal: number];
 /** The materials of docs/style.md in linear colours, the same numbers as in art/common.py */
@@ -46,8 +47,8 @@ export const materials = { plain: material(), team: material(), posed: material(
 /** A part of a model on its way into one */
 export interface Piece { geometry: BufferGeometry; look: Look; matrix?: Matrix4; tint?: number }
 
-/** One shape out of many. Leaves the pieces alone. */
-function melt(pieces: readonly Piece[]): BufferGeometry | null {
+/** One shape out of many. Leaves the pieces alone. fine: their places in their own pictures stay. */
+function melt(pieces: readonly Piece[], fine = false): BufferGeometry | null {
   if (!pieces.length) return null;
   const count = pieces.reduce((n, p) => n + p.geometry.getAttribute('position').count, 0);
   const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), color = new Float32Array(count * 3), uv = new Float32Array(count * 2);
@@ -55,7 +56,7 @@ function melt(pieces: readonly Piece[]): BufferGeometry | null {
   let first = 0;
   for (const { geometry: g, look, matrix, tint = 1 } of pieces) {
     if (matrix) turn.getNormalMatrix(matrix);
-    const at = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
+    const at = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color'), own = fine ? g.getAttribute('uv') : null;
     const u = (placeOf(look[3], look[4]) + 0.5) / PLACES;
     for (let i = 0; i < at.count; i++) {
       const j = first + i;
@@ -65,7 +66,7 @@ function melt(pieces: readonly Piece[]): BufferGeometry | null {
       v.fromBufferAttribute(n, i);
       (matrix ? v.applyMatrix3(turn).normalize() : v).toArray(normal, j * 3);
       color.set([look[0] * tint * (c ? c.getX(i) : 1), look[1] * tint * (c ? c.getY(i) : 1), look[2] * tint * (c ? c.getZ(i) : 1)], j * 3);
-      uv.set([u, 0.5], j * 2);
+      uv.set(own ? [own.getX(i), own.getY(i)] : [u, 0.5], j * 2);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) index.push(first + g.index.getX(i));
     else for (let i = 0; i < at.count; i++) index.push(first + i);
@@ -74,7 +75,7 @@ function melt(pieces: readonly Piece[]): BufferGeometry | null {
   const out = new BufferGeometry();
   out.setAttribute('position', new BufferAttribute(position, 3));
   out.setAttribute('normal', new BufferAttribute(normal, 3));
-  out.setAttribute('color', new BufferAttribute(color, 3));
+  if (!fine) out.setAttribute('color', new BufferAttribute(color, 3));
   out.setAttribute('uv', new BufferAttribute(uv, 2));
   out.setIndex(index);
   if (pieces.some((p) => p.geometry.morphAttributes['position'])) posed(out, pieces);
@@ -153,6 +154,13 @@ export async function another(name: string, file: string | null): Promise<void> 
   slot.real = true;
   arrived.count++;
 }
+/** The fine one of a name, for near.ts. null: there is none, or it cannot be loaded. */
+export async function closeModel(name: string, file: string): Promise<Model | null> {
+  const model = await load(name, 'team', file);
+  if (!model?.looks) return null;
+  modelOf(name, () => ({ plain: null, team: null, points: {} })).close = model;
+  return model;
+}
 /** The same without a file, only a shape made here */
 export function ownShape(name: string, make: () => Model): Slot {
   let slot = slots.get(name);
@@ -172,11 +180,26 @@ const OLD_IRON = 0.34;
 function fromScene(scene: Object3D, dyed: string, iron: number): Model {
   const plain: Piece[] = [], team: Piece[] = [], points: Record<string, Vector3> = {};
   scene.updateMatrixWorld(true);
+  const looks = fineLooks(scene, dyed);
   scene.traverse((o) => {
     if (!(o instanceof Mesh)) { if (o.name) points[o.name] = o.getWorldPosition(new Vector3()); return; }
     const { name, color, roughness, metalness } = o.material as MeshStandardMaterial, { r, g, b } = color as Color;
     const mine = name === dyed, k = name === 'iron' ? iron : 1;
     (mine ? team : plain).push({ geometry: o.geometry, matrix: o.matrixWorld, look: mine ? LOOKS.team : [r * k, g * k, b * k, roughness, metalness] });
   });
-  return { plain: melt(plain), team: melt(team), points };
+  const model: Model = { plain: melt(plain, !!looks), team: melt(team, !!looks), points };
+  return looks ? { ...model, looks } : model;
+}
+/** A fine one has its pictures along, the same for all of it. The white of what is dyed takes the colour of each instance. */
+function fineLooks(scene: Object3D, dyed: string): Model['looks'] {
+  const own = new Map<boolean, MeshStandardMaterial>();
+  scene.traverse((o) => { if (o instanceof Mesh && (o.material as MeshStandardMaterial).map) own.set((o.material as MeshStandardMaterial).name === dyed, o.material as MeshStandardMaterial); });
+  const any = own.get(false) ?? own.get(true);
+  if (!any) return undefined;
+  const look = (): MeshStandardMaterial => {
+    const { map, normalMap, roughnessMap } = any;
+    for (const t of [map, normalMap, roughnessMap]) if (t) t.anisotropy = 4;
+    return new MeshStandardMaterial({ map, normalMap, roughness: 1, metalness: 1, roughnessMap, metalnessMap: roughnessMap, aoMap: roughnessMap });
+  };
+  return { plain: look(), team: look() };
 }

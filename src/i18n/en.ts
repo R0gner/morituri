@@ -4,7 +4,7 @@ export const en = {
   loading: 'The gates open',
   back: 'Other games',
   lab: {
-    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', path: 'Path and hits', helmet: 'Helmet', usual: 'as in the game', versions: { light: 'fewer triangles' } as Record<string, string>, color: 'Colour', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
+    back: 'Back to the game', time: 'Time', play: 'Play', stop: 'Stop', nothing: 'Nothing here yet', before: 'One picture back', after: 'One picture on', speed: 'Speed', path: 'Path and hits', helmet: 'Helmet', usual: 'as in the game', versions: { light: 'fewer triangles', near: 'close by' } as Record<string, string>, color: 'Colour', above: 'Above', front: 'Front', side: 'Side', behind: 'Back',
     // What is in the hands, and what is done with it (src/labsort.ts)
     things: { body: 'Body', fists: 'Fists', sword: 'Sword', axe: 'Axe', spear: 'Spear', stone: 'Stone', roundShield: 'Round shield', largeShield: 'Large shield', greatsword: 'Greatsword', halberd: 'Halberd', longSpear: 'Long spear', arena: 'Arena', sand: 'On the sand', ear: 'Sounds' },
     moves: {

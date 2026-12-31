@@ -9,7 +9,7 @@ import { anyPause } from './input';
 import type { From, LabItem, LabView, Shown } from './labitem';
 import { COLORS } from './people';
 import { sorted, THINGS, type Thing } from './labsort';
-import { take, takenOf, versions } from './view/versions';
+import { firstOf, staysWith, take, takenOf, versions } from './view/versions';
 
 const FOUND = import.meta.glob<{ items: LabItem[] }>('./*/**/lab.ts');
 const FIRST = 'strike-spear', PICTURE = 1 / 60, SPEEDS = [1, 0.5, 0.25], SPEED_NAMES = ['1/1', '1/2', '1/4'];
@@ -69,7 +69,7 @@ export async function openLab(place: HTMLElement): Promise<void> {
     item = view = null;
     if (!next) { middle.textContent = words.nothing; return; }
     choose.textContent = nameOf(next);
-    if (!again) await wish(wanted);
+    if (!again) await wish(wanted, next.group === 'fighter' || next.group === 'weapons');
     const opened = await next.open(middle, shown);
     // Something else has been chosen in the meantime
     if (mine !== opening) { opened.close(); return; }
@@ -86,13 +86,13 @@ export async function openLab(place: HTMLElement): Promise<void> {
     if (!again) setPlaying(at === undefined);
   };
   /** What the address says about it. Without a word it stays as it is. */
-  const wish = async (wanted: ReadonlyMap<string, string>): Promise<void> => {
+  const wish = async (wanted: ReadonlyMap<string, string>, looks: boolean): Promise<void> => {
     const of = <T>(name: string, all: readonly T[], or: T): T => (Number(wanted.get(name) ?? -1) in all ? all[Number(wanted.get(name))]! : or);
     shown.path = of('path', [false, true], shown.path);
     shown.helmet = of('helmet', HELMETS, shown.helmet);
     shown.color = of('color', COLORS, shown.color);
     mark();
-    await Promise.all([...versions.keys()].map((name) => take(name, wanted.get(`v.${name}`) ?? takenOf(name))));
+    await Promise.all([...versions.keys()].map((name) => take(name, wanted.get(`v.${name}`) ?? (looks ? staysWith(name) : takenOf(name)))));
   };
   /** The models in the picture of which there are several versions */
   const compared = (): string[] => [...(view?.models ?? []), ...(view?.wears && shown.helmet ? [shown.helmet] : [])].filter((name) => versions.has(name));
@@ -105,7 +105,7 @@ export async function openLab(place: HTMLElement): Promise<void> {
     return b;
   };
   const wished = (): string => [['path', Number(shown.path)], ['helmet', HELMETS.indexOf(shown.helmet)], ['color', COLORS.indexOf(shown.color)]].map(([name, n]) => (n ? `&${name}=${n}` : '')).join('');
-  const chosen = (): string => compared().map((name) => (takenOf(name) ? `&v.${name}=${encodeURIComponent(takenOf(name)!)}` : '')).join('');
+  const chosen = (): string => compared().map((name) => (takenOf(name) === firstOf(name) ? '' : `&v.${name}=${encodeURIComponent(takenOf(name) ?? 'usual')}`)).join('');
   /** The address of exactly this picture */
   const tell = (): void => {
     const now = item && `#lab=${item.id}${playing || !item.length ? '' : `&t=${time.toFixed(2)}`}${view?.wears ? wished() : ''}${chosen()}`;

@@ -8,7 +8,7 @@ import { Color, DynamicDrawUsage, InstancedMesh, Matrix4, type BufferGeometry, t
 import type { Arena } from '../sim';
 import { moodOf } from './arenas';
 import { openParts } from './arenas/edges';
-import { materials, type Slot } from './models';
+import { materials, type Model, type Slot } from './models';
 
 /** What sticks out farthest from where somebody stands, in metres and how high that is: a long weapon that strikes, and one held up */
 const FARTHEST = [[2.4, 1.3], [0.9, 2.6]] as const;
@@ -48,8 +48,12 @@ export function copiesOf(arena: Arena, x: number, y: number, near?: number): [nu
 
 export class Pen {
   copies: [number, number][] = [[0, 0]];
+  /** The camera is close: whatever has a finer model is drawn with that (near.ts) */
+  near = false;
+  readonly white = WHITE;
   private piles = new Map<BufferGeometry, Pile>();
   private moved = new Matrix4();
+  private fresh = new Set<InstancedMesh>();
 
   constructor(private readonly scene: Scene) {}
 
@@ -57,9 +61,18 @@ export class Pen {
   at(arena: Arena, x: number, y: number): void { this.copies = copiesOf(arena, x, y); }
 
   /** The model at this place, in the space of the picture. `color` is for its team part, which may have a place of its own. */
-  draw({ model }: Slot, matrix: Matrix4, color: Color = WHITE, team = matrix): void {
-    if (model.plain) this.put(model.plain, materials.plain, matrix, null);
-    if (model.team) this.put(model.team, materials.team, team, color);
+  draw({ model: usual, close }: Slot, matrix: Matrix4, color: Color = WHITE, team = matrix): void {
+    const model = (this.near && close) || usual, looks = model.looks ?? materials;
+    if (model.plain) this.put(model.plain, looks.plain, matrix, null);
+    if (model.team) this.put(model.team, looks.team, team, color);
+  }
+  /** Goes through the next picture without being seen: whatever it needs to be drawn is there from then on */
+  prepare({ plain, team, looks = materials }: Model): void {
+    for (const [geometry, material] of [[plain, looks.plain], [team, looks.team]] as const) if (geometry && !this.piles.has(geometry)) {
+      const pile = this.pile(geometry, material, FIRST, material === looks.team);
+      this.piles.set(geometry, pile);
+      this.fresh.add(pile.mesh);
+    }
   }
 
   private put(geometry: BufferGeometry, material: MeshStandardMaterial, matrix: Matrix4, color: Color | null): void {
@@ -78,9 +91,9 @@ export class Pen {
 
   end(): void {
     for (const { mesh, count } of this.piles.values()) {
-      mesh.visible = count > 0;
-      if (!count) continue;
+      mesh.visible = count > 0 || this.fresh.delete(mesh);
       mesh.count = count;
+      if (!count) continue;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
