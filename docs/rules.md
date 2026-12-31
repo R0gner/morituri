@@ -57,7 +57,7 @@ A button pressed up to 0.12 s too early still counts, picking up longer. A strik
 | round shield | 1 | bash 0.12 / 0.10 / 0.30 | 0.95 | 70 | knocks down | 13, flat like a disc, knocks down | 0.16 |
 | large shield | 1 | bash 0.18 / 0.10 / 0.34 | 0.95 | 80 | knocks down | 9, knocks down | 0.16 |
 | greatsword | 2 | 0.38 / 0.16 / 0.42 | 2.3 | 200 | kills, breaks a block | 11, turns | 0.26 |
-| halberd | 2 | 0.34 / 0.12 / 0.48 | 2.3 | 100 | kills, breaks a block | 11, turns | 0.26 |
+| halberd | 2 | 0.34 / 0.12 / 0.48 | 2.3 | 98 | kills, breaks a block | 11, turns | 0.26 |
 | long spear | 2 | 0.38 / 0.08 / 0.58 | 2.3 | 15 | kills, breaks a block | 12, point first | 0.30 |
 | stone | 1 | 0.16 / 0.08 / 0.26 | 0.95 | 60 | knocks down | 15, knocks down | 0.14 |
 
