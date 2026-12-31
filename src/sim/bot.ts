@@ -37,7 +37,7 @@ interface Skill {
   jumps: number; misses: number;                    // how often they jump onto somebody who has fallen, and by how many radians they aim wrong at most
   wary: number;                                     // metres at which somebody who comes makes them get up from whom they sit on
   hopes: number;                                    // what is left of their wish to strike at a raised shield. Good ones wait for its end, or go around.
-  guards: boolean;                                  // they raise a shield while somebody with a blade is near
+  guards: number;                                   // how often they think of raising a shield while somebody with a blade is near
   gentle: Gentle | null;                            // so that beginners can win: easy one round in three, middle one in eight
 }
 /** What makes somebody easy to play against without looking stupid: they give the other one time, and come one after the other */
@@ -52,12 +52,12 @@ const pairLeft = (world: World): boolean => world.fighters.filter((f) => f.state
 /** What is left of waits and rests: less with time, and if only two are left, who then go for each other: else the edge would close too often */
 const calm = (world: World, skill: Skill): number => patience(world, skill) * (skill.gentle && pairLeft(world) ? 0.7 : 1);
 const SKILLS: Readonly<Record<Grade, Skill>> = {
-  easy: { delay: 0.45, strike: 0.06, answer: 0.12, fine: 0.03, timing: 0.13, error: 0.7, slip: 0.25, ahead: 0, bold: 0.6, dozes: 0.25, waits: [0.75, 1.6], rests: [1.9, 3], finishes: 0.4, jumps: 0.13, misses: 1.2, wary: 2.2, hopes: 0.15, guards: true, gentle: { spares: 1.5, crowd: 6.5, throws: 0.25, until: [30, 55] } },
-  middle: { delay: 0.35, strike: 0.15, answer: 0.35, fine: 0.14, timing: 0.08, error: 0.3, slip: 0.12, ahead: 0.5, bold: 0.75, dozes: 0.1, waits: [0.5, 1.2], rests: [1.1, 2], finishes: 0.4, jumps: 0.17, misses: 1, wary: 2.8, hopes: 0.08, guards: true, gentle: { spares: 0.7, crowd: 4, throws: 0.65, until: [18, 35] } },
-  hard: { delay: 0.18, strike: 0.4, answer: 0.6, fine: 0.58, timing: 0.02, error: 0.05, slip: 0.02, ahead: 1, bold: 0.9, dozes: 0, waits: [0.2, 0.5], rests: [0.3, 0.7], finishes: 0.5, jumps: 0.22, misses: 0.8, wary: 3.4, hopes: 0, guards: true, gentle: null },
+  easy: { delay: 0.45, strike: 0.06, answer: 0.12, fine: 0.03, timing: 0.13, error: 0.7, slip: 0.25, ahead: 0, bold: 0.6, dozes: 0.25, waits: [0.85, 1.8], rests: [2.1, 3.2], finishes: 0.4, jumps: 0.13, misses: 1.2, wary: 2.2, hopes: 0.15, guards: 0.55, gentle: { spares: 1.5, crowd: 6.5, throws: 0.25, until: [30, 55] } },
+  middle: { delay: 0.35, strike: 0.15, answer: 0.35, fine: 0.14, timing: 0.08, error: 0.3, slip: 0.12, ahead: 0.5, bold: 0.75, dozes: 0.1, waits: [0.5, 1.2], rests: [1.1, 2], finishes: 0.4, jumps: 0.17, misses: 1, wary: 2.8, hopes: 0.08, guards: 1, gentle: { spares: 0.7, crowd: 4, throws: 0.65, until: [18, 35] } },
+  hard: { delay: 0.18, strike: 0.4, answer: 0.6, fine: 0.58, timing: 0.02, error: 0.05, slip: 0.02, ahead: 1, bold: 0.9, dozes: 0, waits: [0.2, 0.5], rests: [0.3, 0.7], finishes: 0.5, jumps: 0.22, misses: 0.8, wary: 3.4, hopes: 0, guards: 1, gentle: null },
 };
 /** Only bots are left: at the closest one, at once, and hardly a thought for what comes. The rests differ, or two of them would strike at the same moment for ever. */
-const recklessly = (skill: Skill): Skill => ({ ...skill, strike: 0.4, answer: skill.answer * 0.3, error: 0.05, ahead: 1, bold: 1, dozes: 0, waits: [0, 0.1], rests: [0, 0.6], finishes: 1, guards: false, gentle: null });
+const recklessly = (skill: Skill): Skill => ({ ...skill, strike: 0.4, answer: skill.answer * 0.3, error: 0.05, ahead: 1, bold: 1, dozes: 0, waits: [0, 0.1], rests: [0, 0.6], finishes: 1, guards: 0, gentle: null });
 const RECKLESS: Readonly<Record<Grade, Skill>> = { easy: recklessly(SKILLS.easy), middle: recklessly(SKILLS.middle), hard: recklessly(SKILLS.hard) };
 /** Seconds they go back after a strike: a step, and a smaller one if they are after somebody */
 const STEP_BACK = { bold: 0.15, other: 0.35 };
@@ -142,6 +142,7 @@ function think(world: World, f: Fighter, brain: Brain, skill: Skill): void {
   brain.throws = random(rng) < (shielded(f) && armed(f) ? 0.65 : 0.45) * (skill.gentle?.throws ?? 1);
   brain.dozes = random(rng) < skill.dozes;
   if (f.state === 'raise' && f.time > 1 && random(rng) < 0.6) brain.open = world.step + Math.round(between(rng, 0.4, 1) * STEPS_PER_SECOND);
+  if (random(rng) >= skill.guards) brain.open = Math.max(brain.open, brain.until);
   brain.error = between(rng, -1, 1) * skill.error;
   brain.slip = between(rng, -1, 1) * skill.slip;
 }
@@ -452,7 +453,7 @@ function attack(world: World, f: Fighter, foe: Fighter, way: Way, brain: Brain, 
 
   // Whoever goes for them stands at the edge of their own reach. Whoever waits stays just out of reach of the other one, with the shield up.
   const keeps = bold ? reach - 0.35 : Math.max(theirs, armed(foe) ? reach : 0) + (bare && !shield ? 0.9 : 0.35);
-  const guards = skill.guards && shield && world.step >= brain.open && !weak && armed(foe) && far < theirs + 0.5 && (blade || !bold) && !input.strike && !f.early.strike;
+  const guards = shield && world.step >= brain.open && !weak && armed(foe) && far < theirs + 0.5 && (blade || !bold) && !input.strike && !f.early.strike;
   if (guards) input.block = true;
   // A step back after a strike or before one that comes. Otherwise they only give way a little: whoever wants to get at them does.
   const reason = resting || (known && foe.state === 'strike' && foe.phase !== 'recover'), least = reason ? -1 : -(bare ? YIELDS.bare : YIELDS.other);
