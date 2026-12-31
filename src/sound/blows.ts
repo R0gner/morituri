@@ -54,6 +54,7 @@ export class Blows {
       const { clip } = mine, left = strikeOf(f.holds[f.hand]).windup + THERE - f.time, long = (clip.hitAt ?? 0) / rate;
       if (mine.begun || left > long || left <= 0 || long < LEAST) continue;
       mine.begun = true;
+      this.files.heard?.('blow', clip.take);
       mine.playing = play({ clip, level: 'swing', at: (long - left) * rate, length: left * rate, gain: gainTo(clip, LOUD.blow), pan: panOf(f.x, world.arena.width), rate });
     }
   }
@@ -68,6 +69,7 @@ export class Blows {
         if (!event.kills || !rate) return false;
         // The same one whose air was heard
         const clip = (event.thrown ? null : this.air.get(event.by)?.clip) ?? this.files.pick('blow', this.lastBlow);
+        this.files.heard?.('blow', clip?.take ?? '');
         if (!clip) return false;
         play({ clip, level: 'killHit', at: clip.hitAt ?? 0, length: 0, gain: gainTo(clip, LOUD.blow), pan, rate });
         return true;
@@ -76,6 +78,7 @@ export class Blows {
         // A perfect block has a sound of its own, that says so
         if (event.kind === 'fist' || event.perfect || !world.fighters[event.who]) return false;
         const clip = this.files.pick('metalWood', this.lastBlock);
+        this.files.heard?.('metalWood', clip?.take ?? '');
         if (!clip) return false;
         this.lastBlock = clip;
         play({ clip, level: 'block', at: clip.hitAt ?? 0, length: 0, gain: gainTo(clip, LOUD.metalWood), pan, rate: BLADES[event.kind] ?? 1 });
