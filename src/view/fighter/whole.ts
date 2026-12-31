@@ -32,6 +32,7 @@ export class Whole {
   /** Face down, somebody jumps on them and turns them on their back */
   turnsOver = false;
   private under: Whole | undefined;
+  private sitsOn = -1;
   private was = '';
   private face = false;                             // lies on it
   private dir = 0;                                  // how the body lies
@@ -46,13 +47,15 @@ export class Whole {
   private lay = false;                             // came from the sand
 
   /** Before everything else. Whether something new begins. time: how long they are in their state in this picture, which is less than in the last step. */
-  notice(f: Fighter, time: number, turn: number, seconds: number, on: Whole | undefined, thrown = false): void {
+  notice(f: Fighter, time: number, turn: number, seconds: number, on: Whole | undefined, thrown = false, seen?: readonly Fighter[]): void {
     if (f.state !== this.was) this.enter(f, turn, thrown);
     if (f.punches > this.punches && f.state === 'pinned') this.jolt = 1;
     this.punches = f.punches;
     this.jolt = Math.max(0, this.jolt - seconds * 5);
-    if (f.state === 'pin') this.under = on;
-    this.last = this.sat && this.under?.was === 'dead' && this.under.punches >= numbers.PIN.kills && time < LAST;
+    if (f.state === 'pin') { this.under = on; this.sitsOn = f.other; }
+    // Their figure may be drawn after this one, and still be alive then
+    const dies = (seen?.[this.sitsOn]?.state ?? this.under?.was) === 'dead';
+    this.last = this.sat && dies && !!this.under && (seen?.[this.sitsOn]?.punches ?? this.under.punches) >= numbers.PIN.kills && time < LAST;
     this.turn = this.looks(f, time, turn, on);
   }
   private looks(f: Fighter, time: number, turn: number, on: Whole | undefined): number {

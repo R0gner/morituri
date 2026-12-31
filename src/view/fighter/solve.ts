@@ -216,6 +216,16 @@ const threes = (keys: readonly Key<[Three]>[]): Track => new Track(keys.map((k) 
 
 /** What of the body lies on the sand: trunk, head and shoulders */
 const LIES = BODY.filter(({ name }) => !/thigh|shin|foot|toes|lower|hand/.test(name)), lies = new Vector3();
+/** So often the arms take the middle of a picture and its two neighbours. The limits of wrist and elbow begin and end from one picture to the next, and the weapon would tremble in the blow. */
+const CALMER = 2;
+function calm(poses: readonly Pose[], from: number): void {
+  const was = poses.map((p) => p.slice(from, from + 16));
+  for (let i = 1; i < poses.length - 1; i++) for (let j = 0; j < 16; j += 4) {
+    const [a, b, c] = [was[i - 1]!, was[i]!, was[i + 1]!], dot = (o: Float32Array): number => (o[j]! * b[j]! + o[j + 1]! * b[j + 1]! + o[j + 2]! * b[j + 2]! + o[j + 3]! * b[j + 3]! < 0 ? -1 : 1), sa = dot(a), sc = dot(c);
+    const q = [0, 1, 2, 3].map((k) => sa * a[j + k]! + 2 * b[j + k]! + sc * c[j + k]!), long = Math.hypot(...q);
+    q.forEach((v, k) => { poses[i]![from + j + k] = v / long; });
+  }
+}
 /** Works a movement out, so many pictures for each second */
 export function solve(move: Move, rate = 60): Clip {
   const tilt = move.tilt ?? TILT, T = move.length, { hip } = move;
@@ -300,5 +310,8 @@ export function solve(move: Move, rate = 60): Clip {
     return pose;
   };
   const count = Math.max(2, Math.round(T * rate) + 1);
-  return { length: T, rate: (count - 1) / T, poses: Array.from({ length: count }, (_, i) => poseAt((i / (count - 1)) * T)), marks: move.marks, both: !!move.second, below: move.second?.below ?? 0 };
+  const poses = Array.from({ length: count }, (_, i) => poseAt((i / (count - 1)) * T));
+  // The second hand holds on to what the first one holds: smoothed each on its own they would let go of it
+  if (between && !move.second && move.marks[0] > 0) for (let again = 0; again < CALMER; again++) calm(poses, turnOf(ARM[1]));
+  return { length: T, rate: (count - 1) / T, poses, marks: move.marks, both: !!move.second, below: move.second?.below ?? 0 };
 }
