@@ -147,7 +147,7 @@ export interface Arena {
   walls: Rect[];
   columns: Column[];
   places: Point[];                                  // where gladiators rise, as many as people at most, in the order around the middle
-  boxes: Point[];                                   // the first one is the middle, for the heavy things. Then around it: shields, blades, shields, blades ... What lies opposite is half the list further.
+  boxes: Point[];                                   // the first one is the middle, for the heavy things. Then around it, each of them twice: a shield first, later a blade. What lies opposite is half the list further.
 }
 /** One file in src/sim/arenas/: the same arena for up to four people and for up to eight. */
 export interface ArenaPlan { id: string; small: Arena; large: Arena }

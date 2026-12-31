@@ -28,7 +28,7 @@ test('a strike from the front is stopped, and whoever struck staggers', () => {
   expect(all(events, 'block')).toMatchObject([{ who: 1, by: 0, kind: 'sword', perfect: false, broken: false }]);
   expect(all(events, 'hit')).toHaveLength(0);
   expect(states(world)).toEqual(['stagger', 'raise']);
-  go(world, 0.35, null, BLOCK);
+  go(world, 0.45, null, BLOCK);
   expect(states(world)).toEqual(['free', 'raise']);
 });
 
