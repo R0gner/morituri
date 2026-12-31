@@ -11,7 +11,7 @@ import { CODE_ALPHABET, CODE_LENGTH, isCode, readCode } from './net/codes';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import type { Member } from './net/messages';
 import { linkTo, RoomTable } from './room';
-import { ARENAS, endRound, somebodyDown, somethingNear, type Input, type Match, type Part, type Person, type World } from './sim';
+import { ARENAS, endRound, numbers, shapeOf, somebodyDown, somethingNear, type Input, type Match, type Part, type Person, type World } from './sim';
 import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, showUseful, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Elsewhere, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
@@ -25,6 +25,8 @@ const PREPARES = 3;
 const COUNT = 3;
 /** Metres from the middle of a gladiator to the end of the arms */
 const BODY = 0.7;
+/** Seconds before a weapon is there its hatch begins to tremble */
+const LIFTS = numbers.LIFT.before + numbers.LIFT.opens + numbers.LIFT.up;
 /** The fight behind the menu */
 const BEHIND = 6;
 
@@ -41,6 +43,8 @@ export interface FlowOptions {
   under: ((x: number, y: number, height?: number) => { x: number; y: number } | null) | null;
   seed: number | null;
   arena: string | null;
+  /** How large the picture may be. null: nobody knows, then the arena is 16:9. */
+  window: (() => { width: number; height: number } | null) | null;
   /** Tells the picture and the sound what was chosen. behind: the fight is only something to look at behind the menu. */
   tune(options: Options, behind: boolean): void;
   /** Tells the picture who sits at this device, online. null: everybody. */
@@ -93,6 +97,8 @@ export class Flow {
   private kind: DeviceKind = 'keys';
   private used = false;
   private deaf = 0;
+  /** The page is on its way to the whole screen, and the fight begins after that */
+  private filling = false;
   /** How long it was at the beginning */
   private deafFor = 1;
   /** Seconds in which only the fight does not begin */
@@ -141,12 +147,13 @@ export class Flow {
     this.game = new Game({
       parts: [...options.parts, this.deeds, this.signs, aim],
       read: () => this.read(),
+      shape: () => this.shape(),
       roundOver: (m, world) => this.roundOver(m, world),
       over: (m) => this.over(m),
     });
     this.whole = lobby ? null : new FullScreen(() => this.refresh());
     this.ways = {
-      fight: () => { this.whole?.begin(); this.fight(); }, toMenu: () => this.toMenu(), goOn: () => this.goOn(), without: () => this.askWithout(),
+      fight: () => this.fightWhole(), toMenu: () => this.toMenu(), goOn: () => this.goOn(), without: () => this.askWithout(),
       rules: () => this.above((redraw, close) => rulesScreen(ARENAS.map((a) => a.id), redraw, close)),
       settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, credits: () => this.credits(), lab: options.lab, language: lobby ? null : () => this.otherLanguage(redraw), full: this.full(redraw) })),
       home: () => this.above((_, close) => homeScreen(close)),
@@ -178,6 +185,14 @@ export class Flow {
   private get choosing(): readonly Person[] { return this.roster instanceof LobbyRoster ? this.roster.choosing() : []; }
   private get awaited(): readonly Person[] { return this.roster instanceof LobbyRoster ? this.roster.awaited() : []; }
 
+  /** All at one screen fight in an arena that fills it. As soon as somebody has a page of their own it is the same for everybody. */
+  private shape(): number {
+    const size = this.line ? null : this.options.window?.();
+    if (!size) return shapeOf(0, 0);
+    const { width, height } = size;
+    // A phone that is held upright now will lie on its side before anybody fights
+    return this.upright.on ? shapeOf(height, width) : shapeOf(width, height);
+  }
   /** Two at one keyboard have no hand left for a mouse */
   private get atKeyboard(): Person | undefined { return this.roster.people().find((p) => this.roster.deviceOf(p.id) === KEYBOARD); }
 
@@ -219,14 +234,30 @@ export class Flow {
   private seeThrough(): void {
     const { fingers, game: { world }, options: { spot } } = this;
     if (!fingers || fingers.hidden || !world || !spot) return;
-    const all = world.fighters.filter((f) => f.state !== 'dead').map((f) => spot(f.x, f.y, 1)), [a, b] = [spot(0, 0, 1), spot(BODY, 0, 1)];
+    // Whoever fights, a weapon that can be taken, and one that is about to come
+    const lies = [...world.things.filter((o) => o.mode === 'ground' && o.kind !== 'stone'), ...world.boxes.filter((o) => o.opensIn < LIFTS)];
+    const all = [...world.fighters.filter((f) => f.state !== 'dead').map((f) => spot(f.x, f.y, 1)), ...lies.map((o) => spot(o.x, o.y))], [a, b] = [spot(0, 0, 1), spot(BODY, 0, 1)];
     showBelow(fingers, all, Math.abs((b?.x ?? 0) - (a?.x ?? 0)));
     const f = world.fighters.find((o) => o.person === this.roster.personOf(TOUCH));
     showUseful(fingers, !!f && somethingNear(world, f), !!f && (f.state === 'pin' || somebodyDown(world, f)));
   }
 
+  /** With a finger or the mouse, which may also ask for the whole screen. The arena is made for the window, so the fight waits until that is there. */
+  private fightWhole(): void {
+    const { whole, state } = this, may = this.mayFight();
+    const settled = whole?.begin();
+    if (!settled) { this.fight(); return; }
+    if (!may || this.filling) return;
+    this.filling = true;
+    void settled.then(() => {
+      this.filling = false;
+      // Unless somebody has gone somewhere else meanwhile. The menu itself is drawn anew when the window changes.
+      if (this.state === state && this.menu.top === this.base) this.fight(!this.awaited.length);
+    });
+  }
+  private mayFight(): boolean { return Math.max(this.deaf, this.joined) <= 0 && !!this.roster.people().length && !this.awaited.length; }
   fight(now = false): void {
-    if ((Math.max(this.deaf, this.joined) > 0 && !now) || !this.roster.people().length || (this.awaited.length && !now)) return;
+    if (!this.roster.people().length || (!now && !this.mayFight())) return;
     for (const p of this.roster.missing()) this.roster.without(p.id);
     if (!this.roster.people().length) return;
     const { line, options: { arena, seed } } = this, on = ARENAS.map((a) => a.id).filter((id) => (arena ? id === arena : !options.without.includes(id)));

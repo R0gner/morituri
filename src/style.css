@@ -1,8 +1,12 @@
 /* The page fills the window and never shows a scrollbar */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1c130c; color: #f2e4c8; font: 16px/1.4 system-ui, sans-serif; }
 #stage, #signs { position: fixed; inset: 0; }
+/* Nobody fights behind the hole of the camera: a phone on its side has it at one end, and the arena begins beside it. The shadow is the frame there. */
+#stage { box-shadow: 0 0 0 100px #0d0704; left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
 /* The picture ends where the arena ends. What the window has beyond that is a quiet frame. */
 #stage { overflow: hidden; background: radial-gradient(ellipse at center, #22160d 40%, #0d0704); }
+/* So much further from the thumb that nobody rises below a button, up to four people: tests/e2e/shape.spec.ts */
+.touch #stage { right: calc(env(safe-area-inset-right, 0px) + 32px); }
 #stage canvas { display: block; position: absolute; box-shadow: 0 0 0 1px rgba(165, 121, 61, .3), 0 0 32px 4px rgba(0, 0, 0, .7); }
 #signs { pointer-events: none; }
 #signs > * { pointer-events: auto; }
