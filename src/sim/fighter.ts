@@ -1,6 +1,6 @@
 /** What a gladiator does with their buttons: walk, turn, begin and end a state. Whom they hit stands in blows.ts. */
 import { atan2, cos, hypot, sin } from './math';
-import { ASKEW, EARLY, GETUP, GRIP, GUARD_ARC, LOWER, PICKUP, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STRIDE, THROW, TURN, WALK } from './numbers';
+import { ASKEW, EARLY, GETUP, GRIP, GUARD_ARC, LOWER, PICKUP, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STILL_UP, STRIDE, THROW, TURN, WALK } from './numbers';
 import { takes } from './hands';
 import { beginJump, onTop, whileJumping } from './ground';
 import { place, turnTo } from './space';
@@ -135,8 +135,11 @@ function whileStriking(world: World, f: Fighter): void {
   if (!phase) enter(f, 'free');
 }
 function whileRaised(_: World, f: Fighter, input: Input): void {
-  if (input.block) return;
-  if (guardOf(f)!.by === 'shield') f.lowers = LOWER;
+  if (input.block) { f.lowers = 0; return; }
+  if (guardOf(f)!.by === 'shield') {
+    if (!f.lowers) f.lowers = LOWER;
+    if (f.lowers > LOWER - STILL_UP) return;
+  }
   enter(f, 'free');
 }
 function whileThrowing(world: World, f: Fighter): void {

@@ -6,7 +6,8 @@ import type { WeaponMoves } from './types';
 const OFF = free([-0.3, 0.12, 1.14], [-0.7, -0.6, -0.5], 20, 5);
 const step = (lift: number, land: number, far: number, back: number, turn: number): readonly [Steps, Steps] => lunge(lift, land, far, back, { first: 1, turn });
 
-const ROUND = hold([0.3, 0.36, 1.16], [-0.1, -0.35, 0.93], [0.45, 0.85, 0.38], [0.8, -0.5, -0.5]);
+/** Carried they hang at the side, so that one sees at a glance that they are not raised, and nothing goes through them into the body behind */
+const ROUND = hold([0.45, 0.16, 1.04], [-0.05, 0.3, 0.95], [0.97, 0.2, 0.05], [0.7, -0.7, -0.4]);
 const ROUND_UP = hold([0.1, 0.52, 1.28], [0, -0.5, 0.87], [0.1, 0.86, 0.5], [0.85, -0.2, -0.6]);
 /** A short punch with the boss */
 const PUNCH: Move = {
@@ -32,7 +33,7 @@ export const roundShield: WeaponMoves = {
   block: { hand: ROUND_UP, low: 0.07 }, strikes: [PUNCH], throw: DISC,
 };
 
-const LARGE = hold([0.27, 0.38, 1.0], [-0.85, 0.5, 0], [0.5, 0.85, 0.12], [0.8, -0.4, -0.5]);
+const LARGE = hold([0.44, 0.14, 0.95], [-0.25, 0.97, 0], [0.97, 0.25, 0.08], [0.7, -0.6, -0.4]);
 const LARGE_UP = hold([0.05, 0.5, 1.02], [-1, 0.06, 0], [0.06, 1, 0.14], [0.85, -0.3, -0.5]);
 /** The shoulder behind it, and the whole weight against it */
 const PUSH: Move = {

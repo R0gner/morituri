@@ -3,7 +3,7 @@ import { Color, Vector3, type Matrix4 } from 'three/webgpu';
 import { expect, test, vi } from 'vitest';
 import { Landing } from '../../../src/landing';
 import { createWorld, emptyInput, numbers, remember, stepWorld, strikeOf, WEAPON_KINDS, WEAPONS, type Arena, type Frame, type GameEvent, type Input, type World } from '../../../src/sim';
-import { meetingOf } from '../../../src/view/fighter/aim';
+import { meetingOf, threatOf } from '../../../src/view/fighter/aim';
 import { Figure } from '../../../src/view/fighter/figure';
 import { HITS } from '../../../src/view/fighter/touch';
 import { evening } from '../net/evening';
@@ -53,7 +53,7 @@ test('when the hit is told the weapon is in the body, near and far, at both side
       for (let i = 0; i < 70 && told < 0; i++) {
         const { world: shown, events, meets } = step(world, landing, [{ ...emptyInput(), lookX: 1, moveX: walks && i > 10 ? 0.3 : 0, strike: i === 12 }, emptyInput(), emptyInput()]);
         if (world.events.some((e) => e.type === 'hit')) hit = i;
-        shown.fighters.forEach((g, k) => figures[k]!.show(g, { x: g.x, z: g.y, turn: -g.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 0, { meets: meetingOf(ARENA, meets!, shown.fighters, k, g) }));
+        shown.fighters.forEach((g, k) => figures[k]!.show(g, { x: g.x, z: g.y, turn: -g.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 0, { meets: meetingOf(ARENA, meets!, shown.fighters, k, g), threat: threatOf(ARENA, meets!, shown.fighters, k) }));
         if (events.some((e) => e.type === 'hit')) told = i;
       }
       if (hit < 0) { wrong.push(`${words}: the rules do not hit`); continue; }

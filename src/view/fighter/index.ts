@@ -13,7 +13,7 @@ import { Color } from 'three/webgpu';
 import { Figure } from './figure';
 import { loadShape } from './model';
 
-export { meetingOf } from './aim';
+export { meetingOf, threatOf } from './aim';
 export type { Figure, Scene, Spot } from './figure';
 export { BOOT, JOY, waysWith, type Way } from './moves/winning';
 export type { Wins } from './whole';

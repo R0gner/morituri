@@ -11,7 +11,7 @@ import { Quads } from '../quads';
 import { slotOf, Things } from '../things';
 import { isShield, SHAPES } from '../things/kinds';
 import { JOY, waysWith, type Way } from './moves/winning';
-import { createFighter, meetingOf, type Figure } from './index';
+import { createFighter, meetingOf, threatOf, type Figure } from './index';
 
 const ARENA: Arena = { id: 'lab', width: 12, height: 12, walls: [], columns: [], places: [{ x: 6, y: 6 }, { x: 6, y: 4.9 }, { x: 1, y: 11 }], boxes: [] };
 /** Of the second one: never that of the first */
@@ -111,7 +111,7 @@ class Played implements Moving {
     const seen = world.fighters.map((f, i) => midway(ARENA, before.fighters[i], f, blend));
     world.fighters.forEach((f, i) => {
       const color = this.cloth(i), b = before.fighters[i] ?? f, figure = this.figures[i]!, turned = Math.atan2(Math.sin(f.angle - b.angle), Math.cos(f.angle - b.angle));
-      figure.show(seen[i]!, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, seconds, restOf(frame), { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, i), meets: meetingOf(ARENA, meets, seen, i, seen[i]!, restOf(frame)) });
+      figure.show(seen[i]!, { x: mix(b.x, f.x) - 6, z: mix(b.y, f.y) - 6, turn: -(b.angle + turned * blend) - Math.PI / 2, rise: 0 }, seconds, restOf(frame), { wins: this.demo.wins && !i ? { way: this.demo.wins, since: world.step * numbers.STEP } : null, other: this.figures[f.other], thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, i), meets: meetingOf(ARENA, meets, seen, i, seen[i]!, restOf(frame)), threat: threatOf(ARENA, meets, seen, i, restOf(frame)) });
       if (this.demo.follow) toMiddle(figure, middle.x - 6, middle.y - 6);
       if (helmet) pen.draw(modelOf(helmet, () => shape([new SphereGeometry(0.17, 12, 8), 'bronze'])), figure.head, color, figure.crest);
       f.holds.forEach((kind, side) => { if (kind && !(side === 0 && f.holds[1] === kind && WHOLE.has(kind))) pen.draw(slotOf(kind), figure.hands[side as 0 | 1], color); });

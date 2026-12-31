@@ -111,4 +111,4 @@ const CAST: Move = {
   second: { below: 0.55, elbow: [[0, [-0.7, -0.6, -0.4]], [0.3, [-0.9, 0, -0.1]], [0.46, [-0.8, -0.2, -0.3]], [1.15, [-0.7, -0.6, -0.4]]] },
   feet: lunge(0.21, 0.4, 0.78, 0.76, { first: 1, follow: 0.04, turn: 14 }),
 };
-export const longSpear: WeaponMoves = { block: { hand: level([0.28, 0.44, 1.3], [0.96, 0.04, 0.26], [0.8, -0.4, -0.5]), low: 0.07 }, tilt: 34, swings: 0.05, leads: true, second: { below: 0.55, elbow: [-0.7, -0.6, -0.4] }, carry: { back: PIKE, front: PIKE }, strikes: [DRIVE, OVER], throw: CAST };
+export const longSpear: WeaponMoves = { block: { hand: level([0.28, 0.46, 1.32], [0.96, 0.04, 0.26], [0.8, -0.4, -0.5]), low: 0.07 }, tilt: 34, swings: 0.05, leads: true, second: { below: 0.55, elbow: [-0.7, -0.6, -0.4] }, carry: { back: PIKE, front: PIKE }, strikes: [DRIVE, OVER], throw: CAST };

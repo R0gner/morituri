@@ -43,6 +43,8 @@ export const PICKUP_REACH = 1.5;
 export const PICKUP = { ahead: 0.4, early: 0.4, swap: 0.33, near: 3.5 };
 /** Seconds from lowering a shield to the first strike */
 export const LOWER = 0.15;
+/** For so much of that it is still up and stops a blow, as one sees it */
+export const STILL_UP = 0.07;
 
 /** So many punches within so many seconds knock down */
 export const PUNCHES = { count: 3, within: 1.5 };
