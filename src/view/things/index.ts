@@ -3,7 +3,7 @@
  * between begin() and end() of its pen and its flat pictures. Nothing here changes the rules, it only remembers when it saw what.
  */
 import { Color, Matrix4, Vector3, type Object3D } from 'three/webgpu';
-import { numbers, restOf, turnTo, WEAPONS, type Arena, type Frame, type Person, type Stone, type Thing, type World } from '../../sim';
+import { numbers, restOf, turnTo, WEAPONS, wrapDeltaIn, type Arena, type Frame, type Person, type Stone, type Thing, type World } from '../../sim';
 import type { Pen } from '../pen';
 import type { Quads } from '../quads';
 import { CHEST } from '../fighter/bones';
@@ -29,6 +29,13 @@ const NOBODY = new Color(0.1, 0.058, 0.036), RIM = new Color(2.6, 2.1, 1.25), GL
 const FROM = 15;                                    // so high something from the stands begins
 /** A glint lasts so long and comes about so often, in seconds */
 const SHINE = 0.45, EVERY = 3.6;
+/** When too much lies around the rules take something away: within so many seconds the sand swallows it, so many metres deep */
+const SINKS = 0.6, DEEP = 0.12;
+/** Metres: whoever took something was no further away */
+const NEAR = 2.5;
+
+/** A spear that a shield throws back turns around in the air within about so many seconds. More radians than that at once are no bend of its way. */
+const TURNS_BACK = 0.04, THROWN_BACK = 0.8;
 
 interface Memory {
   kind: Thing['kind'];
@@ -40,7 +47,11 @@ interface Memory {
   owned: number;                                    // 1: in the colour of who threw it, 0: nobody's
   color: Color;
   trail: Trail;
+  thing: Thing;                                     // as it was last
+  lay: Matrix4;                                     // where it was drawn last
+  gone: number;                                     // so many seconds ago it was taken away, -1: it is still there, or in a hand
   angle: number;                                    // in the last picture, not brought back into one turn
+  owes: number;                                     // so far it still has to turn, radians
   crossed: number;                                  // edges since the throw
   drawn: Matrix4 | null;                            // how it flew in the last picture
   turned: { pitch: number; roll: number };           // and how it was turned then, within half a turn
@@ -85,18 +96,32 @@ export class Things {
       m.owned = t.owner >= 0 && t.mode === 'air' ? 1 : Math.max(0, m.owned - passed / 0.6);
       const body = GOES[t.kind] && bodies[t.into];
       if (body) this.inBody(t, m, at, height, now, passed, world, body, tools);
-      else this.thing(t, m, at, height, now, rest, arena, tools);
+      else this.thing(t, m, at, height, now, rest, passed, arena, tools);
     }
     for (const s of world.stones) this.coming(s, rest, arena, tools);
     // Whatever is gone still fades away
     for (const [id, m] of this.memories) {
       if (!m.trail.empty) this.drawTrail(m, now, arena, tools);
-      if (m.seen !== this.pictures && m.trail.empty) this.memories.delete(id);
+      if (m.seen === this.pictures - 1 && m.mode !== 'air' && passed && !this.taken(m.thing, events, arena)) m.gone = 0;
+      if (m.gone >= 0) this.sinks(m, passed, arena, tools);
+      if (m.seen !== this.pictures && m.gone < 0 && m.trail.empty) this.memories.delete(id);
     }
     this.rims.end();
   }
 
   dispose(): void { this.rims.dispose(); }
+
+  private taken(t: Thing, events: Frame['events'], arena: Arena): boolean {
+    return events.some((e) => (e.type === 'pickup' && e.kind === t.kind && Math.hypot(...wrapDeltaIn(arena, e.x - t.x, e.y - t.y)) < NEAR) || (e.type === 'catch' && e.thing === t.id));
+  }
+  private sinks(m: Memory, passed: number, arena: Arena, { pen }: Tools): void {
+    const part = (m.gone += passed) / SINKS, left = 1 - part * part;
+    if (part >= 1) { m.gone = -1; return; }
+    this.matrix.copy(m.lay).scale(middle.set(left, left, left));
+    this.matrix.elements[13]! -= DEEP * part;
+    pen.at(arena, m.lay.elements[12]! + arena.width / 2, m.lay.elements[14]! + arena.height / 2);
+    this.solid(m.thing, m, 0, -1, { pen });
+  }
 
   /** What only knocks down bounces off the body */
   private bounces(world: World, events: Frame['events']): void {
@@ -111,21 +136,23 @@ export class Things {
     let m = this.memories.get(t.id);
     if (!m) {
       const { landed } = this, upright = t.mode === 'ground' && t.kind === 'spear' && landed.some((e) => Math.hypot(e.x - t.x, e.y - t.y) < 0.6);
-      m = { kind: t.kind, seen: 0, mode: t.mode, since: upright ? now : now - 10, spin: 0, upright, owned: 0, color: NOBODY.clone(), trail: new Trail(), angle: t.angle, crossed: 0, drawn: null, turned: { pitch: 0, roll: 0 }, stuck: null, hit: NaN };
+      m = { kind: t.kind, seen: 0, mode: t.mode, since: upright ? now : now - 10, spin: 0, upright, owned: 0, color: NOBODY.clone(), trail: new Trail(), thing: t, lay: new Matrix4(), gone: -1, angle: t.angle, owes: 0, crossed: 0, drawn: null, turned: { pitch: 0, roll: 0 }, stuck: null, hit: NaN };
       this.memories.set(t.id, m);
     }
+    m.thing = t;
+    m.gone = -1;
     if (m.mode !== t.mode) { m.mode = t.mode; m.since = now; }
     if (t.mode === 'air') { m.spin = t.spin; m.upright = false; }
     return m;
   }
 
-  private thing(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, rest: number, arena: Arena, { pen, air, on }: Tools): void {
+  private thing(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, rest: number, passed: number, arena: Arena, { pen, air, on }: Tools): void {
     const { kind } = t, p = this.pose, since = now - m.since;
     p.x = at.x - arena.width / 2;
     p.z = at.y - arena.height / 2;
     p.angle = at.angle;
     switch (t.mode) {
-      case 'air': this.inAir(t, m, at, height, now, rest, arena); break;
+      case 'air': this.inAir(t, m, at, height, now, rest, passed, arena); break;
       case 'stuck':
         p.y = height;
         p.pivot = SHAPES[kind].pivot;
@@ -159,16 +186,17 @@ export class Things {
     this.solid(t, m, now, t.mode === 'ground' ? now - m.since : -1, { pen, air });
   }
   /** Draws it where this.matrix says. free: for so many seconds it is there to be taken, below 0: it is not. */
-  private solid(t: Thing, m: Memory, now: number, free: number, { pen, air }: Pick<Tools, 'pen' | 'air'>): void {
+  private solid(t: Thing, m: Memory, now: number, free: number, { pen, air }: Pick<Tools, 'pen'> & { air?: Quads }): void {
     const { kind } = t;
+    if (m.gone < 0) m.lay.copy(this.matrix);
     pen.draw(slotOf(kind), this.matrix, this.color.copy(NOBODY).lerp(m.color, m.owned));
     if (free < 0) return;
     // Free to take: once it lies still it has a rim that breathes, everyone at another time
     if (free > 0.25) this.rims.draw(kind, this.matrix, this.color.copy(RIM).multiplyScalar((0.75 + 0.25 * Math.sin(now * 2.1 + t.id * 1.7)) * (kind === 'stone' ? 0.45 : 1)), pen.copies);
-    if (kind !== 'stone') this.glint(t, now, air, pen);
+    if (air && kind !== 'stone') this.glint(t, now, air, pen);
   }
 
-  private inAir(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, rest: number, arena: Arena): void {
+  private inAir(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, rest: number, passed: number, arena: Arena): void {
     const { kind } = t, p = this.pose;
     if (t.falls) {
       const left = Math.min(1, (t.falls + rest) / numbers.FALL.time);
@@ -181,6 +209,13 @@ export class Things {
     p.roll = kind === 'stone' ? now * 5 : 0;
     p.pivot = SHAPES[kind].pivot;
     m.turned = { pitch: turnTo(0, p.pitch), roll: turnTo(0, p.roll) };
+    if (WEAPONS[kind].throw.way === 'point') {
+      const turned = turnTo(m.angle, at.angle);
+      if (m.trail.empty) m.owes = 0;
+      else if (Math.abs(turned) > THROWN_BACK) m.owes -= turned;
+      p.angle += m.owes;
+      m.owes *= Math.exp(-passed / TURNS_BACK);
+    }
     this.follow(t, m, at, height, now, arena);
   }
 

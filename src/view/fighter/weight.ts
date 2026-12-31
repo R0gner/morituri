@@ -11,6 +11,8 @@ import { turnOf, type Pose } from './pose';
 const HIP = 7, LEAN = 10, STRONG = 1.7;
 /** It is there within about so many seconds */
 const WITHIN = 0.05;
+/** Whoever is stopped on their feet goes on for about so many seconds as quickly as they were */
+const SWINGS_ON = 0.03;
 /** Only who is on their feet leans */
 const STANDS = new Set(['free', 'strike', 'throw', 'raise', 'stagger']);
 
@@ -18,18 +20,26 @@ const STANDS = new Set(['free', 'strike', 'throw', 'raise', 'stagger']);
 class Late {
   readonly owes = new Vector3();
   private readonly was = new Vector3();
+  private readonly seen = new Vector3();
+  private readonly quick = new Vector3();           // of what was seen, per second
+  private readonly rush = new Vector3();            // what is left of it since the last movement began
   private known = false;
-  forget(): void { this.known = false; this.owes.set(0, 0, 0); }
+  forget(): void { this.known = false; for (const v of [this.owes, this.quick, this.rush]) v.set(0, 0, 0); }
   /** The pose that was seen is where the next movement begins, so nothing is missing any more */
-  begin(): void { this.was.sub(this.owes); this.owes.set(0, 0, 0); }
+  begin(goesOn: boolean): void { this.was.sub(this.owes); this.owes.set(0, 0, 0); if (goesOn) this.rush.copy(this.quick); else this.rush.set(0, 0, 0); }
   /** The same for a body that looks so much further to the left */
-  spin(angle: number): void { this.was.applyAxisAngle(UP, angle); this.owes.applyAxisAngle(UP, angle); }
+  spin(angle: number): void { for (const v of [this.was, this.owes, this.seen, this.quick, this.rush]) v.applyAxisAngle(UP, angle); }
   next(wanted: Vector3, most: number, seconds: number): Vector3 {
     way.subVectors(wanted, this.was);
     const far = way.length();
     if (this.known && far > most) this.owes.addScaledVector(way, 1 - most / far);
+    this.owes.addScaledVector(this.rush, -seconds);
+    this.rush.multiplyScalar(Math.exp(-seconds / SWINGS_ON));
     this.owes.multiplyScalar(Math.exp(-seconds / WITHIN));
     this.was.copy(wanted);
+    way.copy(this.seen);
+    this.seen.subVectors(wanted, this.owes);
+    if (this.known && seconds > 0) this.quick.subVectors(this.seen, way).divideScalar(seconds);
     this.known = true;
     return this.owes;
   }
@@ -39,7 +49,8 @@ const UP = new Vector3(0, 1, 0), way = new Vector3(), hip = new Vector3(), trunk
 export class Weight {
   private readonly hip = new Late();
   private readonly lean = new Late();
-  begin(): void { this.hip.begin(); this.lean.begin(); }
+  /** Another movement begins. state: of the one that ends */
+  begin(state: string): void { const stands = STANDS.has(state); this.hip.begin(stands); this.lean.begin(stands); }
   /** As `spin` in pose.ts */
   spin(angle: number): void { this.hip.spin(angle); this.lean.spin(angle); }
   /** Changes hip and trunk of this pose, which is where the movement wants them */

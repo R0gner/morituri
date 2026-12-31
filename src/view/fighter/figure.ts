@@ -41,6 +41,7 @@ export interface Scene {
 
 const RAD = MathUtils.DEG2RAD, { clamp, smoothstep } = MathUtils, SIDES: readonly HandSide[] = [0, 1];
 const isTwo = (kind: WeaponKind | null): boolean => !!kind && WEAPONS[kind].hands === 2;
+const isSharp = (kind: WeaponKind | null): boolean => !!kind && WEAPONS[kind].strike.effect === 'kill';
 const isShield = (kind: WeaponKind | null): boolean => !!kind && !!WEAPONS[kind].shield;
 
 // ---------------------------------------------------------------- how somebody stands, for the arms that carry something
@@ -57,7 +58,7 @@ const arms = new Map<string, Pose>();
 /** Out of the way of a blade: the shield is swung back beside the body, or before it if the blade comes from its side */
 const ASIDE = { back: hold([0.42, -0.42, 0.96], [-0.05, 0.3, 0.95], [0.75, -0.65, 0.1], [0.4, -0.9, -0.2]), fore: hold([0.24, 0.52, 1.1], [-0.05, -0.2, 0.97], [0.2, 0.95, 0.2], [0.8, -0.4, -0.5]) };
 /** Degrees from the front to the side of the shield: within from and to a blade comes past where it is carried. From turns on it gives way to the front, a raised one from up on. Within so many seconds, and back within. */
-const OPENS = { from: -40, up: 55, turns: 68, to: 115, within: 0.03, back: 0.14 };
+const OPENS = { from: -40, up: 55, turns: 68, to: 115, within: 0.05, back: 0.14 };
 /** Both arms carrying this, solved for the right hand and mirrored for the left one. front: that shoulder is the one in front. */
 function carried(kind: WeaponKind | null, side: HandSide, front: boolean, raised = false, aside: keyof typeof ASIDE | null = null): Pose {
   const key = `${kind} ${side} ${front} ${raised} ${aside}`, there = arms.get(key);
@@ -105,11 +106,17 @@ const EASES = 0.05;
 const OWES = 0.05, TURNS_ITSELF = new Set(['free', 'strike', 'throw', 'raise', 'stagger']);
 /** Whoever only walks begins and ends a turn softly: what is more than such a part of the quickest there is comes after */
 const SOFT_TURN = 0.6;
+/** Seconds: the same state once more begins at 0. When the last kill makes time slow it goes back by less than a step, and that is nothing new. */
+const AGAIN = 0.03;
 const shortWay = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** Seconds since the weapon is in whoever it has met: it goes on, has caught up, and the body is back where the movement wants it */
 const STAYS = 0.06, ON = 0.19, BACK = 0.31;
 /** Whoever was to be met and is not there any more is let go within so many seconds */
 const LETS_GO = 0.12;
+/** The movement was ahead of its time for them, and gives back so much of it in each second: slowly, or a blow would stop in the middle */
+const GIVES_BACK = 0.45;
+/** Whoever rested in somebody and is behind the movement catches up within about so many seconds, also if nobody is met any more */
+const LATER = 0.05;
 /** Whoever goes so many metres elsewhere than it looked is aimed at anew */
 const STRAYS = 0.08;
 /** So much of what is still missing at the hit the movement makes up for before it, and so much more while time goes twice as quick: or the head would jump */
@@ -123,9 +130,15 @@ const INTO = 1.6;
 /** When the weapon is where the other one stands: a sweep in its middle, a thrust near its end. For two weapons that meet. */
 const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number => blow + (over - blow) * (kind && strikeOf(kind).arc > 0.8 && !WEAPONS[kind].shield ? 0.5 : 0.85);
 /** Walking sideways the hip turns so much of the way along, so that the legs go past each other. The back twists so far, in degrees. */
-const SIDEWAYS = 0.8, FEELS = 20, TWIST = 62, HIP_TURNS = 24;
+const SIDEWAYS = 0.8, TWIST = 62;
+/** Each second the hip comes nearer to where it should be by such a part, and never quicker than so many degrees. The same for how a body feels its speed. */
+const HIP_TURNS = 24, HIP_MOST = 750, FEELS = 14;
 /** No joint turns quicker, radians per second. A blade that hits is still slower, and so is one that catches up afterwards. */
 const QUICKEST = 34 * RAD * 60, CATCHES_UP = 26 * RAD * 60, KNEE = 24 * RAD * 60, BENDS = 20 * RAD * 60, TOES = 18 * RAD * 60;
+/** Seconds */
+const LEAVES_OUT = 0.025;
+/** By such a part each second a shield that is on its way up or down gets used to another way */
+const TURNS_ROUND = 45;
 /** Radians, a little less than half a turn */
 const BEHIND = 2.4;
 /** Whoever stands, walks or strikes takes steps */
@@ -204,9 +217,13 @@ export class Figure {
   private pace = 1;
   /** So far the trunk and the arms swing: twice as quick as far as always would take four times the force, and they would shake */
   private ease = 1;
+  /** So many seconds the joints are behind just now */
+  private late = 0;
   private shown = false;
   private state = '';
   private time = 0;
+  private lasts = 0;
+  private punches = false;                          // it was seen how this punch began
   private held = '';
   private stance = 1;
   /** 1: arms and shoulders swing against the legs as if walking forward, -1: backwards */
@@ -215,10 +232,12 @@ export class Figure {
   /** Where the rules had them in the last picture, and how far they are still from there, radians */
   private faced = 0;
   private owes = 0;
+  private turned = 0;                               // the way it turned last
   /** How much of it is walking: whoever turns back does not stand in between */
   private walks = 0;
   private hipSpeed = 0;
   private raised = 0;
+  private rises = 0;                                // how quickly just now, each second
   /** How far the shield has given way to a blade that kills */
   private opens = 0;
   private opensTo: keyof typeof ASIDE = 'back';
@@ -281,8 +300,11 @@ export class Figure {
   /** Whoever was held back until a blow lands has turned on meanwhile: what is more than anybody can turn in this picture is made up for softly */
   private turnsIn(f: Fighter, seconds: number): number {
     const { turn } = this.whole, far = shortWay(turn - this.faced), most = (f.state === 'free' ? SOFT_TURN : 1.05) * numbers.TURN.free * seconds;
+    // Whoever looks here and there from one step to the next cannot decide, and does not wag: a turn back begins softly
+    const back = f.state === 'free' && far * this.turned < 0;
     this.faced = turn;
-    this.owes = this.shown && TURNS_ITSELF.has(f.state) && this.state.startsWith(f.state) ? (this.owes - (seconds > 0 ? far - clamp(far, -most, most) : 0)) * Math.exp(-seconds / OWES) : 0;
+    if (far) this.turned = far;
+    this.owes = this.shown && TURNS_ITSELF.has(f.state) && this.state.startsWith(f.state) ? (this.owes - (seconds > 0 ? far - (back ? 0 : clamp(far, -most, most)) : 0)) * Math.exp(-seconds / OWES) : 0;
     return turn + this.owes;
   }
 
@@ -290,8 +312,13 @@ export class Figure {
     const held = `${f.holds[0]} ${f.holds[1]}`, state = `${f.state} ${f.hand} ${f.state === 'strike' ? f.combo : ''} ${this.whole.last} ${scene.wins?.way ?? ''}`, last = this.state.split(' ')[0] ?? '';
     this.wins = scene.wins ?? null;
     if (!this.shown) { this.stance = this.wantedStance(f); this.legs.reset(spot, this.stance); }
-    if (this.shown && (state !== this.state || f.time < this.time - 0.001)) this.changes(f, last, before, !!scene.thrown);
+    if (this.shown && (state !== this.state || f.time < this.time - AGAIN)) this.changes(f, last, before, !!scene.thrown);
     if (this.shown && state === this.state && held !== this.held && f.state !== 'throw') this.begin(0.14);
+    // Another punch: they do not wait for it exactly as it begins
+    const punches = this.shown && f.state === 'pin' && last === 'pin' && f.lasts !== this.lasts;
+    if (punches && !isSharp(f.holds[f.hand])) this.begin(0.035);
+    this.punches = f.state === 'pin' && !isSharp(f.holds[f.hand]) && (punches || this.punches);
+    this.lasts = f.lasts;
     this.state = state;
     this.held = held;
     this.time = f.time;
@@ -312,6 +339,7 @@ export class Figure {
       this.begins = false;
     }
     if (seconds > 0 && this.shown) this.calm(seconds / this.pace, (f.state === 'strike' && f.phase === 'active') || this.meeting(f), this.goesOn(f) ? CATCHES_UP : QUICKEST);
+    if (seconds > 0 && this.shown && this.pace > 1) this.leavesOut(this.meeting(f) ? 0 : LEAVES_OUT * (this.pace - 1), seconds / this.pace);
     if (seconds > 0) { this.weight.next(this.pose, f.state, seconds / this.pace, !!this.met && this.met.early); this.steps(f, spot, seconds); }
     this.last.set(this.pose);
     // In a movement the feet belong to it. Afterwards they go on from where they are then.
@@ -332,6 +360,16 @@ export class Figure {
       slower(pose, last, i + 3, QUICKEST * seconds);
       pose[toes] = clamp(pose[toes]!, last[toes]! - most, last[toes]! + most);
     }
+  }
+  /** At double speed the small movements in a strike would come twice as often as well, and it would look like shaking: the joints of the trunk and the arms follow so many seconds later, and those are not seen */
+  private leavesOut(late: number, seconds: number): void {
+    const { pose, last } = this;
+    // The weapon is where it has to be when it meets somebody, and gets there softly
+    this.late += (late - this.late) * (1 - Math.exp(-seconds / LEAVES_OUT));
+    if (this.late < 0.001) return;
+    const part = Math.exp(-seconds / this.late);
+    for (let i = TURNS; i < FEET; i += 4) qb.fromArray(pose, i).slerp(qa.fromArray(last, i), part).toArray(pose, i);
+    for (let i = 0; i < 3; i++) pose[i]! += (last[i]! - pose[i]!) * part;
   }
   /** A foot on the sand never slides: whatever wants it somewhere else, it is lifted and gets there in a step */
   private steps(f: Fighter, spot: Spot, seconds: number): void {
@@ -363,7 +401,8 @@ export class Figure {
   private changes(f: Fighter, last: string, turn: number, thrown: boolean): void {
     // How far a block is raised is a blend already: a second one over it would hold the arm back and let it go again
     const raises = (last === 'free' && f.state === 'raise') || (last === 'raise' && f.state === 'free' && !this.wins);
-    if (!raises) this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
+    // The last punch goes on as it is, only the rules let go already
+    if (!raises && !(this.whole.last && this.punches)) this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
     // Turned over it is half a turn as well, and there is no shorter way around
     this.rolled = (last === 'roll' && HURT.has(f.state)) || (f.state === 'roll' && LAY.has(last)) || this.whole.turnsOver;
     if (f.state !== 'strike' || last !== 'strike' || f.time < 0.03) { this.met = this.aim = null; this.aims = this.ahead = 0; }
@@ -375,7 +414,7 @@ export class Figure {
     if (Math.abs(behind) > BEHIND) spin(this.from, Math.sign(behind) * BEHIND - behind);
   }
   private begin(seconds: number): void {
-    this.weight.begin();
+    this.weight.begin(this.state.split(' ')[0] ?? '');
     this.from.set(this.pose);
     this.begins = true;
     this.rolled = false;
@@ -394,26 +433,32 @@ export class Figure {
 
   /** Fills walkPose, gives how much of it is walking: 0 to 1 */
   private walk(f: Fighter, spot: Spot, seconds: number, scene: Scene): number {
-    const enemy = scene.enemy ?? null, p = this.walkPose, speed = Math.hypot(f.vx, f.vy), moves = ['free', 'strike', 'raise', 'throw'].includes(f.state), wanted = moves ? smoothstep(speed, 0.3, 1.8) : 0, w = this.walks = moves ? clamp(wanted, this.walks - 7 * seconds, this.walks + 14 * seconds) : 0;
+    const feels = this.shown ? 1 - Math.exp(-seconds * FEELS) : 1;
+    this.goes.x += (f.vx - this.goes.x) * feels;
+    this.goes.z += (f.vy - this.goes.z) * feels;
+    const enemy = scene.enemy ?? null, p = this.walkPose, speed = Math.hypot(this.goes.x, this.goes.z), moves = ['free', 'strike', 'raise', 'throw'].includes(f.state), wanted = moves ? smoothstep(speed, 0.3, 1.8) : 0, w = this.walks = moves ? clamp(wanted, this.walks - 7 * seconds, this.walks + 14 * seconds) : 0;
     this.stance = this.wantedStance(f);
     const guard = guardOf(f);
     if (guard) this.guard = { by: guard.by, hand: f.hand };
     // Lowered a shield still stops a blow for a moment, and sinks for as long. A weapon has more time, and a longer way
-    this.raised = clamp(this.raised + seconds * (this.guard.by !== 'shield' && (f.state === 'raise' ? f.lowers : f.state === 'free') ? -8 : f.state !== 'raise' ? -14 : f.lowers ? -11 : 12), 0, 1);
+    const rises = this.guard.by !== 'shield' && (f.state === 'raise' ? f.lowers : f.state === 'free') ? -8 : f.state !== 'raise' ? -14 : f.lowers ? -11 : 14;
+    // Whoever changes their mind on the way slows down first
+    this.rises = this.raised > 0 && this.raised < 1 ? this.rises + (rises - this.rises) * (1 - Math.exp(-seconds * TURNS_ROUND)) : rises;
+    this.raised = clamp(this.raised + seconds * this.rises, 0, 1);
     const { threat } = scene, from = threat ? Math.atan2(threat.x * Math.cos(spot.turn) - threat.z * Math.sin(spot.turn), -threat.x * Math.sin(spot.turn) - threat.z * Math.cos(spot.turn)) / RAD : 0, aside = f.holds.findIndex(isShield) ? from : -from;
     if (threat && !this.opens) this.opensTo = aside < (this.raised > 0 ? OPENS.up : OPENS.turns) ? 'back' : 'fore';
     this.opens = clamp(this.opens + (threat && aside > OPENS.from && aside < OPENS.to ? seconds / OPENS.within : -seconds / OPENS.back), 0, 1);
-    const feels = this.shown ? 1 - Math.exp(-seconds * FEELS) : 1;
-    this.goes.x += (f.vx - this.goes.x) * feels;
-    this.goes.z += (f.vy - this.goes.z) * feels;
     // Seen from the body: forward and to the right
     const c = Math.cos(spot.turn), s = Math.sin(spot.turn), right = this.goes.x * c - this.goes.z * s, fore = -this.goes.x * s - this.goes.z * c;
     const way = Math.atan2(right, fore) / RAD, back = Math.abs(way) > (this.hipYaw * way > 0 ? 75 : 105), along = back ? way - Math.sign(way) * 180 : way;
     const hipWanted = MathUtils.lerp(STAND_HIP[0] * this.stance, -along * SIDEWAYS, w);
     // Like a weight on a spring that never swings over: it neither begins nor ends suddenly
-    const pull = hipWanted - this.hipYaw, tight = Math.exp(-seconds * HIP_TURNS), goes = this.hipSpeed - HIP_TURNS * pull;
+    const hips = this.hipYaw, pull = hipWanted - hips, tight = Math.exp(-seconds * HIP_TURNS), goes = this.hipSpeed - HIP_TURNS * pull;
     this.hipYaw = hipWanted + (goes * seconds - pull) * tight;
     this.hipSpeed = (this.hipSpeed - HIP_TURNS * goes * seconds) * tight;
+    // From forwards to backwards it is a long way, and the back would drag the chest along
+    const far = this.hipYaw - hips, most = HIP_MOST * seconds;
+    if (Math.abs(far) > most && this.shown) { this.hipYaw = hips + Math.sign(far) * most; this.hipSpeed = Math.sign(far) * HIP_MOST; }
     const kx = this.goes.x - this.slow.x, kz = this.goes.z - this.slow.z;
     this.slow.x += kx * (1 - Math.exp(-seconds * 9));
     this.slow.z += kz * (1 - Math.exp(-seconds * 9));
@@ -459,7 +504,7 @@ export class Figure {
     const arm = carried(kind, two ? 1 : side, two ? !!MOVES[kind!].leads : front);
     p.set(arm.subarray(at, at + ARM_SIZE), at);
     const { guard } = this, up = guard.by === 'shield' ? isShield(kind) && side === guard.hand : !isShield(kind);
-    if (this.raised > 0 && up) mixArm(p, p, carried(kind, two ? 1 : side, two ? !!MOVES[kind!].leads : front, true), side, this.raised * (2 - this.raised));
+    if (this.raised > 0 && up) mixArm(p, p, carried(kind, two ? 1 : side, two ? !!MOVES[kind!].leads : front, true), side, this.raised * (guard.by === 'shield' ? this.raised * (3 - 2 * this.raised) : 2 - this.raised));
     if (this.opens > 0 && isShield(kind)) mixArm(p, p, carried(kind, side, front, false, this.opensTo), side, this.opens * this.opens * (3 - 2 * this.opens));
     const swing = (kind ? MOVES[kind].swings : 1) * beat * w * (side ? 1 : -1) * (1 - this.raised);
     if (!swing) return;
@@ -513,7 +558,7 @@ export class Figure {
     if (!now) {
       this.met = null;
       this.aims = Math.max(0, this.aims - seconds / LETS_GO);
-      this.ahead = Math.max(0, this.ahead - (seconds / LETS_GO) * 0.1);
+      this.ahead = this.ahead < 0 ? this.ahead * Math.exp(-seconds / LATER) : Math.max(0, this.ahead - seconds * GIVES_BACK);
       return at + this.ahead;
     }
     const kind = f.holds[f.hand], c = Math.cos(spot.turn), s = Math.sin(spot.turn), right = now.x * c - now.z * s, fore = -now.x * s - now.z * c, { met: was } = this;
@@ -536,7 +581,7 @@ export class Figure {
     const eased = met.soft ? part * part * (3 - 2 * part) : part;
     this.aims = (met.had + ((goal ? 1 : 0) - met.had) * eased) * (1 - smoothstep(after, STAYS, BACK));
     const shows = now.since < 0 ? at + met.ahead + (Math.max(0, there - at) * (EARLY + EARLIER * (this.pace - 1)) - met.ahead) * part * part : this.reaches(at, met.clip, there, rests, after, part);
-    this.ahead = Math.max(0, shows - at);
+    this.ahead = shows - at;
     return shows;
   }
   /** How far the movement is from the hit on: until the weapon is there, and then until it has caught up */
