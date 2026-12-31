@@ -9,18 +9,21 @@ import { record } from 'couchgames-check/check';
 import { Quaternion, Vector3, type Matrix4 } from 'three/webgpu';
 import { Game } from '../../src/game';
 import { NOTHING, pack, unpack, type Stage } from '../../src/net/stage';
-import { emptyInput, numbers, WEAPON_KINDS, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing, type WeaponKind } from '../../src/sim';
+import { emptyInput, numbers, shapeOf, WEAPON_KINDS, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing, type WeaponKind } from '../../src/sim';
 import { createView } from '../../src/view';
 import { Figure } from '../../src/view/fighter/figure';
 import { Pen } from '../../src/view/pen';
 import { Things } from '../../src/view/things';
 import eight from '../../tests/plays/eight-bots.json';
+import narrow from '../../tests/plays/narrow.json';
 import two from '../../tests/plays/two-people.json';
+import wide from '../../tests/plays/wide.json';
 import { browser, place, sameChance } from './pretended';
 
 /** What a device says: who, and what they hold from now on, as `pack()` makes it */
 export type Said = readonly [person: string, input: number];
-interface Setup { people: number; bots: number; arenas: string[]; rounds: number }
+/** window: how large the page is, if it is not 1920 x 1080. Then the arena has its shape. */
+interface Setup { people: number; bots: number; arenas: string[]; rounds: number; window?: [width: number, height: number] }
 
 const at = new Vector3(), turn = new Quaternion(), size = new Vector3();
 const drawn = (id: string, kind: string, large: number, matrix: Readonly<Matrix4>): Drawn => { matrix.decompose(at, turn, size); return { id, kind, at: at.toArray(), size: large, turn: turn.toArray() }; };
@@ -91,10 +94,12 @@ class Lens {
 /** Nothing depends on this number: the limits below were tried with 1 to 25 */
 const CHANCE = 1;
 async function begin({ seed, setup, pictures }: Start): Promise<Play<Said>> {
-  const { people, bots, arenas, rounds } = setup as Setup, held = new Map<string, Input>();
+  const { people, bots, arenas, rounds, window } = setup as Setup, held = new Map<string, Input>();
+  const [clientWidth, clientHeight] = window ?? [1920, 1080];
+  Object.assign(place, { clientWidth, clientHeight });
   if (pictures) browser();
   const back = pictures ? sameChance(CHANCE) : () => {};
-  const lens = pictures ? new Lens() : null, game = new Game({ parts: lens ? await lens.parts() : [], read: () => held });
+  const lens = pictures ? new Lens() : null, game = new Game({ parts: lens ? await lens.parts() : [], read: () => held, ...(window && { shape: () => shapeOf(...window) }) });
   const all: Person[] = Array.from({ length: people + bots }, (_, i) => ({ id: `p${i}`, name: `p${i}`, color: '#d8402f', bot: i >= people }));
   for (const p of all) if (!p.bot) held.set(p.id, emptyInput());
   game.start({ goal: { kind: 'first', rounds }, arenas, seed } satisfies Omit<MatchOptions, 'people'>, all);
@@ -131,7 +136,7 @@ const subject: Subject<Said> = {
   name: 'morituri',
   step: 1000 * numbers.STEP,
   begin,
-  plays: { 'eight bots': eight as unknown as Recording<Said>, 'two people': two as unknown as Recording<Said> },
+  plays: { 'eight bots': eight as unknown as Recording<Said>, 'two people': two as unknown as Recording<Said>, narrow: narrow as unknown as Recording<Said>, wide: wide as unknown as Recording<Said> },
   // A hand in a blow is quicker than anything else of a body. Half of a head may be beyond an open edge: the other half is seen on the other side
   kinds: { head: { back: 0.0025, backTurn: 0.25, outside: 0.01 }, chest: {}, hand: { back: 0.005, jump: 0.15 }, thing: {} },
   // The most there can be: nine hatches of three parts, eight that open at once with shaft, platform, weapon, four ropes and the sand that falls, eight helmets and eight shields.
@@ -151,5 +156,9 @@ export async function recorded(version: string): Promise<Record<string, Recordin
     return [`p${n % 2}`, does === 7 ? NOTHING : pack({ ...emptyInput(), moveX: Math.cos(way), moveY: Math.sin(way), strike: does === 1 || does === 2, take: does === 3, throw: does === 4, roll: does === 5, jump: does === 6, block: does === 0 })];
   };
   const bots = { seed: 8, steps: 1200, version, setup: { people: 0, bots: 8, arenas: ['sands'], rounds: 2 } satisfies Setup };
-  return { 'eight-bots': await record(subject, bots), 'two-people': await record(subject, { ...bots, seed: 13, steps: 1800, setup: { people: 2, bots: 2, arenas: ['cross'], rounds: 3 } satisfies Setup, input }) };
+  return { 'eight-bots': await record(subject, bots), 'two-people': await record(subject, { ...bots, seed: 13, steps: 1800, setup: { people: 2, bots: 2, arenas: ['cross'], rounds: 3 } satisfies Setup, input }),
+    // The arena in the shape of a window of 4:3 and of 21:9. They look for what goes wrong at the edges and with the size. In many other rounds
+    // hands and heads jump, at 16:9 just as often as here (about 5 findings in 1200 steps of eight bots): that is up to the figures.
+    narrow: await record(subject, { ...bots, seed: 413, setup: { people: 0, bots: 4, arenas: ['cross'], rounds: 2, window: [1440, 1080] } satisfies Setup }),
+    wide: await record(subject, { ...bots, seed: 103, setup: { people: 0, bots: 4, arenas: ['gates'], rounds: 2, window: [2560, 1080] } satisfies Setup }) };
 }
