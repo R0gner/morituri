@@ -94,7 +94,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   };
   // Under and behind everything, where nothing is built
   const nothing = new Mesh(new PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#140c07' }));
-  nothing.position.y = -0.3;
+  nothing.position.y = -3;
   scene.add(sun, sun.target, nothing, covers.group);
 
   let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [], cloths: Color[] = [];
@@ -243,8 +243,8 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       hatches.next(frame, (...where) => effects.dust(...where));
       const seen = world.fighters.map((f, i) => midway(arena!, frame.before.fighters[i], f, frame.blend));
       world.fighters.forEach((f, i) => fighter(f, i, frame, seen, time));
-      hatches.draw(frame, pen);
-      things.show(hatches.others(frame), { pen, ground: effects.ground, air: effects.air }, figures.map(({ figure }) => figure));
+      hatches.draw(pen);
+      things.show(frame, { pen, ground: effects.ground, air: effects.air, on: (t) => hatches.on(t) }, figures.map(({ figure }) => figure));
       effects.burn(stands!.fires);
       // Above everything else on the sand, also above the night
       showGrabs(world, everybody, colors, effects);
@@ -272,7 +272,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   function fighter(sure: Fighter, i: number, frame: Frame, seen: readonly Fighter[], slowed: number): void {
     const { world, meets } = frame, pace = paceOf(frame.slow), won = triumph.shown(sure), f = won?.f ?? seen[i]!, at = won?.at ?? drawnAt(i, frame), time = won?.seconds ?? slowed, x = at.x - arena!.width / 2, z = at.y - arena!.height / 2;
     pen.at(arena!, at.x, at.y);
-    let rise = hatches.heightAt(at.x, at.y);
+    let rise = 0;
     if (world.phase === 'rise') {
       const since = Math.max(0, world.time - restOf(frame)), t = Math.min(1, since / (numbers.RISE * 0.7)), up = t * t * (3 - 2 * t);
       rise = -2.1 * (1 - up);

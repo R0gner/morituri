@@ -2,8 +2,8 @@
  * The sand, and everything that stays on it: blood, footprints, scars. They are painted into the picture of the ground once
  * and cost nothing afterwards. The picture fits to itself like the arena: what runs over an edge goes on at the other side.
  */
-import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, RepeatWrapping, Scene, SRGBColorSpace, Vector2, type WebGPURenderer } from 'three/webgpu';
-import type { Arena } from '../sim';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, RepeatWrapping, Scene, SRGBColorSpace, Vector2, type WebGPURenderer } from 'three/webgpu';
+import { numbers, type Arena } from '../sim';
 import type { Mood } from './arenas';
 import { dice, noise } from './noise';
 import { copiesOf } from './pen';
@@ -57,8 +57,26 @@ function ready(t: DataTexture): DataTexture {
   return t;
 }
 
+interface Hole { x: number; z: number }
+/** In the space of the picture: below every hatch, and wherever it is seen once more across an open edge */
+const holesOf = (arena: Arena): Hole[] => arena.boxes.flatMap(({ x, y }) => copiesOf(arena, x, y).map(([dx, dz]) => ({ x: x - arena.width / 2 + dx, z: y - arena.height / 2 + dz })));
+/** Flat, with these holes: a net of rectangles without those. Every line goes all the way through, so there are no cracks. */
+export function holed(wide: number, high: number, holes: readonly Hole[]): BufferGeometry {
+  const { x: hx, y: hz } = numbers.LIFT, lines = (half: number, at: readonly number[], size: number): number[] => [...new Set([-half, half, ...at.flatMap((c) => [c - size, c + size])].filter((v) => Math.abs(v) <= half))].sort((a, b) => a - b);
+  const xs = lines(wide / 2, holes.map((h) => h.x), hx), zs = lines(high / 2, holes.map((h) => h.z), hz), index: number[] = [];
+  for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < xs.length; i++) {
+    const x = (xs[i]! + xs[i + 1]!) / 2, z = (zs[j]! + zs[j + 1]!) / 2, a = j * xs.length + i, b = a + xs.length;
+    if (!holes.some((h) => Math.abs(h.x - x) < hx && Math.abs(h.z - z) < hz)) index.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(new Float32Array(zs.flatMap((z) => xs.flatMap((x) => [x, 0, z]))), 3));
+  out.setAttribute('normal', new BufferAttribute(new Float32Array(zs.flatMap(() => xs.flatMap(() => [0, 1, 0]))), 3));
+  out.setIndex(index);
+  return out;
+}
+
 export class Ground {
-  readonly mesh: Mesh<PlaneGeometry, MeshStandardMaterial>;
+  readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
   private readonly target: RenderTarget;
   private readonly stamps = new Quads({ most: 700, hidden: false });
   private readonly scene = new Scene();
@@ -69,8 +87,9 @@ export class Ground {
   constructor(private readonly arena: Arena, { sand: tint, old }: Pick<Mood, 'sand' | 'old'>) {
     const { width, height } = arena, wide = width + BEYOND * 2, high = height + BEYOND * 2;
     this.target = new RenderTarget(PIXELS, Math.round((PIXELS * height) / width), { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 8 });
-    const plane = new PlaneGeometry(wide, high).rotateX(-Math.PI / 2), uv = plane.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * wide / width, 0.5 + (uv.getY(i) - 0.5) * high / height);
+    const plane = holed(wide, high, holesOf(arena)), at = plane.getAttribute('position'), uv = new BufferAttribute(new Float32Array(at.count * 2), 2);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + at.getX(i) / width, 0.5 - at.getZ(i) / height);
+    plane.setAttribute('uv', uv);
     const normals = grainPicture().clone();
     normals.repeat.set(Math.round(width / GRAIN_METRES), Math.round(height / GRAIN_METRES));
     normals.needsUpdate = true;

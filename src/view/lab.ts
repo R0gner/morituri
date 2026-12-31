@@ -4,7 +4,7 @@ import type { LabItem } from '../labitem';
 import { createWorld, numbers, remember, stepWorld, type Arena, type World } from '../sim';
 import { moodOf } from './arenas';
 import { OBJECTS } from './arenas/solids';
-import { crate, Hatches } from './hatches';
+import { Hatches } from './hatches';
 import { onStage, type Moving } from './labstage';
 import type { Slot } from './models';
 import { Pen } from './pen';
@@ -38,7 +38,7 @@ class Opening implements Moving {
     this.world = createWorld({ arena: ARENA, people: ['a'], seed: 1 });
     this.world.phase = 'fight';
     this.world.nextBox = this.world.nextSpear = Infinity;
-    this.world.boxes = [{ ...ARENA.boxes[0]!, inside: 'greatsword', opensIn: 1.5 }];
+    this.world.boxes = [{ ...ARENA.boxes[0]!, inside: 'greatsword', opensIn: 2.9 }];
     this.before = remember(this.world);
     this.things.begin(this.world, []);
     this.hatches.begin(this.world);
@@ -58,8 +58,8 @@ class Opening implements Moving {
     ground.begin();
     air.begin();
     hatches.next(frame, () => {});
-    this.things.show(hatches.others(frame), { pen, ground, air });
-    hatches.draw(frame, pen);
+    this.things.show(frame, { pen, ground, air, on: (t) => hatches.on(t) });
+    hatches.draw(pen);
     pen.end();
     ground.end();
     air.end();
@@ -67,6 +67,6 @@ class Opening implements Moving {
 }
 
 export const items: LabItem[] = [
-  onStage({ id: 'hatch', group: 'arena', length: 3.5, make: () => new Opening() }),
-  ...Object.entries({ crate, ...OBJECTS }).map(([id, slot]) => standing(id, slot)),
+  onStage({ id: 'hatch', group: 'arena', length: 6, hole: true, make: () => new Opening() }),
+  ...Object.entries(OBJECTS).map(([id, slot]) => standing(id, slot)),
 ];

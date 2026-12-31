@@ -13,7 +13,7 @@ Walls, columns, gates and stands are put together out of the `Arena` of the rule
 
 ```ts
 pen.at(arena, x, y);                                // where it belongs to: near an open edge everything after this is drawn twice
-pen.draw(modelOf('arena/crate', simple), matrix);   // all crates together are drawn at once
+pen.draw(modelOf('arena/platform', simple), matrix); // all platforms together are drawn at once
 pen.draw(slotOf('roundShield'), matrix, color);     // the part made of `team` takes the colour
 ```
 
@@ -26,16 +26,21 @@ pen.draw(slotOf('roundShield'), matrix, color);     // the part made of `team` t
 
 ## Hatches
 
-At every place in `arena.boxes` lies a hatch, flush with the sand, so marks and weapons lie above it and everybody walks over it. `stageAt()` in `hatches.ts` says what it looks like so many seconds before and after it opens:
+At every place in `arena.boxes` the sand has a real hole (`holed()` in `ground.ts`: a net of rectangles without those, so it costs nothing and works on every renderer), and two leaves close it, flush with the sand. A weapon comes up through it on a lift. `stageAt()` in `hatches.ts` says what it looks like so many seconds before and after the weapon can be taken, the times are `LIFT` in `src/sim/numbers.ts`:
 
 | seconds | |
 |---|---|
-| -1 to -0.5 | trembles, dust rises around it |
-| -0.5 to -0.1 | the box comes up, 0.5 m |
-| 0 | the rules lay the weapon there, it can be taken. The doors slide apart and it comes out |
-| 0.42 to 0.95 | the doors close below the weapon, and all of it goes down |
+| -2.4 to -1.4 | the leaves tremble, sand runs into the gap, a little dust |
+| -1.4 to -1 | they fall down into the shaft and hang along its walls. The rules push off gently whoever stands there |
+| -1.05 to 0 | the platform comes up from two metres below on four ropes, quick at first, slower at the end |
+| 0 | it stops level with the floor with a jolt. The rules lay the weapon there, it can be taken |
+| later | it stays as it is until the weapon is gone and nobody is near (`liftFree()` in the rules), 1 s at least. Then the empty platform goes down and the leaves close, 0.75 s |
 
-Whoever is there is lifted (`heightAt()`), beside the box over 0.4 m as if over a step. `things/` only knows the sand: what lies on a box that is up is drawn by the hatch and left out of the frame that the things get (`others()`). It has its bright rim from the moment it can be taken.
+If the next weapon comes in the same place while the platform is still up, it goes down to fetch it while the leaves would open. If the round ends before it is up, it goes back down with the weapon.
+
+**Why one sees it from above.** The camera hangs 40 m high: two metres deeper is 5 % smaller, that is nothing. So the shaft gets narrower towards its ground, to one half (`narrowAt()`), and whatever is in it gets smaller with it, as if one looked into it from close by. The four walls are seen, ropes and beams run together, and the weapon grows on its way up. The dark is 14 thin layers one above the other, one drawing for all hatches: whatever comes up through them gets brighter, its highest end first. The shadow of the edge is the real one: the walls are closed blocks and keep the low sun out.
+
+A weapon lies with its point on a rest (`lifted()` in `things/pose.ts`). One that is longer than the hole stands up in the shaft as steeply as it has to, so its point comes out first, and lies down while the last bit is pulled up. Until it can be taken the hatch draws it, afterwards the things do, at the place the hatch gives them (`on()`), until somebody takes it.
 
 ## The edge closes
 
