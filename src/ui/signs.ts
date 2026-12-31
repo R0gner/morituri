@@ -27,8 +27,8 @@ export interface SignsOptions {
   spot(x: number, y: number, height: number): { x: number; y: number } | null;
 }
 interface Chip {
-  /** What is in both hands, and at a thing on the ground what the button does there */
-  hands: HTMLElement; held: string; grab: HTMLElement; grabs: string;
+  /** What is in both hands */
+  hands: HTMLElement; held: string;
   person: string; element: HTMLElement; sign: HTMLElement; head: HTMLElement; kind: DeviceKind | null; dead: boolean; raised: boolean; sits: boolean;
   /** What stands there instead of the name, and for how long still */
   said: string; left: number;
@@ -39,7 +39,7 @@ interface Chip {
   /** Throwing and rolling were told in this round */
   told: Set<Word>;
 }
-type Word = 'walk' | 'pick' | 'swap' | 'strike' | 'bash' | 'shield' | 'block' | 'throws' | 'roll' | 'jump' | 'off' | 'stones';
+type Word = 'walk' | 'pick' | 'strike' | 'bash' | 'shield' | 'block' | 'throws' | 'roll' | 'jump' | 'off' | 'stones';
 /** How often somebody has done something, and was told it */
 type Pupil = Record<'done' | 'heard', Partial<Record<Word, number>>>;
 /** Buttons and what they do: a line like 'take:pick' */
@@ -68,8 +68,6 @@ export class Signs implements Part {
     this.say('', 0);
     this.chips = world.fighters.map((f) => this.chipOf(people.find((p) => p.id === f.person)!));
     this.heads.replaceChildren(...this.chips.map((c) => c.head));
-    this.element.querySelectorAll('.grab').forEach((e) => e.remove());
-    this.element.append(...this.chips.map((c) => c.grab));
     this.fill();
   }
   show({ world, seconds, events }: Frame): void {
@@ -86,7 +84,6 @@ export class Signs implements Part {
       if (named) this.place(chip.head, f.x, f.y, dead);
       if (chip.dead !== dead) { chip.dead = dead; chip.element.classList.toggle('dead', dead); Object.assign(chip, { next: dead && chip.kind ? [`${chip.kind === 'mouse' ? 'look' : 'move'} strike:stones`] : [], left: 0, does: '' }); }
       this.holds(chip, f);
-      this.offers(world, f, chip);
       if (chip.kind && phase !== 'over') this.teach(world, f, chip);
       this.go(chip, seconds, phase !== 'over');
     });
@@ -142,20 +139,11 @@ export class Signs implements Part {
     const hand = (kind: WeaponKind | null): HTMLElement => { const e = icon(kind ?? 'fist'); e.classList.toggle('none', !kind); return e; };
     chip.hands.replaceChildren(...(left && left === right ? [hand(left)] : [hand(left), hand(right)]));
   }
-  /** At the thing itself: hold the button to swap, always, and that a tap picks up as long as somebody does not know it */
-  private offers(world: World, f: Fighter, chip: Chip): void {
-    const { tap, swap } = chip.kind && world.phase === 'fight' && f.state === 'free' ? wouldTake(world, f) : { tap: null, swap: null };
-    const thing = swap ?? (this.knows(chip, 'pick') ? null : tap), word = swap ? 'swap' : 'pick', at = thing && this.options.spot(thing.x, thing.y, 0);
-    chip.grab.hidden = !at;
-    if (!at) return;
-    if (chip.grabs !== `${word} ${chip.kind}`) { chip.grabs = `${word} ${chip.kind}`; chip.grab.replaceChildren(glyph(chip.kind!, 'take'), make('span', {}, t().ui.round[word])); }
-    chip.grab.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, 90%)`;
-  }
   private chipOf(person: Person): Chip {
     const wins = make('b', {}, String(this.options.winsOf(person.id))), sign = make('div.sign', { hidden: true }), hands = make('div.hands'), kind = this.options.kindOf(person.id);
     const element = make(kind ? 'div.chip.mine' : 'div.chip', {}, hands, make('div.shield', {}, icon('shield', person.color), wins), nameTag(person.name), sign), head = make('div.tag', {}, person.name);
     inColor(head, person.color);
-    return { hands, held: '', grab: make('div.grab', { hidden: true }), grabs: '', person: person.id, element, sign, head, kind, dead: false, raised: false, sits: false, said: '', left: 0, next: [], does: '', told: new Set() };
+    return { hands, held: '', person: person.id, element, sign, head, kind, dead: false, raised: false, sits: false, said: '', left: 0, next: [], does: '', told: new Set() };
   }
 
   /** The keyboard with or without the mouse: other buttons, and whatever nobody was told about those is told now */
@@ -213,6 +201,7 @@ export class Signs implements Part {
       once(does, `strike:${does}`);
     }
     if (left && WEAPONS[left].shield) once('shield', 'block:shield');
+    if (phase === 'fight' && f.state === 'free' && wouldTake(world, f).tap) once('pick', 'take:pick');
     if ((left || right) && time > LESSON.throws) once('throws', 'throw:throws');
     if (time > LESSON.roll) once('roll', 'roll:roll');
     if (time > LESSON.block && !told.has('shield')) once('block', 'block:block');

@@ -103,3 +103,65 @@ test('playing with fingers: whoever stands below a button is seen through it, wh
   expect(seen.filter((s) => s.pale).length).toBeLessThan(seen.length / 10);
   await context.close();
 });
+
+test('during a fight no word lies on the field, only the names while they are shown, two are left and the tally', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('morituri', JSON.stringify({ fill: 4, goal: { kind: 'first', rounds: 2 }, grade: 'easy' })); });
+  await page.goto('/?draw=off&seed=5&arena=sands&language=de');
+  await started(page);
+  const stray = (): Promise<string[]> => page.evaluate(() => {
+    const ownText = (e: Element): boolean => [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && !!n.textContent?.trim());
+    return [...document.querySelectorAll<HTMLElement>('#signs *')].filter((e) => {
+      if (!ownText(e)) return false;
+      const r = e.getBoundingClientRect(), style = getComputedStyle(e);
+      if (!r.width || !r.height || style.display === 'none' || style.visibility === 'hidden') return false;
+      if (e.closest('.menu, .corner, .note, .news, .fps, .upright, .chips')) return false;
+      const heads = e.closest<HTMLElement>('.heads'), banner = e.closest<HTMLElement>('.banner'), score = e.closest<HTMLElement>('.score');
+      if (heads) return heads.hidden || !e.closest('.tag');
+      if (banner) return !banner.classList.contains('there') || banner.textContent !== 'Noch zwei';
+      if (score) return score.hidden;
+      return true;
+    }).map((e) => e.textContent ?? '');
+  });
+  // A weapon in reach with both hands full, so the sign that used to stand there would be there
+  await page.evaluate(() => {
+    const { flow, game } = window.morituri;
+    flow.join('keys');
+    flow.fight(true);
+    const world = game.world!;
+    while (world.phase !== 'fight') game.step(1);
+    game.step(10);
+    const me = world.fighters[0]!;
+    me.holds = ['roundShield', 'sword'];
+    world.things.push({ id: 900, kind: 'sword', mode: 'ground', x: me.x, y: me.y, vx: 0, vy: 0, height: 0, angle: 0, spin: 0, owner: -1, crossed: 0, falls: 0, into: -1, passed: [] });
+    game.step(1);
+  });
+  await expect(page.locator('.heads')).toBeVisible();
+  expect(await stray()).toEqual([]);
+  // The names go after three seconds of the fight
+  await page.evaluate(() => {
+    const { game } = window.morituri, world = game.world!;
+    for (let n = 0; n < 220; n++) {
+      world.things.length = 0;
+      for (const f of world.fighters) { f.state = 'free'; f.safe = 9; f.holds = [null, null]; }
+      game.step(1);
+    }
+  });
+  await expect(page.locator('.heads')).toBeHidden();
+  expect(await stray()).toEqual([]);
+  // Two are left: the banner across the top, and nothing else
+  await page.evaluate(() => {
+    const { game } = window.morituri, world = game.world!;
+    world.leaving.push(world.fighters[2]!.person, world.fighters[3]!.person);
+    game.step(1);
+  });
+  await expect(page.locator('.banner')).toHaveText('Noch zwei');
+  expect(await stray()).toEqual([]);
+  // One is left: the tally after the round
+  await page.evaluate(() => {
+    const { game } = window.morituri, world = game.world!, score = document.querySelector<HTMLElement>('.score')!;
+    world.leaving.push(world.fighters[1]!.person);
+    for (let n = 0; n < 500 && score.hidden; n++) game.step(1);
+  });
+  await expect(page.locator('.score')).toBeVisible();
+  expect(await stray()).toEqual([]);
+});

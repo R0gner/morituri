@@ -294,6 +294,7 @@ export interface Part {
 - It cannot see the picture of the fight. Letters above it are judged against the colour of the sand in the sun.
 - Names go through `fitted()` in `src/ui/name.ts`: up to twelve letters, written smaller if that makes them fit.
 - One spec with pictures: `SHOTS=<folder> npm run test:browser -- e2e/surface.spec`.
+- In a fight no words stand on the field: only the names while they are shown, "two are left" and the tally. What a tap picks up is told once at the name in the bar, as throwing, rolling and blocking are; tapping to pick up and holding to swap are explained on the controls page for every device, also for fingers and phones.
 
 ## The gladiators (`src/view/fighter/`)
 
