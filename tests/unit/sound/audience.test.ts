@@ -1,7 +1,8 @@
 /** The audience from finished sounds: how excited it is, what is mixed into a cry, and what it plays. */
 import { expect, test } from 'vitest';
 import { ARENAS, createWorld, type World } from '../../../src/sim';
-import { Audience, Cries, Mood, type Shot } from '../../../src/sound/audience';
+import { Mood } from '../../../src/mood';
+import { Audience, Cries, Ducks, type Shot } from '../../../src/sound/audience';
 import { ALL, Recordings, type Clip } from '../../../src/sound/files';
 import { FIGHT } from './made';
 
@@ -24,7 +25,7 @@ const passes = (mood: Mood, world: World, seconds: number): number => { for (let
 test('they swell at a kill, calm down again, and never below what the fight is', () => {
   const mood = new Mood(), many = fight(8);
   expect(passes(mood, many, 5)).toBeCloseTo(0);
-  mood.kill(5);
+  mood.react('roar');
   expect(passes(mood, many, 0.5)).toBeGreaterThan(0.25);
   expect(passes(mood, many, 6)).toBeLessThan(0.02);
   expect(passes(mood, fight(8, 6), 20)).toBeCloseTo(0.55);
@@ -38,13 +39,17 @@ test('they swell at a kill, calm down again, and never below what the fight is',
   close.phase = 'over';
   expect(passes(mood, close, 5)).toBeCloseTo(0.1);
 });
+test('several kills at once excite less than several one after the other', () => {
+  const at = (gap: number): number => { const mood = new Mood(); mood.react('roar'); passes(mood, fight(8), gap); mood.react('roar'); return passes(mood, fight(8), 0.6); };
+  expect(at(0.1)).toBeLessThan(at(0.5));
+});
 test('the murmur steps back behind a cry and comes back', () => {
-  const mood = new Mood();
-  mood.kill(10);
-  expect(mood.duckedBy(10.2)).toBeCloseTo(-3.2);
-  expect(mood.duckedBy(13)).toBeCloseTo(0);
-  mood.win(20); mood.kill(20.1);
-  expect(mood.duckedBy(21)).toBeCloseTo(-5);
+  const ducks = new Ducks();
+  ducks.kill(10);
+  expect(ducks.by(10.2)).toBeCloseTo(-3.2);
+  expect(ducks.by(13)).toBeCloseTo(0);
+  ducks.win(20); ducks.kill(20.1);
+  expect(ducks.by(21)).toBeCloseTo(-5);
 });
 test('no cry like the last two, no accent like the last one, never more than two of them for one kill', () => {
   const cries = new Cries(all(), chances(7)), last: string[] = [], before = new Map<string, string>(), counts = [0, 0, 0, 0];
@@ -99,30 +104,32 @@ function pretended() {
   return { ctx: ctx as unknown as BaseAudioContext & { currentTime: number }, sources, loud };
 }
 test('two pairs run beside each other, halves of a pair together, and another choice is heard at once', () => {
-  const files = all(), { ctx, sources, loud } = pretended(), audience = new Audience(ctx, {} as AudioNode, files), world = fight(8), bed = (take: string) => files.all('crowdBed').filter((c) => c.take === take);
+  const files = all(), { ctx, sources, loud } = pretended(), mood = new Mood(), audience = new Audience(ctx, {} as AudioNode, files, mood), bed = (take: string) => files.all('crowdBed').filter((c) => c.take === take);
   const playing = (take: string) => bed(take).map((c) => sources.find((s) => s.buffer === c.buffer && !s.stopped));
-  audience.update(world);
+  audience.update();
   expect(sources).toHaveLength(4);
   for (const take of ['1', '2']) expect(playing(take)[0]!.offset).toBe(playing(take)[1]!.offset);
   // Calm at first, and with two left mostly the other half
   expect(loud(playing('1')[0]!)).toBeGreaterThan(0.1);
   expect(loud(playing('1')[1]!)).toBeCloseTo(0);
-  for (let i = 0; i < 300; i++) { ctx.currentTime += 1 / 60; audience.update(fight(8, 6)); }
+  for (let i = 0; i < 300; i++) { ctx.currentTime += 1 / 60; mood.next(fight(8, 6), 1 / 60); audience.update(); }
   expect(loud(playing('1')[1]!)).toBeGreaterThan(loud(playing('1')[0]!));
   files.chosen.crowdBed = '2';
-  audience.update(world);
+  audience.update();
   expect(playing('1')).toEqual([undefined, undefined]);
   expect(sources).toHaveLength(4);
   files.chosen.crowdBed = '';
-  audience.update(world);
+  audience.update();
   expect(sources.every((s) => s.stopped)).toBe(true);
 });
 test('eight kills in one second are a few cries and no noise, and the end is there until the next round', () => {
-  const files = all(), { ctx, sources } = pretended(), audience = new Audience(ctx, {} as AudioNode, files), of = (slot: 'killCheer' | 'winCheer') => sources.filter((s) => files.all(slot).some((c) => c.buffer === s.buffer));
+  const files = all(), { ctx, sources } = pretended(), mood = new Mood(), audience = new Audience(ctx, {} as AudioNode, files, mood), of = (slot: 'killCheer' | 'winCheer') => sources.filter((s) => files.all(slot).some((c) => c.buffer === s.buffer));
   for (let i = 0; i < 8; i++) { ctx.currentTime = 1 + i / 8; audience.react('roar', fight(8, i)); }
   expect(of('killCheer')).toHaveLength(3);
   audience.react('cheer', fight(8, 7));
   expect(of('winCheer')).toHaveLength(1);
   expect(of('winCheer')[0]!.at - ctx.currentTime).toBeLessThan(0.1);
   expect(of('winCheer')[0]!.stopped).toBeUndefined();
+  // Whoever is seen cheers for as long as that is heard
+  expect(mood.cheering).toBeGreaterThan(2);
 });
