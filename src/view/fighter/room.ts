@@ -117,18 +117,29 @@ function pushed(holds: Holds, side: HandSide, two: boolean, places: readonly Vec
   }
   return hit;
 }
+/** How far a shield has to go forward so that a round stick is behind it, seen from its grip. Only the piece within the rim counts, worked
+ *  out from end to end: a few places along it would come in and go out one by one, and the shield would jump with each. */
+export function inside(kind: 'roundShield' | 'largeShield', from: Vector3, to: Vector3, r: number): number {
+  const { wide, high, z } = BOARD[kind], x = from.x / wide, y = from.y / high, dx = to.x / wide - x, dy = to.y / high - y, a = dx * dx + dy * dy, half = x * dx + y * dy, c = x * x + y * y - 1, under = half * half - a * c;
+  let first = 0, last = 1;
+  if (a > 1e-9) {
+    if (under <= 0) return 0;
+    const root = Math.sqrt(under);
+    first = Math.max(0, (-half - root) / a);
+    last = Math.min(1, (root - half) / a);
+    if (first >= last) return 0;
+  } else if (c >= 0) return 0;
+  // Whoever holds it is behind it
+  const behind = from.z + (to.z - from.z) * (to.z < from.z ? last : first) - z;
+  return Math.max(0, Math.min(r * 2, r + 0.01 - SOFT - behind));
+}
 function board(kind: 'roundShield' | 'largeShield', shift: Vector3): boolean {
-  const { wide, high, z } = BOARD[kind];
   let most = 0;
   inverse.copy(hand).invert();
   for (const o of OBSTACLES) {
     from.copy(o.a).sub(shift).applyMatrix4(inverse);
     to.copy(o.b).sub(shift).applyMatrix4(inverse);
-    for (let i = 0; i <= 4; i++) {
-      old.lerpVectors(from, to, i / 4);
-      // Whoever holds it is behind it
-      if ((old.x / wide) ** 2 + (old.y / high) ** 2 < 1) most = Math.max(most, Math.min(o.r * 2, o.r + 0.01 - SOFT - (old.z - z)));
-    }
+    most = Math.max(most, inside(kind, from, to, o.r));
   }
   if (most <= 0) return false;
   shift.addScaledVector(way.set(0, 0, -1).transformDirection(hand), most);
