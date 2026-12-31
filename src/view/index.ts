@@ -290,7 +290,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       if (up < 1 || since < numbers.RISE) pen.draw(platform(), matrix.makeTranslation(x, rise - 0.12 - Math.max(0, since - numbers.RISE * 0.8) * 0.4, z));
     }
     const { figure, twins } = figures[i]!;
-    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, restOf(frame), { pace, wins: won?.wins, other: figures[f.other]?.figure, thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, f), meets: won ? null : meets && meetingOf(arena!, meets, seen, i, at, restOf(frame), pace), threat: won || !meets ? null : threatOf(arena!, meets, seen, i, restOf(frame), pace) });
+    figure.show(f, { x, z, turn: -at.angle - Math.PI / 2, rise }, time, restOf(frame), { pace, wins: won?.wins, other: figures[f.other]?.figure, seen, thrown: world.things.some((t) => t.into === i), enemy: enemyOf(seen, f), meets: won ? null : meets && meetingOf(arena!, meets, seen, i, at, restOf(frame), pace), threat: won || !meets ? null : threatOf(arena!, meets, seen, i, restOf(frame), pace) });
     twins.show(arena!, at.x, at.y);
     if (figure.ready) pen.draw(helmet(i), figure.head, cloths[i], figure.crest);
     const paint = PAINT.copy(cloths[i]!).multiplyScalar(1.4);

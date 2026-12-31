@@ -123,6 +123,6 @@ export const SPEARS = { every: 2.5, quicker: 0.95, least: 0.12, beside: 1.6 };
 export const MOST_THINGS = 24;
 /** So many weapons on the open ground never go, else only fists would be left */
 export const WEAPONS_STAY = 2;
-/** After the last kill: how slow time is, and for how many real seconds */
-export const LAST_KILL = { slow: 0.12, time: 2.6 };
+/** After the last kill: how slow time is, and for how many real seconds. One through a whole number, see `slowOf` in src/net/stage.ts. */
+export const LAST_KILL = { slow: 1 / 8, time: 2.6 };
 export const ROUNDS_TO_WIN = 5;

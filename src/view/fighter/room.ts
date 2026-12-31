@@ -25,6 +25,8 @@ const SOFT = 0.004, MOST = 0.34, QUICK = 4.5, TIMES = 3;
 const SOFTLY = 40;
 
 const from = new Vector3(), to = new Vector3(), push = new Vector3(), way = new Vector3(), side3 = new Vector3(), old = new Vector3(), now = new Vector3(), q = new Quaternion(), hand = new Matrix4(), ONE = new Vector3(1, 1, 1), inverse = new Matrix4();
+/** Who walks turns in the hip with every step, and a large shield is in the way of a shoulder again and again: an arm makes way by such a part each second, and comes back even slower */
+const AWAY = 75, BACK = 10, SOFT_IN = { roll: 1, free: 1 };
 /** A stick where its joint is */
 export function put(s: Stick, places: readonly Vector3[], turns: readonly Quaternion[]): void {
   s.a.copy(s.from).applyQuaternion(turns[s.joint]!).add(places[s.joint]!);
@@ -46,11 +48,11 @@ export class Room {
     for (const side of two ? [1 as const] : SIDES) {
       const { shift: wanted, up, bends } = wants(f.holds, side, two, places, turns, grips, sand, side === busy, TIMES);
       for (const one of two ? SIDES : [side]) {
-        const most = seconds > 0 ? QUICK * seconds : 9, soft = seconds > 0 && f.state === 'roll' && f.holds[one] !== 'stone' ? 1 - Math.exp(-SOFTLY * seconds) : 1;
-        this.hands[one]!.add(way.subVectors(wanted, this.hands[one]!).multiplyScalar(soft).clampLength(0, most));
+        const most = seconds > 0 ? QUICK * seconds : 9, soft = (wanted: Vector3, now: Vector3): number => (seconds > 0 && f.holds[one] !== 'stone' && f.state in SOFT_IN ? 1 - Math.exp(-(f.state === 'roll' ? SOFTLY : wanted.lengthSq() < now.lengthSq() ? BACK : AWAY) * seconds) : 1);
+        this.hands[one]!.add(way.subVectors(wanted, this.hands[one]!).multiplyScalar(soft(wanted, this.hands[one]!)).clampLength(0, most));
         // Whatever comes down on the sand is never in it, however quick it is
         if (f.state === 'strike' && up > this.hands[one]!.y) this.hands[one]!.y = up;
-        this.elbows[one]!.add(way.subVectors(bends[one], this.elbows[one]!).multiplyScalar(soft).clampLength(0, most));
+        this.elbows[one]!.add(way.subVectors(bends[one], this.elbows[one]!).multiplyScalar(soft(bends[one], this.elbows[one]!)).clampLength(0, most));
       }
     }
     for (const side of SIDES) {
