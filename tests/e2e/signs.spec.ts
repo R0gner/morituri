@@ -52,7 +52,7 @@ for (const [width, height] of [[1280, 720], [1920, 1080]] as const) test(`eight 
       }
       for (const c of inBar.chips) c.kind = 'phone';
       // The lowest place for feet below which nobody comes, for every name
-      const top = Math.min(...chips.map((c) => box(c).top));
+      const top = Math.min(...[...chips, ...document.querySelectorAll('.hands')].map((c) => box(c).top));
       let hides = -Infinity;
       for (let x = radius; x < world.arena.width - radius; x += 0.25) for (let y = world.arena.height - radius; y > world.arena.height / 2; y -= 0.05) {
         if (walls.some((w) => x > w.x - radius && x < w.x + w.width + radius && y > w.y - radius && y < w.y + w.height + radius)) continue;

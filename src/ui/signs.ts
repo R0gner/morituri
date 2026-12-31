@@ -15,8 +15,8 @@ const LESSON = { lasts: 2.5, dead: 5, throws: 6, roll: 10, block: 14, done: 2, m
 /** Seconds: names above the heads */
 const NAMES = { from: 0.5, fight: 3 };
 const HEAD = 2.1;
-/** Metres: how high somebody is, and in hundredths of the window: how high the bar is, and how wide each name in it */
-const TALL = 1.8, BAR = { high: 11, wide: 28.6, many: 21.6 };
+/** Metres: how high somebody is, and in hundredths of the window: how high the bar is, on a screen for fingers with the hands below it, and how wide each name in it */
+const TALL = 1.8, BAR = { high: 6, touch: 11, wide: 28.6, many: 21.6 };
 
 export interface SignsOptions {
   winsOf(person: string): number;
@@ -243,7 +243,7 @@ export class Signs implements Part {
   /** In arenas without a wall below, and in gates, people walk behind the names */
   private isBehind({ fighters }: World): boolean {
     const top = document.body.classList.contains('touch'), unit = Math.min(innerHeight / 100, innerWidth * 0.005625), count = this.bar.childElementCount;
-    const wide = (count * (count > 6 ? BAR.many : BAR.wide) * unit) / 2, high = BAR.high * unit;
+    const wide = (count * (count > 6 ? BAR.many : BAR.wide) * unit) / 2, high = (top ? BAR.touch : BAR.high) * unit;
     return fighters.some((f) => f.state !== 'dead' && [0, TALL].some((up) => {
       const at = this.options.spot(f.x, f.y + (top ? -1 : 1) * numbers.RADIUS, up);
       return !!at && Math.abs(at.x - innerWidth / 2) < wide && (top ? at.y < high : at.y > innerHeight - high);

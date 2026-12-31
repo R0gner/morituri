@@ -86,26 +86,27 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
 
 test('signs: what the hands do, one after the other, names on a button, and a newcomer in a colour nobody has', async ({ page }) => {
   const pads = await controllers(page);
-  await page.goto('/?draw=off&seed=5&arena=sands&language=de');
+  await page.goto('/?draw=off&measure=on&seed=5&arena=sands&language=de');
   await started(page);
   for (const i of [0, 1]) { await pads.plug(i); await pads.press(i, YES); }
   await page.evaluate(() => { window.morituri.flow.fight(true); window.morituri.game.step(160); });
   const signs = page.locator('.sign:visible'), waiting = page.locator('.why');
   await expect(signs).toHaveCount(2);
   await expect(signs.first()).toHaveText('schlagen');
-  // A sword at the feet: the same button picks it up. Then a shield in the other hand.
+  // A sword at the feet: the button for it is told there. Then a shield in the other hand.
   await page.evaluate(() => {
     const { game } = window.morituri, world = game.world!, me = world.fighters.find((f) => f.person === 'p1')!;
     world.things.push({ id: 900, kind: 'sword', mode: 'ground', x: me.x, y: me.y, vx: 0, vy: 0, height: 0, angle: 0, spin: 0, owner: -1, crossed: 0, falls: 0, into: -1, passed: [] });
     game.step(1);
   });
-  await expect(signs.first()).toHaveText('aufheben');
+  await expect(page.locator('.grab:visible')).toHaveText(['aufheben']);
   await page.evaluate(() => { const { game } = window.morituri; game.world!.fighters.find((f) => f.person === 'p1')!.holds = ['roundShield', 'sword']; game.step(1); });
-  await expect(signs.first()).toHaveText('Schild halten');
-  // For a moment only, then the other hand, then the name again. And whoever has done it twice is not told any more.
+  await expect(page.locator('.grab:visible')).toHaveCount(0);
+  await expect(page.locator('.chip.mine').first().locator('.hands .icon:not(.none)')).toHaveCount(2);
+  // For a moment only, then the next one, then the name again. And whoever has done it twice is not told any more.
   const later = (steps_: number): Promise<void> => page.evaluate((n) => { const { game } = window.morituri; for (const f of game.world!.fighters) f.state = 'free'; game.step(n); }, steps_);
   await later(155);
-  await expect(signs.first()).toHaveText('schlagen');
+  await expect(signs.first()).toHaveText('Schild halten');
   await expect(page.locator('.chip.told .name').first()).toBeHidden();
 
   await pads.plug(2);
@@ -291,15 +292,15 @@ const unknown = (w: Page | Frame, axes: number[], ...pressed: number[]): Promise
   Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true });
 }, [axes, pressed] as const);
 const REST = [0, 0, 0, 0, 0, 0];
-/** Shoulders, triggers and cross do what they do on every other controller */
+/** The left button, shoulders, triggers, the right stick and the cross do what they do on every other controller */
 async function allButtons(w: Page | Frame, device: string): Promise<void> {
   const read = (): Promise<Input> => w.evaluate((d) => (window.morituri.flow as unknown as Inside).options.devices.read(d), device);
   // Let go once: what was held when the fight began does not count
   await unknown(w, REST);
   await read();
-  for (const [button, expected] of [[5, { throw: [true, false] }], [6, { throw: [false, true] }], [7, { hand: [true, false] }], [8, { hand: [false, true] }]] as const) {
+  for (const [button, expected] of [[3, { take: true }], [5, {}], [13, { block: true }], [6, { throw: true }], [7, { block: true }], [8, { strike: true }]] as const) {
     await unknown(w, REST, button);
-    expect(await read()).toMatchObject({ hand: [false, false], throw: [false, false], ...expected });
+    expect(await read()).toMatchObject({ strike: false, block: false, throw: false, take: false, ...expected });
   }
   for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
     await unknown(w, [0, 0, 0, 0, x, y]);

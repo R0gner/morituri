@@ -34,9 +34,9 @@ A button pressed up to 0.12 s too early still counts, picking up longer. A strik
 | strike | right trigger | left button, J | J | F, and K |
 | block, as long as it is held | left trigger, or the right stick pressed | right button, Shift | K, Shift | G or left Shift, and L or right Shift |
 | throw | right shoulder | Q | U | R, and I |
-| pick up, held: swap | left button | E | I | T, and O |
-| roll | lower button | Space | Space | Space, and Enter |
-| jump on | right button | F | L | V, and comma |
+| pick up, held: swap | left button (X, Y or Square) | E | I | T, and O |
+| roll | lower button (A, B or Cross) | Space | Space | Space, and Enter |
+| jump on | right button (B, A or Circle) | F | L | V, and comma |
 
 - **Fingers and phones** have the same six. Under the right thumb strike and block are large and next to each other, and the thumb slides from one to the other without being lifted. The button to pick up is only there while something is near, and the one to jump while somebody is down.
 - **At the keyboard** WASD or the arrows walk. Whoever has a mouse looks at the pointer. Without one looks where one walks. Nobody chooses: moving the mouse in the fight or a click begins to aim with it, the keys of the keyboard alone end that, and after that only a click brings it back, because a touchpad is brushed all the time. One turns as fast as with a controller. The dead move their mark to the pointer. Two at one keyboard play without the mouse.
