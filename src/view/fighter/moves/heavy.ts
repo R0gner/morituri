@@ -6,7 +6,7 @@ import type { WeaponMoves } from './types';
 const held = (p: Three, d: Three, e: Three, el: Three): Hand => hold(p, d, e, el, { bend: 125 });
 
 // ---------------------------------------------------------------- greatsword: twice around, in big flat circles
-const SWORD = hold([0.2, 0.3, 1.16], [0.38, -0.25, 0.9], [-0.1, 0.92, 0.35], [0.9, -0.3, -0.5]);
+const SWORD = hold([0.23, 0.29, 1.21], [0.59, -0.35, 0.72], [0.75, 0.66, -0.1], [-0.1, 0.76, -0.64]);
 const SWEEP: Move = {
   length: 1.6, marks: [0.465, 0.785], exact: true, tilt: 34,
   hip: [[0, ...HIP], [0.2, [0.08, -0.1, 0.78], [-60, 2, 3]], [0.4, [0.13, -0.16, 0.72], [-86, 2, 7]], [0.48, [0.05, 0.18, 0.69], [-44, 9, 2]], [0.56, [-0.04, 0.56, 0.63], [16, 15, -3]], [0.65, [-0.09, 0.62, 0.62], [66, 17, -7]], [0.82, [-0.09, 0.57, 0.63], [82, 16, -7]], [1.02, [-0.06, 0.44, 0.68], [70, 14, -5]], [1.3, [0.01, 0.06, 0.79], [2, 8, 0]], [1.6, ...HIP, 'rest']],
@@ -40,11 +40,11 @@ const FLING: Move = {
   second: { below: 0.21, elbow: [[0, [-0.8, 0.1, -0.7]], [0.31, [-0.5, 0.7, -0.4]], [0.46, [-0.8, 0.2, -0.5]], [0.62, [-0.8, -0.4, -0.3]], [1.25, [-0.8, 0.1, -0.7]]] },
   feet: lunge(0.24, 0.44, 0.56, 0.78, { follow: 0.02, turn: 8 }),
 };
-export const greatsword: WeaponMoves = { block: { hand: hold([0.04, 0.44, 1.24], [0.86, 0.05, 0.5], [-0.05, 0.98, 0], [0.8, -0.4, -0.5], { bend: 74 }), low: 0.07 }, tilt: 34, swings: 0.05, second: { below: 0.21, elbow: [-0.8, 0.1, -0.7] }, carry: { back: SWORD, front: SWORD }, strikes: [SWEEP, RETURN], throw: FLING };
+export const greatsword: WeaponMoves = { block: { hand: hold([0.11, 0.39, 1.23], [0.74, -0.19, 0.64], [0.35, 0.79, -0.5], [-0.46, 0.84, -0.28], { bend: 74 }), low: 0.07 }, tilt: 34, swings: 0.05, second: { below: 0.21, elbow: [-0.85, -0.42, -0.31] }, carry: { back: SWORD, front: SWORD }, strikes: [SWEEP, RETURN], throw: FLING };
 
 // ---------------------------------------------------------------- halberd: the right foot in front, up over the head and down
 /** Across in front of the body: its lower end goes past the left hip, not through it */
-const POLE = hold([0.06, 0.5, 1.2], [0.5, 0.64, 0.58], [-0.1, 0.65, -0.72], [0.8, -0.3, -0.6], { bend: 74 });
+const POLE = hold([0.09, 0.53, 1.17], [0.55, 0.65, 0.52], [-0.2, 0.71, -0.67], [0.12, -0.54, -0.84], { bend: 74 });
 const HEW: Move = {
   length: 1.45, marks: [0.455, 0.66], exact: true, tilt: 34,
   hip: [[0, ...HIP2], [0.2, [0.02, -0.1, 0.82], [2, 0, 2]], [0.37, [0.05, -0.14, 0.82], [-22, -5, 5]], [0.45, [0.02, 0.08, 0.76], [4, 8, 1]], [0.53, [-0.02, 0.2, 0.68], [38, 24, -4]], [0.66, [-0.03, 0.26, 0.64], [54, 31, -6]], [0.86, [-0.02, 0.24, 0.65], [50, 28, -5]], [1.14, [-0.02, 0.1, 0.77], [32, 12, 0]], [1.45, ...HIP2, 'rest']],
@@ -77,11 +77,11 @@ const HURL: Move = {
   second: { below: 0.56, elbow: [[0, [-0.8, -0.3, -0.5]], [0.3, [-0.7, 0.6, -0.3]], [0.46, [-0.8, -0.2, -0.3]], [0.74, [-0.8, -0.4, 0]], [1.2, [-0.8, -0.3, -0.5]]] },
   feet: lunge(0.22, 0.41, 0.64, 0.76, { first: 1, follow: 0.02, turn: 30 }),
 };
-export const halberd: WeaponMoves = { block: { hand: hold([0.28, 0.44, 1.3], [0.95, 0.04, 0.28], [-0.04, 0.98, 0], [0.8, -0.4, -0.5], { bend: 74 }), low: 0.07 }, tilt: 34, swings: 0.05, leads: true, second: { below: 0.56, elbow: [-0.8, -0.3, -0.5] }, carry: { back: POLE, front: POLE }, strikes: [HEW, DRAG], throw: HURL };
+export const halberd: WeaponMoves = { block: { hand: hold([0.24, 0.43, 1.27], [0.92, 0.08, 0.37], [-0.08, 1, 0.02], [-0.05, 0.09, -0.99], { bend: 74 }), low: 0.07 }, tilt: 34, swings: 0.05, leads: true, second: { below: 0.56, elbow: [-0.33, -0.91, 0.25] }, carry: { back: POLE, front: POLE }, strikes: [HEW, DRAG], throw: HURL };
 
 // ---------------------------------------------------------------- long spear: always level, forward and back like a piston
 const level = (p: Three, d: Three, el: Three): Hand => hold(p, d, [0, 0.1, -1], el, { round: true });
-const PIKE = level([0.12, 0.48, 1.14], [0.06, 0.985, 0.12], [0.8, -0.3, -0.6]);
+const PIKE = level([0.14, 0.5, 1.09], [0.04, 0.97, 0.26], [0.8, 0.05, -0.59]);
 const DRIVE: Move = {
   length: 1.2, marks: [0.34, 0.47], exact: true, tilt: 34,
   hip: [[0, ...HIP2], [0.16, [0, -0.14, 0.76], [40, 6, 0]], [0.29, [0, -0.22, 0.71], [48, 7, -1]], [0.37, [0, 0.02, 0.69], [40, 13, 0]], [0.46, [0.01, 0.2, 0.65], [46, 19, 1]], [0.6, [0.01, 0.27, 0.62], [50, 21, 1]], [0.76, [0.01, 0.24, 0.64], [48, 19, 1]], [1.0, [-0.01, 0.12, 0.76], [34, 9, 0]], [1.2, ...HIP2, 'rest']],
@@ -111,4 +111,4 @@ const CAST: Move = {
   second: { below: 0.55, elbow: [[0, [-0.7, -0.6, -0.4]], [0.3, [-0.9, 0, -0.1]], [0.46, [-0.8, -0.2, -0.3]], [1.15, [-0.7, -0.6, -0.4]]] },
   feet: lunge(0.21, 0.4, 0.78, 0.76, { first: 1, follow: 0.04, turn: 14 }),
 };
-export const longSpear: WeaponMoves = { block: { hand: level([0.28, 0.46, 1.32], [0.96, 0.04, 0.26], [0.8, -0.4, -0.5]), low: 0.07 }, tilt: 34, swings: 0.05, leads: true, second: { below: 0.55, elbow: [-0.7, -0.6, -0.4] }, carry: { back: PIKE, front: PIKE }, strikes: [DRIVE, OVER], throw: CAST };
+export const longSpear: WeaponMoves = { block: { hand: level([0.27, 0.46, 1.27], [0.93, 0.08, 0.37], [0.31, 0.64, -0.7]), low: 0.07 }, tilt: 34, swings: 0.05, leads: true, second: { below: 0.55, elbow: [-0.44, -0.88, 0.18] }, carry: { back: PIKE, front: PIKE }, strikes: [DRIVE, OVER], throw: CAST };

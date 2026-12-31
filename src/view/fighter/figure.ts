@@ -12,7 +12,7 @@ import { gripOf } from './grips';
 import { Legs, type Place } from './legs';
 import { makeBones, makeMesh, SKIRTS } from './model';
 import { EMPTY, FISTS, FISTS_UP, MOVES } from './moves';
-import { mainHand } from './moves/winning';
+import { heldFor, mainHand } from './moves/winning';
 import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixOn, mixArm, mixFeet, mixTrunk, newPose, sample, spin, TURNS, turnOf, type Clip, type Pose } from './pose';
 import { Reel } from './reel';
 import { cleared, Room } from './room';
@@ -242,8 +242,8 @@ export class Figure {
   }
 
   /** seconds: since the last picture, 0 while time stands still. rest: so many seconds of the rules it is before the last step. */
-  show(f: Fighter, spot: Spot, seconds: number, rest = 0, scene: Scene = {}): void {
-    const { at } = this, before = at.turn;
+  show(rules: Fighter, spot: Spot, seconds: number, rest = 0, scene: Scene = {}): void {
+    const f = scene.wins && isTwo(rules.holds[1]) ? { ...rules, holds: heldFor(rules.holds, scene.wins.way) } : rules, { at } = this, before = at.turn;
     const time = Math.max(0, f.time - rest);
     this.pace = scene.pace ?? 1;
     this.ease = 1 / this.pace ** 2;

@@ -7,8 +7,8 @@ const OFF = free([-0.3, 0.12, 1.14], [-0.7, -0.6, -0.5], 20, 5);
 const step = (lift: number, land: number, far: number, back: number, turn: number): readonly [Steps, Steps] => lunge(lift, land, far, back, { first: 1, turn });
 
 /** Carried they hang at the side, so that one sees at a glance that they are not raised, and nothing goes through them into the body behind */
-const ROUND = hold([0.45, 0.16, 1.04], [-0.05, 0.3, 0.95], [0.97, 0.2, 0.05], [0.7, -0.7, -0.4]);
-const ROUND_UP = hold([0.1, 0.52, 1.28], [0, -0.5, 0.87], [0.1, 0.86, 0.5], [0.85, -0.2, -0.6]);
+const ROUND = hold([0.45, 0.19, 1.08], [-0.1, 0.5, 0.86], [0.82, -0.35, 0.45], [0.69, -0.02, -0.73]);
+const ROUND_UP = hold([0.16, 0.47, 1.28], [-0.52, -0.38, 0.76], [0.08, 0.86, 0.51], [0.59, -0.36, -0.72]);
 /** A short punch with the boss */
 const PUNCH: Move = {
   length: 0.8, marks: [0.2, 0.32], tilt: 0,
@@ -29,12 +29,12 @@ const DISC: Move = {
   feet: step(0.12, 0.3, 0.56, 0.64, -40),
 };
 export const roundShield: WeaponMoves = {
-  tilt: 0, swings: 0.15, handle: 'up', carry: { back: hold([0.42, 0.18, 1.08], [-0.25, 0.2, 0.95], [0.75, 0.62, 0.3], [0.7, -0.7, -0.4]), front: ROUND },
+  tilt: 0, swings: 0.15, handle: 'up', carry: { back: hold([0.44, 0.18, 1.09], [-0.26, 0.23, 0.94], [0.47, 0.87, 0.16], [0.45, 0.33, -0.83]), front: ROUND },
   block: { hand: ROUND_UP, low: 0.07 }, strikes: [PUNCH], throw: DISC,
 };
 
-const LARGE = hold([0.44, 0.14, 0.95], [-0.25, 0.97, 0], [0.97, 0.25, 0.08], [0.7, -0.6, -0.4]);
-const LARGE_UP = hold([0.05, 0.5, 1.02], [-1, 0.06, 0], [0.06, 1, 0.14], [0.85, -0.3, -0.5]);
+const LARGE = hold([0.43, 0.15, 0.93], [-0.25, 0.97, 0.02], [0.91, 0.24, 0.32], [0.53, -0.08, -0.84]);
+const LARGE_UP = hold([0.12, 0.54, 0.97], [-1, 0.05, 0], [0.06, 1, 0.14], [0.73, 0.22, -0.65]);
 /** The shoulder behind it, and the whole weight against it */
 const PUSH: Move = {
   length: 1.05, marks: [0.28, 0.42], tilt: 0,
@@ -55,6 +55,6 @@ const HEAVE: Move = {
   feet: step(0.18, 0.37, 0.62, 0.76, -46),
 };
 export const largeShield: WeaponMoves = {
-  tilt: 0, swings: 0.08, handle: 'across', carry: { back: hold([0.4, 0.2, 0.98], [-0.6, 0.75, 0], [0.75, 0.62, 0.1], [0.7, -0.6, -0.4]), front: LARGE },
+  tilt: 0, swings: 0.08, handle: 'across', carry: { back: hold([0.44, 0.19, 0.99], [-0.55, 0.84, 0.04], [0.75, 0.62, 0.25], [0.39, 0.36, -0.85]), front: LARGE },
   block: { hand: LARGE_UP, low: 0.11 }, strikes: [PUSH], throw: HEAVE,
 };

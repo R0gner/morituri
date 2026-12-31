@@ -103,7 +103,8 @@ function elbowFor(way: Vector3, pole: Vector3, last: Elbow | undefined): Vector3
   const from = last.side.clone().applyQuaternion(new Quaternion().setFromUnitVectors(last.way, y)), turn = Math.atan2(from.clone().cross(wanted).dot(y), from.dot(wanted));
   return from.applyAxisAngle(y, limit(turn, -ELBOW, ELBOW));
 }
-interface ArmTurns { turns: [Quaternion, Quaternion, Quaternion, Quaternion]; raw: Quaternion }
+/** twist: how far the hand is turned against the elbow, by the lower arm */
+interface ArmTurns { turns: [Quaternion, Quaternion, Quaternion, Quaternion]; raw: Quaternion; twist: number }
 const out = (side: HandSide): number => (side ? 1 : -1);
 /** The arm for a hand joint at `hand` with this rotation. base: the root of the collar bone, chest: how the chest is turned. */
 function armTo(side: HandSide, base: Vector3, chest: Quaternion, hand: Vector3, turn: Quaternion, pole: Vector3, before: Before = {}): ArmTurns {
@@ -128,7 +129,7 @@ function armTo(side: HandSide, base: Vector3, chest: Quaternion, hand: Vector3, 
   before.twist = twist;
   before.bent = { way, side: elbow };
   const lowerTurn = raw.clone().multiply(new Quaternion().setFromAxisAngle(along, twist * 0.55));
-  return { turns: [collar, upperTurn, lowerTurn, turn], raw };
+  return { turns: [collar, upperTurn, lowerTurn, turn], raw, twist };
 }
 /** Rotation and place of the hand joint that holds a handle there */
 function handFor(side: HandSide, grip: Matrix4, tilt: number): { turn: Quaternion; place: Vector3 } {
@@ -164,6 +165,8 @@ function armOf(side: HandSide, hand: Hand, base: Vector3, chest: Quaternion, hip
 }
 /** The left arm once more, for a weapon that is somewhere else now: held is the grip of the right hand */
 export const regrip = (held: Matrix4, below: number, base: Vector3, chest: Quaternion, pole: Vector3, before: Before): Quaternion[] => secondHand(0, held, below, base, chest, pole, TILT, before);
+/** So far a lower arm turns the hand without the help of the wrist. How much of the way around a handle the wrist takes over at most. */
+const PALM = 80 * Math.PI / 180, HELPS = 55 * Math.PI / 180;
 /** On a round handle the second hand turns as the arm wants it */
 function secondHand(side: HandSide, grip: Matrix4, below: number, base: Vector3, chest: Quaternion, pole: Vector3, tilt: number, before?: Before): Quaternion[] {
   const x = new Vector3(), y = new Vector3(), z = new Vector3(), p = new Vector3(0, -below, 0).applyMatrix4(grip);
@@ -178,7 +181,15 @@ function secondHand(side: HandSide, grip: Matrix4, below: number, base: Vector3,
     lower.addScaledVector(y, -lower.dot(y));
     x.multiplyScalar(0.35).addScaledVector(lower, 0.65 / Math.max(0.5, lower.length())).normalize();
   }
-  if (before) before.around = x;
+  if (before) before.around = x.clone();
+  // An arm along the handle would turn on and on with it: no further than a lower arm goes, the wrist does the rest
+  for (let i = 0, left = HELPS; i < 2; i++) {
+    const turned = Math.atan2(Math.sin(arm!.twist), Math.cos(arm!.twist)), much = turned - limit(turned, -PALM, PALM), along = new Vector3(out(side), 0, 0).applyQuaternion(arm!.raw).dot(y);
+    if (!much || Math.abs(along) < 0.3 || left < 0.01) break;
+    const helps = limit(-much / along, -left, left), { turn, place } = handFor(side, frame(y, x.applyAxisAngle(y, helps)).setPosition(p), tilt);
+    left -= Math.abs(helps);
+    arm = armTo(side, base, chest, place, turn, pole, before);
+  }
   return against(arm!.turns, chest);
 }
 function against(turns: readonly Quaternion[], first: Quaternion): Quaternion[] {

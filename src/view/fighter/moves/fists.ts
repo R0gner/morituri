@@ -3,7 +3,7 @@ import { free, hold, type Hand, type Move, type Three } from '../solve';
 import { CHEST, HIP, lunge } from './stand';
 import type { WeaponMoves } from './types';
 
-const BACK = free([0.24, 0.3, 1.28], [0.7, -0.4, -0.7], 25, 0), GUARD = free([-0.17, 0.44, 1.3], [-0.75, -0.2, -0.7], 25, 0);
+const BACK = free([0.26, 0.33, 1.29], [0.53, -0.22, -0.81], 0, 0), GUARD = free([-0.17, 0.44, 1.3], [-0.75, -0.2, -0.7], 25, 0);
 /** A straight fist: goes on where the arm points */
 const fist = (p: Three, el: Three, twist = 0): Hand => free(p, el, twist, 0);
 
@@ -26,12 +26,12 @@ const HOOK: Move = {
   feet: lunge(0.09, 0.22, 0.36, 0.4, { turn: 6 }),
 };
 export const FISTS: readonly Move[] = [CROSS, HOOK];
-export const EMPTY: { back: Hand; front: Hand } = { back: BACK, front: free([0.17, 0.44, 1.3], [0.75, -0.2, -0.7], 25, 0) };
+export const EMPTY: { back: Hand; front: Hand } = { back: BACK, front: free([0.15, 0.48, 1.29], [0.1, -0.99, 0.09], 0, 0) };
 
 /** Both fists before the face, the lower arms upright */
-export const FISTS_UP: { hand: Hand; low: number } = { hand: free([0.1, 0.5, 1.56], [0.7, 0.05, -0.75], 25, 0), low: 0.12 };
+export const FISTS_UP: { hand: Hand; low: number } = { hand: free([0.16, 0.47, 1.56], [0.85, -0.44, -0.27], -1, -2), low: 0.12 };
 
-const STONE = hold([0.3, 0.2, 1.26], [-0.5, 0.3, 0.8], [0, 0.9, 0.4], [0.7, -0.5, -0.6]);
+const STONE = hold([0.27, 0.18, 1.29], [-0.25, 0.7, 0.67], [0.08, 0.82, 0.57], [0.45, 0.84, -0.3]);
 /** Down on the head */
 const SMASH: Move = {
   length: 0.9, marks: [0.25, 0.37], tilt: 0,
@@ -53,6 +53,6 @@ const PITCH: Move = {
   feet: lunge(0.1, 0.27, 0.7, 0.6, { follow: 0.06, turn: 4 }),
 };
 export const stone: WeaponMoves = {
-  tilt: 0, swings: 0.5, carry: { back: STONE, front: hold([0.24, 0.34, 1.2], [-0.5, 0.3, 0.8], [0, 0.9, 0.4], [0.7, -0.5, -0.6]) },
-  block: { hand: hold([0.13, 0.42, 1.46], [-0.5, 0.3, 0.8], [0, 0.9, 0.4], [0.75, -0.1, -0.7]), low: 0.07 }, strikes: [SMASH], throw: PITCH,
+  tilt: 0, swings: 0.5, carry: { back: STONE, front: hold([0.2, 0.36, 1.18], [-0.38, -0.03, 0.93], [0.05, 0.88, 0.48], [-0.1, -0.93, -0.34]) },
+  block: { hand: hold([0.17, 0.38, 1.44], [0.27, -0.72, 0.63], [-0.71, -0.32, -0.62], [0.19, -0.96, -0.19]), low: 0.07 }, strikes: [SMASH], throw: PITCH,
 };

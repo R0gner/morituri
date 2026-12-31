@@ -3,7 +3,7 @@ import { free, hold, type Move } from '../solve';
 import { CHEST, HIP, lunge, OFF } from './stand';
 import type { WeaponMoves } from './types';
 
-const CARRY = hold([0.36, 0.18, 1.0], [-0.34, 0.5, 0.8], [0, 0.85, -0.55], [0.7, -0.5, -0.6]);
+const CARRY = hold([0.34, 0.21, 1.04], [-0.04, 0.58, 0.81], [0.03, 0.84, -0.54], [-0.28, -0.72, 0.63]);
 
 /** Down from above the right shoulder, the body falls after it */
 const CHOP: Move = {
@@ -42,7 +42,7 @@ const THROW: Move = {
 };
 
 export const axe: WeaponMoves = {
-  block: { hand: hold([0.28, 0.44, 1.28], [-0.92, 0.1, 0.38], [0.1, 0.98, 0], [0.8, -0.3, -0.5], { bend: 70 }), low: 0.07 },
-  tilt: 25, swings: 0.3, carry: { back: CARRY, front: hold([0.3, 0.3, 1.06], [-0.3, 0.5, 0.8], [0, 0.85, -0.55], [0.8, -0.3, -0.6]) },
+  block: { hand: hold([0.32, 0.44, 1.26], [-0.83, 0.08, 0.55], [0.1, 0.99, -0.01], [0.18, -0.98, -0.09], { bend: 70 }), low: 0.07 },
+  tilt: 25, swings: 0.3, carry: { back: CARRY, front: hold([0.26, 0.33, 1.08], [0.07, 0.58, 0.81], [0.07, 0.86, -0.51], [-0.2, -0.97, -0.16]) },
   strikes: [CHOP, RIP], throw: THROW,
 };

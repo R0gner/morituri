@@ -5,7 +5,7 @@ import type { WeaponMoves } from './types';
 
 /** The shaft lies along the palm */
 const level = (p: Three, d: Three, el: Three): Hand => hold(p, d, [0, 0.1, -1], el, { round: true });
-const CARRY = level([0.34, 0.04, 1.12], [-0.08, 0.97, 0.16], [0.6, -0.8, -0.2]);
+const CARRY = level([0.37, 0.04, 1.07], [-0.19, 0.92, 0.36], [-0.52, -0.57, 0.64]);
 
 /** From the hip straight ahead */
 const LOW: Move = {
@@ -42,7 +42,7 @@ const THROW: Move = {
 };
 
 export const spear: WeaponMoves = {
-  block: { hand: level([0.26, 0.44, 1.26], [-0.95, 0.08, 0.28], [0.8, -0.3, -0.5]), low: 0.07 },
-  tilt: 30, swings: 0.2, carry: { back: CARRY, front: level([0.3, 0.2, 1.1], [-0.08, 0.97, 0.16], [0.7, -0.7, -0.2]) },
+  block: { hand: level([0.27, 0.41, 1.23], [-0.9, 0.03, 0.44], [0.38, 0.86, -0.34]), low: 0.07 },
+  tilt: 30, swings: 0.2, carry: { back: CARRY, front: level([0.33, 0.23, 1.07], [-0.13, 0.93, 0.36], [0.56, -0.1, -0.83]) },
   strikes: [LOW, HIGH], throw: THROW,
 };

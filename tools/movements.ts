@@ -12,6 +12,7 @@ import { createFighter, meetingOf, threatOf, type Figure } from '../src/view/fig
 import { DEMOS, step, worldOf, type Demo, type Named } from '../src/view/fighter/lab';
 import { hangsOn } from '../src/view/fighter/model';
 import { armOver, neckOver, PERSON } from '../src/view/fighter/limits';
+import { heldFor } from '../src/view/fighter/moves/winning';
 import { apart, BODY as BONES, HELMET, inBoard, RODS, type Stick } from '../src/view/fighter/shapes';
 
 export { thrownReport } from './thrown';
@@ -244,7 +245,7 @@ export function look({ id, length, what }: Named, every = 1): Found[] {
     if (f.state === 'pin') sat = now;
     const blow = now - struck < 0.12 || (f.state === 'throw' && Math.abs(f.time - leaves(f)) < 0.14) || f.state === 'pin' || now - sat < 0.17;
     const right = -f.vx * Math.sin(f.angle) + f.vy * Math.cos(f.angle), fore = f.vx * Math.cos(f.angle) + f.vy * Math.sin(f.angle);
-    watch.look(f.holds, f.state, f.time, { far: Math.hypot(f.vx, f.vy), way: Math.atan2(right, fore) * DEG }, blow, (kind, name, much) => {
+    watch.look(what.wins ? heldFor(f.holds, what.wins) : f.holds, f.state, f.time, { far: Math.hypot(f.vx, f.vy), way: Math.atan2(right, fore) * DEG }, blow, (kind, name, much) => {
       const over = much - FINE[kind];
       if (over <= 0) return;
       const key = `${kind} ${name}`, there = found.get(key) ?? { move: id, kind, what: name, most: 0, at: 0, long: 0, bad: 0 };
