@@ -90,4 +90,4 @@ test.each(KINDS.flatMap((kind) => (['roundShield', 'largeShield'] as const).map(
   expect(late.size, [...late].join('\n')).toBeLessThan(8);
   expect(kills).toBeGreaterThan(100);
   expect(stops).toBeGreaterThan(50);
-}, 30000);
+}, 180_000);

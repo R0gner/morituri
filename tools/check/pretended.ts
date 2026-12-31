@@ -18,15 +18,3 @@ export function browser(): void {
   });
 }
 export const place = { clientWidth: 1920, clientHeight: 1080, replaceChildren() {} } as unknown as HTMLElement;
-/** Where a breath begins and how sparks fly is up to chance, and with it how far a head shakes: here it is the same every time. Says how the real one comes back. */
-export function sameChance(seed: number): () => void {
-  const own = Math.random;
-  let a = seed;
-  Math.random = () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-  return () => { Math.random = own; };
-}
