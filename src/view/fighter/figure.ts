@@ -55,7 +55,7 @@ const arms = new Map<string, Pose>();
 /** Out of the way of a blade: the shield is swung back beside the body, or before it if the blade comes from its side */
 const ASIDE = { back: hold([0.42, -0.42, 0.96], [-0.05, 0.3, 0.95], [0.75, -0.65, 0.1], [0.4, -0.9, -0.2]), fore: hold([0.24, 0.52, 1.1], [-0.05, -0.2, 0.97], [0.2, 0.95, 0.2], [0.8, -0.4, -0.5]) };
 /** Degrees from the front to the side of the shield: within from and to a blade comes past where it is carried. From turns on it gives way to the front, a raised one from up on. Within so many seconds. */
-const OPENS = { from: -40, up: 55, turns: 82, to: 115, within: 0.03 };
+const OPENS = { from: -40, up: 55, turns: 68, to: 115, within: 0.03 };
 /** Both arms carrying this, solved for the right hand and mirrored for the left one. front: that shoulder is the one in front. */
 function carried(kind: WeaponKind | null, side: HandSide, front: boolean, raised = false, aside: keyof typeof ASIDE | null = null): Pose {
   const key = `${kind} ${side} ${front} ${raised} ${aside}`, there = arms.get(key);
@@ -209,7 +209,6 @@ export class Figure {
   /** What is held up, or was a moment ago: the shield alone, or whatever is in both hands */
   private guard: { by: 'fists' | 'weapon' | 'shield'; hand: HandSide } = { by: 'fists', hand: 1 };
   private slow = { x: 0, z: 0 };                    // the speed a moment ago: whoever speeds up leans into it
-  private breath = Math.random() * 6;
   private thrown: WeaponKind | null = null;
   private readonly whole = new Whole();
   private readonly at: Spot = { x: 0, z: 0, turn: 0, rise: 0 };
@@ -237,7 +236,8 @@ export class Figure {
   private readonly wrists = [new Quaternion(), new Quaternion()];
   private readonly places = NAMES.map(() => new Vector3());
 
-  constructor(color: Color) {
+  /** breath: seconds, where in it they begin, so that not all breathe at once */
+  constructor(color: Color, private breath = 0) {
     void makeMesh(this.bones, color).then((mesh) => { this.object.add(mesh); this.ready = true; });
   }
 
