@@ -17,6 +17,6 @@ export { meetingOf, threatOf } from './aim';
 export type { Figure, Scene, Spot } from './figure';
 export { BOOT, JOY, waysWith, type Way } from './moves/winning';
 export type { Wins } from './whole';
-export const createFighter = (color: string | Color): Figure => new Figure(new Color(color), Math.random() * 6);
+export const createFighter = (color: string | Color, breath = 0): Figure => new Figure(new Color(color), breath);
 /** Early, so that the model is there when the first round begins */
 export const loadFighters = (): Promise<unknown> => loadShape();

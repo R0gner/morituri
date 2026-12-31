@@ -187,7 +187,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       colors = world.fighters.map((f) => new Color(people.find((p) => p.id === f.person)?.color ?? '#888888'));
       for (const { figure, twins } of figures) leave(figure, twins);
       cloths = colors.map(clothOf);
-      figures = cloths.map((c) => { const figure = createFighter(c); scene.add(figure.object); return { figure, twins: new Twins(figure.object, scene) }; });
+      figures = cloths.map((c) => { const figure = createFighter(c, Math.random() * 6); scene.add(figure.object); return { figure, twins: new Twins(figure.object, scene) }; });
       last = null;
       overFor = 0;
       eye.back();
