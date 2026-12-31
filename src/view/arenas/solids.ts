@@ -92,6 +92,14 @@ const DEPTH = 2.4, RISE = 1.35, FRONT = TOP - 0.05, LINTEL = 2;
 /** Where the hips of a row are, and how high its feet. BEHIND: whoever stands behind the last row. */
 const SEATS = [[0.84, 0], [0.04, 0.45], [-0.76, 0.9]] as const, BEHIND = [-1.12, 1.35] as const;
 
+/** Metres from the opening of a gate to the first block of the stand: its post hides the rest */
+const POST = 0.4;
+/** Blocks of about this size, evenly from end to end of each piece */
+const blocksOf = (pieces: readonly (readonly [number, number])[], size: number): { along: number; each: number }[] => pieces.flatMap(([from, to]) => {
+  const n = Math.max(1, (size === 4 ? Math.ceil : Math.round)((to - from) / size)), each = (to - from) / n;
+  return Array.from({ length: n }, (_, i) => ({ along: from + (i + 0.5) * each, each }));
+});
+
 interface Flag { at: Matrix4; beat: number }
 /** Metres beside the picture: as wide as somebody is, and as far as a hit shakes the camera */
 const BESIDE = 0.8;
@@ -129,11 +137,17 @@ export class Stands {
         const [x, z] = place(along, -gap), onX = Math.abs(cos) > 0.5;
         return open.some((p) => (p.along === 'x') === onX && p.low === ((onX ? z : x) < 0) && (onX ? x + w : z + h) > p.from && (onX ? x + w : z + h) < p.to);
       };
+      /** Pieces of this side without an opening: each begins below the post of the gate beside it */
+      const closed = (): [number, number][] => {
+        const onX = Math.abs(cos) > 0.5, way = onX ? cos : -sin, pieces: [number, number][] = [];
+        let from = -long;
+        const holes = open.filter((p) => (p.along === 'x') === onX && p.low === ((onX ? cos : sin) > 0)).map((p) => [(p.from - long) * way, (p.to - long) * way] as const).map(([a, b]) => [Math.min(a, b), Math.max(a, b)] as const);
+        for (const [a, b] of holes.sort((p, q) => p[0] - q[0])) { pieces.push([from, a - POST]); from = b + POST; }
+        return [...pieces, [from, long] as [number, number]].filter(([a, b]) => b - a > 1);
+      };
       for (let tier = 0; tier < tiers; tier++) {
-        const half = long + (tier ? next : 0) + tier * DEPTH, y = FRONT + tier * RISE, n = tier ? Math.ceil((half * 2) / 4) : Math.round(half), each = (half * 2) / n, middle = tier * DEPTH + DEPTH / 2;
-        for (let i = 0; i < n; i++) {
-          const along = (i + 0.5) * each - half;
-          if (!tier && (isOpen(along - each * 0.4) || isOpen(along + each * 0.4))) continue;
+        const half = long + (tier ? next : 0) + tier * DEPTH, y = FRONT + tier * RISE, middle = tier * DEPTH + DEPTH / 2;
+        for (const { along, each } of tier ? blocksOf([[-half, half]], 4) : blocksOf(closed(), 2)) {
           const [x, z] = place(along, middle), from = tier === 1 ? LINTEL : -0.2;
           blocks.push(put(x, from, z, turn, each, y - from, DEPTH));
           rows.push(put(x, y, z, turn, each / 4, 1, 1));

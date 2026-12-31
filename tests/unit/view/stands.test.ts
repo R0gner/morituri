@@ -1,8 +1,9 @@
 import { beforeEach, expect, test } from 'vitest';
 import { Color, Matrix4, Mesh, PerspectiveCamera } from 'three/webgpu';
 import { mood } from '../../../src/mood';
-import { arenaOf } from '../../../src/sim';
+import { ARENAS, arenaOf } from '../../../src/sim';
 import { Crowd, row } from '../../../src/view/arenas/crowd';
+import { openParts } from '../../../src/view/arenas/edges';
 import { Audience, Stands } from '../../../src/view/arenas/solids';
 import { inPicture, shapeFor } from '../../../src/view/camera';
 import { dice } from '../../../src/view/noise';
@@ -107,4 +108,23 @@ test('nobody has the same body or the same clothes as the one beside them, and t
   const at = row(0, 100, 1, dice(3)).map((s) => s.at), gaps = at.slice(1).map((x, i) => x - at[i]!);
   expect(Math.min(...gaps)).toBeGreaterThan(0.55);
   expect(gaps.filter((g) => g > 1.1).length).toBeGreaterThan(3);
+});
+
+test('in every shape of the window they sit right behind the walls, nobody on the field or in a gate, and no piece of the stand is missing', () => {
+  for (const { id } of ARENAS) for (const size of [4, 8]) for (const shape of [4 / 3, 16 / 9, 2340 / 1080, 2.4]) {
+    const arena = arenaOf(id, size, shape), where = `${id} ${size} ${shape.toFixed(2)}`, { people } = crowdOf(new Stands(arena, GRADE, new Color())), at = people.map((p) => ({ x: p.x + arena.width / 2, z: p.z + arena.height / 2 }));
+    const inside = at.filter(({ x, z }) => x > 0 && z > 0 && x < arena.width && z < arena.height);
+    expect(inside.filter(({ x, z }) => !arena.walls.some((r) => x > r.x && x < r.x + r.width && z > r.y && z < r.y + r.height)), where).toEqual([]);
+    for (const along of ['x', 'y'] as const) for (const low of [true, false]) {
+      const long = along === 'x' ? arena.width : arena.height, deep = along === 'x' ? arena.height : arena.width, holes = openParts(arena).filter((p) => p.along === along && p.low === low);
+      const side = at.map(({ x, z }) => ({ at: along === 'x' ? x : z, out: along === 'x' ? z : x })).map((p) => ({ at: p.at, out: low ? -p.out : p.out - deep })).filter((p) => p.out > 0 && p.at > 0 && p.at < long), nearest = Math.min(...side.map((p) => p.out));
+      // Beyond an edge that is open from end to end they are farther away
+      if (nearest > 1) { expect(nearest, where).toBeGreaterThan(5); expect(holes, where).not.toEqual([]); continue; }
+      expect(nearest, where).toBeGreaterThan(0.25);
+      const front = side.filter((p) => p.out < 2.3).map((p) => p.at).sort((a, b) => a - b), ends = [0, ...front, long];
+      expect(front.filter((x) => holes.some((p) => x > p.from && x < p.to)), where).toEqual([]);
+      // Next to each other, or with a gap between two groups, or a gate and half of each post
+      for (const [i, x] of ends.slice(1).entries()) { const from = ends[i]!, gate = holes.find((p) => p.from >= from && p.to <= x); expect(x - from - (gate ? gate.to - gate.from : 0), `${where} ${along} ${from.toFixed(1)}`).toBeLessThan(3); }
+    }
+  }
 });
