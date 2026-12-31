@@ -1,7 +1,7 @@
 /** Playing online without a lobby: a room of one's own, or one somebody has given a code for. */
 import qrcode from 'qrcode-generator';
 import { t } from '../i18n';
-import type { DeviceKind } from '../input';
+import { isPad, type DeviceKind } from '../input';
 import { fill, icon, make, svg } from './dom';
 import { glyph } from './glyph';
 import { plate, type Screen } from './menu';
@@ -17,7 +17,7 @@ export function onlineScreen(ways: { open(): void; join(): void; close(): void }
 
 export interface CodeWays { /** What stays of something typed or pasted */ read(text: string): string; letters: string; length: number; join(code: string): void; close(): void }
 export function codeScreen(kind: DeviceKind, { read, letters, length, join, close }: CodeWays): Screen {
-  const words = t().ui.rooms, pad = kind === 'pad' || kind === 'nintendo';
+  const words = t().ui.rooms, pad = isPad(kind);
   const field = make('input', { type: 'text', tabIndex: -1, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' });
   field.setAttribute('aria-label', words.code);
   field.setAttribute('autocapitalize', 'characters');
@@ -31,12 +31,13 @@ export function codeScreen(kind: DeviceKind, { read, letters, length, join, clos
   const erase = (): void => say(erased(field.value)), rows = [0, 1, 2].map((i) => letters.slice((i * letters.length) / 3, ((i + 1) * letters.length) / 3));
   // Nobody has to look for the button after the last letter
   const type = (c: string): void => { say(field.value + c); if (field.value.length === length) join(field.value); };
-  const keys = pad ? letterKeys(rows, type, plate('erase', t().ui.person.erase, erase, glyph(kind, 'name'))) : null;
+  const keys = pad ? letterKeys(rows, type, plate('erase', t().ui.person.erase, erase, glyph(kind, 'back'))) : null;
   if (!pad && kind !== 'touch') queueMicrotask(() => field.focus());
   return {
-    first: keys?.querySelector<HTMLElement>('button') ?? go, back: close,
-    press(what) { if (!pad || what !== 'name') return false; erase(); return true; },
-    element: make('section.person.code', {}, make('h2', {}, words.enter), field, keys, make('div.row', {}, go, plate('cancel', t().ui.settings.back, close, pad ? glyph(kind, 'back') : null))),
+    first: keys?.querySelector<HTMLElement>('button') ?? go,
+    back: () => { if (pad && field.value) erase(); else close(); },
+    quit: close,
+    element: make('section.person.code', {}, make('h2', {}, words.enter), field, keys, make('div.row', {}, go, plate('cancel', t().ui.settings.back, close))),
   };
 }
 

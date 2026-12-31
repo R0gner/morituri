@@ -4,14 +4,14 @@ import { startServer, type Running } from '../../server/server';
 import type { Line } from '../../src/line';
 import type { Room } from '../../src/net/room';
 import { rulesNow } from '../../tools/rules.mjs';
-import { controllers, started } from './helpers';
+import { calm, controllers, started } from './helpers';
 
 let server: Running, pages: Page[] = [];
 const start = (at = 0): Promise<Running> => startServer({ at, build: 'test', version: rulesNow(), origins: null, page: `dist-test/${process.env['MORITURI_PORT']}` });
 test.beforeEach(async () => { server = await start(); pages = []; });
 test.afterEach(async () => { for (const p of pages) await p.context().close(); await server.close(); });
 
-const X = 2, YES = 1, RIGHT = 15;
+const LEFT_ONE = 2, YES = 0, DOWN = 13, RIGHT = 15;
 const address = (hash = ''): string => `http://localhost:${server.port}/?draw=off&language=en${hash}`;
 const visit = async (browser: Browser, hash = '', options: BrowserContextOptions = {}): Promise<Page> => {
   const page = await (await browser.newContext(options)).newPage();
@@ -100,7 +100,7 @@ test('with controllers alone: two at one device, the code typed with the letters
   await pads.press(0, RIGHT);
   await pads.press(0, YES);
   await expect(page.getByRole('textbox', { name: 'Code' })).toHaveValue('AB');
-  for (let i = 0; i < 2; i++) await pads.press(0, X);
+  for (let i = 0; i < 2; i++) await pads.press(0, LEFT_ONE);
   await expect(page.getByRole('textbox', { name: 'Code' })).toHaveValue('');
   for (const letter of room) await page.locator(`[data-go="letter-${letter}"]`).click();
   await expect.poll(() => names(page)).toHaveLength(3);
@@ -109,7 +109,10 @@ test('with controllers alone: two at one device, the code typed with the letters
   await expect(page.locator('.start .holds')).toHaveText(['Controller 1', 'Controller 2', 'Online']);
   // One of them leaves, the other one stays
   await page.evaluate(() => { (window.morituri.flow as unknown as { deaf: number }).deaf = 0; });
-  await pads.press(1, 0);
+  await pads.press(1, LEFT_ONE);
+  await expect(page.getByRole('heading', { name: 'Give up your place?' })).toBeVisible();
+  await pads.press(1, DOWN);
+  await pads.press(1, YES);
   await expect.poll(() => names(ada)).toHaveLength(2);
 });
 
@@ -119,6 +122,7 @@ test('a wrong code says so, and a server that starts again brings everybody toge
   await ada.getByRole('button', { name: 'Online' }).click();
   await ada.getByRole('button', { name: 'Join with a code' }).click();
   await ada.getByRole('textbox').fill('zz zz');
+  await calm(ada);
   await ada.keyboard.press('Enter');
   await expect(ada.getByText('There is no room with this code')).toBeVisible();
   await ada.getByRole('button', { name: 'Got it' }).click();
@@ -137,7 +141,7 @@ test('a wrong code says so, and a server that starts again brings everybody toge
 });
 
 test('a room that is closed or does not let somebody in says so, and a controller alone gets back in or out', async ({ browser }) => {
-  const page = await (await browser.newContext()).newPage(), DOWN = 13;
+  const page = await (await browser.newContext()).newPage();
   pages.push(page);
   const pads = await controllers(page), press = async (button: number): Promise<void> => { await page.evaluate(() => { (window.morituri.flow as unknown as { deaf: number }).deaf = 0; }); await pads.press(0, button); };
   await page.goto(address());

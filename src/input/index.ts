@@ -14,6 +14,7 @@ import { Taps } from './taps';
 import { letGo, readFingers } from './touch';
 
 export { isWay, type Command, type What } from './menu';
+export { isPad } from './controller';
 export { LAYOUTS, WITH_MOUSE, type KeyLayout } from './keyboard';
 export { fingers, letGo } from './touch';
 export { type Spare } from './aside';
@@ -144,7 +145,7 @@ export class Devices {
     for (const { device, pad, kind } of this.found(true)) {
       let watch = this.watches.get(device);
       if (!watch) this.watches.set(device, watch = new PadWatch());
-      const pressed = watch.next(pad, kind === 'nintendo', seconds);
+      const pressed = watch.next(pad, kind, seconds);
       tell(device, watch.held, pressed);
       if (this.page) this.forPage.push(...this.asideOf(device).next(pad, this.waits, seconds).map((what) => ({ device, what })));
       this.tapsOf(device).look(this.forFight(device, pad).buttons, seconds);

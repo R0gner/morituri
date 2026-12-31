@@ -38,6 +38,9 @@ export interface Ways {
 export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 const away = (ways: Ways): HTMLElement | null => ways.leave && plate('leave', t().back, ways.leave, icon('leave'));
 
+/** It begins for everybody. A finger or the mouse means it, everybody else has to hold the button: whoever joins or loses presses it again without looking. */
+function mustHold(e: HTMLElement, kind: DeviceKind): void { if (kind !== 'touch') e.append(make('small', {}, t().ui.start.hold), make('i.holding')); }
+
 /** choosing: they have a place, but no figure yet. awaited: those of them nobody begins without. */
 export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; /** What everybody holds, by person. Only on this page: in the lobby everybody knows. */ holds: ReadonlyMap<string, string>; /** Whether they sit at this device */ mine(person: string): boolean; /** null: at one screen */ room: { /** '' until the server has said it */ code: string } | null; /** Has just come */ arrived: string | null; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean; /** Somebody plays with the keyboard already */ keys: boolean; /** Something about the bots was chosen */ changed(): void }
 export function startScreen(state: StartState, ways: Ways): Screen {
@@ -50,10 +53,9 @@ export function startScreen(state: StartState, ways: Ways): Screen {
   const waits = awaited.length > 0;
   const fight = waits ? plate('fight', waitsFor(awaited), ways.fight) : mine.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
   fight?.classList.add(waits ? 'waits' : 'big');
-  // A finger or the mouse means it, everybody else has to hold the button: the one who joins first presses it again without looking
-  if (kind !== 'touch' && !waits) fight?.append(make('small', {}, words.hold), make('i.holding'));
-  const change = (action: 'color' | 'name' | 'back', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
-  const tips = !fixed && mine.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('color', words.color), change('name', words.name), change('back', words.leave)])) : null;
+  if (fight && !waits) mustHold(fight, kind);
+  const change = (action: 'person' | 'back', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
+  const tips = !fixed && mine.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('person', words.own), change('back', words.leave)])) : null;
   const joins = !fixed && who < most ? make('p.joins', {}, make('b', {}, mine.length ? words.also : words.joins), make('span', {}, glyph('pad', 'any'), words.byPad), state.keys ? null : make('span', {}, glyph('keys', 'any'), words.byKeys), state.second ? plate('second', words.second, ways.second) : null) : null;
   const join = make('button.join', { type: 'button', tabIndex: -1 }, isTouch() ? words.joinTouch : words.join);
   join.onclick = () => ways.join(isTouch());
@@ -85,6 +87,7 @@ export function endScreen({ winner, rows, deeds, kind }: EndState, ways: Ways): 
   const words = t().ui.end, again = plate('again', words.again, ways.fight, glyph(kind, 'ok')), title = make('h2', {}, winner ? fill(words.wins, { name: winner.name }) : t().ui.round.nobody);
   if (winner) inColor(title, winner.color);
   again.classList.add('big');
+  mustHold(again, kind);
   return {
     first: again,
     element: make('section.end', {},
@@ -104,6 +107,11 @@ export function withoutScreen(missing: readonly Person[], yes: () => void, no: (
     first: wait, back: no,
     element: make('section.pause', {}, make('h2', {}, fill(words.sure, { name })), make('p.gone', {}, fill(words.dies, { name })), make('div.column', {}, wait, plate('yes', fill(words.without, { name }), yes))),
   };
+}
+/** Whoever goes back on the first page is asked: nobody loses their place with one press */
+export function leaveScreen(person: Person, yes: () => void, no: () => void): Screen {
+  const words = t().ui.start, stay = plate('stay', words.stay, no);
+  return { first: stay, back: no, element: make('section.pause', {}, make('h2', {}, words.sure), make('p.gone', {}, icon('shield', person.color), nameTag(person.name)), make('div.column', {}, stay, plate('out', words.leave, yes))) };
 }
 /** iPhones give the whole screen only to what is on the home screen */
 export function homeScreen(close: () => void): Screen {

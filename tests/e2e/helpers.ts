@@ -24,6 +24,11 @@ export const until = (page: Page | Frame, state: string): Promise<boolean> => pa
 /** What is chosen before the page opens, as if from another time */
 export const choose = async (page: Page, options: object): Promise<void> => { await page.addInitScript((o) => { localStorage.setItem('morituri', o); }, JSON.stringify(options)); };
 
+/** A page that has just come up takes no press for half a second */
+export const calm = async (page: Page | Frame): Promise<void> => { await page.waitForFunction(() => !(window as Partial<Window>).morituri?.flow.menu.open || !window.morituri.flow.menu.young); };
+/** The same at once, without waiting for it */
+export const grown = (page: Page | Frame): Promise<void> => page.evaluate(() => window.morituri.flow.menu.pass(9));
+
 const SWITCH = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)';
 /** Controllers of the page itself. The lobby brings its own. */
 export async function controllers(page: Page): Promise<{ plug(index: number, there?: boolean): Promise<void>; press(index: number, button: number): Promise<void>; hold(index: number, button: number): Promise<void> }> {
@@ -42,6 +47,6 @@ export async function controllers(page: Page): Promise<{ plug(index: number, the
     plug: async (index, there = true) => { await set(index, there ? SWITCH : null, -1); await pictures(); },
     /** Until something else is said about this controller. -1: lets go. */
     hold: async (index, button) => { await set(index, SWITCH, button); await pictures(); },
-    press: async (index, button) => { await set(index, SWITCH, button); await pictures(); await set(index, SWITCH, -1); await pictures(); },
+    press: async (index, button) => { await calm(page); await set(index, SWITCH, button); await pictures(); await set(index, SWITCH, -1); await pictures(); },
   };
 }

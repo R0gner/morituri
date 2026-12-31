@@ -328,6 +328,13 @@ The microphone is only opened while somebody talks, and needs a page that allows
 
 ## Menus and signs (`tests/e2e/surface.spec.ts`)
 
+What the buttons of a controller do in menus goes by their place and is the same in all games of Couchgames (`docs/controls.md` there). It stands in `src/input/menu.ts`: lower confirms, left goes back, right does one of the two depending on the controller, upper is the one special thing of a page. On the first page it opens the page of the person with name, colour and leaving. On the keyboard it is Enter, Escape and N.
+
+- What begins something for everybody is held (`Flow.begins`), and giving up a place asks first, with staying selected.
+- A page that has just come up takes no press for half a second (`Menu.young`). A press a menu has taken is no strike.
+- While typing with a controller the left button takes away a letter, and goes back once the field is empty.
+- Nothing on the field says what one can do. The fight is explained under "How to play".
+
 `couchgames-check/playwright` looks at every page and moment and finds text that is cut off, covered, outside of the picture, too small or too pale, and buttons that a finger does not hit (`docs/surfaces.md` in Couchgames). On a screen at 1280 x 720, 1920 x 1080 and 3840 x 2160 with the code of the lobby in its corner, on a phone lying at 560 x 360 and 780 x 390 and held upright, in both languages, with four and eight people.
 
 - `everything.ts` puts each page there as full as it gets: the longest names, two digits of points, every sign for every device. Whoever adds a page or a sign adds it there.

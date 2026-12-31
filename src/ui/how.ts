@@ -1,6 +1,6 @@
 /** How to play: one picture with the buttons of the device that is used. */
 import { t } from '../i18n';
-import type { DeviceKind } from '../input';
+import { isPad, type DeviceKind } from '../input';
 import { make, svg } from './dom';
 import { glyph, type Action } from './glyph';
 import { plate, type Screen } from './menu';
@@ -30,7 +30,7 @@ ${dot(291, 96, 9, true)}${dot(312, 116, 9, true)}${dot(270, 116, 9, true)}${dot(
 }
 
 export function howScreen(kind: DeviceKind, close: () => void): Screen {
-  const words = t().ui.how, pad = kind === 'pad' || kind === 'nintendo';
+  const words = t().ui.how, pad = isPad(kind);
   const name: Record<string, string> = { ...words, pause: t().ui.pause.title };
   const small: Partial<Record<Action, string>> = { block: words.blockWith, throw: words.throwBack, take: words.swap, jump: words.jumpOn };
   const item = (a: Action): HTMLElement | null => {

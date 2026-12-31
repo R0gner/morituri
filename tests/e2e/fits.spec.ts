@@ -55,7 +55,8 @@ for (const size of SIZES) {
           game.world!.fighters.forEach((g, i) => { if (i % 2) g.holds = ['roundShield', 'sword']; });
           game.step(1);
         },
-        back() { f.menu.command('back'); },
+        back() { f.menu.quit(); },
+        asks() { (f as unknown as { askLeave(id: string): void }).askLeave('p2'); },
       };
       (todo[w] ?? ways[w]!)();
     }, work);
@@ -63,6 +64,13 @@ for (const size of SIZES) {
     await flow('full');
     await look('full');
     for (const screen of ['rules', 'settings', 'how', 'home']) { await flow(screen); await look(screen); await flow('back'); }
+    for (const kind of ['nintendo', 'xbox', 'keys']) {
+      await page.evaluate((k) => { const f = window.morituri.flow as unknown as { kind: string; refresh(): void }; f.kind = k; f.refresh(); }, kind);
+      await look(`the first page with ${kind}`);
+      await flow('asks');
+      await look(`whether to leave, with ${kind}`);
+      await flow('back');
+    }
     await flow('settings');
     await page.getByRole('button', { name: 'Mitwirkende' }).click();
     await expect(page.getByText('Kevin MacLeod')).toBeVisible();

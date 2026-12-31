@@ -8,9 +8,11 @@ import { emptyInput, type Input } from '../sim';
 import { HALF } from './taps';
 
 /** phone: the lobby draws it, with the names of its buttons from public/couchgame.json */
-export type PadKind = 'nintendo' | 'pad' | 'phone';
-/** By what the browser calls it */
-export const kindOf = (id = ''): PadKind => kindOfPad(id) || 'pad';
+export type PadKind = 'nintendo' | 'xbox' | 'pad' | 'phone';
+/** By what the browser calls it. pad: nobody knows what is printed on it, or there are no letters. */
+export const kindOf = (id = ''): PadKind => kindOfPad(id) || (/xbox|xinput|045e/i.test(id) ? 'xbox' : 'pad');
+/** A real controller, not a phone */
+export const isPad = (kind: string): boolean => kind === 'nintendo' || kind === 'xbox' || kind === 'pad';
 
 const DEAD = 0.2;
 const LOWER = 0, RIGHT = 1, LEFT = 2, RB = 5, LT = 6, RT = 7, RIGHT_STICK = 11, CROSS_UP = 12, CROSS_DOWN = 13, CROSS_LEFT = 14, CROSS_RIGHT = 15;

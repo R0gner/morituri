@@ -6,6 +6,7 @@ import { WebSocket } from 'ws';
 import { startServer, type Running } from '../../server/server';
 import type { Line, Visit } from '../../src/line';
 import { rulesNow } from '../../tools/rules.mjs';
+import { calm } from './helpers';
 
 let server: Running;
 const start = (at = 0): Promise<Running> => startServer({ at, build: 'test', version: rulesNow(), origins: null, page: `dist-test/${process.env['MORITURI_PORT']}` });
@@ -19,6 +20,7 @@ const turn = (lobby: TestLobby, name: string): Promise<void> => lobby.page(name)
 /** Ada holds the key until it begins */
 async function begin(lobby: TestLobby, ada: Frame): Promise<void> {
   const { keyboard } = lobby.page('Ada');
+  await calm(ada);
   await keyboard.down('Enter');
   await expect.poll(() => state(ada)).toBe('fight');
   await keyboard.up('Enter');
@@ -60,6 +62,7 @@ test('two devices: the same fight, a line that breaks, somebody who comes late, 
     await expect(lobby.game('Ada').getByRole('heading', { name: 'Pause' })).toBeVisible();
     const { tick } = await sure(ada);
     await expect.poll(async () => (await sure(ada)).tick).toBeGreaterThan(tick + 30);
+    await calm(ada);
     await lobby.page('Ada').keyboard.press('Escape');
 
     // The page is loaded again: the same place
@@ -130,6 +133,7 @@ test('two at one device, and somebody with fingers', async ({ browser }) => {
   try {
     const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben'), cem = lobby.idOf('Cem');
     await turn(lobby, 'Ben');
+    await calm(ben);
     await lobby.game('Ben').getByRole('button', { name: 'Kämpfen' }).tap();
     for (const f of [ada, ben]) await expect.poll(() => state(f)).toBe('fight');
     await expect.poll(() => ben.evaluate(() => window.morituri.game.world!.phase)).toBe('fight');
@@ -184,12 +188,14 @@ test('the same person on a second page: the first one says so, stops, and gets t
     lobby.makeHost('Ben');
     await lobby.page('Ada').waitForTimeout(1500);
     expect(said).toEqual([]);
+    await calm(ada);
     await lobby.page('Ada').keyboard.press('Enter');
     await expect(game.getByText('Du spielst auf einer anderen Seite')).toBeHidden();
     await expect.poll(() => said).toEqual(['moved']);
     await expect.poll(() => state(ada)).toBe('fight');
     const { tick } = await sure(ada);
     await expect.poll(async () => (await sure(ada)).tick).toBeGreaterThan(tick + 30);
+    await calm(ada);
     expect((await sure(ada)).people).toContain(id);
     clearInterval(beat);
     other.leave();

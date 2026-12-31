@@ -9,6 +9,8 @@ export interface Screen {
   first?: HTMLElement;
   /** The back button. Without it nothing happens. */
   back?(): void;
+  /** Escape on the keyboard, else the same as back: where the back button takes away a letter first */
+  quit?(): void;
   /** The pause button, else the same as back */
   pause?(): void;
   /** A button that means something only here. false: it does not. */
@@ -18,6 +20,8 @@ export interface Screen {
 const turns = new WeakMap<HTMLElement, (by: 1 | -1) => void>();
 export const setTurn = (e: HTMLElement, turn: (by: 1 | -1) => void): void => { turns.set(e, turn); };
 
+/** Seconds in which a page that has just come up takes no press: it was meant for what was there before */
+const YOUNG = 0.5;
 const FAR = 3;
 export class Menu {
   readonly element = make('div.menu', { hidden: true });
@@ -28,6 +32,11 @@ export class Menu {
     const to = this.element.contains(below) ? below.closest<HTMLElement>('[data-go]') : null;
     if (to && to !== this.chosen) this.choose(to);
   });
+
+  /** How long the page on top has been there. Going back to one that was there already does not count as new. */
+  private age = 0;
+  get young(): boolean { return this.age < YOUNG; }
+  pass(seconds: number): void { this.age += seconds; }
 
   /** Taps do not count now */
   deaf = false;
@@ -54,8 +63,8 @@ export class Menu {
   ring(part: number): void { this.chosen?.style.setProperty('--held', String(part)); }
 
   /** Instead of all that are open */
-  show(screen: Screen | null): void { this.screens = screen ? [screen] : []; this.draw(); }
-  push(screen: Screen): void { this.screens.push(screen); this.draw(); }
+  show(screen: Screen | null): void { this.age = 0; this.screens = screen ? [screen] : []; this.draw(); }
+  push(screen: Screen): void { this.age = 0; this.screens.push(screen); this.draw(); }
   has(screen: Screen | null): boolean { return !!screen && this.screens.includes(screen); }
   /** Wherever it is in the stack */
   remove(screen: Screen): void {
@@ -73,6 +82,8 @@ export class Menu {
     this.draw(go);
   }
 
+  /** Escape */
+  quit(): void { const { top } = this; (top?.quit ?? top?.back)?.(); }
   command(what: What): void {
     const { top } = this;
     if (!top || top.press?.(what)) return;

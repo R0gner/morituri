@@ -1,9 +1,9 @@
-/** Buttons as pictures, by their place: the letters differ between controllers, the places do not. Keys with what is printed on them. */
+/** Buttons as pictures, by their place: the letters differ between controllers, the places do not. In menus the letter stands next to it. Keys with what is printed on them. */
 import { t } from '../i18n';
-import { LAYOUTS, WITH_MOUSE, type DeviceKind, type KeyLayout } from '../input';
+import { isPad, LAYOUTS, WITH_MOUSE, type DeviceKind, type KeyLayout } from '../input';
 import { icon, make, svg } from './dom';
 
-export type Action = 'ok' | 'back' | 'pause' | 'color' | 'name' | 'move' | 'look' | 'strike' | 'block' | 'throw' | 'take' | 'roll' | 'jump' | 'names' | 'any';
+export type Action = 'ok' | 'back' | 'pause' | 'person' | 'move' | 'look' | 'strike' | 'block' | 'throw' | 'take' | 'roll' | 'jump' | 'names' | 'any';
 
 const picture = (box: string, inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${inside}</svg>`;
 const part = (on: boolean): string => (on ? 'fill="#ffd98a" stroke="#ffd98a"' : 'fill="none" stroke="#e9d3a6" stroke-opacity=".65"');
@@ -26,15 +26,13 @@ const ARROWS = picture('0 0 76 48', [[27, 1, 'M38 8l5 7H33z'], [2, 25, 'M9 36l7-
 const mouse = (lit: 'left' | 'right' | null): string => picture('0 0 48 48', `<rect x="11" y="4" width="26" height="40" rx="13" stroke-width="2.5" ${part(false)}/><path d="M24 4v16M11 20h26" stroke-width="2.5" ${part(false)}/>`
   + (lit ? `<path d="${lit === 'left' ? 'M22 6v12H13v-1Q13 7 22 6z' : 'M26 6v12h9v-1Q35 7 26 6z'}" stroke-width="1.5" stroke-linejoin="round" ${part(true)}/>` : `<circle cx="24" cy="31" r="5" stroke-width="2.5" ${part(false)}/><path d="M24 23v4M24 35v4M16 31h4M28 31h4" stroke-width="2.5" ${part(true)}/>`));
 
-const pad = (action: Action, nintendo: boolean): string | null => {
+const pad = (action: Action): string | null => {
   switch (action) {
     case 'any': return diamond(null);
-    case 'ok': return diamond(nintendo ? 'right' : 'down');
-    case 'back': return diamond(nintendo ? 'down' : 'right');
-    case 'color': case 'names': return diamond('up');
-    case 'name': case 'take': return diamond('left');
+    case 'person': case 'names': return diamond('up');
+    case 'back': case 'take': return diamond('left');
     case 'jump': return diamond('right');
-    case 'roll': return diamond('down');
+    case 'ok': case 'roll': return diamond('down');
     case 'pause': return MENU;
     case 'move': return stick(false);
     case 'look': return stick(true);
@@ -42,7 +40,10 @@ const pad = (action: Action, nintendo: boolean): string | null => {
   }
 };
 
-const MENU_KEYS: Partial<Record<Action, string>> = { ok: 'Enter', back: 'Backspace', pause: 'Escape', color: 'KeyC', name: 'KeyN' };
+/** What is printed on the buttons of the menus. Not known, or not a letter: the place alone. */
+const LETTERS: Partial<Record<DeviceKind, Partial<Record<Action, string>>>> = { nintendo: { ok: 'B', back: 'Y', person: 'X' }, xbox: { ok: 'A', back: 'X', person: 'Y' } };
+
+const MENU_KEYS: Partial<Record<Action, string>> = { ok: 'Enter', back: 'Escape', pause: 'Escape', person: 'KeyN' };
 /** What is printed on the keys here, where the browser says so */
 let printed: ReadonlyMap<string, string> = new Map();
 const keyboard = (navigator as { keyboard?: { getLayoutMap?(): Promise<ReadonlyMap<string, string>> } }).keyboard;
@@ -63,7 +64,7 @@ function keys(action: Action, layout: KeyLayout | 'mouse'): HTMLElement[] {
     case 'look': return [];
     case 'names': return [key('Tab')];
     case 'any': return [key(nameOf('Space')), key(nameOf('Enter'))];
-    case 'ok': case 'back': case 'pause': case 'color': case 'name': return [key(nameOf(MENU_KEYS[action]!))];
+    case 'ok': case 'back': case 'pause': case 'person': return [key(nameOf(MENU_KEYS[action]!))];
     default: return [key(nameOf(of[action][0]!))];
   }
 }
@@ -73,12 +74,15 @@ const FINGERS: Partial<Record<Action, string>> = { strike: 'sword', block: 'bloc
 /** What to press for it, empty if this device has nothing for it */
 export function glyph(kind: DeviceKind, action: Action): HTMLElement {
   const inside = (): HTMLElement[] => {
+    if (isPad(kind)) {
+      const letter = LETTERS[kind]?.[action];
+      return [svg(pad(action)!, ['move', 'look', 'strike', 'block', 'throw'].includes(action) ? 'wide' : ''), ...(letter ? [make('b', {}, letter)] : [])];
+    }
     switch (kind) {
       case 'touch': return action === 'move' ? [svg(LEFT_STICK)] : FINGERS[action] ? [icon(FINGERS[action], undefined)] : [];
       // Its buttons have words on them
       case 'phone': return action === 'move' ? [svg(LEFT_STICK)] : t().ui.phone[action] ? [key(t().ui.phone[action]!)] : [];
-      case 'pad': case 'nintendo': return [svg(pad(action, kind === 'nintendo')!, ['move', 'look', 'strike', 'block', 'throw'].includes(action) ? 'wide' : '')];
-      default: return keys(action, kind);
+      default: return keys(action, kind as KeyLayout | 'mouse');
     }
   };
   return make('span.glyph', {}, ...inside());
