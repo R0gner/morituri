@@ -24,6 +24,8 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      SOUNDS: ${{ secrets.SOUNDS_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +34,25 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Finished sounds that may not be public, see docs/architecture.md. With the key they have to be there and complete, otherwise nothing is published.
+      - name: Fetch the finished sounds
+        if: env.SOUNDS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: R0gner/couchgames-sounds
+          ssh-key: ${{ secrets.SOUNDS_KEY }}
+          path: sounds
+          sparse-checkout: morituri
+          persist-credentials: false
       - run: npm ci
+      - name: Say whether the finished sounds are in it
+        run: |
+          if [ "$SOUNDS" = true ]; then
+            node tools/recorded.mjs --check
+            echo "The finished sounds are in this build." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::No finished sounds in this build, there is no SOUNDS_KEY. The drawn ones are heard."
+          fi
       # Small files are not written into the code: the headers do not allow to load such addresses
       - run: npx vite build --assetsInlineLimit 0
       - run: npm run build:server

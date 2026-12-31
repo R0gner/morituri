@@ -19,6 +19,11 @@ export { fingers, letGo } from './touch';
 /** Seconds. Whoever fights presses roll all the time, which is OK in a menu: a device counts there only after nobody has touched it for so long. */
 const REST = 0.5;
 
+/** What a page has for itself while somebody fights: the cross, minus and plus of a controller, and the arrows */
+export type Spare = 'up' | 'down' | 'left' | 'right' | 'mark' | 'fold';
+const SPARE: Readonly<Record<number, Spare>> = { 8: 'mark', 9: 'fold', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const ARROWS: readonly string[] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], FREE = { pressed: false, value: 0 };
+
 /** How its buttons are drawn and named. mouse: the keyboard, with the mouse next to it. */
 export type DeviceKind = KeyLayout | 'mouse' | 'touch' | PadKind;
 export const KEYBOARD = 'keys', TOUCH = 'touch';
@@ -61,7 +66,12 @@ export class Devices {
   /** Phones that are controllers, by device */
   private readonly phones = new Map<string, Phone>();
 
-  constructor(private readonly lobby: Lobby | null) {
+  /** What was pressed for the page, and which of its buttons are held, by device */
+  private readonly forPage: Spare[] = [];
+  private readonly spare = new Map<string, readonly boolean[]>();
+
+  /** page: it has the cross and the arrows for itself (spared()), and nobody walks with them */
+  constructor(private readonly lobby: Lobby | null, private readonly page = false) {
     listenToKeys();
     listenToMouse(this.mouse);
     if (!lobby) { this.found = ofPage; return; }
@@ -103,6 +113,18 @@ export class Devices {
   /** For tests */
   rested(): void { this.busy.clear(); }
 
+  /** Every device there is, for somebody who may use any of them */
+  all(): string[] { return [KEYBOARD, TOUCH, ...this.found().map((f) => f.device)]; }
+  /** What was pressed for the page since the last question */
+  spared(): Spare[] { return this.forPage.splice(0); }
+  /** Without what the page has for itself */
+  private forFight(pad: Pad): Pad { return this.page ? { ...pad, buttons: pad.buttons.map((b, i) => (i in SPARE ? FREE : b)) } : pad; }
+  private lookSpare(device: string, { buttons }: Pad): void {
+    const before = this.spare.get(device), now = buttons.map((b) => b.pressed);
+    for (const [i, what] of Object.entries(SPARE)) if (now[Number(i)] && !before?.[Number(i)]) this.forPage.push(what);
+    this.spare.set(device, now);
+  }
+
   /** For menus, once for every picture. The whole keyboard is one device here, however many play with it. */
   commands(seconds: number): Command[] {
     // While the lobby asks something the phones talk to the lobby
@@ -123,7 +145,8 @@ export class Devices {
       if (!watch) this.watches.set(device, watch = new PadWatch());
       const pressed = watch.next(pad, kind === 'nintendo', seconds);
       tell(device, watch.held, pressed);
-      this.tapsOf(device).look(pad.buttons, seconds);
+      if (this.page) this.lookSpare(device, pad);
+      this.tapsOf(device).look(this.forFight(pad).buttons, seconds);
       let looks = this.looks.get(device);
       if (!looks) this.looks.set(device, looks = new Look());
       looks.next(pad, seconds);
@@ -134,10 +157,10 @@ export class Devices {
 
   /** For the fight. At most once for a picture. */
   read(device: string): Input {
-    if (device === KEYBOARD) return this.withMouse(readKeyboard());
+    if (device === KEYBOARD) return this.withMouse(readKeyboard('keys', this.page ? ARROWS : []));
     if (isLayout(device)) return readKeyboard(device);
     if (device === TOUCH) return readFingers();
-    const pad = this.found().find((f) => f.device === device)?.pad;
+    const known = this.found().find((f) => f.device === device)?.pad, pad = known && this.forFight(known);
     if (!pad || this.still(device)) return emptyInput();
     if (!this.hushed.has(device)) return { ...readController({ ...pad, buttons: this.tapsOf(device).tell(pad.buttons) }), ...this.looks.get(device)?.get() };
     if (isFree(pad)) this.hushed.delete(device);

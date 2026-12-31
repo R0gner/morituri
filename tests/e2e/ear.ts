@@ -3,6 +3,7 @@
  * rendered without a clock. Then it finds what clinks: something short with a pitch above 800 Hz, that suddenly stands out from everything around it.
  */
 import type { Page } from '@playwright/test';
+import { packs } from '../unit/sound/made';
 import { started } from './helpers';
 
 export interface Heard { recipe: string; at: number; gain: number }
@@ -17,9 +18,13 @@ export interface Listened {
   events: { type: string; at: number }[];
   states: { at: number; phase: string; match: boolean }[];
 }
-export interface Wanted { people: number; seconds: number; seed: number; only?: 'sounds' | 'crowd' | 'music'; /** The first round decides the match */ short?: boolean }
+export interface Wanted { people: number; seconds: number; seed: number; only?: 'sounds' | 'crowd' | 'music'; /** The first round decides the match */ short?: boolean; /** With finished sounds: small made-up ones, or these */ files?: 'made' | Buffer }
 
-export async function listen(page: Page, { people, seconds, seed, only, short = false }: Wanted): Promise<Listened> {
+export async function listen(page: Page, { people, seconds, seed, only, short = false, files }: Wanted): Promise<Listened> {
+  if (files) {
+    await page.route('**/made/fight', (route) => route.fulfill({ body: files === 'made' ? packs().fight : files }));
+    await page.addInitScript(() => Object.assign(window, { recordedSounds: { fight: '/made/fight' } }));
+  }
   const loud = (of: 'sounds' | 'crowd' | 'music', usual: number): number => (!only || only === of ? usual : 0);
   await page.addInitScript(({ length, options, by }) => {
     localStorage.setItem('morituri', JSON.stringify(options));

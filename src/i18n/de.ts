@@ -54,6 +54,17 @@ export const de: Texts = {
     lost: 'ACHTUNG: Der Grafikchip ist während der Messung ausgefallen. Das ist ein Fehler des Treibers oder des Browsers.',
     behind: 'ACHTUNG: Dieses Gerät kommt mit seinem Bildschirm nicht mit.', lowered: 'ACHTUNG: Das Bild war zu langsam und wurde von selbst einfacher.', away: 'ACHTUNG: Die Seite war zwischendurch im Hintergrund, die Zahlen gelten also nicht. Bitte noch einmal messen.',
   },
+  // #lab=ring: finished sounds, tried in the fight. The letters are those of the comparison before.
+  ring: {
+    link: 'Klang-Ring', title: 'Morituri, Klänge im Ring', today: 'Wie heute, gezeichnet', turns: 'Alle im Wechsel, wie im Spiel', on: 'der nächste', back: 'der davor', mark: 'Bewerten', open: 'Liste öffnen', fold: 'Einklappen', end: 'Ende einer Runde', told: 'Urteile kopieren', leave: 'Zurück ins Labor', copy: 'Kopieren', close: 'Schließen', copied: 'Kopiert, du kannst es jetzt einfügen.', notCopied: 'Das Kopieren ging nicht. Bitte den Text markieren und kopieren.', plays: '{place}: {what}', nowPlays: '{place}, läuft jetzt: {what}', byPad: 'Kreuz: wählen. Minus: bewerten. Plus: einklappen.', byKeys: 'Pfeile: wählen. Enter: bewerten. Tab: einklappen.',
+    places: { blow: 'Schlag', metalWood: 'Metall auf Holz', killCheer: 'Schrei beim Kill', crowdBed: 'Publikum die ganze Zeit', winCheer: 'Jubel am Ende' },
+    marks: { super: 'super', fine: 'brauchbar', no: 'nein' },
+    arms: { both: 'Schwert und Schild', sword: 'Nur Schwert', axe: 'Axt', greatsword: 'Großschwert' },
+    variants: {
+      blow: { A: 'Übertrieben und brutal', B: 'Kernige 16-Bit-FM-Synthese', C: 'Synthetischer Schwung und Schlag (dunkel)', D: 'Scharfer metallischer Klingenstreich', E: 'Knackiges Handyspiel', F: 'Trocken aus einzelnen Schichten gebaut', G: 'Kurzer trockener Fantasy-Hieb', H: 'Comic und Zeichentrick', I: 'Nasser Schnitt durch Fleisch', J: 'Reines Foley (Kohl und Leder)', K: 'Filmtrailer mit Tiefbass', L: 'Samurai-Katana-Blitzschnitt', M: 'Dramatischer Schwert-Einschlag', N: '16-Bit-Konsole', O: 'Lauter harter Stahlschlag', P: 'Kurzer Schwung in harten Treffer', Q: 'Spielhalle der 90er', R: 'Schweres japanisches Actionspiel', S: 'Synthetischer Schwung und Schlag (hell)' },
+      metalWood: { A: 'Spielhalle der 90er', B: 'Synthetischer dumpfer Holzschlag (straff)', C: 'Übertrieben mit Holzsplittern', D: 'Klinge prallt hart von Rüstung ab', E: 'Kurzer harter Metall-Aufprall', F: 'Holzklapper und tiefer Schild-Dumpf', G: 'Trocken aus einzelnen Schichten gebaut', H: 'Satter schwerer Holzschlag', I: 'Dokumentarisches Eichenholz-Foley', J: '16-Bit-Konsole', K: 'Kurzer trockener Hartholz-Klopfer', L: 'Comic-Bonk mit Metall-Abprall', M: 'Schweres japanisches Actionspiel', N: 'Knackiger trockener Holzblock', O: 'Helle metallische Klingen-Parade', P: 'Synthetischer dumpfer Holzschlag (alt)', Q: 'Filmtrailer mit schwerem Bass', R: 'Physikalisches Holzplatten-Modell', S: 'Knackiges Handyspiel' },
+    },
+  },
   sound: {
     title: 'Geräusche-Labor',
     master: 'Gesamt',
