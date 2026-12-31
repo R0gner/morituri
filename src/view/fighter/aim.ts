@@ -55,7 +55,7 @@ function foreseen(arena: Arena, fighters: readonly Fighter[], by: number, rest: 
   if (f.state !== 'strike' || begins > LOOKS || ends <= 0) return null;
   let found: Meeting & { x: number; z: number } | null = null, soonest = Infinity, least = Infinity;
   for (const o of fighters) {
-    if (o === f || o.state === 'dead' || o.state === 'roll' || f.struck.includes(o.id) || (effect !== 'kill' && LIES.has(o.state))) continue;
+    if (o === f || o.state === 'dead' || f.struck.includes(o.id) || (effect !== 'kill' && LIES.has(o.state))) continue;
     const [x, y] = wrapDeltaIn(arena, o.x - f.x, o.y - f.y), vx = o.vx - f.vx, vy = o.vy - f.vy;
     const meets = (t: number): boolean => {
       const dx = x + vx * t, dy = y + vy * t, far = Math.hypot(dx, dy);

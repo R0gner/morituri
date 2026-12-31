@@ -53,7 +53,7 @@ const pairLeft = (world: World): boolean => world.fighters.filter((f) => f.state
 const calm = (world: World, skill: Skill): number => patience(world, skill) * (skill.gentle && pairLeft(world) ? 0.7 : 1);
 const SKILLS: Readonly<Record<Grade, Skill>> = {
   easy: { delay: 0.45, strike: 0.06, answer: 0.12, fine: 0.03, timing: 0.13, error: 0.7, slip: 0.25, ahead: 0, bold: 0.6, dozes: 0.25, waits: [0.85, 1.8], rests: [2.1, 3.2], finishes: 0.4, jumps: 0.13, misses: 1.2, wary: 2.2, hopes: 0.15, guards: 0.55, gentle: { spares: 1.5, crowd: 6.5, throws: 0.25, until: [30, 55] } },
-  middle: { delay: 0.35, strike: 0.15, answer: 0.35, fine: 0.14, timing: 0.08, error: 0.3, slip: 0.12, ahead: 0.5, bold: 0.75, dozes: 0.1, waits: [0.5, 1.2], rests: [1.1, 2], finishes: 0.4, jumps: 0.17, misses: 1, wary: 2.8, hopes: 0.08, guards: 1, gentle: { spares: 0.7, crowd: 4, throws: 0.65, until: [18, 35] } },
+  middle: { delay: 0.35, strike: 0.15, answer: 0.35, fine: 0.14, timing: 0.08, error: 0.3, slip: 0.12, ahead: 0.5, bold: 0.75, dozes: 0.1, waits: [0.5, 1.2], rests: [1.1, 2], finishes: 0.4, jumps: 0.17, misses: 1, wary: 2.8, hopes: 0.08, guards: 0.7, gentle: { spares: 0.7, crowd: 4, throws: 0.65, until: [18, 35] } },
   hard: { delay: 0.18, strike: 0.4, answer: 0.6, fine: 0.58, timing: 0.02, error: 0.05, slip: 0.02, ahead: 1, bold: 0.9, dozes: 0, waits: [0.2, 0.5], rests: [0.3, 0.7], finishes: 0.5, jumps: 0.22, misses: 0.8, wary: 3.4, hopes: 0, guards: 1, gentle: null },
 };
 /** Only bots are left: at the closest one, at once, and hardly a thought for what comes. The rests differ, or two of them would strike at the same moment for ever. */

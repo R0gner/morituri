@@ -32,10 +32,10 @@ const weightOf = (kind: WeaponKind | 'fist'): number => (kind === 'fist' ? 0.25 
 
 export class Effects {
   /** On the sand, below everybody, and in the air above it */
-  readonly ground = new Quads({ most: 1600, order: 1 });
+  readonly ground = new Quads({ most: 6000, order: 1 });
   readonly air = new Quads({ most: 1600, order: 2 });
   /** On top of everything, for a mark on a wall */
-  readonly above = new Quads({ most: 800, order: 3, hidden: false });
+  readonly above = new Quads({ most: 4000, order: 3, hidden: false });
   private bits: Bit[] = [];
   private below = -1;                               // who was killed by the last blow from above
   private pools: { x: number; y: number; age: number; next: number; angle: number }[] = [];
@@ -105,10 +105,10 @@ export class Effects {
     if (f.state === 'dead' || height < -0.5 || !still) return;
     const color = this.colors[f.id]!, rim = this.rims[f.id], lies = f.state === 'down' || f.state === 'missed' || f.state === 'pinned', on = Math.max(0, height);
     for (const [dx, dz] of copies) {
-      this.ground.flat('disc', x + dx, on + 0.02, z + dz, 1.9, 1.9, 0, color, (lies ? 0.2 : 0.5) * still);
-      if (rim) this.ground.flat('rim', x + dx, on + 0.022, z + dz, 1.62, 1.62, angle, rim, (lies ? 0.35 : 0.9) * still);
-      this.ground.flat('ring', x + dx, on + 0.025, z + dz, 1.62, 1.62, angle, color, (lies ? 0.35 : 0.95) * still);
-      if (f.state === 'strike' && f.phase !== 'recover') this.reach(f, x + dx, on + 0.035, z + dz, angle);
+      this.ground.flat('disc', x + dx, on + 0.034, z + dz, 1.9, 1.9, 0, color, (lies ? 0.2 : 0.5) * still);
+      if (rim) this.ground.flat('rim', x + dx, on + 0.037, z + dz, 1.62, 1.62, angle, rim, (lies ? 0.35 : 0.9) * still);
+      this.ground.flat('ring', x + dx, on + 0.04, z + dz, 1.62, 1.62, angle, color, (lies ? 0.35 : 0.95) * still);
+      if (f.state === 'strike' && f.phase !== 'recover') this.reach(f, x + dx, on + 0.045, z + dz, angle);
     }
   }
   /** Where a strike will hit: comes up while they take a swing, bright for the moment in which it hits */

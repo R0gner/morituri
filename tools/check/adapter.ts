@@ -124,7 +124,7 @@ const HANDED_ON: readonly Exception[] = [
 const BLOWS: readonly Exception[] = [
   { rule: 'jump', kind: 'hand', on: 'swing', within: 0.12, most: 1.15, mostTurn: 135, reason: 'the blow itself: the weapon is at the other side within two or three steps' },
   { rule: 'back-and-forth', kind: 'hand', on: 'swing', before: 0.3, within: 0.3, most: 0.05, mostTurn: 8, reason: 'a weapon is drawn back, goes through and comes back again' },
-  { rule: 'back-and-forth', kind: 'hand', on: 'throw', before: 0.4, within: 0.1, most: 0.05, mostTurn: 8, reason: 'the shield goes down, and that arm swings against the one that throws' },
+  { rule: 'back-and-forth', kind: 'hand', on: 'throw', before: 0.4, within: 0.1, most: 0.05, mostTurn: 10.5, reason: 'a spear tilts while it is drawn back, and the other arm swings against it' },
 ];
 
 /** Time is eight times slower at once from the last kill on, `LAST_KILL`: whoever is in the middle of a blow has been quick until then. It is told when the weapon is there, half a second later. */
@@ -137,8 +137,8 @@ const subject: Subject<Said> = {
   plays: { 'eight bots': eight as unknown as Recording<Said>, 'two people': two as unknown as Recording<Said> },
   // A hand in a blow is quicker than anything else of a body. Half of a head may be beyond an open edge: the other half is seen on the other side
   kinds: { head: { back: 0.0025, backTurn: 0.25, outside: 0.01 }, chest: {}, hand: { back: 0.005, jump: 0.15 }, thing: {} },
-  // Eight helmets, a weapon and a shield for each of eight, and boxes that are open: 61 since everybody finds both
-  counts: { pieces: 64 },
+  // The most there can be: nine hatches of three parts, eight that open at once with crate, floor and weapon, eight helmets and eight shields
+  counts: { pieces: 67 },
   exceptions: [...HANDED_ON, ...BLOWS, ...LAST],
 };
 export default subject;

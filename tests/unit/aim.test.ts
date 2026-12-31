@@ -51,3 +51,41 @@ test('the mark of the dead comes to the pointer, stays there, and never goes ove
   expect(me.mark!.x).toBeGreaterThan(width - 0.5);
   expect(me.mark!.x).toBeLessThan(width);
 });
+
+test('the mark settles smoothly without oscillating during HURRY or online input delay', () => {
+  // HURRY = 2: two sim steps per sampled input
+  const hurry = fight(), me = hurry.fighters[0]!, aim = new Aim((x, y) => ({ x, y }));
+  hurry.phase = 'fight';
+  Object.assign(me, { state: 'dead', mark: { x: 8, y: 5, again: 0 } });
+  const xs: number[] = [];
+  for (let i = 0; i < 40; i++) {
+    aim.show({ world: hurry, before: remember(hurry), blend: 1, slow: 2, seconds: 1 / 60, events: [] });
+    const { mark } = aim.at('a', { x: 8.1, y: 5 })!;
+    const inputs = hurry.fighters.map((f) => ({ ...f.before, moveX: f === me ? mark!.x : 0, moveY: f === me ? mark!.y : 0 }));
+    stepWorld(hurry, inputs);
+    stepWorld(hurry, inputs);
+    xs.push(me.mark!.x);
+  }
+  expect(xs[xs.length - 1]).toBeCloseTo(8.1, 2);
+  // Monotone approach: never overshoots or flips back and forth
+  for (let i = 1; i < xs.length; i++) expect(xs[i]!).toBeGreaterThanOrEqual(xs[i - 1]! - 1e-6);
+
+  // Online delay of 3 ticks: converges to the target without sustained oscillation
+  const online = fight(), dead = online.fighters[0]!, aimOnline = new Aim((x, y) => ({ x, y }));
+  online.phase = 'fight';
+  Object.assign(dead, { state: 'dead', mark: { x: 8, y: 5, again: 0 } });
+  const queue: { x: number; y: number }[] = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }];
+  const trail: number[] = [];
+  for (let i = 0; i < 80; i++) {
+    aimOnline.show({ world: online, before: remember(online), blend: 1, slow: 1, seconds: 1 / 60, events: [] });
+    const { mark } = aimOnline.at('a', { x: 8.5, y: 5 })!;
+    queue.push(mark!);
+    const now = queue.shift()!;
+    stepWorld(online, online.fighters.map((f) => ({ ...f.before, moveX: f === dead ? now.x : 0, moveY: f === dead ? now.y : 0 })));
+    trail.push(dead.mark!.x);
+  }
+  // Last 20 steps stay steady right at 8.5 (no back-and-forth oscillation)
+  const tail = trail.slice(-20);
+  expect(Math.max(...tail) - Math.min(...tail)).toBeLessThan(0.02);
+  expect(tail[tail.length - 1]).toBeCloseTo(8.5, 2);
+});

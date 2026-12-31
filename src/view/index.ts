@@ -8,7 +8,7 @@ import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeome
 import { midway, numbers, paceOf, restOf, WEAPONS, wrapDeltaIn, type Arena, type Fighter, type Frame, type Part, type Person, type World } from '../sim';
 import { moodOf } from './arenas';
 import { solidsOf, Stands } from './arenas/solids';
-import { below, Eye, pictureIn, shotAt, type Shot } from './camera';
+import { below, Eye, shotAt, type Picture, type Shot } from './camera';
 import { Closing } from './closing';
 import { Covers } from './covers';
 import { Effects } from './effects';
@@ -21,7 +21,7 @@ import { arrived, modelOf, shape } from './models';
 import { closely, doing, drawsWith, note, noteShaders } from '../report';
 import { clothOf } from './colors';
 import { showGrabs } from './grab';
-import { marks } from './marks';
+import { Marks } from './marks';
 import { Pen } from './pen';
 import { createRenderer, instead, readable, wayOf } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
@@ -66,7 +66,7 @@ export const createView = async (place: HTMLElement, which: string | undefined, 
 async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), covers = new Covers(), triumph = new Triumph();
+  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), covers = new Covers(), triumph = new Triumph(), deadMarks = new Marks();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
   let warm: 'waits' | 'cold' | 'makes' | 'hidden' | 'ready' = 'waits', hidden = 0, coldFor = 0, done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
@@ -98,31 +98,40 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   scene.add(sun, sun.target, nothing, covers.group);
 
   let arena: Arena | null = null, ground: Ground | null = null, solids = new Group(), stands: Stands | null = null, built = -1, quality: Quality = settings.quality, figures: { figure: Figure; twins: Twins }[] = [], colors: Color[] = [], cloths: Color[] = [];
-  let size = '', last: { who: number; by: number; angle: number } | null = null, overFor = 0, pictures = 0;
+  let framed = '', drawnSize = '', lastRatio = 0, last: { who: number; by: number; angle: number } | null = null, overFor = 0, pictures = 0;
   let everybody: readonly Person[] = [], realTime = 0;
   const drawn = { calls: 0, triangles: 0 };
   const focus = { x: 0, z: 0 }, matrix = new Matrix4(), spot = new Vector3();
 
-  /** Where the picture is on the page, asked once for each picture: every name asks for it, and each time the browser may lay out the page anew */
-  let onPage: DOMRect | null = null;
-  const whereabouts = (): DOMRect => onPage ??= canvas.getBoundingClientRect();
-  const fit = (): void => {
-    onPage = null;
-    const wide = place.clientWidth, tall = place.clientHeight, { pixels, most } = GRADES[quality];
-    if (!arena || !wide || !tall) return;
-    const { left, top, width: w, height: h } = pictureIn(arena, wide, tall);
-    const ratio = Math.min(pixels, devicePixelRatio, Math.sqrt((most * 1e6) / (w * h))), now = `${left} ${top} ${w} ${h} ${ratio}`;
-    eye.fit(arena, wide, tall);
+  /** Where the picture sits on the page, from the one measurement that also sets the canvas and the camera */
+  let box: Picture = { left: 0, top: 0, width: 0, height: 0 };
+  const measurePlace = (): Picture | null => {
+    const rect = place.getBoundingClientRect?.(), width = rect ? rect.width : place.clientWidth, height = rect ? rect.height : place.clientHeight;
+    return width > 0 && height > 0 ? { left: rect ? rect.left : 0, top: rect ? rect.top : 0, width, height } : null;
+  };
+  /** Fits camera, frame, covers and stands to the page once per picture, without touching the drawing buffer yet */
+  const layout = (): Picture | null => {
+    const measured = measurePlace();
+    if (!arena || !measured) return null;
+    const key = `${arena.id} ${arena.width} ${arena.height} ${measured.left} ${measured.top} ${measured.width} ${measured.height}`;
+    if (key === framed) return box;
+    framed = key;
+    const pic = eye.fit(arena, measured.width, measured.height);
+    box = { left: measured.left + pic.left, top: measured.top + pic.top, width: pic.width, height: pic.height };
+    Object.assign(canvas.style, { left: `${pic.left}px`, top: `${pic.top}px`, width: `${pic.width}px`, height: `${pic.height}px` });
     covers.build(arena, eye.height);
     stands?.seenFrom(eye.height, eye.camera.aspect);
-    if (now === size) return;
-    size = now;
-    Object.assign(canvas.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
-    renderer.setPixelRatio(ratio);
+    return box;
+  };
+  /** Sets the drawing buffer right before drawing, in the same step, so resizing never shows a blank canvas */
+  const sizeBuffer = ({ width: w, height: h }: Picture): void => {
+    const { pixels, most } = GRADES[quality], dpr = globalThis.devicePixelRatio || 1;
+    const ratio = Math.min(pixels, dpr, Math.sqrt((most * 1e6) / (w * h))), nextSize = `${w} ${h} ${ratio}`;
+    if (nextSize === drawnSize) return;
+    drawnSize = nextSize;
+    if (ratio !== lastRatio) { lastRatio = ratio; renderer.setPixelRatio(ratio); }
     renderer.setSize(w, h, false);
   };
-  const sizes = new ResizeObserver(fit);
-  sizes.observe(place);
 
   /** Walls and stands, anew when more models have arrived */
   const build = (): void => {
@@ -140,7 +149,6 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     quality = next;
     if (other) build();
     sun.size(GRADES[quality].shadows);
-    fit();
   };
 
   return {
@@ -149,23 +157,23 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     way: wayOf(renderer),
     loop(picture) { void renderer.setAnimationLoop(picture); },
     close() {
-      sizes.disconnect();
       // Its device may be gone already
       void (async () => { await renderer.setAnimationLoop(null); await renderer.dispose(); })().catch(() => {});
     },
     get now() { const { memory } = renderer.info; return { quality, ...drawn, textures: memory.textures, shapes: memory.geometries }; },
     spot(x, y, height = 0) {
       spot.set(x - arena!.width / 2, height, y - arena!.height / 2).project(eye.camera);
-      const { left, top, width, height: high } = whereabouts();
+      const { left, top, width, height: high } = box.width ? box : (layout() ?? box);
       return { x: left + ((spot.x + 1) / 2) * width, y: top + ((1 - spot.y) / 2) * high };
     },
     place(x, y, height = 0) {
-      const { left, top, width, height: high } = whereabouts();
+      const { left, top, width, height: high } = box.width ? box : (layout() ?? box);
       return arena && width && high ? below(eye.camera, arena, ((x - left) / width) * 2 - 1, 1 - ((y - top) / high) * 2, height) : null;
     },
     begin(world: World, people: readonly Person[]) {
       const same = arena === world.arena;
       arena = world.arena;
+      framed = '';
       if (ground) { scene.remove(ground.mesh); ground.dispose(); }
       const mood = moodOf(arena.id);
       sun.shine(mood);
@@ -173,6 +181,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       scene.environmentIntensity = mood.soft;
       ground = new Ground(arena, mood);
       scene.add(ground.mesh);
+      layout();
       if (!same) build();
       everybody = people;
       colors = world.fighters.map((f) => new Color(people.find((p) => p.id === f.person)?.color ?? '#888888'));
@@ -182,9 +191,11 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       last = null;
       overFor = 0;
       eye.back();
+      eye.next(0, false);
       effects.begin(world, ground, colors);
       things.begin(world, people);
       hatches.begin(world);
+      deadMarks.begin();
       closing.begin();
       triumph.begin();
       grade(quality);
@@ -192,7 +203,8 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
     show(frame: Frame) {
       const { world, seconds, slow, events, soon = [] } = frame;
       if (!arena || !ground || world.arena !== arena) return;
-      onPage = null;
+      const pic = layout();
+      if (!pic) return;
       if (built !== arrived.count) build();
       const next = watch.next(seconds);
       if (next !== quality) grade(next);
@@ -236,7 +248,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       effects.burn(stands!.fires);
       // Above everything else on the sand, also above the night
       showGrabs(world, everybody, colors, effects);
-      marks(world, everybody, colors, effects, realTime += seconds);
+      deadMarks.show(frame, everybody, colors, effects, realTime += seconds);
       effects.last();
       pen.end();
       stands!.bars.visible = k > 0;
@@ -244,6 +256,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       // A model that never arrives is no reason to show nothing at all
       if (warm === 'cold' && (figures.every(({ figure }) => figure.ready) || (coldFor += seconds) > PATIENCE)) void make();
       if (warm !== 'ready' && warm !== 'hidden') return;
+      sizeBuffer(pic);
       ground.paint(renderer);
       void renderer.render(scene, eye.camera);
       const { render } = renderer.info;

@@ -3,12 +3,21 @@ import { hurt, lies, type After } from './blows';
 import { isOpen } from './edge';
 import { CAN } from './fighter';
 import { atan2, cos, hypot, power, sin } from './math';
-import { AGAIN, BOXES, MARK, MOST_THINGS, RADIUS, SPEARS, SPEARS_AFTER, STEP, STONE, WEAPONS_STAY } from './numbers';
+import { AGAIN, BOXES, FLIGHT, MARK, MOST_THINGS, RADIUS, SPEARS, SPEARS_AFTER, STEP, STONE, WEAPONS_STAY } from './numbers';
 import { between, pick, random } from './rng';
-import { place, wrap, wrapDelta } from './space';
+import { firstWall, place, wrap, wrapDelta } from './space';
 import { layDown, newThing } from './things';
-import type { Fighter, Input, Point, Stone, Thing, WeaponKind, World } from './types';
+import type { Box, Fighter, Input, Point, Stone, Thing, WeaponKind, World } from './types';
 import { IN_BOXES, WEAPONS } from './weapons';
+
+/** Half-size of a hatch opening plus clearance for lying things, and extra margin for fallen fighters */
+const HATCH = { x: 0.95, y: 0.65, body: 0.35 };
+/** Just before the 1 s tremble signal of picture and sound: a waiting box stays calm until a place is free */
+const COMMIT = 1.05;
+/** A box that had to wait goes where another one may just have opened: so many seconds more, until that hatch is shut and can tremble again */
+const SHUTS = 1;
+/** Whatever was dropped on a hatch during the last second slides off to the side when it opens */
+const SLIDE = { time: 0.1, out: 0.25, height: 0.46 };
 
 /** So many in all places around the middle. What lies opposite is the same, so nobody has it better. */
 function around(world: World, kinds: readonly WeaponKind[], opensIn: number): void {
@@ -31,22 +40,76 @@ export function boxes(world: World): void {
     else { world.nextBox += BOXES.every; moreBoxes(world); }
   }
   for (const box of world.boxes) {
+    if (box.opensIn >= COMMIT && box.opensIn - STEP < COMMIT && (occupied(world, box, box.inside) || !isOpen(world, box, 0.5))) {
+      const other = freePlace(world, -1, box);
+      if (other < 0) { box.opensIn = COMMIT; continue; }
+      const p = world.arena.boxes[other]!;
+      box.x = p.x;
+      box.y = p.y;
+      if (box.opensIn === COMMIT) box.opensIn += SHUTS;
+    }
     box.opensIn -= STEP;
     if (box.opensIn > 0) continue;
+    slideOff(world, box);
     layDown(world, newThing(world, box.inside, box, between(world.rng, -Math.PI, Math.PI)));
     world.events.push({ type: 'box', kind: box.inside, x: box.x, y: box.y });
   }
   world.boxes = world.boxes.filter((b) => b.opensIn > 0);
 }
 const isBlade = (kind: WeaponKind | null): boolean => !!kind && WEAPONS[kind].strike.effect === 'kill';
+/** Whether a weapon, stone or fallen fighter lies on this hatch. A shield nobody took is no reason for a blade to wait: they come in the same places, and it slides off. */
+function occupied(world: World, at: Point, inside: WeaponKind | null = null): boolean {
+  const on = (p: Point, extra = 0): boolean => {
+    const [dx, dy] = wrapDelta(world, p.x - at.x, p.y - at.y);
+    return Math.abs(dx) < HATCH.x + extra && Math.abs(dy) < HATCH.y + extra;
+  };
+  return world.things.some((t) => (t.mode === 'ground' || t.falls > 0) && !(isBlade(inside) && WEAPONS[t.kind].shield) && on(t))
+    || world.fighters.some((f) => (f.state === 'dead' || lies(f)) && on(f, HATCH.body));
+}
+/** A free open hatch with no box scheduled on it, preferring `prefer` when >= 0. -1: none is free now. */
+function freePlace(world: World, prefer: number, skip?: Box): number {
+  const { boxes: places } = world.arena;
+  const ok = (i: number): boolean => {
+    const p = places[i];
+    return !!p && isOpen(world, p, 0.5) && !occupied(world, p) && !world.boxes.some((b) => b !== skip && b.x === p.x && b.y === p.y);
+  };
+  if (prefer >= 0 && ok(prefer)) return prefer;
+  const all = places.map((_, i) => i).filter(ok);
+  return all.length ? pick(world.rng, all) : -1;
+}
+/** Anything still on the hatch when it opens (dropped in the last second) slides off to the nearest clear side */
+function slideOff(world: World, box: Point): void {
+  for (const t of world.things) {
+    if ((t.mode !== 'ground' && !t.falls) || t.into >= 0) continue;
+    const [dx, dy] = wrapDelta(world, t.x - box.x, t.y - box.y);
+    if (Math.abs(dx) >= HATCH.x || Math.abs(dy) >= HATCH.y) continue;
+    const alongX = Math.abs(dx) / HATCH.x > Math.abs(dy) / HATCH.y;
+    const side = alongX ? (dx < 0 ? -1 : 1) : (dy < 0 ? -1 : 1);
+    const tries: readonly [number, number][] = alongX
+      ? [[side * (HATCH.x + SLIDE.out) - dx, 0], [-side * (HATCH.x + SLIDE.out) - dx, 0], [0, HATCH.y + SLIDE.out - dy], [0, -(HATCH.y + SLIDE.out) - dy]]
+      : [[0, side * (HATCH.y + SLIDE.out) - dy], [0, -side * (HATCH.y + SLIDE.out) - dy], [HATCH.x + SLIDE.out - dx, 0], [-(HATCH.x + SLIDE.out) - dx, 0]];
+    const [mx, my] = tries.find(([sx, sy]) => !firstWall(world.arena, t.x, t.y, sx, sy, FLIGHT.radius)) ?? tries[0]!;
+    if (t.mode === 'ground') {
+      t.mode = 'air';
+      t.falls = SLIDE.time;
+      t.height = SLIDE.height;
+    }
+    const left = Math.max(t.falls, SLIDE.time);
+    t.falls = left;
+    t.vx = mx / left;
+    t.vy = my / left;
+  }
+}
 /** Only if somebody would not find one: fewer blades, or fewer shields, lie on the open ground than there are people alive without one */
 function moreBoxes(world: World): void {
   const alive = world.fighters.filter((f) => f.state !== 'dead'), open = [...world.things, ...world.boxes.map((b) => ({ ...b, kind: b.inside }))].filter((t) => isOpen(world, t));
   const blades = alive.filter((f) => !isBlade(f.holds[1])).length - open.filter((t) => isBlade(t.kind)).length;
   const shields = alive.filter((f) => !f.holds[0]).length - open.filter((t) => WEAPONS[t.kind].shield).length;
   if (blades <= 0 && shields <= 0) return;
-  const { boxes: places } = world.arena, { rng } = world, any = random(rng) < BOXES.heavy ? 0 : 1 + Math.floor(random(rng) * (places.length - 1));
-  const index = places[any] && isOpen(world, places[any], 0.5) ? any : 0, { x, y } = places[index]!;
+  const { boxes: places } = world.arena, { rng } = world, want = random(rng) < BOXES.heavy ? 0 : 1 + Math.floor(random(rng) * (places.length - 1));
+  const index = freePlace(world, want);
+  if (index < 0) { world.nextBox = world.time + 1; return; }
+  const { x, y } = places[index]!;
   world.boxes.push({ x, y, inside: pick(rng, index ? IN_BOXES[blades >= shields ? 'blades' : 'shields'] : IN_BOXES.heavy), opensIn: BOXES.ahead });
 }
 
