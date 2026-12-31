@@ -144,13 +144,14 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface Arena {
   id: string;
   width: number; height: number;
+  shape?: number;                                   // width by height, only if it is not 16:9: then everything is as it is written down
   walls: Rect[];
   columns: Column[];
   places: Point[];                                  // where gladiators rise, as many as people at most, in the order around the middle
   boxes: Point[];                                   // the first one is the middle, for the heavy things. Then around it, each of them twice: a shield first, later a blade. What lies opposite is half the list further.
 }
-/** One file in src/sim/arenas/: the same arena for up to four people and for up to eight. */
-export interface ArenaPlan { id: string; small: Arena; large: Arena }
+/** One file in src/sim/arenas/: the same arena for up to four people and for up to eight, at 16:9. make: in another shape. Ask `arenaOf()`, which knows those that are there. */
+export interface ArenaPlan { id: string; small: Arena; large: Arena; make(size: 'small' | 'large', shape: number): Arena }
 
 /** Only the number the next one is made of. src/sim/rng.ts has the functions. */
 export interface Rng { state: number }
@@ -198,6 +199,7 @@ export interface Match {
   wins: Record<string, number>;                     // by person, also of those who have left
   left: string[];                                   // arenas that have not been there yet
   arena: string;                                    // of this round, or of the next one between two
+  shape?: number;                                   // of the arena of the next round, only at one screen. Else it is 16:9.
   winner: string | null;                            // the match is over
   rng: Rng;
 }

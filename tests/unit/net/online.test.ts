@@ -1,8 +1,10 @@
 /** Several devices and a server with a bad net between them: all have the same fight, and nobody is told something that is taken back. */
 import { expect, test } from 'vitest';
+import { arenas, checkStage } from '../../../src/net/check';
 import { read, sumOf, write } from '../../../src/net/copy';
-import { toServer } from '../../../src/net/messages';
-import { createStage, isPacked, NOTHING, pack, tick, unpack } from '../../../src/net/stage';
+import { orderOf, toServer } from '../../../src/net/messages';
+import { createStage, isPacked, NOTHING, pack, tick, unpack, type Act } from '../../../src/net/stage';
+import { arenaOf } from '../../../src/sim';
 import { evening, report } from './evening';
 
 const line = (ping: number, jitter = 5, stall = 0) => ({ ping, jitter, stall, every: 2000 });
@@ -84,6 +86,26 @@ test('a stage as a text is the same stage, also in the middle of the last kill',
   const back = read(write(stage));
   for (let i = 0; i < 600; i++) { tick(stage, {}); tick(back, {}); }
   expect(sumOf(back)).toBe(sumOf(stage));
+});
+
+test('the shape of the arena is part of the stage, within its limits, and online nobody can ask for one', () => {
+  const people = ['a', 'b'].map((id) => ({ id, name: id, color: '#000000', bot: true })), start: Act = { t: 'start', match: { goal: { kind: 'first', rounds: 9 }, arenas: ['cross'], seed: 4 }, people, grade: 'hard', shape: 1.5 };
+  const stage = createStage();
+  tick(stage, { acts: [start] });
+  for (let i = 0; i < 300; i++) tick(stage, {});
+  const text = write(stage), back = checkStage(read(text));
+  expect(back.world!.arena).toBe(arenaOf('cross', 2, 1.5));
+  expect(sumOf(back)).toBe(sumOf(stage));
+  for (let i = 0; i < 300; i++) { tick(stage, {}); tick(back, {}); }
+  expect(sumOf(back)).toBe(sumOf(stage));
+  // Of the arena that is there, and of the next one
+  expect(text.split('1.5')).toHaveLength(3);
+  for (const shape of ['1', '9', '-1.5', '1e99', '"1.5"', '{}', 'true']) for (const what of ['"arena":', '"shape":']) expect(() => checkStage(read(text.replace(`${what}1.5`, `${what}${shape}`))), what + shape).toThrow();
+  // At 16:9 nothing of it is in the text, and from the network such an act comes without it
+  const usual = createStage(), order = orderOf({ acts: [start] }, arenas)!;
+  tick(usual, order);
+  expect(usual.world!.arena).toBe(arenaOf('cross', 2));
+  expect(write(usual)).not.toContain('shape');
 });
 
 test('what makes no sense is not understood', () => {
