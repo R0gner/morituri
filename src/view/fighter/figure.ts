@@ -335,7 +335,9 @@ export class Figure {
   jar(f: Fighter, x: number, z: number): void { this.reel.jar(x, z, this.at.turn, f.hand); }
   /** Another state, or the same one again */
   private changes(f: Fighter, last: string, turn: number, thrown: boolean): void {
-    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
+    // How far a block is raised is a blend already: a second one over it would hold the arm back and let it go again
+    const raises = (last === 'free' && f.state === 'raise') || (last === 'raise' && f.state === 'free' && !this.wins);
+    if (!raises) this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
     // Turned over it is half a turn as well, and there is no shorter way around
     this.rolled = (last === 'roll' && HURT.has(f.state)) || this.whole.turnsOver;
     if (f.state !== 'strike' || last !== 'strike' || f.time < 0.03) { this.met = this.aim = null; this.aims = this.ahead = 0; }
