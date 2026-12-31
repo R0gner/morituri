@@ -1,16 +1,19 @@
 /**
- * Sounds for arena sand hatches and weapon boxes rising and sinking back down.
+ * Sounds of the lifts that bring the weapons: the leaves tremble, fall open while the winch pulls, and the empty platform goes down.
  * Driven strictly by simulation step and box.opensIn (matching src/view/hatches.ts TIMES),
  * so every phase stays locked to the visual movement in slow motion and plays once online.
  */
-import { WEAPONS, numbers, type Frame, type World } from '../sim';
+import { WEAPONS, liftFree, numbers, type Frame, type World } from '../sim';
 import { panOf, type SoundTrigger } from './events';
 
+const { LIFT } = numbers;
 /** Exact hatch phase offsets (seconds relative to opening) mirrored from src/view/hatches.ts. */
 export const HATCH_TIMES = {
-  trembles: 1.0,
-  rises: 0.5,
-  sinks: 0.56,
+  trembles: LIFT.before + LIFT.opens + LIFT.up,
+  /** The leaves fall, and with it the winch begins */
+  rises: LIFT.opens + LIFT.up,
+  /** Not before, and only when the platform is empty */
+  sinks: 1,
 } as const;
 
 interface HatchTrack {
@@ -88,7 +91,10 @@ export class HatchSound {
 
       if (h.openedStep >= 0 && h.sankStep !== h.openedStep) {
         const sinceOpen = (world.step - h.openedStep) * numbers.STEP;
-        if (sinceOpen >= HATCH_TIMES.sinks) {
+        // It only goes down to fetch the next one, that is heard as the winch
+        const fetches = !!box && box.opensIn < HATCH_TIMES.trembles;
+        if (fetches) h.sankStep = h.openedStep;
+        if (!fetches && sinceOpen > HATCH_TIMES.sinks && liftFree(world, h)) {
           h.sankStep = h.openedStep;
           triggers.push({
             recipe: 'boxSink',

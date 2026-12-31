@@ -1146,7 +1146,7 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
   hatchTremble: {
     id: 'hatchTremble',
     level: 'hatch',
-    len: 0.5,
+    len: 1.0,
     trim: -1.5,
     paint(ctx, out, p) {
       const heavy = !!p.flag;
@@ -1154,19 +1154,20 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
       const s = synthFor(ctx, out, `hatchTremble:${heavy ? 1 : 0}`, p.variation);
       const vol = 0.8;
 
-      // Rumble below the sand + sand that runs into the gap
+      // Rumble below the sand, the leaves rattle in their frame faster and faster, sand runs into the gap
       s.driven(2.0, 0.76, (d) => {
-        d.burst(0.42, vol * 0.72, 'lowpass', (heavy ? 240 : 320) * vp, 95 * vp, 1.1, 0, 0.08);
-        d.thump((heavy ? 76 : 94) * vp, 42 * vp, 0.34, vol * 0.55, 0.02, 0.14);
+        d.burst(0.92, vol * 0.66, 'lowpass', (heavy ? 200 : 270) * vp, (heavy ? 280 : 380) * vp, 1.1, 0, 0.3);
+        d.thump((heavy ? 76 : 94) * vp, 42 * vp, 0.34, vol * 0.45, 0.02, 0.14);
       });
-      s.dust(0.4, vol * 0.35, 1100 * vp, 0.04);
+      for (const [i, at] of [0.06, 0.27, 0.45, 0.6, 0.72, 0.82, 0.9].entries()) s.woodKnock([(i % 2 ? 260 : 225) * vp, 510 * vp], 0.05, vol * (0.16 + i * 0.035), at);
+      s.dust(0.85, vol * 0.32, 1100 * vp, 0.1);
     },
   },
 
   boxRise: {
     id: 'boxRise',
     level: 'hatch',
-    len: 0.46,
+    len: 1.6,
     trim: 1.0,
     paint(ctx, out, p) {
       const heavy = !!p.flag;
@@ -1174,22 +1175,26 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
       const s = synthFor(ctx, out, `boxRise:${heavy ? 1 : 0}`, p.variation);
       const vol = 0.82;
 
-      // A wooden box slides up out of the hatch, and stops with a dull knock
-      s.burst(0.36, vol * 0.7, 'bandpass', (heavy ? 220 : 310) * vp, (heavy ? 540 : 720) * vp, 2.2, 0, 0.05);
-      s.woodKnock(
-        heavy ? [155 * vp, 330 * vp, 600 * vp] : [200 * vp, 430 * vp, 700 * vp],
-        0.16,
-        vol * 0.65,
-        0.3,
-      );
-      s.thump((heavy ? 105 : 132) * vp, 52 * vp, 0.15, vol * 0.55, 0.3, 0.04);
+      // The leaves fall against the walls of the shaft
+      s.woodKnock([170 * vp, 360 * vp, 640 * vp], 0.13, vol * 0.6, 0.27);
+      s.woodKnock([190 * vp, 405 * vp, 690 * vp], 0.11, vol * 0.45, 0.31);
+      // The winch: its catch rattles over the teeth, quick at first and slower at the end, and the ropes creak
+      for (let i = 0; i < 15; i++) {
+        const at = 0.42 + 0.94 * (1 - (1 - i / 15) ** 0.69);
+        s.crack((i % 2 ? 1500 : 1750) * vp, vol * 0.2, at, 0.01);
+        s.woodKnock([(330 + i * 9) * vp, 720 * vp], 0.035, vol * 0.2, at);
+      }
+      s.burst(0.92, vol * 0.42, 'bandpass', (heavy ? 210 : 280) * vp, (heavy ? 390 : 520) * vp, 4.5, 0.42, 0.25);
+      // And a dull stop, level with the floor
+      s.woodKnock(heavy ? [140 * vp, 300 * vp, 560 * vp] : [175 * vp, 380 * vp, 640 * vp], 0.17, vol * 0.7, 1.4);
+      s.thump((heavy ? 100 : 124) * vp, 48 * vp, 0.17, vol * 0.62, 1.4, 0.04);
     },
   },
 
   boxSink: {
     id: 'boxSink',
     level: 'hatch',
-    len: 0.44,
+    len: 0.92,
     trim: -0.5,
     paint(ctx, out, p) {
       const heavy = !!p.flag;
@@ -1197,11 +1202,11 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
       const s = synthFor(ctx, out, `boxSink:${heavy ? 1 : 0}`, p.variation);
       const vol = 0.8;
 
-      // Empty box sliding back down into the sand and thudding flush
-      s.burst(0.32, vol * 0.62, 'bandpass', (heavy ? 520 : 680) * vp, (heavy ? 170 : 230) * vp, 2.0, 0, 0.04);
-      s.woodKnock([185 * vp, 390 * vp, 680 * vp], 0.14, vol * 0.72, 0.28);
-      s.thump((heavy ? 98 : 122) * vp, 44 * vp, 0.16, vol * 0.68, 0.28, 0.04);
-      s.dust(0.14, vol * 0.32, 1200 * vp, 0.29);
+      // The rope runs out, the platform sits down far below, and the leaves close
+      s.burst(0.48, vol * 0.5, 'bandpass', (heavy ? 460 : 600) * vp, (heavy ? 170 : 230) * vp, 2.6, 0, 0.12);
+      s.thump((heavy ? 84 : 100) * vp, 40 * vp, 0.16, vol * 0.45, 0.47, 0.04);
+      s.woodKnock([185 * vp, 390 * vp, 680 * vp], 0.13, vol * 0.7, 0.73);
+      s.dust(0.14, vol * 0.3, 1200 * vp, 0.74);
     },
   },
 
