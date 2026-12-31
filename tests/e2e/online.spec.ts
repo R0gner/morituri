@@ -158,6 +158,7 @@ test('somebody still chooses a figure on the phone that is their controller: bot
     lobby.choosing('Cem', false);
     await expect.poll(() => ben.evaluate(() => (window as unknown as Win).morituri.line.client.members.length)).toBe(3);
     expect(await state(ben)).toBe('menu');
+    await calm(ben);
     await lobby.game('Ben').locator('[data-go=fight]').tap();
     for (const f of [ada, ben]) await expect.poll(() => state(f)).toBe('fight');
     expect((await sure(ben)).people).toContain(cem);
@@ -194,7 +195,6 @@ test('the same person on a second page: the first one says so, stops, and gets t
     await expect.poll(() => state(ada)).toBe('fight');
     const { tick } = await sure(ada);
     await expect.poll(async () => (await sure(ada)).tick).toBeGreaterThan(tick + 30);
-    await calm(ada);
     expect((await sure(ada)).people).toContain(id);
     clearInterval(beat);
     other.leave();
