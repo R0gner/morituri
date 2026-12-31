@@ -90,5 +90,5 @@ for x, s, name in (('l', -1, 'hand0'), ('r', 1, 'hand1')):
 out = os.environ.get('OUT') or os.path.join(MODELS, 'versions', 'fighter', SAMPLE + '.glb')
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_vertex_color='NONE', export_animations=False, export_texcoords=True,
                           export_tangents=False, export_skins=True, export_def_bones=False, export_cameras=False, export_lights=False,
-                          export_image_format='WEBP', export_image_quality=int(os.environ.get('QUALITY', 84)))
+                          export_image_format='WEBP', export_image_quality=int(os.environ.get('QUALITY', 90)))
 say('written', os.path.getsize(out), 'bytes')

@@ -352,6 +352,22 @@ SCARS = [([(-0.155, 1.385), (-0.120, 1.350), (-0.075, 1.330)], True, 0.0034), ([
 CUTS = [([(-0.110, 1.265), (-0.075, 1.243), (-0.052, 1.240)], True, 0.0016), ([(-0.365, 1.432), (-0.400, 1.440)], True, 0.0014)]
 
 
+def cuts(P):
+    """Small fresh ones: how deep, what runs down from them, and how much blood in all"""
+    for points, front, wide in CUTS:
+        d, t = line(P, points, front)
+        on = np.exp(-(d / (wide * (0.4 + 0.6 * np.sin(np.pi * np.clip(t, 0.05, 0.95))))) ** 2)
+        runs = 0
+        for a, long, w in ((0.25, 0.055, 0.0020), (0.55, 0.095, 0.0026), (0.8, 0.035, 0.0017)):
+            i = a * (len(points) - 1)
+            p, q = np.array(points[int(i)]), np.array(points[int(i) + 1])
+            at = p + (q - p) * (i % 1)
+            dd, tt = line(P, [tuple(at), (at[0] + 0.004, at[1] - long * 0.6), (at[0] + 0.002, at[1] - long)], front)
+            runs = np.maximum(runs, np.exp(-(dd / (w * (0.7 + 0.5 * tt))) ** 4))
+        smear = soft(0.030, 0.004, d) * soft(-0.1, 0.5, noise(P, 90, 77, 2)) * 0.55
+        yield on, runs, np.clip(np.maximum(np.maximum(on, runs), smear), 0, 1)
+
+
 def skin(c, bold):
     """bold: C, a stronger one. Returns colour, roughness, metalness. Only where there is a body."""
     size, at, some = c.shade.shape, np.nonzero(c.inside), Some()
@@ -412,18 +428,8 @@ def body_of(c, bold):
         colour = colour * (1 - 0.30 * (np.exp(-((d - w * 1.6) / (w * 0.6)) ** 2) * (d < 1))[..., None] * np.array([0.6, 1, 1]))
         c.h += 0.0009 * on + 0.0003 * seam
         rough = rough - 0.10 * on
-    for points, front, wide in CUTS:
-        d, t = line(P, points, front)
-        on = np.exp(-(d / (wide * (0.4 + 0.6 * np.sin(np.pi * np.clip(t, 0.05, 0.95))))) ** 2)
-        runs = 0
-        for a, long, w in ((0.25, 0.055, 0.0020), (0.55, 0.095, 0.0026), (0.8, 0.035, 0.0017)):
-            i = a * (len(points) - 1)
-            p, q = np.array(points[int(i)]), np.array(points[int(i) + 1])
-            at = p + (q - p) * (i % 1)
-            dd, tt = line(P, [tuple(at), (at[0] + 0.004, at[1] - long * 0.6), (at[0] + 0.002, at[1] - long)], front)
-            runs = np.maximum(runs, np.exp(-(dd / (w * (0.7 + 0.5 * tt))) ** 4))
-        smear = soft(0.030, 0.004, d) * soft(-0.1, 0.5, noise(P, 90, 77, 2)) * 0.55
-        blood = np.clip(np.maximum(np.maximum(on, runs), smear), 0, 1)
+    # Blood is only painted on C: on A it is a picture of its own, since people may play without it
+    for on, runs, blood in cuts(P) if bold else ():
         colour, rough = mix(colour, np.array([0.150, 0.012, 0.008]), blood * 0.92), rough * (1 - blood) + 0.26 * blood
         c.h += 0.0004 * runs - 0.0012 * on
     # hair, brows and a beard of three days: where the face is
@@ -492,6 +498,8 @@ def layers(P):
     for ax, top, end, thick, seed in ((0.050, 1.37, 1.205, 0.0050, 233), (0.088, 1.36, 1.255, 0.0065, 235), (0.112, 1.36, 1.290, 0.0045, 237), (-0.066, 1.16, 1.085, 0.0045, 239), (-0.044, 1.16, 1.115, 0.0040, 253), (0.108, 0.68, 0.565, 0.0050, 255), (0.128, 0.68, 0.610, 0.0040, 257)):
         d = np.abs(x - ax - 0.006 * noise(P * np.array([0, 0, 1]), 26, seed)) / (thick * (0.65 + 0.35 * soft(end, top, z) + 0.6 * np.exp(-((z - end - 0.006) / 0.007) ** 2)))
         drops = np.maximum(drops, soft(1.15, 0.85, d) * (z < top) * (z > end) * (y > -0.02))
+    for _, _, blood in cuts(P):
+        drops = np.maximum(drops, blood)
     dusty = soft(0.50, 0.95, noise(P, 26, 241, 4) * 0.5 + 0.55 * soft(1.0, 0.5, z) + 0.25 * soft(0.45, 0.7, np.abs(x))) * 0.6
     return ((SAND * (1 + 0.25 * noise(P, 330, 207))[..., None], np.clip(np.maximum(caked * 0.85, dusty), 0, 1)),
             (FRESH * (1 + 0.45 * noise(P, 60, 243, 2))[..., None], np.clip(drops * 0.94, 0, 1)))
@@ -603,7 +611,7 @@ def stuff(c, kind, chance, M, edge, bold):
         q = np.array([0.56, 0.475, 0.345]) * k[..., None]
         q = mix(q, np.array([0.30, 0.205, 0.125]), np.clip(0.55 * stain + 0.35 * dust, 0, 1))
         bloody = soft(0.45, 0.8, noise(P, 32, 171, 3)) * soft(0.62, 0.69, -P[..., 0])
-        q = mix(q, np.array([0.17, 0.020, 0.013]), bloody * 0.8)
+        q = mix(q, np.array([0.17, 0.020, 0.013]), bloody * (0.8 if bold else 0))
         here = is_('cloth')
         colour, rough = np.where(here[..., None], q, colour), np.where(here, 0.90 + 0.05 * thread, rough)
         here = is_('team')
@@ -740,6 +748,10 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
         if name == 'gear':                            # the soles of the sandals: their edge would be black, and that is what one sees of them
             sole = (P[..., 2] > 0.0085) & (P[..., 2] < 0.0105)
             S = np.where(sole, np.maximum(S, 0.9), S)
+            # plates and rings of the arms lie over each other here. A raised arm pulls them apart, and what was covered must not be black.
+            S = np.where((np.abs(P[..., 0]) > 0.13) & (P[..., 2] > 1.2), 0.62 + 0.38 * S, S)
+            # the eyes lie deep under the lids, but they are wet and catch the light
+            S = np.where((np.abs(P[..., 0]) < 0.06) & (P[..., 1] > 0.03) & (np.abs(P[..., 2] - 1.704) < 0.03), 0.6 + 0.4 * S, S)
         else:
             # the arms are stretched out here. Hanging or raised the shoulder comes out from under what lies on it.
             out_ = soft(0.150, 0.185, np.abs(P[..., 0])) * soft(0.330, 0.285, np.abs(P[..., 0])) * soft(1.26, 1.32, P[..., 2])

@@ -17,6 +17,17 @@ Watch.prototype.next = () => settings.quality;
 let near: Near | null = null;
 const next = Near.prototype.next;
 Near.prototype.next = function (...all) { near = this; next.apply(this, all); };
+// How long everything takes to be fetched and taken apart, and the longest time nothing else could happen meanwhile
+const loading = { ms: 0, longest: 0 }, loader = Near.prototype as unknown as { load(): Promise<void> }, load = loader.load;
+loader.load = async function (this: Near) {
+  const from = performance.now(), count = (all: readonly PerformanceEntry[]): void => { for (const e of all) loading.longest = Math.max(loading.longest, Math.round(e.duration)); }, seen = new PerformanceObserver((all) => count(all.getEntries()));
+  seen.observe({ type: 'longtask' });
+  await load.call(this);
+  loading.ms = Math.round(performance.now() - from);
+  await new Promise((done) => setTimeout(done, 0));
+  count(seen.takeRecords());
+  seen.disconnect();
+};
 const state = (): string => (near as unknown as { state: string } | null)?.state ?? 'none';
 
 const place = document.body.appendChild(document.createElement('div'));
@@ -51,7 +62,7 @@ async function begin(wish: Wish): Promise<object> {
   // One picture for each of them
   for (let i = 0; i < wish.count * 2 + 2; i++) { game.picture(1 / 60); await turn(); }
   game.paused = false;
-  return { end, kills, state: state(), took, long, ...view.now };
+  return { end, kills, state: state(), took, loading, long, ...view.now };
 }
 /** On to so many seconds after the end, or before it, in pictures of so many steps */
 async function go(to: number, each: number, width: number, height: number): Promise<object> {

@@ -70,7 +70,7 @@ say('sculpture', len(high.data.polygons), 'faces')
 
 # ---------------------------------------------------------------- what it wears
 gear_ = Gear(body)
-EYE = {'fineBody': (Vector((0.0338, 0.0656, 1.6985)), 0.0150)}.get(BASE) or tuple([Vector(rig['eye'][:3]), rig['eye'][3]])
+EYE = {'fineBody': (Vector((0.0338, 0.0656, 1.6985)), 0.0150)}.get(BASE) or tuple([Vector(rig['eye'][:3]) + Vector((0, 0.0022, -0.0025)), rig['eye'][3]])   # up to the lids
 gear_.dress(EYE)
 gear = gear_.build()
 say('gear', len(gear.data.polygons), 'triangles')
