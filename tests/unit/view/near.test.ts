@@ -17,7 +17,8 @@ function shape(): unknown {
     g.setIndex([0, 1, 2]);
     return g;
   };
-  return { geometry: of(), team: [0, 0], base: new Float32Array(9), materials: [new MeshStandardMaterial({ name: 'skin', map: new Texture() }), new MeshStandardMaterial({ name: 'team' })], skin: { geometry: of(), from: 0, long: 3 } };
+  const skin = new MeshStandardMaterial({ name: 'skin', map: new Texture() }), team = new MeshStandardMaterial({ name: 'team' }), part = { geometry: of(), from: 0, long: 3, look: skin };
+  return { geometry: of(), team: [0, 0], base: new Float32Array(9), materials: [skin, team], parts: { skin: part, gear: part } };
 }
 const { makeBones } = await import('../../../src/view/fighter/model');
 function figure(): Figure & { seen: boolean } {

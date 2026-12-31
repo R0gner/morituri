@@ -255,7 +255,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       world.fighters.forEach((f, i) => fighter(f, i, frame, seen, time));
       hatches.draw(pen);
       things.show(frame, { pen, ground: effects.ground, air: effects.air, on: (t) => hatches.on(t) }, bodies);
-      bodies.forEach((figure, i) => near.mark(figure, (kind) => (kind === 'blood' && !settings.blood ? 0 : worn.of(i, kind))));
+      bodies.forEach((figure, i) => near.mark(figure, (kind) => (kind !== 'sand' && !settings.blood ? 0 : worn.of(i, kind))));
       effects.burn(stands!.fires);
       // Above everything else on the sand, also above the night
       showGrabs(world, everybody, colors, effects);

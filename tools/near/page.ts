@@ -13,18 +13,19 @@ import { createFighter } from '../../src/view/fighter';
 import { DEMOS, step, worldOf } from '../../src/view/fighter/lab';
 import { skyOf, Sun } from '../../src/view/light';
 import { arrived, modelOf, shape } from '../../src/view/models';
+import { Near, type Kind } from '../../src/view/near';
 import { Pen } from '../../src/view/pen';
 import { createRenderer } from '../../src/view/renderer';
 import { GRADES } from '../../src/view/settings';
 import { slotOf } from '../../src/view/things';
 import { firstOf, take, takenOf, versions } from '../../src/view/versions';
 
-/** round: radians from which side, aim: how high it looks, far: metres, angle: degrees that are seen */
-interface Wish { version: string | null; pose: string; time: number; round: number; high?: number; far?: number; aim?: number; angle?: number; count?: number; times?: number; width: number; height: number; ratio?: number; helmet?: string | null; color?: string }
+/** worn: what a round has left (src/view/worn.ts), with the gladiator that near.ts has. round: radians from which side, aim: how high it looks, far: metres, angle: degrees that are seen */
+interface Wish { version: string | null; pose: string; time: number; round: number; high?: number; far?: number; aim?: number; angle?: number; count?: number; times?: number; width: number; height: number; ratio?: number; helmet?: string | null; color?: string; worn?: Partial<Record<Kind, number>> }
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 async function draw(wish: Wish): Promise<{ first: number; each: number; triangles: number; calls: number }> {
-  const { version, pose, time, round, high = 0.2, far = 4.4, aim = 1.05, angle = 32, count = 1, times = 0, width, height, ratio = 1, helmet = 'helmet', color = '#d8402f' } = wish;
+  const { version, pose, time, round, high = 0.2, far = 4.4, aim = 1.05, angle = 32, count = 1, times = 0, width, height, ratio = 1, helmet = 'helmet', color = '#d8402f', worn } = wish;
   // With a fine gladiator everything else is fine as well, where there is something
   await Promise.all([...versions.keys()].map((name) => take(name, name === 'fighter' ? version : version ? firstOf(name) : null)));
   // Otherwise it would be the one of the game, under another name
@@ -82,6 +83,13 @@ async function draw(wish: Wish): Promise<{ first: number; each: number; triangle
   camera.position.set(Math.sin(round) * Math.cos(high), Math.sin(high), Math.cos(round) * Math.cos(high)).multiplyScalar(far).add(middle);
   camera.lookAt(middle);
   camera.updateMatrixWorld();
+  if (worn) {
+    const near = new Near(renderer, scene, camera, pen);
+    for (let i = 0; i < 900 && !near.ready(figures); i++) { near.next(figures, figures.map(() => cloth), true, true); await wait(2); }
+    near.close(true, figures);
+    for (const figure of figures) near.mark(figure, (kind) => worn[kind] ?? 0);
+    hands();
+  }
   const gl = canvas.getContext('webgl2')!, pixel = new Uint8Array(4), one = async (): Promise<number> => { const from = performance.now(); sun.fresh(); await renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return performance.now() - from; };
   const first = await one(), all: number[] = [];
   for (let i = 0; i < times; i++) all.push(await one());

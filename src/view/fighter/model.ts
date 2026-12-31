@@ -11,9 +11,12 @@ export const SKIRTS = [[SKIRT, MORE], [MORE + 1, MORE + 2]] as const;
 
 /**
  * materials: only of a fine one with pictures of its own (../near.ts), one for each group of the geometry, the last one takes the colour of
- * the player. skin: of a fine one, the bare body alone, a part of the same corners.
+ * the player. skin and gear: of a fine one, the bare body alone and all that is worn, parts of the same corners.
  */
-export interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array; materials: MeshStandardMaterial[] | null; skin: { geometry: BufferGeometry; from: number; long: number } | null }
+export interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array; materials: MeshStandardMaterial[] | null; parts: Readonly<Record<Piece, Part>> | null }
+interface Part { geometry: BufferGeometry; from: number; long: number; look: MeshStandardMaterial }
+/** Each has a set of pictures. What is dyed belongs to the gear. */
+export type Piece = 'skin' | 'gear';
 
 /** Its address with the hash, see deploy/README.md */
 const ADDRESS = Object.values(import.meta.glob<string>('/public/models/fighter.glb', { query: '?url', import: 'default', eager: true }))[0]!;
@@ -114,8 +117,10 @@ function* pieces(scene: Object3D): Generator<undefined, Shape> {
   geometry.setAttribute('skinWeight', new BufferAttribute(weights, 4));
   geometry.setIndex(index);
   groups.forEach(([from, long], i) => geometry.addGroup(from, long, i));
-  const bareSkin = fine ? parts.findIndex((m) => (m.material as MeshStandardMaterial).name === 'skin') : -1, [begins, long] = groups[bareSkin] ?? [0, 0];
-  return { geometry, team: [team, count], base, materials: fine ? materials : null, skin: long ? { geometry: partOf(geometry, begins, long), from: begins, long } : null };
+  const [bareSkin] = groups, one = (from: number, long: number, look: MeshStandardMaterial): Part => ({ geometry: partOf(geometry, from, long), from, long, look });
+  // The skin comes first in these files, and everything else behind it
+  const both = fine && bareSkin && materials[1] && materials[0]!.name === 'skin' ? { skin: one(0, bareSkin[1], materials[0]!), gear: one(bareSkin[1], index.length - bareSkin[1], materials[1]) } : null;
+  return { geometry, team: [team, count], base, materials: fine ? materials : null, parts: both };
 }
 
 /** The same corners, but only some of the triangles */
@@ -147,9 +152,9 @@ export async function makeMesh(skeleton: Skeleton, color: Color): Promise<Skinne
 export function makeFine({ geometry, materials }: Shape, skeleton: Skeleton, color: Color): SkinnedMesh {
   return onBones(new SkinnedMesh(geometry, materials!.map((m) => (m.name === 'team' ? dyed(m, color) : m))), skeleton);
 }
-/** Something that lies on the skin of a fine one */
-export function makeLayer({ skin }: Shape, skeleton: Skeleton, look: MeshStandardMaterial): SkinnedMesh {
-  const mesh = onBones(new SkinnedMesh(skin!.geometry, look), skeleton);
+/** Something that lies on a fine one */
+export function makeLayer({ geometry }: Part, skeleton: Skeleton, look: MeshStandardMaterial): SkinnedMesh {
+  const mesh = onBones(new SkinnedMesh(geometry, look), skeleton);
   mesh.castShadow = false;
   return mesh;
 }

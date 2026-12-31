@@ -3,6 +3,8 @@ pixel is. Everything smaller is worked out here for each pixel from that place, 
 import os, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import bpy, math
+from math import atan2, cos, pi, radians, sin
+
 import numpy as np
 from mathutils import Vector
 
@@ -476,43 +478,109 @@ def left_by_the_fight(P):
 
 
 SAND, BLOOD = np.array([0.40, 0.265, 0.160]), np.array([0.130, 0.012, 0.008])
-# As it is on the sand of the game
-FRESH = np.array([0.205, 0.010, 0.010])
+
+
+# What a layer is made of. x, z in metres while the arms are stretched out, +x is the arm with the weapon.
+#   ('splash', x, z, size, fling)     a wet patch with a torn edge, longer towards fling (degrees, 0: +x, 90: up)
+#   ('throw', x, z, x, z, size, n)    a line of n drops from here to there, smaller and longer on the way
+#   ('run', x, z, end, size)          down from there to this height
+# The first number: from which amount on it is there, 0 to 1 (src/view/worn.ts). Whatever is not named here stays clean.
+KILLS = [                                             # of others: one kill about 0.34, two 0.67, three all of it
+    (0.08, ('throw', 0.330, 1.462, 0.235, 1.448, 0.0045, 4)),
+    (0.20, ('splash', 0.735, 1.425, 0.036, 180)), (0.20, ('throw', 0.690, 1.430, 0.470, 1.452, 0.0095, 7)),
+    (0.20, ('splash', 0.100, 1.372, 0.027, 155)), (0.20, ('throw', 0.070, 1.386, -0.105, 1.448, 0.0120, 9)), (0.22, ('run', 0.104, 1.360, 1.225, 0.0044)),
+    (0.52, ('splash', 0.070, 1.262, 0.030, 200)), (0.52, ('throw', 0.036, 1.250, -0.135, 1.170, 0.0098, 9)), (0.56, ('run', 0.064, 1.250, 1.120, 0.0042)), (0.58, ('run', 0.086, 1.250, 1.172, 0.0030)),
+    (0.54, ('throw', 0.044, 1.625, -0.012, 1.668, 0.0042, 4)), (0.56, ('splash', 0.375, 1.452, 0.024, 190)),
+    (0.84, ('splash', -0.072, 1.372, 0.044, 200)), (0.84, ('throw', -0.120, 1.368, -0.330, 1.440, 0.0115, 9)), (0.86, ('run', -0.058, 1.350, 1.150, 0.0048)), (0.88, ('run', -0.086, 1.350, 1.235, 0.0036)),
+    (0.86, ('splash', 0.120, 0.700, 0.026, 250)), (0.88, ('run', 0.124, 0.690, 0.560, 0.0036)), (0.86, ('splash', 0.560, 1.436, 0.030, 170)),
+]
+WOUND = [                                             # one's own: a fist, a blow one survives, the last one
+    (0.08, ('splash', 0.021, 1.618, 0.0060, 270)), (0.10, ('run', 0.021, 1.616, 1.588, 0.0020)),
+    (0.26, ('splash', -0.108, 1.392, 0.020, 210)), (0.28, ('run', -0.106, 1.385, 1.290, 0.0036)), (0.28, ('throw', -0.130, 1.390, -0.215, 1.432, 0.0065, 5)),
+    (0.60, ('splash', 0.012, 1.292, 0.056, 25)), (0.60, ('splash', 0.052, 1.322, 0.030, 40)), (0.60, ('throw', 0.075, 1.335, 0.300, 1.462, 0.0125, 10)),
+    (0.62, ('run', -0.012, 1.270, 1.075, 0.0058)), (0.64, ('run', 0.020, 1.265, 1.120, 0.0072)), (0.66, ('run', 0.046, 1.290, 1.165, 0.0042)),
+]
+BEHIND = [
+    (0.08, ('splash', 0.030, 1.560, 0.0060, 270)),
+    (0.26, ('splash', 0.105, 1.400, 0.020, 330)), (0.28, ('run', 0.104, 1.392, 1.300, 0.0036)), (0.28, ('throw', 0.128, 1.400, 0.215, 1.436, 0.0065, 5)),
+    (0.60, ('splash', -0.030, 1.330, 0.056, 155)), (0.60, ('splash', -0.072, 1.358, 0.028, 140)), (0.60, ('throw', -0.092, 1.370, -0.300, 1.462, 0.0125, 10)),
+    (0.62, ('run', -0.040, 1.305, 1.110, 0.0070)), (0.64, ('run', -0.008, 1.300, 1.160, 0.0050)),
+]
+EDGE = 0.0016                                         # metres from nothing to all of it: where it ends moves only so far
+
+
+def marks(P, what, front):
+    """How early each place gets something, 0: never, 1: at once, and how thick it is there"""
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    early, thick = np.zeros(x.shape, np.float32), np.zeros(x.shape, np.float32)
+    side = (y > -0.055) if front else (y < 0.0)
+    chance = np.random.RandomState(7 if front else 11)
+    ragged = 0.55 * noise(P, 95, 261, 2) + 0.45 * noise(P, 220, 263)
+
+    def put(birth, inside, deep):
+        """inside: metres from the edge inwards"""
+        on = soft(-EDGE / 2, EDGE / 2, inside) * side
+        early[...] = np.maximum(early, on * (1 - birth))
+        thick[...] = np.maximum(thick, on * soft(0, deep, inside))
+
+    def drop(birth, cx, cz, r, long, turn):
+        """An egg, its thin end where it flew to"""
+        u, v = (x - cx) * cos(turn) + (z - cz) * sin(turn), (z - cz) * cos(turn) - (x - cx) * sin(turn)
+        wide = r * (1 - 0.35 * np.clip(u / (r * long), -1, 1))
+        put(birth, (1 - np.sqrt((u / (r * long)) ** 2 + (v / wide) ** 2)) * r, r * 0.8)
+
+    for birth, (kind, *n) in what:
+        if kind == 'splash':
+            cx, cz, r, turn = n[0], n[1], n[2], radians(n[3])
+            u, v = (x - cx) * cos(turn) + (z - cz) * sin(turn), (z - cz) * cos(turn) - (x - cx) * sin(turn)
+            way, far = np.arctan2(v, u), np.hypot(np.where(u > 0, u / 1.45, u), v)
+            # fingers, most of them where it flew to
+            fingers = sum((0.10 + 0.24 * (abs(at) < 0.9)) * h * np.exp(-((np.angle(np.exp(1j * (way - at)))) / w) ** 2) for at, h, w in zip(chance.uniform(-pi, pi, 9) * 0.8, chance.uniform(0.5, 1.6, 9), chance.uniform(0.07, 0.16, 9)))
+            put(birth, r * (0.80 + fingers) - far + 0.0032 * ragged * min(1, r / 0.02), r * 0.55)
+            for k in range(int(3 + r * 90)):              # few that left it, close by
+                way_, out = turn + chance.normal(0, 0.55), r * chance.uniform(1.7, 2.7)
+                drop(birth + 0.01, cx + out * cos(way_), cz + out * sin(way_), max(0.0016, r * chance.uniform(0.04, 0.13)), chance.uniform(1.2, 2.4), way_)
+        elif kind == 'throw':
+            ax, az, bx, bz, r, count = n
+            turn = atan2(bz - az, bx - ax)
+            for k in range(count):
+                t = min(1, (k + 0.45 + chance.uniform(-0.38, 0.38)) / count)
+                off = chance.normal(0, 0.0085) * (0.5 + t)
+                drop(birth + 0.02 * t, ax + (bx - ax) * t - off * sin(turn), az + (bz - az) * t + off * cos(turn) + 0.012 * sin(pi * t), max(0.0015, r * (1 - 0.80 * t) * chance.uniform(0.45, 1.15)), 1.2 + 1.7 * t, turn + chance.normal(0, 0.12))
+        else:
+            cx, top, end, r = n
+            down, seed = P * np.array([0, 0, 1]), int(cx * 1000) % 97 + 270
+            wave = cx + 0.0065 * noise(down, 17, seed, 2)
+            wide = r * (0.55 + 0.45 * soft(end, top, z) + 0.28 * noise(down, 60, seed + 1) + 0.65 * np.exp(-((z - end - r) / (r * 1.6)) ** 2))
+            below = np.minimum(z - end, 9)
+            put(birth, np.minimum(np.minimum(wide - np.abs(x - wave), below), top + 0.01 - z), r)
+    return early, thick
+
+
+THIN, THICK = np.array([0.150, 0.0045, 0.004]), np.array([0.026, 0.0012, 0.0012])
 
 
 def layers(P):
-    """The same as pictures of their own, to lie over A when it happens (src/view/worn.ts): more of it, since it comes on slowly. Colour and how much."""
-    x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    """Pictures that lie over A when it happens (src/view/worn.ts). Sand: colour and how much. Blood: colour, and how early it is there: the game draws whatever is above a limit, so its edge is always sharp."""
+    x, z = P[..., 0], P[..., 2]
     caked, _ = left_by_the_fight(P)
-    # hands and the forearm of the weapon: what runs down the blade
-    hand = soft(0.52, 0.80, np.abs(x)) * (z > 1.2) * np.where(x > 0, 1.0, 0.6)
-    drops = soft(0.62, 0.80, noise(P * np.array([0.35, 1, 1]), 70, 231, 3) * 0.55 + hand * 0.72) * soft(0.2, 0.5, hand)
-    # Where the blows go: one wet patch with a torn edge each, and what was thrown further, drops of every size, fewer and smaller the further away
-    torn, front = 0.30 * noise(P, 34, 245, 3) + 0.16 * noise(P, 110, 247, 2), soft(-0.09, -0.05, y)
-    for (ax, az), wide, high, side in (((0.075, 1.375), 0.062, 0.040, front), ((-0.055, 1.17), 0.040, 0.030, front), ((-0.40, 1.44), 0.055, 0.050, 1), ((0.115, 0.71), 0.040, 0.055, soft(-0.004, 0.004, y))):
-        far = np.sqrt(((x - ax) / wide) ** 2 + ((z - az) / high) ** 2)
-        drops = np.maximum(drops, soft(1.05, 0.93, far + torn) * side)
-        for often, least, seed in ((38, 0.62, 249), (80, 0.62, 251)):
-            drops = np.maximum(drops, soft(least, least + 0.05, noise(P, often, seed) - 0.13 * np.maximum(far - 1.2, 0)) * (far < 3.4) * side)
-    # and runs down from there, thinner on the way, with a drop at the end
-    for ax, top, end, thick, seed in ((0.050, 1.37, 1.205, 0.0050, 233), (0.088, 1.36, 1.255, 0.0065, 235), (0.112, 1.36, 1.290, 0.0045, 237), (-0.066, 1.16, 1.085, 0.0045, 239), (-0.044, 1.16, 1.115, 0.0040, 253), (0.108, 0.68, 0.565, 0.0050, 255), (0.128, 0.68, 0.610, 0.0040, 257)):
-        d = np.abs(x - ax - 0.006 * noise(P * np.array([0, 0, 1]), 26, seed)) / (thick * (0.65 + 0.35 * soft(end, top, z) + 0.6 * np.exp(-((z - end - 0.006) / 0.007) ** 2)))
-        drops = np.maximum(drops, soft(1.15, 0.85, d) * (z < top) * (z > end) * (y > -0.02))
-    for _, _, blood in cuts(P):
-        drops = np.maximum(drops, blood)
     dusty = soft(0.50, 0.95, noise(P, 26, 241, 4) * 0.5 + 0.55 * soft(1.0, 0.5, z) + 0.25 * soft(0.45, 0.7, np.abs(x))) * 0.6
-    return ((SAND * (1 + 0.25 * noise(P, 330, 207))[..., None], np.clip(np.maximum(caked * 0.85, dusty), 0, 1)),
-            (FRESH * (1 + 0.45 * noise(P, 60, 243, 2))[..., None], np.clip(drops * 0.94, 0, 1)))
+    yield 'sand', SAND * (1 + 0.25 * noise(P, 330, 207))[..., None], np.clip(np.maximum(caked * 0.85, dusty), 0, 1)
+    for name, what, front in (('blood', KILLS, True), ('wound', WOUND, True), ('behind', BEHIND, False)):
+        early, thick = marks(P, what, front)
+        yield name, THIN + (THICK - THIN) * soft(0.0, 0.75, thick)[..., None], early
 
 
-def lay(P, inside):
-    """Into the folder KEPT, for _nearLayers.py"""
+def lay(P, inside, of):
+    """of: skin or gear. Into the folder KEPT, for _nearLayers.py"""
     at = np.nonzero(inside)
-    for what, plain, (q, much) in zip(('sand', 'blood'), (SAND, FRESH), layers(P[at])):
+    for what, q, much in layers(P[at]):
+        if of == 'gear' and what == 'sand':
+            continue
         im = np.zeros(inside.shape + (4,), np.float32)
-        im[..., :3] = plain
+        im[..., :3] = SAND if what == 'sand' else THIN
         im[at] = np.concatenate([q, much[..., None]], -1)
-        np.save(os.path.join(os.environ['KEPT'], f'A-{what}.npy'), halved(im).astype(np.float32))
+        np.save(os.path.join(os.environ['KEPT'], f'A-{what}-{of}.npy'), halved(im).astype(np.float32))
 
 
 def after_the_fight(c, colour, rough, wet):
@@ -733,9 +801,9 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
         gear_.hide_render = False
         P = bake_(ob, 'EMIT', emits(place))[..., :3] - 4
         if only == 'layers':                          # nothing but what lies over the skin of A
-            lay(P, np.linalg.norm(P + 4, axis=-1) > 0.5)
-            say('layers painted')
-            return {}
+            lay(P, np.linalg.norm(P + 4, axis=-1) > 0.5, name)
+            say(name, 'layers painted')
+            continue
         if name == 'skin':
             # nothing of the gear may stand between the shape and its sculpture
             gear_.hide_render = True
@@ -756,14 +824,14 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
             # the arms are stretched out here. Hanging or raised the shoulder comes out from under what lies on it.
             out_ = soft(0.150, 0.185, np.abs(P[..., 0])) * soft(0.330, 0.285, np.abs(P[..., 0])) * soft(1.26, 1.32, P[..., 2])
             S = S + (1 - S) * 0.62 * out_
+            # and the fists are closed here: an open hand is as light as the arm
+            S = S + (1 - S) * 0.70 * soft(0.690, 0.730, np.abs(P[..., 0]))
         say(name, 'baked')
         N = np.where((np.linalg.norm(N, axis=-1, keepdims=True) > 0.5) & (N[..., 2:] > 0.05), N, np.array([0, 0, 1]))
         c = Canvas(P.astype(np.float32), N.astype(np.float32), soft(0.0, 0.92, S))
         if name == 'skin':
             c.face = FACES[base]
             colour, rough, metal = skin(c, bold)
-            if sample == 'A' and os.environ.get('KEPT'):
-                lay(c.P, c.inside)
         else:
             told_ = bake_(ob, 'EMIT', emits(told))
             M = bake_(ob, 'EMIT', emits(metres))[..., :3] - 4

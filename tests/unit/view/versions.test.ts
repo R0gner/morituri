@@ -22,5 +22,5 @@ test('whoever chooses the usual one keeps it', async () => {
 });
 test.each(['A', 'B', 'C'])('gladiator %s can be the one, whatever there is besides is for A only', (name) => {
   expect(existsSync(`public/models/versions/fighter/${name}.glb`)).toBe(true);
-  for (const kind of ['blood', 'sand']) expect(existsSync(`public/models/versions/fighter/${name}-${kind}.webp`)).toBe(name === 'A');
+  for (const kind of ['sand-skin', 'blood-skin', 'blood-gear', 'wound-skin', 'wound-gear', 'behind-skin', 'behind-gear']) expect(existsSync(`public/models/versions/fighter/${name}-${kind}.webp`)).toBe(name === 'A');
 });
