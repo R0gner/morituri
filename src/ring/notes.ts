@@ -218,8 +218,8 @@ export class Notes {
   }
   /** A voice has arrived: soon it is text */
   async reads(id: string): Promise<void> {
-    const text = await understood(id);
-    if (text) this.show(fill(t().ring.notes.understood, { text }), 'fine', LONG);
+    const text = await understood(id), words = t().ring.notes;
+    if (text !== null) this.show(text ? fill(words.understood, { text }) : words.notUnderstood, text ? 'fine' : 'waits', LONG);
   }
   /** Large, where everything is said that plays */
   say(text: string): void { this.does.list.announce(text); }

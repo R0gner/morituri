@@ -137,14 +137,14 @@ export class Post {
 
 /** Seconds after which somebody asks whether the voice has become text */
 const ASKS = [1, 2, 3, 4, 5, 10, 15, 20];
-/** What was understood. null: nothing, or it takes too long. */
+/** What was understood. '': nothing. null: it takes too long, nobody knows yet. */
 export async function understood(id: string, wait: (seconds: number) => Promise<void> = (s) => new Promise((done) => setTimeout(done, s * 1000))): Promise<string | null> {
   for (const seconds of ASKS) {
     await wait(seconds);
     try {
       const answer = await fetch(`/api/notes/${id}`, { cache: 'no-store' }), { state, text } = await answer.json() as { state?: string; text?: string };
-      if (state === 'failed') return null;
-      if (state === 'text') return typeof text === 'string' && text.trim() ? text.trim() : null;
+      if (state === 'failed') return '';
+      if (state === 'text') return typeof text === 'string' ? text.trim() : '';
     } catch { /* the next time */ }
   }
   return null;

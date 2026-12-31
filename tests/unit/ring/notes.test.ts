@@ -2,7 +2,7 @@
 import { expect, test, vi } from 'vitest';
 import { HeardLog } from '../../../src/ring/heard';
 import { readLab } from '../../../src/ring/listener';
-import { memoryShelf, newId, Post, type Note, type State } from '../../../src/ring/post';
+import { memoryShelf, newId, Post, understood, type Note, type State } from '../../../src/ring/post';
 import { eventText } from '../../../src/ring/told';
 import type { GameEvent } from '../../../src/sim';
 
@@ -73,4 +73,11 @@ test('one that is not wanted holds nobody up, and a full place or a lost passwor
     await stranger.post.add(note());
     expect([full, stranger].map((l) => last(l.states).trouble)).toEqual(['full', 'stranger']);
   } finally { vi.useRealTimers(); }
+});
+
+test('nothing understood is something else than not known yet', async () => {
+  const asks = async (...states: object[]): Promise<string | null> => { vi.stubGlobal('fetch', async () => new Response(JSON.stringify(states.length > 1 ? states.shift() : states[0]))); try { return await understood('x', async () => {}); } finally { vi.unstubAllGlobals(); } };
+  expect(await asks({ state: 'waiting' }, { state: 'text', text: ' Too much bass ' })).toBe('Too much bass');
+  expect(await asks({ state: 'failed', text: '' })).toBe('');
+  expect(await asks({ state: 'waiting' })).toBeNull();
 });
