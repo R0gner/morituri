@@ -9,7 +9,7 @@ import { record } from 'couchgames-check/check';
 import { Quaternion, Vector3, type Matrix4 } from 'three/webgpu';
 import { Game } from '../../src/game';
 import { NOTHING, pack, unpack, type Stage } from '../../src/net/stage';
-import { emptyInput, numbers, WEAPON_KINDS, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing, type WeaponKind } from '../../src/sim';
+import { emptyInput, numbers, WEAPON_KINDS, type Frame, type GameEvent, type Grade, type Input, type MatchOptions, type Person, type Thing, type WeaponKind } from '../../src/sim';
 import { createView } from '../../src/view';
 import { Figure } from '../../src/view/fighter/figure';
 import { Pen } from '../../src/view/pen';
@@ -20,7 +20,7 @@ import { browser, place, sameChance } from './pretended';
 
 /** What a device says: who, and what they hold from now on, as `pack()` makes it */
 export type Said = readonly [person: string, input: number];
-interface Setup { people: number; bots: number; arenas: string[]; rounds: number }
+export interface Setup { people: number; bots: number; arenas: string[]; rounds: number; grade?: Grade }
 
 const at = new Vector3(), turn = new Quaternion(), size = new Vector3();
 const drawn = (id: string, kind: string, large: number, matrix: Readonly<Matrix4>): Drawn => { matrix.decompose(at, turn, size); return { id, kind, at: at.toArray(), size: large, turn: turn.toArray() }; };
@@ -91,13 +91,13 @@ class Lens {
 /** Nothing depends on this number: the limits below were tried with 1 to 25 */
 const CHANCE = 1;
 async function begin({ seed, setup, pictures }: Start): Promise<Play<Said>> {
-  const { people, bots, arenas, rounds } = setup as Setup, held = new Map<string, Input>();
+  const { people, bots, arenas, rounds, grade } = setup as Setup, held = new Map<string, Input>();
   if (pictures) browser();
   const back = pictures ? sameChance(CHANCE) : () => {};
   const lens = pictures ? new Lens() : null, game = new Game({ parts: lens ? await lens.parts() : [], read: () => held });
   const all: Person[] = Array.from({ length: people + bots }, (_, i) => ({ id: `p${i}`, name: `p${i}`, color: '#d8402f', bot: i >= people }));
   for (const p of all) if (!p.bot) held.set(p.id, emptyInput());
-  game.start({ goal: { kind: 'first', rounds }, arenas, seed } satisfies Omit<MatchOptions, 'people'>, all);
+  game.start({ goal: { kind: 'first', rounds }, arenas, seed } satisfies Omit<MatchOptions, 'people'>, all, grade);
   return {
     input: ([person, input]) => { held.set(person, unpack(input)); },
     step: () => game.picture(numbers.STEP),
@@ -140,15 +140,15 @@ const subject: Subject<Said> = {
 };
 export default subject;
 
+const chance = (n: number): number => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+/** Not somebody who plays well, but somebody who does everything: walks, strikes, holds, throws, rolls and jumps. So many of them take turns. */
+export const everything = (people: number, row = 0) => (step: number): Said | undefined => {
+  if (step % 12) return undefined;
+  const n = step / 12, way = Math.floor(chance(n + row) * 8) * (Math.PI / 4), does = Math.floor(chance(n + row + 0.5) * 8);
+  return [`p${n % people}`, does === 7 ? NOTHING : pack({ ...emptyInput(), moveX: Math.cos(way), moveY: Math.sin(way), strike: does === 1 || does === 2, take: does === 3, throw: does === 4, roll: does === 5, jump: does === 6, block: does === 0 })];
+};
 /** Makes tests/plays/ anew, `node tools/check.mjs --record`: only when the inputs or the state have another form, otherwise it stays what it was */
 export async function recorded(version: string): Promise<Record<string, Recording<Said>>> {
-  // Not somebody who plays well, but somebody who does everything: walks, strikes, holds, throws, rolls and jumps
-  const chance = (n: number): number => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-  const input = (step: number): Said | undefined => {
-    if (step % 12) return undefined;
-    const n = step / 12, way = Math.floor(chance(n) * 8) * (Math.PI / 4), does = Math.floor(chance(n + 0.5) * 8);
-    return [`p${n % 2}`, does === 7 ? NOTHING : pack({ ...emptyInput(), moveX: Math.cos(way), moveY: Math.sin(way), strike: does === 1 || does === 2, take: does === 3, throw: does === 4, roll: does === 5, jump: does === 6, block: does === 0 })];
-  };
   const bots = { seed: 8, steps: 1200, version, setup: { people: 0, bots: 8, arenas: ['sands'], rounds: 2 } satisfies Setup };
-  return { 'eight-bots': await record(subject, bots), 'two-people': await record(subject, { ...bots, seed: 13, steps: 1800, setup: { people: 2, bots: 2, arenas: ['cross'], rounds: 3 } satisfies Setup, input }) };
+  return { 'eight-bots': await record(subject, bots), 'two-people': await record(subject, { ...bots, seed: 13, steps: 1800, setup: { people: 2, bots: 2, arenas: ['cross'], rounds: 3 } satisfies Setup, input: everything(2) }) };
 }
