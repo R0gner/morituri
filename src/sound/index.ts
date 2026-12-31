@@ -5,8 +5,10 @@
  */
 import { audioContext } from '../audio';
 import type { Frame, Part, Person, World } from '../sim';
+import { Blows, type Piece, type Playing } from './blows';
 import { CrowdAudio } from './crowd';
 import { mapEvent, type SoundTrigger } from './events';
+import { recordings } from './files';
 import { EdgeFireAudio } from './fire';
 import { FlightAudio } from './flight';
 import { HatchSound } from './hatches';
@@ -15,6 +17,7 @@ import { TriumphSound } from './triumph';
 
 export { soundSettings, soundVariants, DUAL_SOUND_IDS, type DualSoundId, type SoundVariant } from './settings';
 export { MAX_VOICES, slowRate } from './mixer';
+export { ALL, recordings, type Slot } from './files';
 
 export interface SoundPart extends Part {
   /** Unlock or resume the audio context (called automatically on first user input). */
@@ -54,6 +57,7 @@ export function createSound(): SoundPart {
   let disposed = false;
   const hatches = new HatchSound();
   const triumph = new TriumphSound();
+  const blows = new Blows(recordings);
 
   const ensureEngine = (): boolean => {
     if (disposed) return false;
@@ -114,6 +118,9 @@ export function createSound(): SoundPart {
       edgeIgnited = world.edge > 0;
       hatches.begin(world);
       triumph.begin();
+      blows.begin();
+      // Nobody waits for them: until they are there everything is drawn
+      void recordings.load('fight');
       if (!mixer || !flight || !crowd || !fire || !ctx || ctx.state !== 'running') return;
       flight.clear();
       mixer.setSlow(1);
@@ -163,11 +170,15 @@ export function createSound(): SoundPart {
         );
       };
 
+      const piece = (p: Piece): Playing | null => mixer!.playPiece(p, reserved);
+      blows.next(frame, piece);
+
       // Skip huge fast-forwarded test step batches (frame.seconds > 0.25) to avoid saturating the audio thread
       const events = frame.seconds > 0.25 ? frame.events.slice(-6) : frame.events;
       for (const event of events) {
         const outcome = mapEvent(event, frame.world);
         if (outcome.crowd) crowd.react(outcome.crowd);
+        if (blows.hears(event, frame.world, piece)) continue;
         for (const trig of outcome.triggers) emit(trig);
       }
 

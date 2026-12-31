@@ -260,6 +260,15 @@ export interface Part {
 }
 ```
 
+## Finished sounds
+
+All sounds are drawn in code. For some places there are finished files that sound better (#87): a blow with a blade, metal on a shield, and the audience. They may be part of the game but not be public, so **they are never committed here**, shown in a log or attached anywhere. They lie in the folder `morituri/` of a private repository, and `publish.yml` puts them into `sounds/morituri/`, which Git ignores. Everywhere else, in every checkout, pull request and test, they are missing and everything is drawn. So it is until they are loaded, and in browsers that do not know Opus (Safari before 18.4).
+
+- `npm run recorded -- <folder> --blow K --metalWood H` packs a folder of WAV files with its `index.json` (needs ffmpeg): `fight.ogg` for every fight, and `ring.ogg` with all other variants, which only `#lab=ring` loads. What it writes into `sounds/morituri/` goes into the private repository as it is.
+- `publish.yml` needs the secret `SOUNDS_KEY`, a key that can only read. If it is set and the files are missing or not those of their list (`-- --check`), nothing is published. To hear them on your own machine, with access: `git clone git@github.com:R0gner/couchgames-sounds.git sounds`.
+- `src/sound/files.ts` loads and decodes them at the side, and says which variant is heard in which place (`recordings.chosen`). `blows.ts` plays the air of a blow so early that it ends when the weapon arrives, and the hit with the event. The mixer treats a file like a drawn sound: voices, place, slow motion, loudness.
+- Tests bring small ones of their own (`recordedSounds`, `tests/unit/sound/made.ts`), whatever lies in `sounds/`.
+
 ## The picture
 
 - `view.show(frame)` is called for every picture. It keeps a pool of entities and never asks the rules for anything else.

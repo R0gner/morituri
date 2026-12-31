@@ -18,6 +18,7 @@
     "balance": "node tools/balance.mjs",
     "moves": "node tools/moves.mjs",
     "sounds": "node tools/sounds.mjs",
+    "recorded": "node tools/recorded.mjs",
     "look": "couchgames-check dist-check/adapter.js --build \"node tools/check.mjs\"",
     "same": "npm run look -- --against origin/main",
     "art": "node art/build.mjs"
