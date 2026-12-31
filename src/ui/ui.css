@@ -244,8 +244,6 @@ body:not(.touch) .chip:is(.told, .waits) .hands { visibility: hidden; }
 .touch .hands { left: 50%; top: calc(100% + .3 * var(--u)); transform: translateX(-50%); }
 .touch .mine .hands { padding: calc(.35 * var(--u)) calc(.9 * var(--u)); border-radius: calc(2 * var(--u)); background: rgba(24, 12, 5, .6); }
 .touch .mine .hands .icon { width: max(3.9 * var(--u), 18px); height: max(3.9 * var(--u), 18px); }
-/* At a thing on the ground: what the button does there */
-.grab { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .35em; padding: .15em .5em; white-space: nowrap; font-size: max(2.4 * var(--u), 12px); border-radius: 1em; background: rgba(24, 12, 5, .7); text-shadow: 0 1px 3px #000; }
 
 /* Fingers */
 .fingers { position: absolute; inset: 0; touch-action: none; }

@@ -93,20 +93,32 @@ test('signs: what the hands do, one after the other, names on a button, and a ne
   const signs = page.locator('.sign:visible'), waiting = page.locator('.why');
   await expect(signs).toHaveCount(2);
   await expect(signs.first()).toHaveText('schlagen');
-  // A sword at the feet: the button for it is told there. Then a shield in the other hand.
+  // A sword at the feet: the bar tells once that a tap picks it up, not the field. Then a shield in the other hand.
   await page.evaluate(() => {
     const { game } = window.morituri, world = game.world!, me = world.fighters.find((f) => f.person === 'p1')!;
     world.things.push({ id: 900, kind: 'sword', mode: 'ground', x: me.x, y: me.y, vx: 0, vy: 0, height: 0, angle: 0, spin: 0, owner: -1, crossed: 0, falls: 0, into: -1, passed: [] });
     game.step(1);
   });
-  await expect(page.locator('.grab:visible')).toHaveText(['aufheben']);
+  await expect(signs.first()).toHaveText('schlagen');
   await page.evaluate(() => { const { game } = window.morituri; game.world!.fighters.find((f) => f.person === 'p1')!.holds = ['roundShield', 'sword']; game.step(1); });
-  await expect(page.locator('.grab:visible')).toHaveCount(0);
   await expect(page.locator('.chip.mine').first().locator('.hands .icon:not(.none)')).toHaveCount(2);
-  // For a moment only, then the next one, then the name again. And whoever has done it twice is not told any more.
-  const later = (steps_: number): Promise<void> => page.evaluate((n) => { const { game } = window.morituri; for (const f of game.world!.fighters) f.state = 'free'; game.step(n); }, steps_);
-  await later(155);
-  await expect(signs.first()).toHaveText('Schild halten');
+  const told = (person: string, want: string): Promise<boolean> => page.evaluate(([who, text]) => {
+    const { game } = window.morituri, world = game.world!;
+    const sign = (): HTMLElement | null | undefined => {
+      const at = world.fighters.findIndex((f) => f.person === who);
+      return document.querySelectorAll<HTMLElement>('.chip')[at]?.querySelector<HTMLElement>('.sign:not([hidden])');
+    };
+    for (let n = 0; n < 400; n++) {
+      if (sign()?.textContent === text) return true;
+      world.things.length = 0;
+      for (const f of world.fighters) { f.state = 'free'; f.safe = 9; if (f.person !== who) f.holds = [null, null]; }
+      game.step(1);
+    }
+    return false;
+  }, [person, want] as const);
+  // For a moment only, then the next one: first the tap, then the shield, then the name again.
+  expect(await told('p1', 'aufheben')).toBe(true);
+  expect(await told('p1', 'Schild halten')).toBe(true);
   await expect(page.locator('.chip.told .name').first()).toBeHidden();
 
   await pads.plug(2);
@@ -118,6 +130,7 @@ test('signs: what the hands do, one after the other, names on a button, and a ne
   expect(new Set(colors).size).toBe(5);
 
   // Names at the beginning, then only for whoever asks
+  await page.evaluate(() => { const { game } = window.morituri; game.world!.time = 1; game.step(1); });
   const names = page.locator('.heads');
   await expect(names).toBeVisible();
   // Nobody dies while we look at signs: nobody has anything to strike with, whatever the bots are up to
