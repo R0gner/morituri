@@ -1,11 +1,12 @@
 /** What stands still: walls, gates and columns out of the arena, and the stands with people around it. */
-import { Box3, BoxGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3, InstancedMesh, type Object3D } from 'three/webgpu';
+import { Box3, BoxGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3, InstancedMesh, type Object3D, type PerspectiveCamera } from 'three/webgpu';
 import type { Arena, Rect } from '../../sim';
 import { inPicture } from '../camera';
 import { modelOf, ownShape, shape, type Model } from '../models';
 import { dice } from '../noise';
 import { still } from '../pen';
 import type { Grade } from '../settings';
+import { Crowd, row, type Kind, type Seat } from './crowd';
 import { isOpen as wideOpen, openParts } from './edges';
 
 const UP = new Vector3(0, 1, 0);
@@ -23,10 +24,14 @@ const banner = () => modelOf('arena/banner', () => shape([box(0.08, 3.2, 0.08), 
 const torch = () => modelOf('arena/torch', () => shape([box(0.4, 1.6, 0.4), 'stone']));
 const block = () => ownShape('block', () => shape([box(1, 1, 1), 'stone', 0.9]));
 const steps = () => modelOf('arena/standRow', () => shape(...[0, 1, 2].map((i) => [box(4, 0.5 * (i + 1), 0.8, 0.25 * (i + 1), 0.8 - i * 0.8), 'stone', 0.8] as const)));
-const person = (n: number) => modelOf(`arena/spectator${n}`, simplePerson, 'cloth');
+const person = (kind: Kind) => modelOf(`arena/spectator${kind[0]!.toUpperCase()}${kind.slice(1)}`, simplePerson, 'cloth');
+const light = (n: 0 | 1) => modelOf(`arena/spectatorLight${n + 1}`, simplePerson, 'cloth');
 const simplePerson = (): Model => shape([new CylinderGeometry(0.16, 0.24, 0.75, 7).translate(0, 0.4, 0), 'team'], [new SphereGeometry(0.13, 7, 6).translate(0, 0.95, 0), 'skin']);
 /** One by one, for the lab */
-export const OBJECTS = { wall, gate, portcullis, column, columnBroken: broken, banner, torch, standRow: steps, spectator1: () => person(1), spectator2: () => person(2), spectator3: () => person(3) } as const;
+export const OBJECTS = { wall, gate, portcullis, column, columnBroken: broken, banner, torch, standRow: steps, 
+  spectatorYouth: () => person('youth'), spectatorVeiled: () => person('veiled'), spectatorElder: () => person('elder'), spectatorDrinker: () => person('drinker'), spectatorFarmer: () => person('farmer'),
+  spectatorWaver: () => person('waver'), spectatorHooded: () => person('hooded'), spectatorFather: () => person('father'), spectatorLight1: () => light(0), spectatorLight2: () => light(1),
+} as const;
 
 export const TOP = 1.6;
 /** Walls throw their shadow as if they were only so high: otherwise a low sun would leave half of the arena in the dark */
@@ -80,14 +85,14 @@ export function solidsOf(arena: Arena): Group {
   return group;
 }
 
-const CLOTHES = ['#8d7a5c', '#a99372', '#6f5a41', '#7c4230', '#5e6250', '#8f6a3a', '#b7a78c', '#5b4a52'].map((c) => new Color(c));
 /** Every tier is so deep and so much higher. The first one stands right behind the walls, only where there are any. The second one goes
  *  all around. Beyond an open edge it stands so much farther away that even a wide screen shows nothing but sand there. */
 const FARTHER = 3.4;
 const DEPTH = 2.4, RISE = 1.35, FRONT = TOP - 0.05, LINTEL = 2;
-const SEATS = [[0.75, 0], [-0.05, 0.45], [-0.85, 0.9]] as const;
+/** Where the hips of a row are, and how high its feet. BEHIND: whoever stands behind the last row. */
+const SEATS = [[0.84, 0], [0.04, 0.45], [-0.76, 0.9]] as const, BEHIND = [-1.12, 1.35] as const;
 
-interface Life { at: Matrix4; beat: number; color: Color }
+interface Flag { at: Matrix4; beat: number }
 /** Metres beside the picture: as wide as somebody is, and as far as a hit shakes the camera */
 const BESIDE = 1.5;
 
@@ -98,30 +103,23 @@ export class Stands {
   readonly bars = new Group();
   /** Where fire burns */
   readonly fires: Vector3[] = [];
-  /** Those who are seen from above come first, and are so many (`few`) */
-  private crowd: { meshes: InstancedMesh[]; homes: Life[]; few: number }[] = [];
+  private readonly crowd: Crowd;
   /** Everything else around the field, and whether any of it is seen from above */
   private readonly around: { mesh: Mesh; seen: boolean }[] = [];
   private above = false;
   /** Pictures from above. The first ones show everything, so that no shader has to be made in the middle of the way down. */
   private pictures = 0;
-  private flags: { mesh: InstancedMesh; homes: Life[] }[] = [];
-  private excited = 0;
-  /** 1: they have been told to stand, stands: how far they are up */
-  private up = 0;
-  private standing = 0;
+  private flags: { mesh: InstancedMesh; homes: Flag[] }[] = [];
   private time = 0;
   private waited = 0;
   private turns = 0;
 
-  constructor(arena: Arena, { crowd: share, tiers }: Pick<Grade, 'crowd' | 'tiers'>, cloth: Color) {
-    const { group } = this, roll = dice(77), rows: Matrix4[] = [], blocks: Matrix4[] = [], front: Matrix4[] = [], flags: Matrix4[] = [], bars: Matrix4[] = [], people: Matrix4[][] = [[], [], []], colors: Color[][] = [[], [], []];
+  constructor(arena: Arena, { crowd: share, tiers, bodies }: Pick<Grade, 'crowd' | 'tiers' | 'bodies'>, cloth: Color) {
+    const { group } = this, roll = dice(77), rows: Matrix4[] = [], blocks: Matrix4[] = [], front: Matrix4[] = [], flags: Matrix4[] = [], bars: Matrix4[] = [], seats: Seat[] = [];
     const w = arena.width / 2, h = arena.height / 2, open = openParts(arena);
-    const seat = (x: number, y: number, z: number, turn: number): void => {
-      if (roll() > 0.86 * share) return;
-      const kind = Math.floor(roll() * 3);
-      people[kind]!.push(put(x, y, z, turn + (roll() - 0.5) * 0.7, 1, 0.92 + roll() * 0.2, 1));
-      colors[kind]!.push(CLOTHES[Math.floor(roll() * CLOTHES.length)]!);
+    /** People along a row. where: a place in it, so far to the side and further back than usual. */
+    const sit = (from: number, to: number, full: number, stands: boolean, front: boolean, turn: number, where: (at: number, back: number) => [number, number, number]): void => {
+      for (const { at, back, lean, friend } of row(from, to, full * share, roll)) { const [x, y, z] = where(at, back); seats.push({ x, y, z, turn: turn + lean, stands, front, friend }); }
     };
     const gaps = { x: wideOpen(arena, 'x') ? FARTHER : 0, y: wideOpen(arena, 'y') ? FARTHER : 0 };
     /** Four sides, seen from the middle. `along` goes to the right of whoever sits there. */
@@ -139,7 +137,10 @@ export class Stands {
           const [x, z] = place(along, middle), from = tier === 1 ? LINTEL : -0.2;
           blocks.push(put(x, from, z, turn, each, y - from, DEPTH));
           rows.push(put(x, y, z, turn, each / 4, 1, 1));
-          for (const [deep, up] of SEATS) for (let at = along - each / 2 + 0.3; at < along + each / 2 - 0.1; at += 0.62) seat(...at3(place(at + (roll() - 0.5) * 0.2, middle - deep), y + up), turn);
+          for (const [deep, up] of tier === tiers - 1 ? [...SEATS, BEHIND] : SEATS) {
+            const stands = up === BEHIND[1];
+            sit(along - each / 2 + 0.3, along + each / 2 - 0.25, stands ? 0.45 : 1, stands, !tier && !up, turn, (at, back) => at3(place(at, middle - deep + back), y + up));
+          }
           if (tier !== 1) continue;
           // Blocks in front, on pillars, and dark in between
           for (const part of [-0.25, 0.25]) { const [bx, bz] = place(along + part * each, DEPTH + 0.13); front.push(put(bx, LINTEL, bz, turn, each / 4, (y - LINTEL) / 1.6, 0.5)); }
@@ -158,18 +159,14 @@ export class Stands {
     for (const r of arena.walls) {
       if (Math.min(r.width, r.height) <= 1.2) continue;
       const mz = r.y + r.height / 2 - h, turn = mz > 0 ? Math.PI : 0, part = (r.height - 1.3) / 2.4;
-      for (const [deep, up] of SEATS) for (let x = r.x + 1; x < r.x + r.width - 0.8; x += 0.62) seat(x - w, TOP - 0.13 + up, mz + Math.cos(turn) * (deep * part - 0.1), turn);
+      for (const [deep, up] of SEATS) sit(r.x + 1, r.x + r.width - 0.8, 1, false, !up, turn, (x, back) => [x - w, TOP - 0.13 + up, mz + Math.cos(turn) * (deep * part - 0.1 - back)]);
     }
     const flat = { shadow: false };
     group.add(...still(block(), blocks, flat), ...still(wall(), front, flat), ...still(steps(), rows, flat), this.bars);
     this.bars.add(...still(portcullis(), bars, flat));
-    const alive = (home: readonly Matrix4[], colors: readonly Color[]): Life[] => home.map((at, i) => ({ at, beat: roll() * 6.28, color: colors[i] ?? cloth }));
-    people.forEach((matrices, i) => {
-      const homes = alive(matrices, colors[i]!), meshes = still(person(i + 1), matrices, { colors: colors[i]!, shadow: false });
-      group.add(...meshes);
-      this.crowd.push({ meshes, homes, few: homes.length });
-    });
-    const homes = alive(flags, []);
+    this.crowd = new Crowd(seats, person, light, bodies);
+    if (seats.length) group.add(...this.crowd.meshes);
+    const homes = flags.map((at): Flag => ({ at, beat: roll() * 6.28 }));
     for (const mesh of still(banner(), flags, { colors: flags.map(() => cloth), shadow: false })) { group.add(mesh); this.flags.push({ mesh, homes }); }
     // A fire on the wall at each corner. Where a corner is open nothing stands in the way.
     const lights = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, z]) => {
@@ -180,49 +177,41 @@ export class Stands {
       return [at];
     });
     group.add(...still(torch(), lights, flat), ...doors(arena, gaps));
-    const crowd = new Set<Object3D>(this.crowd.flatMap((c) => c.meshes));
+    const crowd = new Set<Object3D>(this.crowd.meshes);
     for (const o of group.children) if (o instanceof Mesh && !crowd.has(o)) this.around.push({ mesh: o, seen: true });
   }
 
   /** All stand up, and stay up for as long as this is called for every picture */
-  rise(): void { this.up = 1; this.cheer(0.45); }
-  cheer(much: number): void { this.excited = Math.max(this.excited, much); }
+  rise(): void { this.crowd.rise(); }
+  /** Somebody has died at this place, from the middle of the arena. last: that was the end of the round. */
+  cheer(x: number, z: number, last: boolean): void { this.crowd.cry(x, z, last ? 1 : 0.72, last ? 2.4 : 1.3); }
+  /** So close to the camera people have detailed bodies, in metres */
+  detail(bodies: number): void { this.crowd.far = bodies; }
   /** From above only the first rows are in the picture, if any. The others are neither moved nor drawn until the camera comes down. */
   seenFrom(high: number, aspect: number): void {
-    for (const c of this.crowd) {
-      const seen = ({ at: { elements: e } }: Life): boolean => inPicture(high, aspect, e[12]!, e[13]! + 1, e[14]!, BESIDE);
-      const first = c.homes.filter(seen);
-      c.few = first.length;
-      c.homes = [...first, ...c.homes.filter((h) => !seen(h))];
-      for (const mesh of c.meshes) {
-        c.homes.forEach(({ at, color }, i) => { mesh.setMatrixAt(i, at); if (mesh.instanceColor) mesh.setColorAt(i, color); });
-        mesh.instanceMatrix.clearUpdateRanges();
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      }
-    }
+    this.crowd.seenFrom(high, aspect, BESIDE);
     for (const a of this.around) a.seen = boxesOf(a.mesh).some((box) => inPicture(high, aspect, beside(box.min.x, box.max.x), box.min.y, beside(box.min.z, box.max.z), 0.5));
     this.show(this.above);
   }
   private show(above: boolean): void {
     this.above = above;
-    for (const { meshes, few, homes } of this.crowd) for (const mesh of meshes) { mesh.count = above ? few : homes.length; mesh.visible = mesh.count > 0; }
     for (const { mesh, seen } of this.around) mesh.visible = seen || !above;
   }
-  /** calm: only when somebody falls, to save time. above: seen from high up, not from down there. */
-  next(passed: number, calm: boolean, above: boolean): void {
+  /** calm: only when something happens, to save time. above: seen from high up, not from down there. camera: only what is in its picture. */
+  next(passed: number, calm: boolean, above: boolean, camera: PerspectiveCamera | null = null): void {
     const far = above && ++this.pictures > 2, turned = far !== this.above;
     if (turned) this.show(far);
-    // Every third picture is enough for people far away, and each time all of them are written and sent anew
+    // From above every third picture is enough. From close by it would be seen.
     this.waited += passed;
-    if (++this.turns % 3 && !turned) return;
+    if (++this.turns % (far ? 3 : calm ? 2 : 1) && !turned) return;
     const seconds = this.waited;
     this.waited = 0;
     this.time += seconds;
-    const { time } = this, wild = Math.min(1, this.excited);
-    this.excited = Math.max(0, this.excited - seconds * 0.6);
-    this.standing += (this.up - this.standing) * Math.min(1, seconds * 5);
-    this.up = 0;
+    const { time } = this;
+    if (turned || !far || !calm || !this.crowd.quiet) this.crowd.next(seconds, above ? null : camera, far);
+    this.wind(time);
+  }
+  private wind(time: number): void {
     for (const { mesh, homes } of this.flags) {
       const { array } = mesh.instanceMatrix;
       homes.forEach(({ at, beat }, n) => {
@@ -230,21 +219,6 @@ export class Stands {
         const lean = 0.05 * Math.sin(time * 1.7 + beat) + 0.03 * Math.sin(time * 4.3 + beat * 2), e = at.elements;
         for (const k of [0, 2]) { array[n * 16 + 4 + k] = e[4 + k]! + e[8 + k]! * lean; array[n * 16 + k] = e[k]! + e[8 + k]! * lean * 2.2; }
       });
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-    if (calm && !wild && this.standing < 0.01 && !turned) return;
-    for (const { meshes, homes } of this.crowd) for (const mesh of meshes) {
-      const { array } = mesh.instanceMatrix, { count } = mesh;
-      for (let n = 0; n < count; n++) {
-        const { at, beat } = homes[n]!;
-        // Now and then somebody moves, not all at once
-        const stirs = Math.max(0, Math.sin(time * 0.7 + beat * 3) - 0.4), i = n * 16, e = at.elements;
-        array[i + 12] = e[12]! + Math.sin(time * 3.1 + beat) * stirs * 0.09;
-        array[i + 13] = e[13]! + Math.abs(Math.sin(time * 2.3 + beat)) * stirs * 0.06 + Math.max(0, Math.sin(time * 11 + beat)) * 0.3 * wild + this.standing * 0.28;
-        array[i + 14] = e[14]! + Math.cos(time * 2.7 + beat) * stirs * 0.06;
-      }
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0, count * 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
@@ -270,4 +244,28 @@ function doors(arena: Arena, gaps: { x: number; y: number }): Mesh[] {
     mesh.rotation.y = turn;
     return mesh;
   });
+}
+
+/** For the lab: a piece of the stands, with all bodies next to each other in the first row. It gets close, somebody dies, and then the long cheering. */
+export class Audience {
+  static readonly LASTS = 16;
+  readonly object = new Group();
+  private readonly crowd: Crowd;
+  private readonly mood = { level: 0, cheering: 0 };
+  private last = 0;
+  constructor() {
+    const roll = dice(5), seats: Seat[] = (['youth', 'veiled', 'elder', 'drinker', 'farmer', 'waver', 'hooded', 'father'] as const).map((kind, i) => ({ kind, x: 2.8 - i * 0.8, y: 0, z: -SEATS[0][0], turn: Math.PI, stands: kind === 'father', front: true, friend: i % 2 ? 0.7 : -0.7 }));
+    for (const [deep, up] of [...SEATS.slice(1), BEHIND]) for (const { at, back, lean, friend } of row(-3.8, 3.8, up === BEHIND[1] ? 0.45 : 1, roll)) seats.push({ x: at, y: up, z: -deep + back, turn: Math.PI + lean, stands: up === BEHIND[1], front: false, friend });
+    this.crowd = new Crowd(seats, person, light, 99, this.mood);
+    this.object.add(...still(steps(), [put(-2, 0, 0, Math.PI), put(2, 0, 0, Math.PI)]), ...this.crowd.meshes);
+  }
+  readonly at = (time: number): void => {
+    const { last, mood, crowd } = this, passes = (at: number): boolean => last < at && time >= at;
+    this.last = time;
+    mood.level = time > 3.5 && time < 9 ? 0.8 : 0;
+    mood.cheering = time > 10 ? Audience.LASTS - 1.5 - time : 0;
+    if (passes(6.5)) crowd.cry(4, -6, 0.72, 1.3);
+    if (passes(10)) crowd.cry(-4, -6, 1, 2.4);
+    crowd.next(Math.max(0, time - last), null, true);
+  };
 }

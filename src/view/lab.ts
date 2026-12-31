@@ -3,7 +3,7 @@ import { Group, Matrix4, type Scene } from 'three/webgpu';
 import type { LabItem } from '../labitem';
 import { createWorld, numbers, remember, stepWorld, type Arena, type World } from '../sim';
 import { moodOf } from './arenas';
-import { OBJECTS } from './arenas/solids';
+import { Audience, OBJECTS } from './arenas/solids';
 import { Hatches } from './hatches';
 import { onStage, type Moving } from './labstage';
 import type { Slot } from './models';
@@ -68,7 +68,12 @@ class Opening implements Moving {
   }
 }
 
+/** Its file has arrived, or it has none */
+const there = async (slot: Slot): Promise<void> => { for (let i = 0; i < 50 && !slot.real; i++) await new Promise((done) => setTimeout(done, 100)); };
+
 export const items: LabItem[] = [
   onStage({ id: 'hatch', group: 'arena', length: 6, hole: true, make: () => new Opening() }),
+  // Anew once the models are there
+  onStage({ id: 'audience', group: 'arena', length: Audience.LASTS, make: async () => { await Promise.all(Object.entries(OBJECTS).filter(([id]) => /^s(tandRow|pectator)/.test(id)).map(([, slot]) => there(slot()))); return new Audience(); } }),
   ...Object.entries(OBJECTS).map(([id, slot]) => standing(id, slot)),
 ];
