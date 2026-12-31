@@ -21,8 +21,8 @@ const KINDS: readonly (readonly [seconds: number, kind: Kind])[] = [
 ];
 /** Behind a shield that holds: into the knees, not away */
 const JAR: Kind = { lean: 15, twist: 10, drop: 0.09, arms: 0, busy: -14, long: 0.26 };
-/** So long until it arrives, in seconds */
-const ARRIVES = 0.045;
+/** So long until it arrives, in seconds. A shield gives way a little, so it comes softer. */
+const ARRIVES = 0.045, INTO_SHIELD = 0.085;
 const PARTS = [[0, 0.42], [1, 0.2], [2, 0.2], [CHEST, 0.18]] as const, axis = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion();
 
 export class Reel {
@@ -59,7 +59,7 @@ export class Reel {
     this.age += seconds;
     const { long } = this.kind, t = this.age / long;
     // There at once, stays for a moment, then up again and a little over it
-    this.much = this.age > long * 1.3 ? 0 : smoothstep(this.age, -0.01, ARRIVES) * (1 - 1.1 * smoothstep(t, 0.32, 1) + 0.1 * smoothstep(t, 1, 1.3));
+    this.much = this.age > long * 1.3 ? 0 : smoothstep(this.age, -0.01, this.kind === JAR ? INTO_SHIELD : ARRIVES) * (1 - 1.1 * smoothstep(t, 0.32, 1) + 0.1 * smoothstep(t, 1, 1.3));
     const e = this.much, { lean, twist } = this.kind;
     this.pitch = this.fore * lean * 0.45 * e;
     this.yaw = -this.right * twist * 0.5 * e;

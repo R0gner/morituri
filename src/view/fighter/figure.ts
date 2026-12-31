@@ -336,7 +336,8 @@ export class Figure {
   /** Another state, or the same one again */
   private changes(f: Fighter, last: string, turn: number, thrown: boolean): void {
     this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
-    this.rolled = last === 'roll' && HURT.has(f.state);
+    // Turned over it is half a turn as well, and there is no shorter way around
+    this.rolled = (last === 'roll' && HURT.has(f.state)) || this.whole.turnsOver;
     if (f.state !== 'strike' || last !== 'strike' || f.time < 0.03) { this.met = this.aim = null; this.aims = this.ahead = 0; }
     if (f.state === 'stagger') this.reel.begin(f, turn);
   }
@@ -369,7 +370,7 @@ export class Figure {
     const guard = guardOf(f);
     if (guard) this.guard = { by: guard.by, hand: f.hand };
     // Lowered it still stops a blow for a moment, and sinks slowly for as long
-    this.raised = clamp(this.raised + seconds * (f.state !== 'raise' ? -14 : f.lowers ? -11 : 14), 0, 1);
+    this.raised = clamp(this.raised + seconds * (f.state !== 'raise' ? -14 : f.lowers ? -11 : 12), 0, 1);
     const { threat } = scene, from = threat ? Math.atan2(threat.x * Math.cos(spot.turn) - threat.z * Math.sin(spot.turn), -threat.x * Math.sin(spot.turn) - threat.z * Math.cos(spot.turn)) / RAD : 0, aside = f.holds.findIndex(isShield) ? from : -from;
     if (threat && !this.opens) this.opensTo = aside < (this.raised > 0 ? OPENS.up : OPENS.turns) ? 'back' : 'fore';
     this.opens = clamp(this.opens + (threat && aside > OPENS.from && aside < OPENS.to ? seconds : -seconds) / OPENS.within, 0, 1);

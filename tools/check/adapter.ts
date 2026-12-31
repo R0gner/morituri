@@ -9,7 +9,7 @@ import { record } from 'couchgames-check/check';
 import { Quaternion, Vector3, type Matrix4 } from 'three/webgpu';
 import { Game } from '../../src/game';
 import { NOTHING, pack, unpack, type Stage } from '../../src/net/stage';
-import { emptyInput, numbers, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing } from '../../src/sim';
+import { emptyInput, numbers, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing, type WeaponKind } from '../../src/sim';
 import { createView } from '../../src/view';
 import { Figure } from '../../src/view/fighter/figure';
 import { Pen } from '../../src/view/pen';
@@ -25,6 +25,8 @@ interface Setup { people: number; bots: number; arenas: string[]; rounds: number
 
 const at = new Vector3(), turn = new Quaternion(), size = new Vector3();
 const drawn = (id: string, kind: string, large: number, matrix: Readonly<Matrix4>): Drawn => { matrix.decompose(at, turn, size); return { id, kind, at: at.toArray(), size: large, turn: turn.toArray() }; };
+/** A round shaft turns in the hand as the arm wants, and nobody sees it: of its turn only where it points counts */
+const points = new Vector3(), pointed = new Vector3(), way = new Quaternion();
 const body = (n: number): string[] => [`head ${n}`, `chest ${n}`, `left hand ${n}`, `right hand ${n}`];
 /** The things an event is about. What is taken or falls has no id in the event: it is one of this kind that is new or not there any more. */
 function told(e: GameEvent, changed: ReadonlyMap<string, string>): Happened {
@@ -48,13 +50,21 @@ class Lens {
     this.behind(Figure.prototype, 'show', function (this: Figure, [f]) {
       const { id, holds: [left, right] } = f;
       lens.things.push(drawn(`head ${id}`, 'head', 0.3, this.head), { id: `chest ${id}`, kind: 'chest', at: this.chest.toArray(), size: 0.4 });
-      if (left) lens.things.push(drawn(`left hand ${id}`, 'hand', 0.2, this.hands[0]));
-      if (right) lens.things.push(drawn(`right hand ${id}`, 'hand', 0.2, this.hands[1]));
+      if (left) lens.things.push(lens.inHand(`left hand ${id}`, left, this.hands[0]));
+      if (right) lens.things.push(lens.inHand(`right hand ${id}`, right, this.hands[1]));
     });
     const thing = function (this: object, [t]: [Thing]): void { lens.things.push(drawn(`thing ${t.id}`, 'thing', 0.8, (this as { matrix: Matrix4 }).matrix)); };
     this.behind(Things.prototype as unknown as { solid(t: Thing): void }, 'solid', thing);
     this.behind(Hatches.prototype as unknown as { lies(t: Thing): void }, 'lies', thing);
     this.behind(Pen.prototype, 'draw', () => { lens.pieces++; });
+  }
+  private readonly shafts = new Map<string, Quaternion>();
+  private inHand(id: string, kind: WeaponKind, matrix: Readonly<Matrix4>): Drawn {
+    const it = drawn(id, 'hand', 0.2, matrix), last = this.shafts.get(id);
+    if (kind !== 'spear' && kind !== 'longSpear') { this.shafts.delete(id); return it; }
+    if (!last) { this.shafts.set(id, turn.clone()); return it; }
+    way.setFromUnitVectors(pointed.set(0, 1, 0).applyQuaternion(last), points.set(0, 1, 0).applyQuaternion(turn));
+    return { ...it, turn: last.premultiply(way).normalize().toArray() };
   }
   /** Calls `then` after every call of that method */
   private behind<T extends object, K extends keyof T>(of: T, name: K, then: (this: T, args: T[K] extends (...args: infer A) => unknown ? A : never) => void): void {
