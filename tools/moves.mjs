@@ -1,12 +1,12 @@
 /** npm run moves -- --most 60 --only roll --kind weapon,limb. Puts tools/movements.ts together and looks at every movement of the lab. */
 import { build } from 'vite';
 import { rmSync, writeFileSync } from 'node:fs';
-import { setPriority } from 'node:os';
+import { getPriority, setPriority } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), outDir = `${root}node_modules/.cache/moves-${process.pid}`, args = process.argv.slice(2);
 const option = (name, other) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : other);
-setPriority(10);                                    // others work on this machine as well
+if (getPriority() < 10) setPriority(10);            // others work on this machine as well
 // The figures ask for their model, which is not there and not needed
 process.on('unhandledRejection', () => {});
 try {

@@ -11,11 +11,13 @@ import { NAMES, PARENTS, RESTS } from '../src/view/fighter/bones';
 import { createFighter, meetingOf, threatOf, type Figure } from '../src/view/fighter';
 import { DEMOS, step, worldOf, type Demo, type Named } from '../src/view/fighter/lab';
 import { hangsOn } from '../src/view/fighter/model';
-import { apart, BODY, inBoard, RODS, type Stick } from '../src/view/fighter/shapes';
+import { armOver, neckOver, PERSON } from '../src/view/fighter/limits';
+import { apart, BODY as BONES, HELMET, inBoard, RODS, type Stick } from '../src/view/fighter/shapes';
 
 export { thrownReport } from './thrown';
 
 // ---------------------------------------------------------------- what must not be in each other
+const BODY = [...BONES, HELMET];
 const part = (name: string): number => BODY.findIndex((p) => p.name === name);
 /** What must not be in each other, and how much of it is flesh that gives way */
 const PAIRS: readonly (readonly [number, number, number])[] = (() => {
@@ -27,6 +29,7 @@ const PAIRS: readonly (readonly [number, number, number])[] = (() => {
     add(`upper arm ${x}`, 'belly', 0.02);
     add(`upper arm ${x}`, 'chest', 0.055);
     add(`upper arm ${x}`, 'head');
+    for (const arm of ['upper arm', 'lower arm', 'hand']) add(`${arm} ${x}`, 'helmet', 0.01);
     for (const leg of ['shin', 'foot']) for (const trunk of ['hip', 'belly', 'chest', 'head']) add(`${leg} ${x}`, trunk, 0.02);
     for (const trunk of ['belly', 'chest', 'head']) add(`thigh ${x}`, trunk, 0.03);
     for (const side of [x, y]) for (const leg of ['thigh', 'shin', 'foot']) for (const arm of ['upper arm', 'lower arm', 'hand']) add(`${arm} ${x}`, `${leg} ${side}`, 0.01);
@@ -57,7 +60,9 @@ export interface Found { move: string; kind: Kind; what: string; most: number; a
 
 /** So much of the quickness of an arm counts in a blow */
 const BLOW = 0.35;
-const LIMITS = { knee: 152, elbow: 150, wrist: 78, neck: 95, thighUp: 130, thighBack: 40, across: 38, foot: 75, kneeAway: 110 } as const;
+/** What a table of joints does not say: the ankle, and a bent knee that points away from the front of the hip */
+const LIMITS = { foot: 75, kneeAway: 100 } as const;
+const ARM_NAMES = { across: 'shoulder across', behind: 'shoulder behind', inwards: 'elbow turned out', outwards: 'elbow turned in', elbow: 'elbow', palmDown: 'lower arm, palm down', palmUp: 'lower arm, palm up', wristBend: 'wrist', wristSide: 'wrist to the side' } as const;
 const qa = new Quaternion(), qb = new Quaternion(), DEG = 180 / Math.PI;
 
 type Seen = (kind: Kind, what: string, much: number) => void;
@@ -147,15 +152,14 @@ class Watch {
   }
   private joints(seen: Seen): void {
     for (const [x, s] of [['l', -1], ['r', 1]] as const) {
-      const out = new Vector3(s, 0, 0), over = (name: string, much: number, most: number): void => { if (much > most) seen('joint', `${name} ${x}`, much - most); };
-      over('knee', this.bent(`thigh_${x}`, `calf_${x}`, DOWN), LIMITS.knee);
-      over('elbow', this.bent(`upperarm_${x}`, `lowerarm_${x}`, out), LIMITS.elbow);
-      over('wrist', this.bent(`lowerarm_${x}`, `hand_${x}`, out), LIMITS.wrist);
+      const over = (name: string, much: number, most: number): void => { if (much > most) seen('joint', `${name} ${x}`, much - most); };
+      over('knee', this.bent(`thigh_${x}`, `calf_${x}`, DOWN), PERSON.knee);
+      this.arm(x === 'l' ? 0 : 1, seen);
       over('foot', this.bent(`calf_${x}`, `foot_${x}`, DOWN), LIMITS.foot);
       // Seen from the hip: how far the thigh is up, and how far across to the other side
       const way = new Vector3().copy(DOWN).transformDirection(this.joint(NAMES.indexOf(`thigh_${x}`))).applyQuaternion(qa.setFromRotationMatrix(this.joint(0)).invert());
       const up = Math.atan2(-way.z, -way.y) * DEG;
-      if (Math.hypot(way.y, way.z) > 0.5) { over('thigh forward', up, LIMITS.thighUp); over('thigh back', up < -120 ? 0 : -up, LIMITS.thighBack); }
+      if (Math.hypot(way.y, way.z) > 0.5) { over('thigh forward', up, PERSON.hip.fore); over('thigh back', up < -120 ? 0 : -up, PERSON.hip.back); }
       // A knee that is bent never points behind the hip
       if (this.bent(`thigh_${x}`, `calf_${x}`, DOWN) > 25) {
         const hip = this.place(`thigh_${x}`, new Vector3()), leg = this.place(`foot_${x}`, new Vector3()).sub(hip).normalize(), knee = this.place(`calf_${x}`, new Vector3()).sub(hip);
@@ -164,10 +168,20 @@ class Watch {
         front.addScaledVector(leg, -front.dot(leg));
         if (front.length() > 0.4) over('knee backwards', front.angleTo(knee) * DEG, LIMITS.kneeAway);
       }
-      over('thigh across', Math.asin(Math.max(-1, Math.min(1, -way.x * s))) * DEG, LIMITS.across);
+      const aside = Math.asin(Math.max(-1, Math.min(1, way.x * s))) * DEG;
+      over('thigh across', -aside, PERSON.hip.across);
+      over('thigh out', aside, PERSON.hip.out);
     }
-    const neck = 2 * Math.acos(Math.min(1, Math.abs(qa.setFromRotationMatrix(this.joint(3)).dot(qb.setFromRotationMatrix(this.joint(5)))))) * DEG;
-    if (neck > LIMITS.neck) seen('joint', 'neck', neck - LIMITS.neck);
+    const { yaw, pitch, side } = neckOver(this.turn('spine_03', qa), this.turn('Head', qb));
+    for (const [name, much] of [['neck around', yaw], ['neck', pitch], ['neck to the side', side]] as const) if (much > 0) seen('joint', name, much);
+  }
+  private turn(name: string, out: Quaternion): Quaternion { return out.setFromRotationMatrix(this.joint(NAMES.indexOf(name))); }
+  private arm(side: 0 | 1, seen: Seen): void {
+    const x = side ? 'r' : 'l', chest = this.turn('spine_03', qa), { over } = armOver(side, chest, this.turn(`upperarm_${x}`, new Quaternion()), this.turn(`lowerarm_${x}`, new Quaternion()), this.turn(`hand_${x}`, qb));
+    for (const [key, name] of Object.entries(ARM_NAMES)) { const much = over[key as keyof typeof over]; if (much > 0) seen('joint', `${name} ${x}`, much); }
+    // How far the hand is beyond the middle of the chest, in centimetres
+    const far = this.place(`hand_${x}`, new Vector3()).sub(this.place('spine_03', p1)).applyQuaternion(qa.invert()).x * (side ? -1 : 1);
+    if (far > PERSON.reach) seen('joint', `hand far across ${x}`, (far - PERSON.reach) * 100);
   }
   /** How far a joint turns against the one before it from one picture to the next */
   private turns(seen: Seen): void {
