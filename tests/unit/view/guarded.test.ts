@@ -42,8 +42,8 @@ function deep(weapon: Matrix4, kind: WeaponKind, who: Figure): number {
 
 interface Seen { ends: GameEvent['type'] | null; through: number; deep: number }
 /** side: degrees from where the shield looks to whoever strikes. up, down: steps of the shield, seen from the step in which the strike can hit. */
-function seen(kind: WeaponKind, shield: Shield, far: number, side: number, up: number, down: number, others: boolean): Seen {
-  const world = createWorld({ arena: ARENA, people: ['a', 'b', 'c'].slice(0, others ? 3 : 2), seed: 1 }), [f, o] = world.fighters, landing = new Landing(), figures = world.fighters.map(() => new Figure(new Color()));
+function seen(kind: WeaponKind, shield: Shield, far: number, side: number, up: number, down: number, others: boolean, breath: number): Seen {
+  const world = createWorld({ arena: ARENA, people: ['a', 'b', 'c'].slice(0, others ? 3 : 2), seed: 1 }), [f, o] = world.fighters, landing = new Landing(), figures = world.fighters.map(() => new Figure(new Color(), breath));
   world.phase = 'fight';
   world.nextBox = world.nextSpear = Infinity;
   for (const g of world.fighters) g.state = 'free';
@@ -69,23 +69,25 @@ function seen(kind: WeaponKind, shield: Shield, far: number, side: number, up: n
 const SIDES = [-110, -90, -75, -60, -45, -20, 0, 20, 45, 60, 75, 90, 110];
 /** Raised long ago, just in time, too late, and lowered: long ago, a moment ago, and in the very step */
 const TIMES = [[-25, 99], [-2, 99], [0, 99], [1, 99], [-25, -10], [-25, -8], [-25, -6], [-25, -4], [-25, -3], [-25, 0]] as const;
+/** Seconds: a shield is a little higher or lower with each breath, and one takes 3.3 s */
+const BREATHS = [0, 2, 4];
 const KINDS = ['spear', 'sword', 'axe', 'longSpear', 'greatsword', 'halberd'] as const;
 
 test.each(KINDS.flatMap((kind) => (['roundShield', 'largeShield'] as const).map((shield) => [kind, shield] as const)))('%s against a %s: what is stopped does not reach the body, what kills does not come through the shield', (kind, shield) => {
-  const wrong: string[] = [], late: string[] = [], { reach } = strikeOf(kind);
+  const wrong: string[] = [], late = new Set<string>(), { reach } = strikeOf(kind);
   let kills = 0, stops = 0;
   // The handle of a long spear is beside a shield that is as close as this
-  for (const far of [kind === 'longSpear' ? 1.6 : 1, reach, reach + 0.3]) for (const [up, down] of TIMES) for (const side of SIDES) {
-    const { ends, through, deep } = seen(kind, shield, far, side, up, down, side % 2 === 0), words = `${far.toFixed(1)} m, ${side} degrees, shield ${up} to ${down}`;
+  for (const far of [kind === 'longSpear' ? 1.6 : 1, reach, reach + 0.3]) for (const [up, down] of TIMES) for (const side of SIDES) for (const breath of BREATHS) {
+    const { ends, through, deep } = seen(kind, shield, far, side, up, down, side % 2 === 0, breath), words = `${far.toFixed(1)} m, ${side} degrees, shield ${up} to ${down}`;
     if (ends === 'hit') kills++;
     if (ends === 'block') stops++;
-    if (ends === 'hit' && through > 0.06) (up < 0 && down >= -6 ? late : wrong).push(`${words}: kills through the shield, ${through.toFixed(2)} m behind it`);
+    if (ends === 'hit' && through > 0.06) { if (up < 0 && down >= -6) late.add(words); else wrong.push(`${words}, breath ${breath}: kills through the shield, ${through.toFixed(2)} m behind it`); }
     // The skin is there. Whoever raises it in the last moment, or stands as close as this, has the point at it already.
-    if (ends === 'block' && up < -2 && far > 1 && deep < 0.18) wrong.push(`${words}: is stopped ${deep.toFixed(2)} m from the middle of the body`);
+    if (ends === 'block' && up < -2 && far > 1 && deep < 0.18) wrong.push(`${words}, breath ${breath}: is stopped ${deep.toFixed(2)} m from the middle of the body`);
   }
   expect(wrong).toEqual([]);
   // Hit in the very moment in which it goes down: no arm is always quick enough for that. A few in a hundred kills.
-  expect(late.length, late.join('\n')).toBeLessThan(8);
+  expect(late.size, [...late].join('\n')).toBeLessThan(8);
   expect(kills).toBeGreaterThan(100);
   expect(stops).toBeGreaterThan(50);
 }, 30000);
