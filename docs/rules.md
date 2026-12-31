@@ -16,6 +16,13 @@ A broken column (0.9 m high) stops feet, but neither what flies nor a strike. In
 | The Pit | closed, smaller (15 x 8.4375 and 20 x 11.25) | nothing comes back, nobody gets away |
 | The Cross | blocks in the corners, open at four ends | all ways lead through the middle or around the edge |
 
+**Its shape.** These sizes are 16:9, and that is what everybody has as soon as somebody plays on a device of their own. When all play at one screen the arena has the shape of the window instead, from 4:3 to 2.4 (what is sold as 21:9), with the same area, so that a fight is as dense as always. It is measured when a round begins, and a round keeps its arena whatever happens to the window. In another shape:
+- Start places, hatches, blocks and columns are stretched with the arena, also how long blocks and walls are. How thick a wall is, a column, a gate of 3 m and all people and weapons stay as they are.
+- The Columns: the broken ones near an edge and the ring of the small arena keep so much room beside them that somebody fits through.
+- The Passage: two walls of the lane are never closer than 2 m.
+- The Cross, large: the boxes in the arms at the sides move until the way to them is as long as the one for those who rise above and below.
+- So from every start place the way to the first shield and to the first blade is equally long for all.
+
 Whoever leaves in the middle of a round dies, killed by nobody. Whoever comes plays from the next round on.
 
 ## A gladiator

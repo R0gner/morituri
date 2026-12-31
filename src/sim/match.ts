@@ -22,7 +22,7 @@ function nextArena(match: Match): void {
 /** The world of the round that comes now */
 export function startRound(match: Match): World {
   const people = playing(match);
-  return createWorld({ arena: arenaOf(match.arena, people.length), people, seed: seedOf(match.rng) });
+  return createWorld({ arena: arenaOf(match.arena, people.length, match.shape), people, seed: seedOf(match.rng) });
 }
 
 /** After a round, once world.phase is 'over'. Then either match.winner is there, or startRound() may be called again. */
