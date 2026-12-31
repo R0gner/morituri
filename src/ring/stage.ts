@@ -6,6 +6,7 @@ import { Local } from '../net/local';
 import { pack, type Shown, type Source } from '../net/stage';
 import { emptyInput, leave, numbers, wrapDelta, type Fighter, type GameEvent, type Input, type Person, type WeaponKind, type World } from '../sim';
 
+export const NAMES = ['player', 'bare', 'round', 'large'] as const;
 type Holds = [WeaponKind | null, WeaponKind | null];
 /** What the player can take, in this order */
 export const ARMS = { both: ['roundShield', 'sword'], sword: [null, 'sword'], axe: [null, 'axe'], greatsword: ['greatsword', 'greatsword'] } as const satisfies Record<string, Readonly<Holds>>;

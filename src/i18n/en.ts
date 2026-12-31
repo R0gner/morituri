@@ -59,6 +59,16 @@ export const en = {
   ring: {
     link: 'Sound ring', title: 'Morituri, sounds in the ring', today: 'As today, drawn', turns: 'All by turns, as in the game', on: 'the next one', back: 'the one before', mark: 'Mark', open: 'Open the list', fold: 'Fold away', end: 'End of a round', told: 'Copy the marks', leave: 'Back to the lab', copy: 'Copy', close: 'Close', copied: 'Copied, you can paste it now.', notCopied: 'Could not copy it. Please mark the text and copy it.', plays: '{place}: {what}', nowPlays: '{place}, playing now: {what}', byPad: 'Cross: choose. Minus: mark. Plus: fold away.', byKeys: 'Arrows: choose. Enter: mark. Tab: fold away.',
     places: { blow: 'Blow', metalWood: 'Metal on wood', killCheer: 'Cry at a kill', crowdBed: 'Audience all the time', winCheer: 'Cheering at the end' },
+    notes: {
+      up: 'Thumb up', down: 'Thumb down', speak: 'Hold to talk', write: 'Write something', anew: 'Load new sounds', phone: 'Phone as microphone', fresh: 'new',
+      rated: { up: 'Thumb up: {what}', down: 'Thumb down: {what}' }, other: 'Left, right: another sound', longer: 'Hold longer: talk',
+      asks: 'Your browser asks whether it may use the microphone.', talks: 'Recording, talk now', about: 'About: {what}', letGo: 'Let go: send', drops: { pad: 'Left button: throw away', keys: 'Escape: throw away', fingers: 'Slide off the button: throw away' },
+      dead: 'The microphone hears nothing at all. Is it switched off?', dropped: 'Thrown away.', short: 'Hold the button for as long as you talk.', noMicrophone: 'There is no microphone here. You can write instead.', refused: 'The browser may not use the microphone. You can write instead.',
+      field: 'What do you think of it?', send: 'Send', close: 'Throw away', arrived: 'Arrived', understood: 'Understood: {text}', notUnderstood: 'It has arrived, but no words were understood. Say it again or write it.', waiting: '{n} still waiting, sent again by itself', full: 'There is no room for more there. {n} waiting here.', stranger: 'Please sign in again: load the page anew. {n} waiting here, nothing is lost.', notWanted: 'It did not want {n} of them. They stay here.',
+      loading: 'Looking for new sounds', loaded: 'New sounds are there: {n}', same: 'Nothing new yet.', notLoaded: 'The new sounds could not be loaded, the old ones stay.',
+      scan: 'Scan this with your phone, then hold the large button there and talk.', phoneHere: 'The phone is connected.', phoneTalks: 'The phone is recording', phoneGone: 'The phone cannot be reached any more. Please open the code again.',
+      byPad: 'Press the right stick: thumb up or down. Hold it: talk.', byPadAlone: 'Press the right stick: thumb up or down.', byKeys: 'T, G: thumb up, down. Hold V: talk. B: write.', byKeysAlone: 'T, G: thumb up, down.',
+    },
     marks: { super: 'super', fine: 'usable', no: 'no' },
     arms: { both: 'Sword and shield', sword: 'Sword alone', axe: 'Axe', greatsword: 'Greatsword' },
     variants: {

@@ -27,7 +27,7 @@ the network ──────────────────────�
 | `src/room.ts` | the `Table` of a room without a lobby: its code, its link, and the places of this device, kept until the tab is closed | `net`, `line`, `people` |
 | `server/` | the server for playing online: `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`). Rooms, codes, places and limits are those of `couchgames-sdk/net/server` | `online` |
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
-| `src/input/` | devices to `Input`. `mouse.ts` decides whether somebody aims with the mouse | `sim` (types), SDK |
+| `src/input/` | devices to `Input`. `mouse.ts` decides whether somebody aims with the mouse, `aside.ts` what a page like the ring has for itself | `sim` (types), SDK |
 | `src/aim.ts` | from the pointer to where somebody looks, as they are drawn. The view says which place is seen at a pixel (`place()`) | `sim` |
 | `src/lobby.ts` | the only place that knows the Couchgames SDK | SDK |
 | `src/landing.ts` | holds a hit back until the drawn weapon is there, for picture, sound and signs alike | `sim` |
@@ -36,7 +36,7 @@ the network ──────────────────────�
 | `src/kept.ts` | what a match needs to go on after the page was loaded again, because the picture did not come back | `sim` |
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
-| `src/ring/` | `#lab=ring`: a fight against three who only stand there, to try finished sounds. `stage.ts` (the rules, without an end), `list.ts` (the list at the edge), `marks.ts` (what is chosen and what somebody thinks of it) | everything |
+| `src/ring/` | `#lab=ring`: a fight against three who only stand there, to try finished sounds. `stage.ts` (the rules, without an end), `list.ts` (the list at the edge), `marks.ts` (what is chosen and what somebody thinks of it), and for the notes below `notes.ts` (choice, recording, field), `heard.ts`, `told.ts`, `voice.ts` (the microphone), `phone.ts` (one that is somewhere else), `post.ts` (the way there), `listener.ts` (whether somebody listens) | everything |
 | `src/speed.ts`, `src/speedtext.ts` | `#lab=speed`: how quickly this device draws, as a text to be copied | everything |
 | `src/report.ts` | what has gone wrong on this device, and where a page stopped that hung. Kept on the device for the last three pages, shown by `#lab=speed` | nothing, all may import it |
 | `src/labitem.ts` | the types for it | nothing, all may import it |
@@ -285,6 +285,31 @@ All sounds are drawn in code. For some places there are finished files that soun
 - `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster. `#play=keys`: into the fight with the keyboard, past the menu.
 - `#lab=ring`: the real fight for trying finished sounds, also from the menu of the lab. One is bare, one holds a round shield and one a large one. In the list one flips through the variants of each place, and the next blow already sounds like it. Controller: the cross chooses, minus marks, plus folds the list away. Keyboard: arrows, Enter, Tab. `&arms=axe` (`both`, `sword`, `greatsword`) begins with another weapon.
 - `window.morituri` in test builds: `flow.state`, `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
+
+### Notes from the ring
+
+Whoever tries sounds says what they think of them without stopping. The ring sends notes to the page it comes from, if somebody listens there. The published game has nobody: then only the thumbs are there, they stay in the browser and are copied as text.
+
+| | controller | keyboard | fingers |
+|---|---|---|---|
+| thumb up, thumb down | press the right stick, then up or down with it or the cross. Left and right: another sound of the last ones | T, G | two buttons at the left edge |
+| talk, for as long as it is held, 60 s at most | hold the right stick (0.35 s) | V | the button below them |
+| throw it away | left button | Escape | slide off the button |
+| a phone as the microphone | "Phone as microphone" in the list, if there is one | the same | the same |
+| write | "Write something" in the list | B | in the list |
+
+In the ring the right stick is no shield, the left trigger is. Minus still marks what is chosen in the list. A thumb is for the sound heard last. A deadly blow and the cry about it are one moment, there the place chosen in the list decides (`heard.ts`).
+
+What the other side has to answer, all on the same origin:
+
+- `GET /api/lab?game=morituri`: `{ "lab": 1, "packs": { "fight": "<address>", "ring": "<address>" }, "phone": false }` as JSON. Anything else means that nobody listens. `packs` may be empty, then those of the build are loaded. Another address means other sounds: "Load new sounds" asks again and only loads what has another one. Variants that were not there on the last visit have a dot until they are heard.
+- `POST /api/notes`: a `Note` (`post.ts`) as JSON. The id is made here, and the same note may come twice. It says the sound heard last and the five before it, everything chosen, what the player holds, the last events, the commit of the build, the hashes of the packs as in their `index.json`, and the device.
+- `POST /api/notes/<id>/voice`: the recording, `audio/webm`, `audio/mp4` or `audio/ogg`, after its note.
+- `GET /api/notes/<id>`: `{ "state": "waiting" | "text" | "failed", "text": "..." }`, what was understood of the recording.
+- With `"phone": true`, `POST /api/mic`: `{ "token", "address" }`. The address is shown as a code to scan, on that page somebody talks. `GET /api/mic/<token>/events` is a stream of events: `{ "what": "here" }`, and `begin`, `end` or `drop` with the `id` of a recording. The ring makes the note with this id, the phone sends the voice to it.
+- 400, 413 and 415 mean that it is never wanted, 401 that somebody has to sign in again, 507 that there is no room. After everything else it is sent again by itself. Until a yes it stays in the browser (IndexedDB).
+
+The microphone is only opened while somebody talks, and needs a page that allows it (`Permissions-Policy: microphone=(self)`), which the published game does not. The game is silent meanwhile.
 
 ## What looks wrong (`tools/check/`)
 

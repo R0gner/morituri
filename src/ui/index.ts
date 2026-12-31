@@ -10,7 +10,7 @@ export { Menu, type Screen } from './menu';
 export { choose, loud, onOptions, options, type Options } from './options';
 export { News } from './news';
 export { personScreen } from './person';
-export { codeScreen, inviteScreen, onlineScreen, sorryScreen } from './rooms';
+export { codeScreen, inviteScreen, onlineScreen, scan, sorryScreen } from './rooms';
 export { showPointer } from './pointer';
 export { endScreen, homeScreen, isTouch, movedScreen, pauseScreen, startScreen, waitsFor, type Elsewhere, type Row, type StartState, type Ways, withoutScreen } from './screens';
 export { Signs } from './signs';
