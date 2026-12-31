@@ -9,7 +9,8 @@ const ALL = [...NAMES, 'skirt', ...FINGER_NAMES, 'skirt2', 'skirt3', 'skirt4'], 
 /** The skirt: in front of the left and the right thigh, behind the left and the right one */
 export const SKIRTS = [[SKIRT, MORE], [MORE + 1, MORE + 2]] as const;
 
-interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array }
+/** materials: only of a fine one with pictures of its own, one for each group of the geometry */
+interface Shape { geometry: BufferGeometry; team: readonly [number, number]; base: Float32Array; materials: MeshStandardMaterial[] | null }
 
 /** Its address with the hash, see deploy/README.md */
 const ADDRESS = Object.values(import.meta.glob<string>('/public/models/fighter.glb', { query: '?url', import: 'default', eager: true }))[0]!;
@@ -31,6 +32,11 @@ const PLACES = 16, pixels = new Uint8Array(PLACES * 4).fill(255), surface = new 
 surface.minFilter = surface.magFilter = NearestFilter;
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface, side: DoubleSide, shadowSide: FrontSide });
 
+/** For near (#80): what a file brings along as pictures. Its places in them stay, and the colour of the player is multiplied with its own. */
+function pictured({ map, normalMap, roughnessMap }: MeshStandardMaterial): MeshStandardMaterial {
+  for (const t of [map, normalMap, roughnessMap]) if (t) t.anisotropy = 4;
+  return new MeshStandardMaterial({ vertexColors: true, map, normalMap, roughness: 1, metalness: 1, roughnessMap, metalnessMap: roughnessMap, aoMap: roughnessMap, side: DoubleSide, shadowSide: FrontSide });
+}
 const smooth = (v: number): number => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
 /** Which joints a corner of the skirt hangs on, and how much on each. At the side it belongs to one thigh, in the middle to both. In front and behind meet at the side, a little behind the thigh: it goes forward much further than back. */
 export function hangsOn(x: number, y: number, z: number): (readonly [number, number])[] {
@@ -48,11 +54,14 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
   parts.sort((a, b) => Number(isTeam(a)) - Number(isTeam(b)));
   const count = parts.reduce((n, m) => n + m.geometry.getAttribute('position').count, 0), index: number[] = [];
   const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), base = new Float32Array(count * 3), uv = new Float32Array(count * 2), bones = new Uint16Array(count * 4), weights = new Float32Array(count * 4);
+  const fine = parts.some((m) => (m.material as MeshStandardMaterial).map), materials: MeshStandardMaterial[] = [], groups: [number, number][] = [], bare = new Uint8Array(count);
   let first = 0, team = count;
   parts.forEach((m, place) => {
     const g = m.geometry, get = (name: string): BufferAttribute | InterleavedBufferAttribute => g.getAttribute(name), at = get('position'), n = get('normal'), c = get('color'), j = get('skinIndex'), w = get('skinWeight');
     const { color, roughness, metalness } = m.material as MeshStandardMaterial, look = isTeam(m) ? new Color(1, 1, 1) : color, names = m.skeleton.bones.map((b) => ALL.indexOf(b.name));
     pixels.set([255, Math.round(roughness * 255), Math.round(metalness * 255), 255], place * 4);
+    const pictures = fine ? get('uv') : null;
+    if (fine) { groups.push([index.length, g.index!.count]); materials.push(pictured(m.material as MeshStandardMaterial)); }
     if (isTeam(m)) team = Math.min(team, first);
     // The file counts in small steps (art/pack.mjs), and its joints know how far they are
     bind.multiplyMatrices(m.skeleton.bones[0]!.matrixWorld, m.skeleton.boneInverses[0]!);
@@ -61,16 +70,17 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
       v.fromBufferAttribute(at, i).applyMatrix4(bind).toArray(position, k * 3);
       v.fromBufferAttribute(n, i).normalize().toArray(normal, k * 3);
       base.set([look.r * (c ? c.getX(i) : 1), look.g * (c ? c.getY(i) : 1), look.b * (c ? c.getZ(i) : 1)], k * 3);
-      uv.set([(place + 0.5) / PLACES, 0.5], k * 2);
+      uv.set(pictures ? [pictures.getX(i), pictures.getY(i)] : [(place + 0.5) / PLACES, 0.5], k * 2);
       bones.set([j.getX(i), j.getY(i), j.getZ(i), j.getW(i)].map((b) => Math.max(0, names[b] ?? 0)), k * 4);
       weights.set([w.getX(i), w.getY(i), w.getZ(i), w.getW(i)], k * 4);
     }
     for (let i = 0; i < g.index!.count; i++) index.push(first + g.index!.getX(i));
+    if (BODY.has((m.material as MeshStandardMaterial).name)) bare.fill(1, first, first + at.count);
     first += at.count;
   });
   // The skirt hangs on joints of its own at the hips, one for each thigh in front and behind: only what the body wears, between belt and knee
   for (let k = 0; k < count; k++) {
-    const x = position[k * 3]!, y = position[k * 3 + 1]!, z = position[k * 3 + 2]!, body = BODY.has((parts[Math.floor(uv[k * 2]! * PLACES)]!.material as MeshStandardMaterial).name);
+    const x = position[k * 3]!, y = position[k * 3 + 1]!, z = position[k * 3 + 2]!, body = bare[k] === 1;
     if (body || y > 1.012 || y < 0.68 || Math.abs(x) > 0.36) continue;
     const at = k * 4, four = hangsOn(x, y, z);
     four.forEach(([bone, w], i) => { bones[at + i] = bone!; weights[at + i] = w!; });
@@ -83,7 +93,8 @@ export function melt(scene: import('three/webgpu').Object3D): Shape {
   geometry.setAttribute('skinIndex', new BufferAttribute(bones, 4));
   geometry.setAttribute('skinWeight', new BufferAttribute(weights, 4));
   geometry.setIndex(index);
-  return { geometry, team: [team, count], base };
+  groups.forEach(([from, long], i) => geometry.addGroup(from, long, i));
+  return { geometry, team: [team, count], base, materials: fine ? materials : null };
 }
 
 const HIPS = LEG.map((j) => RESTS[j]!);
@@ -93,12 +104,15 @@ export function makeBones(): Skeleton {
   return new Skeleton(bones, [...RESTS, HIPS[0]!, ...FINGER_RESTS, HIPS[1]!, ...HIPS].map((p: Vector3) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
 }
 export async function makeMesh(skeleton: Skeleton, color: Color): Promise<SkinnedMesh> {
-  const { geometry, team: [from, to], base } = await loadShape(), mine = new BufferGeometry(), colors = base.slice();
+  const { geometry, team: [from, to], base, materials } = await loadShape(), mine = new BufferGeometry(), colors = base.slice();
   for (let i = from; i < to; i++) { colors[i * 3]! *= color.r; colors[i * 3 + 1]! *= color.g; colors[i * 3 + 2]! *= color.b; }
   for (const [name, attribute] of Object.entries(geometry.attributes)) mine.setAttribute(name, attribute);
   mine.setAttribute('color', new BufferAttribute(colors, 3));
   mine.setIndex(geometry.index);
-  const mesh = new SkinnedMesh(mine, material);
+  for (const { start, count, materialIndex } of geometry.groups) mine.addGroup(start, count, materialIndex);
+  const mesh = new SkinnedMesh(mine, materials ?? material);
+  // A fine one wears its helmet already
+  mesh.userData['helmet'] = !!materials;
   mesh.bind(skeleton, new Matrix4());
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;

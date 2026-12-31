@@ -9,6 +9,8 @@ from mathutils import Quaternion
 import numpy as np
 
 TRIANGLES = int(os.environ.get('TRIANGLES', 99999))
+# FINE=1 makes source/fineBody.glb instead, for near.py: with its places in the picture of normals, which is put next to it, half as large
+FINE = os.environ.get('FINE') == '1'
 fresh()
 bpy.ops.import_scene.gltf(filepath=os.environ['BODY'], bone_heuristic='BLENDER')
 arm, body = bpy.data.objects['Armature'], bpy.data.objects['SuperHero_Male']
@@ -101,7 +103,7 @@ for _ in range(600):
     p = r + p * new_rr / rr; rr = new_rr
 print('MODEL heights', np.percentile(x, [1, 10, 50, 90, 99]))
 out = np.zeros((n, 3)); np.add.at(out, same, np.array([v.normal[:] for v in flat.vertices])); out /= np.linalg.norm(out, axis=1)[:, None] + 1e-9
-STRENGTH = float(os.environ.get('MUSCLE', 1.6))
+STRENGTH = 0.0 if FINE else float(os.environ.get('MUSCLE', 1.6))
 for i in range(len(places)):
     names_i = max(weights[i], key=weights[i].get)
     k = 0.0 if finger(names_i) or names_i.startswith('hand') else 0.5 if names_i == 'Head' else 1.0
@@ -113,6 +115,12 @@ me = bpy.data.meshes.new('body')
 me.from_pydata([(-p.x, -p.y, p.z) for p in places], [], [tuple(p.vertices) for p in body.data.polygons])
 new = bpy.data.objects.new('body', me)
 bpy.context.scene.collection.objects.link(new)
+if FINE:
+    there = me.uv_layers.new(name='UVMap')
+    there.data.foreach_set('uv', np.array([uv[l.index].uv[:] for l in body.data.loops], dtype=np.float32).ravel())
+    shape.scale(1024, 1024)
+    shape.filepath_raw, shape.file_format = os.path.join(ART, 'fighter', 'source', 'fineBody.webp'), 'WEBP'
+    shape.save(quality=92)
 groups = {}
 for i, ws in enumerate(weights):
     for n, k in ws.items():
@@ -161,6 +169,6 @@ new.data.color_attributes.active_color = new.data.color_attributes['Color']
 new.parent = rig
 new.modifiers.new('skeleton', 'ARMATURE').object = rig
 os.makedirs(os.path.join(ART, 'fighter', 'source'), exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(ART, 'fighter', 'source', 'body.glb'), export_format='GLB', export_yup=True,
-                          export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_texcoords=False,
+bpy.ops.export_scene.gltf(filepath=os.path.join(ART, 'fighter', 'source', 'fineBody.glb' if FINE else 'body.glb'), export_format='GLB', export_yup=True,
+                          export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_texcoords=FINE,
                           export_normals=True, export_skins=True, export_def_bones=False)

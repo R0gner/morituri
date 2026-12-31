@@ -5,6 +5,7 @@
  *   places    steps of a fraction of a millimetre in 16 bits. The node of the shape brings them back, or the matrices of the joints.
  *   normals   8 bits for each number, colours and weights as well. The weights of a corner are together exactly one.
  *   corners   nobody can tell apart are there once
+ *   pictures  stay as they are, their places take 16 bits
  *   triangles stand beside the last ones: that is quicker to draw, and the file is packed better on its way
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 const STEP = 0.0002, SAME = { normal: 0.985, color: 6 };
 /** Numbers of 8 bits that are multiples of this are packed better: of a normal, of a weight */
 const FINE = { normal: 2, weight: 5 };
-const SIZES = { SCALAR: 1, VEC3: 3, VEC4: 4, MAT4: 16 }, READS = { 5121: ['getUint8', 1, 255], 5123: ['getUint16', 2, 65535], 5125: ['getUint32', 4, 1], 5126: ['getFloat32', 4, 1] };
+const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, READS = { 5121: ['getUint8', 1, 255], 5123: ['getUint16', 2, 65535], 5125: ['getUint32', 4, 1], 5126: ['getFloat32', 4, 1] };
 const PACKED = 'KHR_mesh_quantization';
 
 export function pack(file) {
@@ -46,10 +47,10 @@ export function pack(file) {
     return [0, 1, 2].map((k) => all.reduce((low, at) => at.reduce((m, v) => Math.min(m, v[k]), low), Infinity));
   });
   const meshes = json.meshes.map((mesh, m) => ({ ...mesh, primitives: mesh.primitives.map(({ attributes: a, indices, ...rest }) => {
-    const at = read(a.POSITION), normal = read(a.NORMAL), color = a.COLOR_0 === undefined ? null : read(a.COLOR_0), joints = a.JOINTS_0 === undefined ? null : read(a.JOINTS_0), weights = joints && read(a.WEIGHTS_0);
+    const at = read(a.POSITION), normal = read(a.NORMAL), color = a.COLOR_0 === undefined ? null : read(a.COLOR_0), joints = a.JOINTS_0 === undefined ? null : read(a.JOINTS_0), weights = joints && read(a.WEIGHTS_0), uv = a.TEXCOORD_0 === undefined ? null : read(a.TEXCOORD_0);
     const corner = (i) => {
       const far = Math.hypot(...normal[i]) || 1, place = at[i].map((v, k) => Math.round((v - lows[m][k]) / STEP)), hangs = joints ? hanging(place, whole(joints[i], weights[i])) : { joints: [], weights: [] };
-      return { at: place, normal: normal[i].map((v) => Math.round(((v / far) * 127) / FINE.normal) * FINE.normal), color: color ? color[i].slice(0, 3).map((v) => Math.round(v * 255)) : [], ...hangs };
+      return { at: place, normal: normal[i].map((v) => Math.round(((v / far) * 127) / FINE.normal) * FINE.normal), color: color ? color[i].slice(0, 3).map((v) => Math.round(v * 255)) : [], uv: uv ? uv[i].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 65535)) : [], ...hangs };
     };
     const { corners, order } = fewer(read(indices).flat(), corner), count = corners.length;
     before += at.length;
@@ -58,6 +59,7 @@ export function pack(file) {
     const side = (pick) => [0, 1, 2].map((k) => corners.reduce((v, c) => pick(v, c.at[k]), corners[0].at[k])), four = { byteStride: 4, target: 34962 };
     const attributes = { POSITION: put(rows('at', Uint16Array, 4), 5123, 'VEC3', { count, min: side(Math.min), max: side(Math.max) }, { byteStride: 8, target: 34962 }), NORMAL: put(rows('normal', Int8Array, 4), 5120, 'VEC3', { count, normalized: true }, four) };
     if (color) attributes.COLOR_0 = put(rows('color', Uint8Array, 4), 5121, 'VEC3', { count, normalized: true }, four);
+    if (uv) attributes.TEXCOORD_0 = put(rows('uv', Uint16Array, 2), 5123, 'VEC2', { count, normalized: true }, four);
     if (joints) attributes.JOINTS_0 = put(rows('joints', Uint8Array, 4), 5121, 'VEC4', { count }, four);
     if (joints) attributes.WEIGHTS_0 = put(rows('weights', Uint8Array, 4), 5121, 'VEC4', { count, normalized: true }, four);
     return { ...rest, attributes, indices: put(Uint16Array.from(order), 5123, 'SCALAR', { count: order.length }, { target: 34963 }) };
@@ -72,7 +74,14 @@ export function pack(file) {
     const low = lows[json.nodes.find((n) => n.skin === i).mesh], back = read(skin.inverseBindMatrices).map((m) => m.map((v, k) => (k < 12 ? v * STEP : v + low.reduce((sum, l, c) => sum + m[c * 4 + k - 12] * l, 0))));
     return { ...skin, inverseBindMatrices: put(Float32Array.from(back.flat()), 5126, 'MAT4', { count: back.length }) };
   });
-  const made = { ...json, extensionsUsed: [PACKED], extensionsRequired: [PACKED], nodes, meshes, ...(skins ? { skins } : {}), accessors, bufferViews: views, buffers: [{ byteLength: end }] };
+  const images = json.images?.map((image) => {
+    const { byteOffset = 0, byteLength } = json.bufferViews[image.bufferView], bytes = file.subarray(start + byteOffset, start + byteOffset + byteLength), gap = (4 - (byteLength % 4)) % 4;
+    views.push({ buffer: 0, byteOffset: end, byteLength });
+    chunks.push(bytes, Buffer.alloc(gap));
+    end += byteLength + gap;
+    return { ...image, bufferView: views.length - 1 };
+  });
+  const made = { ...json, extensionsUsed: [...(json.extensionsUsed ?? []), PACKED], extensionsRequired: [...(json.extensionsRequired ?? []), PACKED], nodes, meshes, ...(images ? { images } : {}), ...(skins ? { skins } : {}), accessors, bufferViews: views, buffers: [{ byteLength: end }] };
   const text = Buffer.from(JSON.stringify(made)), words = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, ' ')]), body = Buffer.concat(chunks), head = Buffer.alloc(20), next = Buffer.alloc(8);
   [0x46546c67, 2, 28 + words.length + body.length, words.length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4));
   [body.length, 0x004e4942].forEach((v, i) => next.writeUInt32LE(v, i * 4));
@@ -80,7 +89,7 @@ export function pack(file) {
 }
 
 /** Nobody sees a difference between two corners at the same place */
-const alike = (a, b) => a.normal.reduce((sum, v, k) => sum + v * b.normal[k], 0) >= SAME.normal * Math.hypot(...a.normal) * Math.hypot(...b.normal) && a.color.every((v, k) => Math.abs(v - b.color[k]) <= SAME.color) && a.joints.join() === b.joints.join() && a.weights.join() === b.weights.join();
+const alike = (a, b) => a.normal.reduce((sum, v, k) => sum + v * b.normal[k], 0) >= SAME.normal * Math.hypot(...a.normal) * Math.hypot(...b.normal) && a.color.every((v, k) => Math.abs(v - b.color[k]) <= SAME.color) && a.uv.every((v, k) => Math.abs(v - b.uv[k]) <= 2) && a.joints.join() === b.joints.join() && a.weights.join() === b.weights.join();
 /** The corners that are left, numbered as the triangles need them */
 function fewer(indices, corner) {
   const places = new Map(), all = [], known = new Map(), used = indices.map((i) => {
