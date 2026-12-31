@@ -58,6 +58,16 @@ export const de: Texts = {
   ring: {
     link: 'Klang-Ring', title: 'Morituri, Klänge im Ring', today: 'Wie heute, gezeichnet', turns: 'Alle im Wechsel, wie im Spiel', on: 'der nächste', back: 'der davor', mark: 'Bewerten', open: 'Liste öffnen', fold: 'Einklappen', end: 'Ende einer Runde', told: 'Urteile kopieren', leave: 'Zurück ins Labor', copy: 'Kopieren', close: 'Schließen', copied: 'Kopiert, du kannst es jetzt einfügen.', notCopied: 'Das Kopieren ging nicht. Bitte den Text markieren und kopieren.', plays: '{place}: {what}', nowPlays: '{place}, läuft jetzt: {what}', byPad: 'Kreuz: wählen. Minus: bewerten. Plus: einklappen.', byKeys: 'Pfeile: wählen. Enter: bewerten. Tab: einklappen.',
     places: { blow: 'Schlag', metalWood: 'Metall auf Holz', killCheer: 'Schrei beim Kill', crowdBed: 'Publikum die ganze Zeit', winCheer: 'Jubel am Ende' },
+    notes: {
+      up: 'Daumen hoch', down: 'Daumen runter', speak: 'Halten und sprechen', write: 'Etwas schreiben', anew: 'Neue Klänge laden', phone: 'Handy als Mikrofon', fresh: 'neu',
+      rated: { up: 'Daumen hoch: {what}', down: 'Daumen runter: {what}' }, other: 'Links, rechts: anderer Klang', longer: 'Länger halten: sprechen',
+      asks: 'Dein Browser fragt, ob er das Mikrofon benutzen darf.', talks: 'Aufnahme läuft, sprich jetzt', about: 'Es geht um: {what}', letGo: 'Loslassen: abschicken', drops: { pad: 'Linke Taste: verwerfen', keys: 'Escape: verwerfen', fingers: 'Vom Knopf wegziehen: verwerfen' },
+      dead: 'Das Mikrofon hört gar nichts. Ist es ausgeschaltet?', dropped: 'Verworfen.', short: 'Halte die Taste, solange du sprichst.', noMicrophone: 'Hier gibt es kein Mikrofon. Du kannst stattdessen schreiben.', refused: 'Der Browser darf das Mikrofon nicht benutzen. Du kannst stattdessen schreiben.',
+      field: 'Was hältst du davon?', send: 'Abschicken', close: 'Verwerfen', arrived: 'Angekommen', understood: 'Verstanden: {text}', waiting: '{n} warten noch, werden von selbst geschickt', full: 'Dort ist kein Platz mehr. {n} warten hier.', stranger: 'Bitte neu anmelden: Lade die Seite neu. {n} warten hier, nichts ist verloren.', notWanted: '{n} wurden nicht angenommen. Sie bleiben hier.',
+      loading: 'Suche nach neuen Klängen', loaded: 'Neue Klänge sind da: {n}', same: 'Noch nichts Neues.', notLoaded: 'Die neuen Klänge konnten nicht geladen werden, die alten bleiben.',
+      scan: 'Scanne das mit deinem Handy, halte dort den großen Knopf und sprich.', phoneHere: 'Das Handy ist verbunden.', phoneTalks: 'Das Handy nimmt auf', phoneGone: 'Das Handy ist nicht mehr erreichbar. Bitte öffne den Code noch einmal.',
+      byPad: 'Rechten Stick drücken: Daumen hoch oder runter. Halten: sprechen.', byPadAlone: 'Rechten Stick drücken: Daumen hoch oder runter.', byKeys: 'T, G: Daumen hoch, runter. V halten: sprechen. B: schreiben.', byKeysAlone: 'T, G: Daumen hoch, runter.',
+    },
     marks: { super: 'super', fine: 'brauchbar', no: 'nein' },
     arms: { both: 'Schwert und Schild', sword: 'Nur Schwert', axe: 'Axt', greatsword: 'Großschwert' },
     variants: {
