@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ARENAS, arenaOf, createWorld, isOpen, numbers, openGround, WEAPONS, type Thing, type World } from '../../../src/sim';
-import { all, fight, go, lay, RIGHT, tap } from './help';
+import { all, fight, go, lay, STRIKE, tap } from './help';
 
 const { CLOSING, STEP } = numbers;
 /** Two are left, far from each other, and everybody has had time to get a weapon */
@@ -31,14 +31,14 @@ test('whoever meets the other begins the time again, but not once it closes', ()
   go(world, CLOSING.after - 1);
   Object.assign(world.fighters[1]!, { x: 10.2, angle: Math.PI });
   Object.assign(world.fighters[0]!, { angle: 0, holds: [null, null] });
-  expect(all(tap(world, 0.5, RIGHT), 'hit')).toHaveLength(1);
+  expect(all(tap(world, 0.5, STRIKE), 'hit')).toHaveLength(1);
   go(world, 2);
   expect(world.edge).toBe(0);
   go(world, CLOSING.after);
   expect(world.edge).toBeGreaterThan(0);
   const { edge } = world;
   Object.assign(world.fighters[1]!, { x: world.fighters[0]!.x + 1.2, y: world.fighters[0]!.y });
-  expect(all(tap(world, 0.5, RIGHT), 'hit')).toHaveLength(1);
+  expect(all(tap(world, 0.5, STRIKE), 'hit')).toHaveLength(1);
   expect(world.edge).toBeGreaterThan(edge);
 });
 

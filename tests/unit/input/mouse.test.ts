@@ -105,21 +105,21 @@ test('at the keyboard: the keys walk, the pointer says where to look, the button
     pointer('pointerup', 7, 0);
     expect(devices.kind('keys')).toBe('mouse');
     // Down and up between two pictures is a press all the same
-    expect(devices.read('keys')).toMatchObject({ moveX: -1, lookX: 1, hand: [true, false], throw: [false, false] });
+    expect(devices.read('keys')).toMatchObject({ moveX: -1, lookX: 1, strike: true, block: false, throw: false });
     tell('keydown', { code: 'KeyE' });
     tell('keydown', { code: 'KeyF' });
     pointer('pointerdown', 7, RIGHT);
-    expect(devices.read('keys')).toMatchObject({ hand: [false, true], throw: [false, true], jump: true });
+    expect(devices.read('keys')).toMatchObject({ strike: false, block: true, take: true, jump: true });
     // Two at one keyboard have nothing of it
-    expect(devices.read('keys-right')).toMatchObject({ lookX: 0, hand: [false, false] });
+    expect(devices.read('keys-right')).toMatchObject({ lookX: 0, strike: false, block: false });
     devices.aims = () => ({ lookX: 0, lookY: 0, mark: { x: 0, y: 1 } });
     expect(devices.read('keys')).toMatchObject({ moveX: -1, moveY: 0 });
     tell('keyup', { code: 'KeyA' });
     expect(devices.read('keys')).toMatchObject({ moveX: 0, moveY: 1 });
     tell('blur', {});
-    expect(devices.read('keys').hand).toEqual([false, false]);
+    expect(devices.read('keys')).toMatchObject({ strike: false, block: false });
     tell('keydown', { code: 'KeyJ' });
     expect(devices.kind('keys')).toBe('keys');
-    expect(devices.read('keys')).toMatchObject({ lookX: 0, moveY: 0, hand: [true, false] });
+    expect(devices.read('keys')).toMatchObject({ lookX: 0, moveY: 0, strike: true });
   } finally { vi.unstubAllGlobals(); }
 });

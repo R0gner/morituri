@@ -15,4 +15,4 @@ export { showPointer } from './pointer';
 export { endScreen, homeScreen, isTouch, movedScreen, pauseScreen, startScreen, waitsFor, type Elsewhere, type Row, type StartState, type Ways, withoutScreen } from './screens';
 export { Signs } from './signs';
 export { Upright } from './upright';
-export { showBelow, touchButtons } from './touch';
+export { showBelow, showUseful, touchButtons } from './touch';

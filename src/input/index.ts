@@ -4,7 +4,7 @@
  */
 import { asStandard, pads, type Lobby, type Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
-import { kindOf, readController, type PadKind } from './controller';
+import { kindOf, Look, readController, type PadKind } from './controller';
 import { Phone } from './phones';
 import { hushKeys, isLayout, keyHeld, keysHeld, listenToKeys, press, readKeyboard, release, type KeyLayout } from './keyboard';
 import { KeyWatch, PadWatch, type Command, type What } from './menu';
@@ -51,6 +51,7 @@ export class Devices {
   private readonly found: (look?: boolean) => Found[];
   private readonly looked = new Map<string, Pad>();
   private readonly taps = new Map<string, Taps>();
+  private readonly looks = new Map<string, Look>();
   private readonly down = new Set<string>();
   private readonly mouse = new Mouse(press, release);
   /** What the person at the keyboard does with the pointer there. null: nothing can be said. */
@@ -123,6 +124,9 @@ export class Devices {
       const pressed = watch.next(pad, kind === 'nintendo', seconds);
       tell(device, watch.held, pressed);
       this.tapsOf(device).look(pad.buttons, seconds);
+      let looks = this.looks.get(device);
+      if (!looks) this.looks.set(device, looks = new Look());
+      looks.next(pad, seconds);
       if (isFree(pad)) this.hushed.delete(device);
     }
     return out;
@@ -135,9 +139,9 @@ export class Devices {
     if (device === TOUCH) return readFingers();
     const pad = this.found().find((f) => f.device === device)?.pad;
     if (!pad || this.still(device)) return emptyInput();
-    if (!this.hushed.has(device)) return readController({ ...pad, buttons: this.tapsOf(device).tell(pad.buttons) });
+    if (!this.hushed.has(device)) return { ...readController({ ...pad, buttons: this.tapsOf(device).tell(pad.buttons) }), ...this.looks.get(device)?.get() };
     if (isFree(pad)) this.hushed.delete(device);
-    return { ...readController(pad), hand: [false, false], throw: [false, false], roll: false, jump: false };
+    return { ...readController(pad), strike: false, block: false, throw: false, take: false, roll: false, jump: false };
   }
   private withMouse(input: Input): Input {
     const { on, at } = this.mouse, aimed = on && at && this.aims(at);

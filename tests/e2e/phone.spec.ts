@@ -203,3 +203,33 @@ test('bots without a mouse: left and right change what is chosen', async ({ page
   await keyboard.press('ArrowDown');
   await expect(at).toHaveAttribute('data-go', 'fight');
 });
+
+test('the thumb slides between strike and block, and two buttons are only there when they are of use', async ({ browser, baseURL }) => {
+  const page = await phone(browser, baseURL, { width: 915, height: 412 });
+  await page.goto('/?draw=off&measure=on&seed=3');
+  await started(page);
+  const seen = await page.evaluate(() => {
+    const { flow, game } = window.morituri;
+    flow.join('touch');
+    flow.fight(true);
+    while (game.world!.phase !== 'fight') game.step(20);
+    const world = game.world!, me = world.fighters[0]!, of = (name: string): HTMLElement => document.querySelector(`.finger.${name}`)!, middle = (name: string) => { const r = of(name).getBoundingClientRect(); return { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; };
+    HTMLElement.prototype.setPointerCapture = () => {};
+    const finger = (type: string, on: string, at: string): string => {
+      of(on).dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true, ...middle(at) }));
+      return [...document.querySelectorAll('.finger.down')].map((e) => e.className.split(' ')[1]).join();
+    };
+    // The whole time it is the button it was put down on that hears of it
+    const slides = [finger('pointerdown', 'block', 'block'), finger('pointermove', 'block', 'strike'), finger('pointermove', 'block', 'throw'), finger('pointermove', 'block', 'block'), finger('pointerup', 'block', 'block'), finger('pointermove', 'block', 'strike')];
+    const useful = (): string => { flow.picture(0); return ['take', 'jump'].filter((name) => !of(name).classList.contains('off')).join(); };
+    for (const f of world.fighters.slice(1)) Object.assign(f, { x: me.x + 8, state: 'free', holds: [null, null] });
+    world.things = [];
+    me.holds = [null, null];
+    const alone = useful();
+    Object.assign(world.fighters[1]!, { x: me.x + 1.2 * Math.cos(me.angle), y: me.y + 1.2 * Math.sin(me.angle), state: 'down', time: 0, lasts: 9 });
+    const down = useful();
+    return { slides, alone, down, small: [...document.querySelectorAll('.finger')].filter((e) => e.getBoundingClientRect().width < 44).length };
+  });
+  expect(seen).toEqual({ slides: ['block', 'strike', 'strike', 'block', '', ''], alone: '', down: 'jump', small: 0 });
+  await page.context().close();
+});

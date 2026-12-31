@@ -12,7 +12,7 @@ const DUST = new Color(0.62, 0.43, 0.25), TROD = new Color(0.2, 0.115, 0.055), S
 /** In the air, fresh in the sand, and what it dries to at the rim */
 const BLOOD = new Color(0.3, 0.008, 0.006), WET = new Color(0.115, 0.005, 0.004), DRY = new Color(0.075, 0.009, 0.006);
 /** Seconds that the two of a heavy hit stand still, and in which they catch up */
-const STOP = 0.05, CATCH_UP = 0.09;
+const STOP = 0.05, CATCH_UP = 0.12;
 
 interface Bit {
   field: Field; color: Color; x: number; y: number; z: number; vx: number; vy: number; vz: number;

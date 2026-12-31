@@ -70,8 +70,8 @@ export const createStage = (): Stage => ({
 const FINE = 1000, SIZE = 2048, BUTTONS = 64;
 /** Towards zero, so that a stick never gets longer than it was */
 const whole = (v: number): number => Math.trunc(Math.max(-1, Math.min(1, v)) * FINE) + FINE;
-export function pack({ moveX, moveY, lookX, lookY, hand, throw: throws, roll, jump }: Input): number {
-  const buttons = [hand[0], hand[1], throws[0], throws[1], roll, jump].reduce((sum, on, i) => sum + (on ? 1 << i : 0), 0);
+export function pack({ moveX, moveY, lookX, lookY, strike, block, throw: throws, take, roll, jump }: Input): number {
+  const buttons = [strike, block, throws, take, roll, jump].reduce((sum, on, i) => sum + (on ? 1 << i : 0), 0);
   return [moveX, moveY, lookX, lookY].reduce((sum, v) => sum * SIZE + whole(v), 0) * BUTTONS + buttons;
 }
 export const NOTHING = (((FINE * SIZE + FINE) * SIZE + FINE) * SIZE + FINE) * BUTTONS;
@@ -80,7 +80,7 @@ export function unpack(packed: number): Input {
   let rest = Math.floor(packed / BUTTONS);
   const next = (): number => { const v = rest % SIZE; rest = Math.floor(rest / SIZE); return (v - FINE) / FINE; };
   const lookY = next(), lookX = next(), moveY = next(), moveX = next();
-  return { moveX, moveY, lookX, lookY, hand: [on(0), on(1)], throw: [on(2), on(3)], roll: on(4), jump: on(5) };
+  return { moveX, moveY, lookX, lookY, strike: on(0), block: on(1), throw: on(2), take: on(3), roll: on(4), jump: on(5) };
 }
 /** Could it have come from pack()? For what the network brings. */
 export const isPacked = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < SIZE ** 4 * BUTTONS;

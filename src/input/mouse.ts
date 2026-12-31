@@ -1,5 +1,5 @@
 /**
- * The mouse in the hand of the one person at the keyboard: it aims, its two buttons are the hands. Nobody chooses that anywhere.
+ * The mouse in the hand of the one person at the keyboard: it aims, its left button strikes and its right one blocks. Nobody chooses that anywhere.
  * Moving it in the fight is enough, until somebody has used the hands of the keyboard: from then on only a click brings it back.
  * A touchpad below the hands is brushed all the time, and a tap on it right after a key is no click either.
  */

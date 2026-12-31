@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { numbers, type World } from '../../../src/sim';
-import { all, fight, go, JUMP, RIGHT, ROLL, states, tap, THROW_RIGHT, type Press, type Setup } from './help';
+import { all, fight, go, JUMP, STRIKE, ROLL, states, tap, THROW, type Press, type Setup } from './help';
 
 /** Where 0 lands from 5 */
 const LIES = 5 + numbers.JUMP.far;
@@ -40,11 +40,11 @@ test('whoever is down can roll away after a while, low like in every roll', () =
 
 test('a blade kills on the ground as well, a punch does nothing there, and what flies passes above', () => {
   const sword = lying([], { right: 'sword' });
-  expect(all(tap(sword, 0.4, RIGHT), 'death')).toHaveLength(1);
+  expect(all(tap(sword, 0.4, STRIKE), 'death')).toHaveLength(1);
   const fist = lying();
-  expect(all(tap(fist, 0.4, RIGHT), 'hit')).toHaveLength(0);
+  expect(all(tap(fist, 0.4, STRIKE), 'hit')).toHaveLength(0);
   const thrown = lying([], { right: 'spear' });
-  expect(all(tap(thrown, 0.5, THROW_RIGHT), 'hit')).toHaveLength(0);
+  expect(all(tap(thrown, 0.5, THROW), 'hit')).toHaveLength(0);
 });
 
 /** Both get up, step by step: how far each goes in one step at most, until the first one is free */
@@ -89,7 +89,7 @@ test('with a wall behind one of them the other one goes the whole way, and nobod
 test('nobody is kept on the ground: whoever is getting up can be pushed, but not knocked down again', () => {
   const world = fight([{ x: 5, left: 'roundShield' }, { x: 6 }]);
   Object.assign(world.fighters[1]!, { state: 'getup', time: 0, lasts: 0.4 });
-  const events = tap(world, 0.3, { hand: [true, false] });
+  const events = tap(world, 0.3, { strike: true });
   expect(all(events, 'hit')).toHaveLength(1);
   expect(all(events, 'down')).toHaveLength(0);
 });
@@ -117,7 +117,7 @@ test('missed: one lies there for a moment, can be hit, and gets up', () => {
   const world = fight([{ x: 5, right: 'sword' }, { x: 15 }]);
   expect(all(tap(world, 0.4, JUMP), 'lands')).toMatchObject([{ who: 0, on: -1 }]);
   expect(states(world)[0]).toBe('missed');
-  go(world, 0.3, { ...ROLL, ...RIGHT });
+  go(world, 0.3, { ...ROLL, ...STRIKE });
   expect(states(world)[0]).toBe('missed');
   go(world, numbers.JUMP.missed - 0.3);
   expect(states(world)[0]).toBe('getup');
@@ -125,7 +125,7 @@ test('missed: one lies there for a moment, can be hit, and gets up', () => {
   expect(world.fighters[0]).toMatchObject({ state: 'free', holds: [null, 'sword'] });
   const hit = fight([{ x: 5 }, { x: LIES + 1.4, angle: Math.PI, right: 'sword' }]);
   tap(hit, 0.35, JUMP);
-  expect(all(tap(hit, 0.3, null, RIGHT), 'death')).toMatchObject([{ who: 0, by: 1 }]);
+  expect(all(tap(hit, 0.3, null, STRIKE), 'death')).toMatchObject([{ who: 0, by: 1 }]);
 });
 
 test('onto somebody who lies roughly there, also one who has missed. Not onto somebody who stands or is taken.', () => {
@@ -162,17 +162,17 @@ test('the button that jumps also gets up, but not while one still hammers on it'
 });
 
 test('six punches, one every 0.35 s, kill. The one below cannot do anything, the one above has to get up', () => {
-  const world = pinned(), struggle: Press = { moveX: 1, ...ROLL, hand: [true, true] };
-  const events = go(world, (numbers.PIN.kills - 1) * numbers.PIN.every + 0.1, RIGHT, struggle);
+  const world = pinned(), struggle: Press = { moveX: 1, ...ROLL, strike: true, take: true };
+  const events = go(world, (numbers.PIN.kills - 1) * numbers.PIN.every + 0.1, STRIKE, struggle);
   expect(all(events, 'punch').map((e) => e.left)).toEqual([5, 4, 3, 2, 1]);
   expect(states(world)).toEqual(['pin', 'pinned']);
-  expect(all(go(world, 0.35, RIGHT, struggle), 'death')).toMatchObject([{ who: 1, by: 0, kind: 'fist' }]);
+  expect(all(go(world, 0.35, STRIKE, struggle), 'death')).toMatchObject([{ who: 1, by: 0, kind: 'fist' }]);
   expect(states(world)[0]).toBe('getup');
 });
 
 test('with a blade in the hand one blow is enough', () => {
   const world = pinned([], { right: 'sword' });
-  expect(all(go(world, 0.4, RIGHT), 'death')).toMatchObject([{ who: 1, kind: 'sword' }]);
+  expect(all(go(world, 0.4, STRIKE), 'death')).toMatchObject([{ who: 1, kind: 'sword' }]);
 });
 
 test('the roll button gets off: 0.5 s, and the one below comes free', () => {
@@ -188,20 +188,20 @@ test('the roll button gets off: 0.5 s, and the one below comes free', () => {
 
 test('whoever hits the one above frees the one below', () => {
   const world = pinned([{ x: LIES + 1.1, angle: Math.PI }]);
-  expect(all(tap(world, 0.2, null, null, RIGHT), 'hit')).toMatchObject([{ who: 0, by: 2, kind: 'fist' }]);
+  expect(all(tap(world, 0.2, null, null, STRIKE), 'hit')).toMatchObject([{ who: 0, by: 2, kind: 'fist' }]);
   expect(states(world).slice(0, 2)).toEqual(['stagger', 'getup']);
   expect(world.fighters.map((f) => f.other)).toEqual([-1, -1, -1]);
 });
 
 test('a sword that kills the one above spares the one below', () => {
   const world = pinned([{ x: LIES + 1.1, angle: Math.PI, right: 'sword' }]);
-  expect(all(tap(world, 0.3, null, null, RIGHT), 'death')).toMatchObject([{ who: 0, by: 2 }]);
+  expect(all(tap(world, 0.3, null, null, STRIKE), 'death')).toMatchObject([{ who: 0, by: 2 }]);
   expect(states(world)[1]).toBe('getup');
 });
 
 test('a thrown spear hits the one above, not the one below', () => {
   const world = pinned([{ x: 10, angle: Math.PI, right: 'spear' }]);
-  expect(all(tap(world, 0.8, null, null, THROW_RIGHT), 'death')).toMatchObject([{ who: 0, by: 2 }]);
+  expect(all(tap(world, 0.8, null, null, THROW), 'death')).toMatchObject([{ who: 0, by: 2 }]);
   expect(states(world)[1]).not.toBe('pinned');
 });
 

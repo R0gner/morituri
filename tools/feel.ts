@@ -40,7 +40,7 @@ function walks(world: World, f: Fighter): Input {
   const via = firstOnTheWay(world.arena, f, foe), [x, y] = wrapDelta(world, via.x - f.x, via.y - f.y), far = Math.hypot(x, y) || 1;
   [input.moveX, input.moveY] = [x / far, y / far];
   [input.lookX, input.lookY] = wrapDelta(world, foe.x - f.x, foe.y - f.y);
-  input.hand[1] = distance(world, f, foe) < reachOf(f) - 0.1 && !f.before.hand[1];
+  input.strike = distance(world, f, foe) < reachOf(f) - 0.1 && !f.before.strike;
   return input;
 }
 

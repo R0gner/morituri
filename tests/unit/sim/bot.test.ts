@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { ARENAS, botInput, createBrain, emptyInput, isOpen, numbers, stepWorld, wrapDelta, type Brain, type GameEvent, type Grade } from '../../../src/sim';
-import { fight, go, THROW_RIGHT } from './help';
+import { ARENAS, botInput, createBrain, emptyInput, isOpen, numbers, stepWorld, WEAPONS, wrapDelta, type Brain, type GameEvent, type Grade } from '../../../src/sim';
+import { fight, go, THROW } from './help';
 import { atan2, cos, sin } from '../../../src/sim/math';
 import { brainsOf, playBots, start } from './many';
 
@@ -57,7 +57,7 @@ test.each(DELAYS)('%s bots do nothing about a throw before %f s have gone since 
     for (let i = 0; i / 60 < delay - 0.02; i++) {
       const input = botInput(world, 1, brain);
       expect(brain.answer).toBe(null);
-      go(world, 1 / 60, THROW_RIGHT, input);
+      go(world, 1 / 60, THROW, input);
     }
   }
 });
@@ -208,4 +208,32 @@ test('bots do everything the rules offer', SLOW, () => {
     while (world.phase !== 'over') { stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!))); for (const e of world.events) seen.add(look(e)); }
   }
   for (const what of ['throw', 'block', 'perfect', 'catch', 'deflect', 'clash', 'roll', 'jump', 'punch', 'edge', 'stoneThrown']) expect(seen, what).toContain(what);
+});
+
+test('easy bots raise their shield less often than better ones, hard ones know the right moment, and all of them take blade and shield (#73)', SLOW, () => {
+  const blocks = { easy: 0, middle: 0, hard: 0 }, perfect = { ...blocks }, near = { ...blocks };
+  for (const grade of ['easy', 'middle', 'hard'] as const) {
+    let both = 0, alive = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const world = start(4, seed), brains = world.fighters.map((f) => createBrain(grade, seed * 10 + f.id)), up = world.fighters.map(() => false);
+      while (world.phase !== 'over') {
+        stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)));
+        for (const f of world.fighters) {
+          const raised = f.state === 'raise';
+          if (raised && !up[f.id]) blocks[grade]++;
+          // Steps with a shield in the hand and somebody with a blade within 3 m
+          if (f.holds[0] && WEAPONS[f.holds[0]].shield && world.fighters.some((o) => o !== f && o.state !== 'dead' && o.holds[1] && Math.hypot(...wrapDelta(world, o.x - f.x, o.y - f.y)) < 3)) near[grade]++;
+          up[f.id] = raised;
+          // 15 s: everybody had the time to find both
+          if (world.time > 15 && f.state === 'free') { alive++; if (f.holds[0] && f.holds[1]) both++; }
+        }
+        for (const e of world.events) if (e.type === 'block' && e.perfect) perfect[grade]++;
+      }
+    }
+    expect(both / alive, grade).toBeGreaterThan(0.5);
+  }
+  console.log(blocks, perfect, near);
+  expect(blocks.easy / near.easy).toBeLessThan(blocks.middle / near.middle);
+  expect(perfect.easy / blocks.easy).toBeLessThan(perfect.middle / blocks.middle);
+  expect(perfect.middle / blocks.middle).toBeLessThan(perfect.hard / blocks.hard);
 });

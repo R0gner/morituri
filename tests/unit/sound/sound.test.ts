@@ -190,6 +190,14 @@ describe('exhaustive event mapping', () => {
     expect(perfect.crowd).toBe('gasp');
     expect(broken.triggers[0]!.recipe).toBe('blockBroken');
 
+    // Without a shield only a fist is stopped, and nothing about that is metal
+    const holds = world.fighters[0]!.holds;
+    world.fighters[0]!.holds = [null, 'sword'];
+    const dull = mapEvent({ type: 'block', who: 0, by: 1, kind: 'fist', perfect: false, broken: false, x: 5, y: 5 }, world).triggers;
+    world.fighters[0]!.holds = holds;
+    expect(dull.map((e) => e.recipe)).toEqual(['hitBlunt']);
+    expect(JSON.stringify(dull)).not.toMatch(/bronze|iron/);
+
     const nearRoll = mapEvent({ type: 'roll', who: 0, x: 4.5, y: 4.2 }, world);
     const farRoll = mapEvent({ type: 'roll', who: 0, x: 18, y: 10 }, world);
     expect(nearRoll.crowd).toBe('gasp');

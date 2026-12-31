@@ -63,7 +63,10 @@ const THROW: Move = {
   feet: lunge(0.12, 0.29, 0.74, 0.64, { follow: 0.06, turn: 4 }),
 };
 
+/** Across before the chest: from above a bar between them and whoever comes */
+const ACROSS = hold([0.3, 0.44, 1.3], [-0.92, 0.1, 0.38], [0.1, 0.98, 0], [0.8, -0.3, -0.5], { bend: 70 });
 export const sword: WeaponMoves = {
+  block: { hand: ACROSS, low: 0.07 },
   tilt: 30, swings: 0.25,
   carry: { back: GUARD, front: hold([0.3, 0.36, 1.06], [-0.1, 0.72, 0.68], [-0.1, 0.68, -0.72], [0.8, -0.3, -0.6]) },
   strikes: [CUT, BACKHAND, WIDE], throw: THROW,

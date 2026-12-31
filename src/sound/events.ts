@@ -164,6 +164,9 @@ const HANDLERS: { [T in GameEvent['type']]: Handler<T> } = {
 
   block(e, world, pan) {
     const atk = WEAPON_AUDIO[e.kind];
+    const who = world.fighters[e.who];
+    // Without a shield only a fist is stopped, by arms or by what they hold: a dull blow, no metal
+    if (e.kind === 'fist' && who && !who.holds[0]?.includes('Shield')) return { triggers: [trigger('hitBlunt', 'hitBlunt:fist', { material: 'flesh', secondary: 'flesh', weight: atk.weight, force: 0.7, weapon: 'fist' }, pan, 0.8)] };
     const shieldMat = shieldMaterial(world, e.who);
     if (e.perfect) {
       return {

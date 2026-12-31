@@ -66,7 +66,7 @@ export const show = (at: Page | Frame, moment: Moment, kind?: Kind): Promise<voi
   const ROOM = { code: 'WMWM', leave() {} };
   const line = (state: string): void => { f.table = ROOM; f.line = { state, close() {}, client: { members: f.members } }; };
   // Whoever plays with fingers is the only one there who is told something
-  const LINES = ['handLeft handRight:shield', 'handLeft handRight:strike', 'move:walk', 'throwRight:throws', 'look handRight:stones', 'jump:jump', 'handLeft:pick', 'roll:roll', 'jump:off'];
+  const LINES = ['block:shield', 'strike:strike', 'move:walk', 'throw:throws', 'look strike:stones', 'jump:jump', 'take:pick', 'roll:roll', 'jump:off', 'block:block'];
   const todo: Record<Moment, () => void> = {
     rules: () => f.ways['rules']!(),
     settings: () => f.ways['settings']!(),

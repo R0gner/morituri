@@ -57,17 +57,15 @@ test('a foot on the sand does not slide, in any direction', () => {
 });
 
 test('nothing breaks, whatever is held and done', () => {
-  for (const kind of [...WEAPON_KINDS, null]) for (const hand of [0, 1] as const) {
+  for (const kind of [...WEAPON_KINDS, null]) {
     const world = begin(2), [f, o] = world.fighters, figures = [new Figure(new Color()), new Figure(new Color())];
-    f!.holds = kind && ['greatsword', 'halberd', 'longSpear'].includes(kind) ? [kind, kind] : hand ? [null, kind] : [kind, null];
+    f!.holds = kind && ['greatsword', 'halberd', 'longSpear'].includes(kind) ? [kind, kind] : kind?.includes('Shield') ? [kind, null] : [null, kind];
     o!.x = f!.x + 1;
     for (let step = 0; step < 400; step++) {
-      const mine = { ...emptyInput(), moveX: step % 120 < 60 ? 0 : 0.5, roll: step === 200, jump: step === 320 };
-      mine.hand[hand] = step % 40 < 5;
-      mine.throw[hand] = step === 260;
+      const mine = { ...emptyInput(), moveX: step % 120 < 60 ? 0 : 0.5, roll: step === 200, jump: step === 320, strike: step % 40 < 5, throw: step === 260, block: step > 280 && step < 310 };
       stepWorld(world, [mine]);
       world.fighters.forEach((g, i) => figures[i]!.show(g, spot(g), numbers.STEP));
-      for (const g of figures) for (const m of [...g.hands, g.head]) if (!m.elements.every(Number.isFinite)) throw new Error(`${kind} ${hand} at ${step}`);
+      for (const g of figures) for (const m of [...g.hands, g.head]) if (!m.elements.every(Number.isFinite)) throw new Error(`${kind} at ${step}`);
     }
   }
 });
@@ -119,7 +117,7 @@ test('eight at once take less than 1.5 ms', () => {
   const round = (steps: number): number => {
     let spent = 0;
     for (let i = 0; i < steps; i++) {
-      stepWorld(world, world.fighters.map((_, k) => ({ ...emptyInput(), moveX: Math.cos(i / 40 + k), moveY: Math.sin(i / 40 + k), hand: [false, (i + k * 7) % 40 < 3] as [boolean, boolean] })));
+      stepWorld(world, world.fighters.map((_, k) => ({ ...emptyInput(), moveX: Math.cos(i / 40 + k), moveY: Math.sin(i / 40 + k), strike: (i + k * 7) % 40 < 3 })));
       const from = performance.now();
       world.fighters.forEach((f, k) => figures[k]!.show(f, spot(f), numbers.STEP));
       spent += performance.now() - from;

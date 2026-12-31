@@ -9,7 +9,7 @@ import { record } from 'couchgames-check/check';
 import { Quaternion, Vector3, type Matrix4 } from 'three/webgpu';
 import { Game } from '../../src/game';
 import { NOTHING, pack, unpack, type Stage } from '../../src/net/stage';
-import { emptyInput, numbers, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing } from '../../src/sim';
+import { emptyInput, numbers, WEAPON_KINDS, type Frame, type GameEvent, type Input, type MatchOptions, type Person, type Thing, type WeaponKind } from '../../src/sim';
 import { createView } from '../../src/view';
 import { Figure } from '../../src/view/fighter/figure';
 import { Pen } from '../../src/view/pen';
@@ -25,10 +25,13 @@ interface Setup { people: number; bots: number; arenas: string[]; rounds: number
 
 const at = new Vector3(), turn = new Quaternion(), size = new Vector3();
 const drawn = (id: string, kind: string, large: number, matrix: Readonly<Matrix4>): Drawn => { matrix.decompose(at, turn, size); return { id, kind, at: at.toArray(), size: large, turn: turn.toArray() }; };
-const body = (n: number): string[] => [`head ${n}`, `chest ${n}`, `left hand ${n}`, `right hand ${n}`];
+/** A round shaft turns in the hand as the arm wants, and nobody sees it: of its turn only where it points counts */
+const points = new Vector3(), pointed = new Vector3(), way = new Quaternion();
+/** Another weapon in the same hand is another thing: they are swapped */
+const body = (n: number): string[] => [`head ${n}`, `chest ${n}`, ...WEAPON_KINDS.flatMap((kind) => [`left hand ${n} ${kind}`, `right hand ${n} ${kind}`])];
 /** The things an event is about. What is taken or falls has no id in the event: it is one of this kind that is new or not there any more. */
 function told(e: GameEvent, changed: ReadonlyMap<string, string>): Happened {
-  const all = e as Partial<Record<'who' | 'by' | 'a' | 'b' | 'on' | 'thing', number> & { kind: string }>, who = [all.who, all.by, all.a, all.b, all.on].filter((n) => n !== undefined);
+  const all = e as Partial<Record<'who' | 'by' | 'a' | 'b' | 'on' | 'thing', number> & { kind: string }>, who = e.type === 'roundOver' ? [0, 1, 2, 3, 4, 5, 6, 7] : [all.who, all.by, all.a, all.b, all.on].filter((n) => n !== undefined);
   const same = Array.from(changed).filter(([, kind]) => kind === all.kind).map(([id]) => id);
   return { name: e.type, of: [...who.flatMap(body), ...same, ...(all.thing === undefined ? [] : [`thing ${all.thing}`])] };
 }
@@ -48,13 +51,21 @@ class Lens {
     this.behind(Figure.prototype, 'show', function (this: Figure, [f]) {
       const { id, holds: [left, right] } = f;
       lens.things.push(drawn(`head ${id}`, 'head', 0.3, this.head), { id: `chest ${id}`, kind: 'chest', at: this.chest.toArray(), size: 0.4 });
-      if (left) lens.things.push(drawn(`left hand ${id}`, 'hand', 0.2, this.hands[0]));
-      if (right) lens.things.push(drawn(`right hand ${id}`, 'hand', 0.2, this.hands[1]));
+      if (left) lens.things.push(lens.inHand(`left hand ${id} ${left}`, left, this.hands[0]));
+      if (right) lens.things.push(lens.inHand(`right hand ${id} ${right}`, right, this.hands[1]));
     });
     const thing = function (this: object, [t]: [Thing]): void { lens.things.push(drawn(`thing ${t.id}`, 'thing', 0.8, (this as { matrix: Matrix4 }).matrix)); };
     this.behind(Things.prototype as unknown as { solid(t: Thing): void }, 'solid', thing);
     this.behind(Hatches.prototype as unknown as { lies(t: Thing): void }, 'lies', thing);
     this.behind(Pen.prototype, 'draw', () => { lens.pieces++; });
+  }
+  private readonly shafts = new Map<string, Quaternion>();
+  private inHand(id: string, kind: WeaponKind, matrix: Readonly<Matrix4>): Drawn {
+    const it = drawn(id, 'hand', 0.2, matrix), last = this.shafts.get(id);
+    if (kind !== 'spear' && kind !== 'longSpear') return it;
+    if (!last) { this.shafts.set(id, turn.clone()); return it; }
+    way.setFromUnitVectors(pointed.set(0, 1, 0).applyQuaternion(last), points.set(0, 1, 0).applyQuaternion(turn));
+    return { ...it, turn: last.premultiply(way).normalize().toArray() };
   }
   /** Calls `then` after every call of that method */
   private behind<T extends object, K extends keyof T>(of: T, name: K, then: (this: T, args: T[K] extends (...args: infer A) => unknown ? A : never) => void): void {
@@ -112,7 +123,12 @@ const HANDED_ON: readonly Exception[] = [
 /** docs/architecture.md: nothing of a body jumps, "except in the blow of a strike" */
 const BLOWS: readonly Exception[] = [
   { rule: 'jump', kind: 'hand', on: 'swing', within: 0.12, most: 1.15, mostTurn: 135, reason: 'the blow itself: the weapon is at the other side within two or three steps' },
+  { rule: 'back-and-forth', kind: 'hand', on: 'swing', before: 0.3, within: 0.3, most: 0.05, mostTurn: 8, reason: 'a weapon is drawn back, goes through and comes back again' },
+  { rule: 'back-and-forth', kind: 'hand', on: 'throw', before: 0.4, within: 0.1, most: 0.05, mostTurn: 10.5, reason: 'a spear tilts while it is drawn back, and the other arm swings against it' },
 ];
+
+/** Time is eight times slower at once from the last kill on, `LAST_KILL`: whoever is in the middle of a blow has been quick until then. It is told when the weapon is there, half a second later. */
+const LAST: readonly Exception[] = (['head', 'hand'] as const).map((kind) => ({ rule: 'jump', kind, on: 'roundOver', before: 0.6, within: 0, most: 0.3, reason: 'the last kill: from one picture to the next time goes slowly' }));
 
 const subject: Subject<Said> = {
   name: 'morituri',
@@ -121,8 +137,9 @@ const subject: Subject<Said> = {
   plays: { 'eight bots': eight as unknown as Recording<Said>, 'two people': two as unknown as Recording<Said> },
   // A hand in a blow is quicker than anything else of a body. Half of a head may be beyond an open edge: the other half is seen on the other side
   kinds: { head: { back: 0.0025, backTurn: 0.25, outside: 0.01 }, chest: {}, hand: { back: 0.005, jump: 0.15 }, thing: {} },
-  counts: { pieces: 60 },
-  exceptions: [...HANDED_ON, ...BLOWS],
+  // The most there can be: nine hatches of three parts, eight that open at once with crate, floor and weapon, eight helmets and eight shields
+  counts: { pieces: 67 },
+  exceptions: [...HANDED_ON, ...BLOWS, ...LAST],
 };
 export default subject;
 
@@ -133,7 +150,7 @@ export async function recorded(version: string): Promise<Record<string, Recordin
   const input = (step: number): Said | undefined => {
     if (step % 12) return undefined;
     const n = step / 12, way = Math.floor(chance(n) * 8) * (Math.PI / 4), does = Math.floor(chance(n + 0.5) * 8);
-    return [`p${n % 2}`, does === 7 ? NOTHING : pack({ ...emptyInput(), moveX: Math.cos(way), moveY: Math.sin(way), hand: [does === 1, does === 2 || does === 3], throw: [does === 4, false], roll: does === 5, jump: does === 6 })];
+    return [`p${n % 2}`, does === 7 ? NOTHING : pack({ ...emptyInput(), moveX: Math.cos(way), moveY: Math.sin(way), strike: does === 1 || does === 2, take: does === 3, throw: does === 4, roll: does === 5, jump: does === 6, block: does === 0 })];
   };
   const bots = { seed: 1, steps: 1200, version, setup: { people: 0, bots: 8, arenas: ['sands'], rounds: 2 } satisfies Setup };
   return { 'eight-bots': await record(subject, bots), 'two-people': await record(subject, { ...bots, seed: 5, steps: 1800, setup: { people: 2, bots: 2, arenas: ['cross'], rounds: 3 } satisfies Setup, input }) };
