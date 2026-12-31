@@ -5,10 +5,11 @@
  *
  *   export const items: LabItem[] = [onStage({ id: 'sword', group: 'weapons', length: 0, make: () => loadSword() })];
  */
-import { Color, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
+import { Color, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, type InstancedMesh, type Object3D } from 'three/webgpu';
 import type { From, LabItem, Shown } from '../labitem';
 import { address } from '../address';
 import { moodOf } from './arenas';
+import { holed } from './ground';
 import { sky, Sun } from './light';
 import { arrived } from './models';
 import { createRenderer, type AnyRenderer } from './renderer';
@@ -17,6 +18,8 @@ export interface OnStage {
   id: string; group: string; length: number;
   /** A new object. With `at` it moves: time in seconds, for every picture. */
   make(shown: Shown): Object3D | Moving | Promise<Object3D | Moving>;
+  /** The sand has the hole of a hatch in the middle */
+  hole?: boolean;
   /** A gladiator, see LabView */
   wears?: boolean;
   /** Names in public/models/, see LabView */
@@ -43,12 +46,12 @@ const start = async (): Promise<{ canvas: HTMLCanvasElement; renderer: AnyRender
   return { canvas, renderer: await createRenderer(canvas, address().get('renderer')) };
 };
 
-export function onStage({ id, group, length, make, wears, models }: OnStage): LabItem {
+export function onStage({ id, group, length, make, wears, models, hole }: OnStage): LabItem {
   return {
     id, group, length,
     async open(place, shown) {
       const { canvas, renderer } = await (one ??= start()), made = await make(shown), { object, at, close } = 'at' in made ? made : { object: made, at: () => {}, close: undefined };
-      const { scene, sun } = sceneOf(object), camera = new PerspectiveCamera(now.angle, 1, 0.05, 100), views = document.createElement('div');
+      const { scene, sun } = sceneOf(object, hole), camera = new PerspectiveCamera(now.angle, 1, 0.05, 100), views = document.createElement('div');
       views.className = 'lab-views';
       views.append(canvas);
       place.replaceChildren(views);
@@ -123,7 +126,7 @@ function listen(canvas: HTMLCanvasElement, camera: PerspectiveCamera, signal: Ab
 }
 const LEAST = new Vector3(-6, 0, -6), MOST = new Vector3(6, 2.5, 6);
 
-function sceneOf(object: Object3D): { scene: Scene; sun: Sun } {
+function sceneOf(object: Object3D, hole = false): { scene: Scene; sun: Sun } {
   const scene = new Scene(), sun = new Sun(), mood = moodOf('sands');
   scene.background = new Color('#3a2c1e');
   // The light of the game
@@ -132,7 +135,7 @@ function sceneOf(object: Object3D): { scene: Scene; sun: Sun } {
   sun.shine(mood);
   sun.size(2048);
   sun.cover(0, 0, 9, 7);
-  const sand = new Mesh(new PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#c9a56b', roughness: 1 }));
+  const sand = new Mesh(holed(30, 30, hole ? [{ x: 0, z: 0 }] : []), new MeshStandardMaterial({ color: '#c9a56b', roughness: 1 }));
   sand.receiveShadow = true;
   scene.add(sun, sun.target, sand, object);
   return { scene, sun };

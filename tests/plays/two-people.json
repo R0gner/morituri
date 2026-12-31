@@ -1,4 +1,4 @@
-{"game":"morituri","version":"c7cba81","seed":5,"steps":1800,"setup":{"people":2,"bots":2,"arenas":["cross"],"rounds":3},"inputs":[
+{"game":"morituri","version":"c7cba81","seed":13,"steps":1800,"setup":{"people":2,"bots":2,"arenas":["cross"],"rounds":3},"inputs":[
 [0,["p0",1099780194368016]],
 [12,["p1",550292815936016]],
 [24,["p0",549755945024001]],
