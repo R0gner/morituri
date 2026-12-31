@@ -37,10 +37,14 @@ export function shapeFor(arena: Arena, window: number): { aspect: number; high: 
   const widest = beside ? wide(tall) : w + MARGIN.most, across = Math.min(widest, Math.max(wide(tall), tall * window));
   return { aspect: across / tall, high: tall / steep };
 }
+export interface Picture { left: number; top: number; width: number; height: number }
+
 /** Where the picture is in a window, in whole pixels. What is left over is the frame. */
-export function pictureIn(arena: Arena, width: number, height: number): { left: number; top: number; width: number; height: number } {
-  const { aspect } = shapeFor(arena, width / height), w = Math.min(width, Math.round(height * aspect)), h = Math.min(height, Math.round(width / aspect));
-  return { left: Math.floor((width - w) / 2), top: Math.floor((height - h) / 2), width: w, height: h };
+export function pictureIn(arena: Arena, width: number, height: number): Picture {
+  const { aspect } = shapeFor(arena, width / height);
+  const wide = Math.max(1, Math.floor(width)), tall = Math.max(1, Math.floor(height));
+  const w = Math.max(1, Math.min(wide, Math.floor(tall * aspect + 1e-9))), h = Math.max(1, Math.min(tall, Math.floor(wide / aspect + 1e-9)));
+  return { left: Math.floor((wide - w) / 2), top: Math.floor((tall - h) / 2), width: w, height: h };
 }
 
 /** Whether something at this place, x and z from the middle of the arena and `y` high, is in the picture from above, or less than `more` metres beside it */
@@ -71,8 +75,13 @@ export class Eye {
   private readonly aim = new Vector3();
   private readonly look = new Matrix4();
 
-  /** For a window of this size */
-  fit(arena: Arena, width: number, height: number): void { ({ aspect: this.camera.aspect, high: this.high } = shapeFor(arena, width / height)); }
+  /** For a window of this size. Returns where the picture sits in it, from the same measurement. */
+  fit(arena: Arena, width: number, height: number): Picture {
+    const { high } = shapeFor(arena, width / height), box = pictureIn(arena, width, height);
+    this.camera.aspect = box.width / box.height;
+    this.high = high;
+    return box;
+  }
   /** How high it hangs while it is above */
   get height(): number { return this.high; }
   ride(shot: Shot): void { this.shot = shot; this.from = null; this.aside = 0; this.going = true; this.since = 0; }
