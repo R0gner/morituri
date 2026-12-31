@@ -122,13 +122,13 @@ function pushed(holds: Holds, side: HandSide, two: boolean, places: readonly Vec
 export function inside(kind: 'roundShield' | 'largeShield', from: Vector3, to: Vector3, r: number): number {
   const { wide, high, z } = BOARD[kind], x = from.x / wide, y = from.y / high, dx = to.x / wide - x, dy = to.y / high - y, a = dx * dx + dy * dy, half = x * dx + y * dy, c = x * x + y * y - 1, under = half * half - a * c;
   let first = 0, last = 1;
+  if (a <= 1e-9 ? c >= 0 : under <= 0) return 0;
   if (a > 1e-9) {
-    if (under <= 0) return 0;
     const root = Math.sqrt(under);
     first = Math.max(0, (-half - root) / a);
     last = Math.min(1, (root - half) / a);
     if (first >= last) return 0;
-  } else if (c >= 0) return 0;
+  }
   // Whoever holds it is behind it
   const behind = from.z + (to.z - from.z) * (to.z < from.z ? last : first) - z;
   return Math.max(0, Math.min(r * 2, r + 0.01 - SOFT - behind));
