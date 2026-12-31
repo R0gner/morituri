@@ -7,7 +7,8 @@ from common import *
 from mathutils.kdtree import KDTree
 import numpy as np
 
-KINDS = ['skin', 'bronze', 'leather', 'cloth', 'team', 'paint', 'hair', 'eye', 'dark']
+# the last ones only for things, see art/weapons/_near.py. board: painted wood, chalk: the white on it
+KINDS = ['skin', 'bronze', 'leather', 'cloth', 'team', 'paint', 'hair', 'eye', 'dark', 'iron', 'wood', 'bone', 'gold', 'board', 'chalk']
 UP = Vector((0, 0, 1))
 MIRROR = ((1, 'r'), (-1, 'l'))
 TAU = 2 * math.pi
@@ -133,8 +134,7 @@ class Gear:
         for s, x in MIRROR:
             self.said('greave', lambda: self.greave(s, x))
             self.said('sandal', lambda: self.sandal(s, x))
-        self.head(eye)
-        self.said('helmet', self.helmet)
+        self.head(eye)                                # everybody has another helmet: those are models of their own
 
     def belt(self):
         far, even = self.far, self.even
@@ -203,7 +203,7 @@ class Gear:
             k, f = int(i) % R, i % 1
             a, c = upper[k].lerp(upper[(k + 1) % R], f) - MIDDLE, lower[k].lerp(lower[(k + 1) % R], f) - MIDDLE
             a.z = c.z = 0
-            r0, r1 = a.length, max(c.length + 0.022, a.length + 0.075)
+            r0, r1 = a.length, max(c.length + 0.034, a.length + 0.085)
             return MIDDLE + a.normalized() * (r0 + (r1 - r0) * v ** 0.75 + off) + Vector((0, 0, 1.012 - 0.30 * v))
         PARTS, FOLDS = 112, 20
         places = [k + dice.uniform(-0.26, 0.26) for k in range(FOLDS)]

@@ -19,7 +19,7 @@ vi.mock('../../../src/view/fighter/model', async (original) => ({ ...(await orig
 
 // Pictures need a browser, and only the shape matters here
 const noPictures = () => ({ name: 'EXT_texture_webp', loadTexture: () => Promise.resolve(new Texture()) });
-const VERSIONS = 'public/models/versions/fighter', versions = existsSync(VERSIONS) ? readdirSync(VERSIONS).map((name) => `${VERSIONS}/${name}`) : [];
+const VERSIONS = 'public/models/versions/fighter', versions = existsSync(VERSIONS) ? readdirSync(VERSIONS).filter((name) => name.endsWith('.glb')).map((name) => `${VERSIONS}/${name}`) : [];
 test.each(['public/models/fighter.glb', ...versions])('corners of the body at the same place hang on the same bones, whatever they are made of: %s', async (path) => {
   const file = readFileSync(path), scene = await new Promise<Object3D>((done, failed) => { new GLTFLoader().register(noPictures).parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '', (g) => done(g.scene), failed); });
   // As melt() lays them out: one after the other, what is dyed comes last

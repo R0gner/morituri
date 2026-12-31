@@ -49,7 +49,7 @@ export function pack(file) {
     return [0, 1, 2].map((k) => all.reduce((low, at) => at.reduce((m, v) => Math.min(m, v[k]), low), Infinity));
   });
   const meshes = json.meshes.map((mesh, m) => ({ ...mesh, primitives: mesh.primitives.map(({ attributes: a, indices, targets = [], ...rest }) => {
-    const at = read(a.POSITION), normal = outwards(at, read(a.NORMAL), read(indices).flat()), color = a.COLOR_0 === undefined ? null : read(a.COLOR_0), joints = a.JOINTS_0 === undefined ? null : read(a.JOINTS_0), weights = joints && read(a.WEIGHTS_0), uv = a.TEXCOORD_0 === undefined ? null : read(a.TEXCOORD_0);
+    const at = read(a.POSITION), normal = outwards(at.map((p) => p.map((v, k) => Math.round((v - lows[m][k]) / STEP))), read(a.NORMAL), read(indices).flat()), color = a.COLOR_0 === undefined ? null : read(a.COLOR_0), joints = a.JOINTS_0 === undefined ? null : read(a.JOINTS_0), weights = joints && read(a.WEIGHTS_0), uv = a.TEXCOORD_0 === undefined ? null : read(a.TEXCOORD_0);
     const poses = targets.map((t) => read(t.POSITION));
     const corner = (i) => {
       const place = at[i].map((v, k) => Math.round((v - lows[m][k]) / STEP)), hangs = joints ? hanging(place, whole(joints[i], weights[i])) : { joints: [], weights: [] };

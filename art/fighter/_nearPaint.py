@@ -6,7 +6,7 @@ import bpy, math
 import numpy as np
 from mathutils import Vector
 
-KINDS = ['skin', 'bronze', 'leather', 'cloth', 'team', 'paint', 'hair', 'eye', 'dark']
+KINDS = ['skin', 'bronze', 'leather', 'cloth', 'team', 'paint', 'hair', 'eye', 'dark', 'iron', 'wood', 'bone', 'gold', 'board', 'chalk']
 GREEDY = 8                                            # pixels around each piece that are filled as well
 
 
@@ -449,11 +449,9 @@ def body_of(c, bold):
     return np.clip(colour, 0.004, 0.95), np.clip(rough, 0.2, 0.95), np.zeros_like(rough)
 
 
-def after_the_fight(c, colour, rough, wet):
-    """C: the same man at the end of a round. Darker and wet, sand on whatever has touched the ground, sweat has washed ways through it, and blood that is not all his own."""
-    P = c.P
+def left_by_the_fight(P):
+    """How much sand lies where, and how much blood"""
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
-    colour = colour * np.array([0.84, 0.77, 0.73])
     # sand on one shoulder, a hip, the outside of an arm, both knees
     caked = 0
     for at, wide in (((-0.17, -0.09, 1.40), 0.085), ((0.12, -0.12, 1.20), 0.10), ((-0.36, -0.10, 1.44), 0.07), ((0.115, 0.05, 0.56), 0.085), ((-0.115, 0.05, 0.60), 0.10), ((-0.10, 0.09, 1.14), 0.05)):
@@ -461,9 +459,6 @@ def after_the_fight(c, colour, rough, wet):
     caked = soft(0.42, 0.78, caked + 0.34 * noise(P, 42, 201, 4))
     ways = np.exp(-(np.abs(noise(P * np.array([1, 1, 0.12]), 46, 205, 2)) / 0.09) ** 2)
     caked = caked * (1 - 0.75 * ways)
-    colour = mix(colour, np.array([0.40, 0.265, 0.160]) * (1 + 0.25 * noise(P, 330, 207))[..., None], caked * 0.80)
-    rough[...] = rough + caked * 0.30
-    c.h += 0.00045 * caked * (0.6 + noise(P, 300, 209, 2))
     # thrown there in drops, thin and dried
     drops = 0
     slant = np.stack([x * 0.8 + z * 0.6, y, (z * 0.8 - x * 0.6) * 0.45], -1)
@@ -471,7 +466,56 @@ def after_the_fight(c, colour, rough, wet):
     near = np.maximum(np.exp(-(((x - 0.10) / 0.10) ** 2 + ((z - 1.36) / 0.09) ** 2)), 0.8 * np.exp(-(((x + 0.40) / 0.09) ** 2))) * (y > -0.09) * (z > 0.95)
     for often, least, seed in ((120, 1.02, 211), (210, 1.06, 213)):
         drops = np.maximum(drops, soft(least, least + 0.05, noise(slant, often, seed) + 0.42 * near) * soft(0.10, 0.35, near))
-    colour = mix(colour, np.array([0.130, 0.012, 0.008]), drops * 0.88)
+    return caked, drops
+
+
+SAND, BLOOD = np.array([0.40, 0.265, 0.160]), np.array([0.130, 0.012, 0.008])
+# As it is on the sand of the game
+FRESH = np.array([0.205, 0.010, 0.010])
+
+
+def layers(P):
+    """The same as pictures of their own, to lie over A when it happens (src/view/worn.ts): more of it, since it comes on slowly. Colour and how much."""
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    caked, _ = left_by_the_fight(P)
+    # hands and the forearm of the weapon: what runs down the blade
+    hand = soft(0.52, 0.80, np.abs(x)) * (z > 1.2) * np.where(x > 0, 1.0, 0.6)
+    drops = soft(0.62, 0.80, noise(P * np.array([0.35, 1, 1]), 70, 231, 3) * 0.55 + hand * 0.72) * soft(0.2, 0.5, hand)
+    # Where the blows go: one wet patch with a torn edge each, and what was thrown further, drops of every size, fewer and smaller the further away
+    torn, front = 0.30 * noise(P, 34, 245, 3) + 0.16 * noise(P, 110, 247, 2), soft(-0.09, -0.05, y)
+    for (ax, az), wide, high, side in (((0.075, 1.375), 0.062, 0.040, front), ((-0.055, 1.17), 0.040, 0.030, front), ((-0.40, 1.44), 0.055, 0.050, 1), ((0.115, 0.71), 0.040, 0.055, soft(-0.004, 0.004, y))):
+        far = np.sqrt(((x - ax) / wide) ** 2 + ((z - az) / high) ** 2)
+        drops = np.maximum(drops, soft(1.05, 0.93, far + torn) * side)
+        for often, least, seed in ((38, 0.62, 249), (80, 0.62, 251)):
+            drops = np.maximum(drops, soft(least, least + 0.05, noise(P, often, seed) - 0.13 * np.maximum(far - 1.2, 0)) * (far < 3.4) * side)
+    # and runs down from there, thinner on the way, with a drop at the end
+    for ax, top, end, thick, seed in ((0.050, 1.37, 1.205, 0.0050, 233), (0.088, 1.36, 1.255, 0.0065, 235), (0.112, 1.36, 1.290, 0.0045, 237), (-0.066, 1.16, 1.085, 0.0045, 239), (-0.044, 1.16, 1.115, 0.0040, 253), (0.108, 0.68, 0.565, 0.0050, 255), (0.128, 0.68, 0.610, 0.0040, 257)):
+        d = np.abs(x - ax - 0.006 * noise(P * np.array([0, 0, 1]), 26, seed)) / (thick * (0.65 + 0.35 * soft(end, top, z) + 0.6 * np.exp(-((z - end - 0.006) / 0.007) ** 2)))
+        drops = np.maximum(drops, soft(1.15, 0.85, d) * (z < top) * (z > end) * (y > -0.02))
+    dusty = soft(0.50, 0.95, noise(P, 26, 241, 4) * 0.5 + 0.55 * soft(1.0, 0.5, z) + 0.25 * soft(0.45, 0.7, np.abs(x))) * 0.6
+    return ((SAND * (1 + 0.25 * noise(P, 330, 207))[..., None], np.clip(np.maximum(caked * 0.85, dusty), 0, 1)),
+            (FRESH * (1 + 0.45 * noise(P, 60, 243, 2))[..., None], np.clip(drops * 0.94, 0, 1)))
+
+
+def lay(P, inside):
+    """Into the folder KEPT, for _nearLayers.py"""
+    at = np.nonzero(inside)
+    for what, plain, (q, much) in zip(('sand', 'blood'), (SAND, FRESH), layers(P[at])):
+        im = np.zeros(inside.shape + (4,), np.float32)
+        im[..., :3] = plain
+        im[at] = np.concatenate([q, much[..., None]], -1)
+        np.save(os.path.join(os.environ['KEPT'], f'A-{what}.npy'), halved(im).astype(np.float32))
+
+
+def after_the_fight(c, colour, rough, wet):
+    """C: the same man at the end of a round. Darker and wet, sand on whatever has touched the ground, sweat has washed ways through it, and blood that is not all his own."""
+    P = c.P
+    caked, drops = left_by_the_fight(P)
+    colour = colour * np.array([0.84, 0.77, 0.73])
+    colour = mix(colour, SAND * (1 + 0.25 * noise(P, 330, 207))[..., None], caked * 0.80)
+    rough[...] = rough + caked * 0.30
+    c.h += 0.00045 * caked * (0.6 + noise(P, 300, 209, 2))
+    colour = mix(colour, BLOOD, drops * 0.88)
     rough[...] = np.clip(rough - 0.15 * drops, 0.2, 0.95)
     return colour
 
@@ -575,6 +619,52 @@ def stuff(c, kind, chance, M, edge, bold):
         k = np.clip(0.60 + 0.46 * strand, 0.12, 1.05) * (0.45 + 0.55 * soft(0.160, 0.235, np.linalg.norm(P - np.array([0, 0.006, 1.67]), axis=-1)))
         colour, rough = np.where(on[..., None], np.clip(k, 0.15, 1)[..., None], colour), np.where(on, 0.62 + 0.08 * strand, rough)
         c.h += on * 0.0022 * strand
+    # --- iron: ground along the blade, spotted, with nicks that shine at the edge
+    if is_('iron').any():
+        on = is_('iron')
+        ground = noise(M3, np.array([520, 16, 1]), 251, 2)
+        spots = soft(0.45, 0.95, noise(P, 34, 253, 4) + 0.5 * old)
+        rust = soft(0.70, 1.0, noise(P, 52, 255, 3) + 0.75 * old) * (1 - worn)
+        beaten = noise(P, 48, 257)
+        k = 1 + 0.07 * noise(P, 9, 259, 3) + 0.05 * ground
+        q = mix(np.array([0.60, 0.625, 0.67]) * k[..., None], np.array([0.86, 0.88, 0.92]), np.clip(worn, 0, 1) * 0.7)
+        q = mix(q, np.array([0.265, 0.250, 0.240]), spots * 0.55 * (1 - 0.7 * worn))
+        q = mix(q, np.array([0.215, 0.105, 0.052]), rust * 0.6)
+        r = np.clip(0.30 + 0.07 * ground + 0.22 * spots + 0.35 * rust - 0.06 * worn, 0.16, 0.9)
+        colour, rough, metal = np.where(on[..., None], q, colour), np.where(on, r, rough), np.where(on, np.clip(0.85 - 0.2 * spots - 0.6 * rust, 0, 1), metal)
+        c.h += on * (0.00006 * ground + 0.00035 * beaten - 0.00012 * spots)
+    if is_('gold').any():
+        on = is_('gold')
+        q = mix(np.array([0.92, 0.62, 0.21]) * (1 + 0.06 * noise(P, 18, 261, 3))[..., None], np.array([0.32, 0.17, 0.05]), np.clip(old * 1.2, 0, 1) * 0.7)
+        colour, rough, metal = np.where(on[..., None], q, colour), np.where(on, 0.26 + 0.3 * old, rough), np.where(on, 1.0, metal)
+    # --- wood: long fibres, a few cracks, dark where hands have been. Painted wood has them under its colour.
+    if (is_('wood') | is_('board') | is_('chalk')).any():
+        on = is_('wood') | is_('board') | is_('chalk')
+        fibre = noise(M3 + 0.004 * noise(M3, np.array([14, 5, 1]), 263, 2)[..., None], np.array([210, 7, 1]), 265, 3)
+        rings_ = np.sin(2 * np.pi * (a * 46 + 1.5 * noise(M3, np.array([9, 3, 1]), 267, 2)))
+        cracks = soft(0.10, 0.02, np.abs(noise(M3, np.array([95, 5, 1]), 269))) * soft(0.35, 0.8, noise(P, 14, 271, 2))
+        k = 1 + 0.26 * fibre + 0.10 * rings_ + 0.18 * noise(P, 8, 273, 3)
+        q = np.array([0.245, 0.120, 0.052]) * k[..., None]
+        q = mix(q, np.array([0.46, 0.27, 0.135]), worn * 0.55) * (1 - 0.7 * cracks)[..., None]
+        here = is_('wood')
+        colour, rough = np.where(here[..., None], q, colour), np.where(here, np.clip(0.62 - 0.12 * worn + 0.08 * fibre, 0.3, 0.95), rough)
+        c.h += on * (0.00022 * fibre - 0.0006 * cracks)
+        gone = np.clip(soft(0.5, 0.85, worn + 0.3 * noise(P, 60, 275, 3)) + soft(0.60, 0.80, noise(M3, np.array([60, 15, 1]), 277, 4)), 0, 1)
+        stroke = noise(M3, np.array([170, 11, 1]), 279, 2)
+        dirt = soft(0.1, 0.9, noise(P, 11, 281, 4) + 0.6 * old)
+        for name, base in (('board', np.array([0.93, 0.93, 0.93])), ('chalk', np.array([0.70, 0.60, 0.43]))):
+            here = is_(name)
+            under = np.array([0.33, 0.27, 0.22]) if name == 'board' else np.array([0.225, 0.115, 0.055])
+            q = mix(base * (1 + 0.07 * stroke)[..., None], under * k[..., None], gone * 0.9) * (1 - 0.30 * dirt)[..., None] * (1 - 0.6 * cracks)[..., None]
+            colour, rough = np.where(here[..., None], q, colour), np.where(here, np.clip(0.52 + 0.08 * stroke + 0.22 * gone + 0.1 * dirt, 0.3, 0.95), rough)
+            c.h += here * (0.00008 * stroke - 0.00035 * gone)
+    if is_('bone').any():
+        on = is_('bone')
+        vein = noise(M3, np.array([160, 9, 1]), 283, 2)
+        q = np.array([0.66, 0.54, 0.36]) * (1 + 0.10 * vein + 0.10 * noise(P, 22, 285, 3))[..., None]
+        q = mix(q, np.array([0.27, 0.165, 0.080]), np.clip(old * 1.3 + 0.35 * soft(0.3, 0.9, noise(P, 30, 287, 3)), 0, 1) * 0.75)
+        colour, rough = np.where(on[..., None], q, colour), np.where(on, 0.42 + 0.2 * old, rough)
+        c.h += on * 0.00012 * vein
     # --- eyes, and the inside of the helmet
     if (is_('eye') | is_('dark')).any():
         on = is_('eye')
@@ -626,7 +716,7 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
     only = os.environ.get('ONLY')                     # skin or gear: the other one as it was painted last time
     kept = lambda name: os.path.join(os.environ.get('KEPT') or '', f'{sample}-{name}-{size}.npz')
     for name, ob in (('skin', body), ('gear', gear_)):
-        if only and only != name:
+        if only and only not in (name, 'layers'):
             if os.path.exists(kept(name)):
                 was = np.load(kept(name))
                 out[name] = {k: picture(f'{name}-{k}', was[k], k != 'colour') for k in was.files}
@@ -634,6 +724,10 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
         high.hide_render = name == 'gear'
         gear_.hide_render = False
         P = bake_(ob, 'EMIT', emits(place))[..., :3] - 4
+        if only == 'layers':                          # nothing but what lies over the skin of A
+            lay(P, np.linalg.norm(P + 4, axis=-1) > 0.5)
+            say('layers painted')
+            return {}
         if name == 'skin':
             # nothing of the gear may stand between the shape and its sculpture
             gear_.hide_render = True
@@ -644,18 +738,27 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
         S = up(bake(ob, 'AO', shiny(), size, 20)[..., :1])[..., 0]
         S = blurred(S[..., None], 1)[..., 0]
         if name == 'gear':                            # the soles of the sandals: their edge would be black, and that is what one sees of them
-            S = np.where((P[..., 2] > 0.0085) & (P[..., 2] < 0.0105), np.maximum(S, 0.55), S)
+            sole = (P[..., 2] > 0.0085) & (P[..., 2] < 0.0105)
+            S = np.where(sole, np.maximum(S, 0.9), S)
+        else:
+            # the arms are stretched out here. Hanging or raised the shoulder comes out from under what lies on it.
+            out_ = soft(0.150, 0.185, np.abs(P[..., 0])) * soft(0.330, 0.285, np.abs(P[..., 0])) * soft(1.26, 1.32, P[..., 2])
+            S = S + (1 - S) * 0.62 * out_
         say(name, 'baked')
         N = np.where((np.linalg.norm(N, axis=-1, keepdims=True) > 0.5) & (N[..., 2:] > 0.05), N, np.array([0, 0, 1]))
         c = Canvas(P.astype(np.float32), N.astype(np.float32), soft(0.0, 0.92, S))
         if name == 'skin':
             c.face = FACES[base]
             colour, rough, metal = skin(c, bold)
+            if sample == 'A' and os.environ.get('KEPT'):
+                lay(c.P, c.inside)
         else:
             told_ = bake_(ob, 'EMIT', emits(told))
             M = bake_(ob, 'EMIT', emits(metres))[..., :3] - 4
             edge = np.clip(bake_(ob, 'EMIT', emits(edges), 4)[..., 0], 0, 1)
             colour, rough, metal = gear(c, np.rint(told_[..., 0] * 16).astype(int), told_[..., 1], M, edge, bold)
+            # worn by a foot, dusty, and always in its shade
+            colour = np.where(sole[..., None], np.array([0.34, 0.215, 0.125]) * (1 + 0.22 * noise(P, 40, 221, 3))[..., None], colour)
         n = halved(c.normals())
         n = n / np.linalg.norm(n, axis=-1, keepdims=True)
         # what gets lost of the small shapes is roughness
@@ -669,6 +772,37 @@ def bake_and_paint(sample, base, body, high, gear_, size, look, say):
                 im.save()
                 im.pack()
         say(name, 'painted')
+    return out
+
+
+def thing(ob, size, say, look, name):
+    """The same for something that is held or worn on the head, see art/weapons/_near.py"""
+    s, big = bpy.context.scene, size * 2
+    s.world = s.world or bpy.data.worlds.new('world')
+    s.world.light_settings.distance = 0.10
+    P = bake(ob, 'EMIT', emits(place), big)[..., :3] - 4
+    N = bake(ob, 'NORMAL', shiny(lambda nt: bevelled(nt, 0.0013)), big, 4)[..., :3] * 2 - 1
+    S = np.repeat(np.repeat(bake(ob, 'AO', shiny(), size, 24)[..., :1], 2, 0), 2, 1)
+    S = blurred(S, 1)[..., 0]
+    N = np.where((np.linalg.norm(N, axis=-1, keepdims=True) > 0.5) & (N[..., 2:] > 0.05), N, np.array([0, 0, 1]))
+    c = Canvas(P.astype(np.float32), N.astype(np.float32), soft(0.0, 0.92, S))
+    told_ = bake(ob, 'EMIT', emits(told), big)
+    M = bake(ob, 'EMIT', emits(metres), big)[..., :3] - 4
+    edge = np.clip(bake(ob, 'EMIT', emits(edges), big, 4)[..., 0], 0, 1)
+    say('baked')
+    colour, rough, metal = gear(c, np.rint(told_[..., 0] * 16).astype(int), told_[..., 1], M, edge, False)
+    # the model says itself where it is darker: windings, boards, the edge of a blade. Hard lines get a little softer.
+    colour = colour * (0.45 + 0.55 * blurred(np.clip(told_[..., 2:3], 0, 1), 1))
+    n = halved(c.normals())
+    n = n / np.linalg.norm(n, axis=-1, keepdims=True)
+    out = {'colour': picture(name + '-colour', halved(colour), False), 'normal': picture(name + '-normal', n * 0.5 + 0.5, True),
+           'surface': picture(name + '-surface', halved(np.stack([0.25 + 0.75 * c.shade, rough, metal], -1)), True)}
+    if look:
+        for k, im in out.items():
+            im.filepath_raw, im.file_format = os.path.join(look, f'{name}-{k}.png'), 'PNG'
+            im.save()
+            im.pack()
+    say('painted')
     return out
 
 

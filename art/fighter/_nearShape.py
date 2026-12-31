@@ -85,7 +85,7 @@ def give_way(ob):
     co, no = co.reshape(-1, 3), no.reshape(-1, 3)
     x, y, z = co.T
     s = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
-    k = 0.026 * s(0.72, 0.84, z) * (1 - s(1.045, 1.085, z)) * (abs(x) < 0.26)
+    k = 0.026 * s(0.675, 0.80, z) * (1 - s(1.045, 1.085, z)) * (abs(x) < 0.26)
     flat = no.copy()
     flat[:, 2] *= np.where(k > 0, 0.2, 1)
     k = np.maximum(k, 0.004 * s(0.300, 0.312, x) * (1 - s(0.648, 0.660, x)) * (z > 1.2))
@@ -158,7 +158,7 @@ def pack_places(ob, edit=None, margin=0.004, shape='CONVEX'):
 
 
 def less_for_the_head(ob):
-    """The face is mostly behind the visor: what one sees gets the pixels"""
+    """The face is mostly in the shade of a helmet: what one sees gets the pixels"""
     me = ob.data
     names = [g.name for g in ob.vertex_groups]
     head = {v.index for v in me.vertices if names[max(v.groups, key=lambda g: g.weight).group] == 'Head'}
@@ -188,7 +188,7 @@ def less_for_the_head(ob):
         if share > 0.75:
             for k in isle:
                 for i in polys[k].loop_indices:
-                    uv[i].uv = uv[i].uv * 0.62
+                    uv[i].uv = uv[i].uv * 0.80
 
 
 pack_places(body, less_for_the_head)
