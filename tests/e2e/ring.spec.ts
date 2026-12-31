@@ -23,7 +23,8 @@ async function opens(page: Page, files = true, language = 'en'): Promise<string[
   }, files);
   await page.goto(`/?draw=off&language=${language}&seed=1#lab=ring`);
   await page.waitForFunction(() => window.ring?.game.world);
-  if (files) await page.waitForFunction(() => window.ring.recordings.all('metalWood').length === 2);
+  // All of them, and the list drawn with them: it is made anew when a pack is there
+  if (files) await page.evaluate(async () => { for (const pack of ['fight', 'ring'] as const) await window.ring.recordings.load(pack); await new Promise((done) => setTimeout(done)); });
   return errors;
 }
 const heard = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { heard: string[] }).heard.splice(0));
@@ -90,6 +91,22 @@ test('by controller alone: choose, hear it with the next blow, mark it, and copy
   await page.reload();
   await expect(page.locator('.trial .on')).toContainText('Film trailer');
   await expect(page.locator('.trial .on')).toContainText('super');
+  expect(errors).toEqual([]);
+});
+
+test('the audience is there from files, and another choice is heard at once', async ({ page }) => {
+  const errors = await opens(page), choose = (slot: string, take: string): Promise<void> => page.evaluate(([s, t]) => { Object.assign(window.ring.recordings.chosen, { [s!]: t }); }, [slot, take]);
+  await page.keyboard.press('Shift');
+  const all: string[] = [], since = async (): Promise<string[]> => { all.push(...await heard(page)); return all; };
+  await expect.poll(async () => (await since()).filter((s) => s === 'file:crowdBed').length).toBe(4);
+  await choose('crowdBed', ''); await page.waitForTimeout(200); await choose('crowdBed', '1');
+  await expect.poll(async () => (await since()).filter((s) => s === 'file:crowdBed').length).toBe(6);
+  await choose('killLayer', 'drum1');
+  await strikes(page, 1);
+  expect(await since()).toEqual(expect.arrayContaining(['file:killCheer', 'file:killLayer']));
+  expect(all).not.toContain('file:winCheer');
+  await page.evaluate(() => { window.ring.stage.end(); window.ring.step(30); });
+  expect(await since()).toContain('file:winCheer');
   expect(errors).toEqual([]);
 });
 

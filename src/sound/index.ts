@@ -5,9 +5,10 @@
  */
 import { audioContext } from '../audio';
 import type { Frame, Part, Person, World } from '../sim';
+import { Audience } from './audience';
 import { Blows, type Piece, type Playing } from './blows';
 import { CrowdAudio } from './crowd';
-import { mapEvent, type SoundTrigger } from './events';
+import { mapEvent, type CrowdCue, type SoundTrigger } from './events';
 import { recordings, type Slot } from './files';
 import { EdgeFireAudio } from './fire';
 import { FlightAudio } from './flight';
@@ -53,6 +54,7 @@ export function createSound(): SoundPart {
   let mixer: Mixer | null = null;
   let flight: FlightAudio | null = null;
   let crowd: CrowdAudio | null = null;
+  let audience: Audience | null = null;
   let fire: EdgeFireAudio | null = null;
   let lastWorld: World | null = null;
   let edgeIgnited = false;
@@ -69,7 +71,8 @@ export function createSound(): SoundPart {
     try {
       mixer = new Mixer(ctx);
       flight = new FlightAudio(ctx, mixer.sfxBus);
-      crowd = new CrowdAudio(ctx, mixer.crowdBus);
+      crowd = new CrowdAudio(ctx, mixer.crowdBus, (slot) => recordings.has(slot));
+      audience = new Audience(ctx, mixer.crowdBus, recordings);
       fire = new EdgeFireAudio(ctx, mixer.sfxBus);
       if (lastWorld) {
         crowd.begin(lastWorld);
@@ -77,9 +80,15 @@ export function createSound(): SoundPart {
       }
       return true;
     } catch {
-      ctx = mixer = flight = crowd = fire = null;
+      ctx = mixer = flight = crowd = audience = fire = null;
       return false;
     }
+  };
+
+  /** Each does what it has: files the one, drawn sounds the other */
+  const reacts = (cue: CrowdCue, world: World): void => {
+    crowd?.react(cue);
+    audience?.react(cue, world);
   };
 
   const unlock = (): void => {
@@ -127,6 +136,7 @@ export function createSound(): SoundPart {
       flight.clear();
       mixer.setSlow(1);
       crowd.begin(world);
+      audience?.begin();
       fire.begin();
       // The platforms rise at the start of the round
       mixer.play({
@@ -179,17 +189,17 @@ export function createSound(): SoundPart {
       const events = frame.seconds > 0.25 ? frame.events.slice(-6) : frame.events;
       for (const event of events) {
         const outcome = mapEvent(event, frame.world);
-        if (outcome.crowd) crowd.react(outcome.crowd);
+        if (outcome.crowd) reacts(outcome.crowd, frame.world);
         if (blows.hears(event, frame.world, piece)) continue;
         for (const trig of outcome.triggers) emit(trig);
       }
 
       if (frame.seconds <= 0.25) {
         for (const trig of hatchTriggers) emit(trig);
-        if (triumphOutcome.crowd) crowd.react(triumphOutcome.crowd);
+        if (triumphOutcome.crowd) reacts(triumphOutcome.crowd, frame.world);
         for (const trig of triumphOutcome.triggers) emit(trig);
         if (justIgnited) {
-          crowd.react('angry');
+          reacts('angry', frame.world);
           emit({
             recipe: 'edgeIgnite',
             cacheKey: 'edgeIgnite',
@@ -202,10 +212,11 @@ export function createSound(): SoundPart {
 
       fire.update(frame, pitch);
       crowd.update(frame, pitch);
+      audience?.update(frame.world);
     },
 
     preview(slot: Slot): void {
-      if (slot === 'winCheer' && ctx?.state === 'running') crowd?.react('cheer');
+      if (slot === 'winCheer' && lastWorld && ctx?.state === 'running') reacts('cheer', lastWorld);
     },
 
     dispose(): void {
@@ -214,12 +225,13 @@ export function createSound(): SoundPart {
       detachUnlock();
       flight?.clear();
       crowd?.dispose();
+      audience?.dispose();
       fire?.dispose();
       mixer?.stopAll();
       if (ctx) {
         void ctx.close().catch(() => {});
       }
-      ctx = mixer = flight = crowd = fire = null;
+      ctx = mixer = flight = crowd = audience = fire = null;
     },
   };
 }
