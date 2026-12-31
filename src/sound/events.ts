@@ -6,7 +6,8 @@ import { WEAPONS, wrapDelta, type GameEvent, type WeaponKind, type World } from 
 import { WEAPON_AUDIO, type Material, type StrikeWeapon } from './materials';
 import type { RecipeId, RecipeParams } from './recipes';
 
-export type CrowdCue = 'excitement' | 'twoLeft' | 'roar' | 'gasp' | 'cheer' | 'groan' | 'winSwell' | 'matchWin' | 'angry';
+import type { CrowdCue } from '../mood';
+export type { CrowdCue };
 
 export interface SoundTrigger {
   recipe: RecipeId;

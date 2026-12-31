@@ -147,7 +147,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
   const grade = (next: Quality): void => {
     const other = GRADES[next].tiers !== GRADES[quality].tiers;
     quality = next;
-    if (other) build();
+    if (other) build(); else stands?.detail(GRADES[quality].bodies);
     sun.size(GRADES[quality].shadows);
   };
 
@@ -216,7 +216,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       }
       // Who dies last is known before the blade is there: the way down begins at once
       for (const e of soon) if (e.type === 'death') last = { who: e.who, by: e.by, angle: e.angle };
-      for (const e of events) if (e.type === 'death') { last = { who: e.who, by: e.by, angle: e.angle }; stands!.cheer(world.phase === 'over' ? 3 : 1.2); }
+      for (const e of events) if (e.type === 'death') { last = { who: e.who, by: e.by, angle: e.angle }; stands!.cheer(e.x - arena.width / 2, e.y - arena.height / 2, world.phase === 'over'); }
       if (world.phase === 'over') {
         overFor += seconds;
         if (overFor === seconds && last) eye.ride(shotOf(world, last));
@@ -252,7 +252,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       effects.last();
       pen.end();
       stands!.bars.visible = k > 0;
-      stands!.next(seconds, quality === 'low', k === 0 && warm === 'ready');
+      stands!.next(seconds, quality === 'low', k === 0 && warm === 'ready', warm === 'ready' ? eye.camera : null);
       // A model that never arrives is no reason to show nothing at all
       if (warm === 'cold' && (figures.every(({ figure }) => figure.ready) || (coldFor += seconds) > PATIENCE)) void make();
       if (warm !== 'ready' && warm !== 'hidden') return;

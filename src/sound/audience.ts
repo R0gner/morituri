@@ -1,10 +1,10 @@
 /**
  * The audience from finished sounds: two loops of different lengths all the time, each calm and excited, a cry at every kill with single voices,
- * shields and drums at random, and long cheering at the end that goes on into the tally. `Mood` and `Cries` decide, `Audience` plays.
+ * shields and drums at random, and long cheering at the end that goes on into the tally. `Mood` (src/mood.ts) and `Cries` decide, `Audience` plays.
  * What has no files stays with the drawn one (crowd.ts). It has a clock of its own: slow motion does not stretch it into a groan.
  */
+import { living, mood as shared, SAME, type CrowdCue, type Mood } from '../mood';
 import type { World } from '../sim';
-import type { CrowdCue } from './events';
 import { ALL, type Ready, type Recordings } from './files';
 
 /**
@@ -13,9 +13,8 @@ import { ALL, type Ready, type Recordings } from './files';
  */
 export const MORE = 3;
 const DB = { bed: -12.5, excited: 0.5, swell: 0.5, alone: 3, cry: -1.8, again: 0.6, win: -3 };
-/** Seconds: kills this close are one cry, and so close they are a row */
-const SAME = 0.35, ROW = 4;
-const RISES = 0.6, FALLS = 0.08, KILL = 0.35;
+/** Seconds: kills so close to each other are a row */
+const ROW = 4;
 
 type Range = readonly [from: number, to: number];
 interface Accent { chance: number; row: number; delay: Range; db: number; jitter: number; rate: Range; pan: Range }
@@ -35,37 +34,16 @@ export const ACCENTS: Readonly<Record<'kill' | 'win', Readonly<Record<Kind, Acce
 };
 const KINDS = ['drum', 'shield', 'shout'] as const;
 
-const living = (world: World): number => world.fighters.filter((f) => f.state !== 'dead').length;
-
-/** How excited they are, from 0 to 1, and how far their murmur steps back behind a cry */
-export class Mood {
-  level = 0;
-  private wanted = 0;
-  private ducks = { db: 0, from: -99, holds: 0, release: 1 };
-
-  begin(): void { this.wanted = 0; }
-  /** Somebody comes close to it */
-  stir(by: number): void { this.wanted = Math.min(1, this.wanted + by); }
-  kill(now: number): void { this.stir(KILL); this.duck({ db: -3.2, from: now, holds: 0.45, release: 1.5 }); }
+/** How far their murmur steps back behind a cry */
+export class Ducks {
+  private now = { db: 0, from: -99, holds: 0, release: 1 };
+  kill(now: number): void { this.duck({ db: -3.2, from: now, holds: 0.45, release: 1.5 }); }
   win(now: number): void { this.duck({ db: -5, from: now, holds: 2, release: 2.5 }); }
-  private duck(next: Mood['ducks']): void { if (next.db <= this.duckedBy(next.from)) this.ducks = next; }
-  duckedBy(now: number): number {
-    const { db, from, holds, release } = this.ducks;
-    return db * Math.max(0, Math.min(1, 1 - (now - from - holds) / release));
-  }
-
-  /** They never calm down below this while it is that close */
-  static floor(world: World): number {
-    if (world.phase !== 'fight') return 0;
-    const left = living(world), close = world.edge > 0 || world.fighters.some((f) => f.state === 'down' || f.state === 'pinned');
-    if (left <= 2) return close ? 0.8 : 0.55;
-    if (close) return 0.55;
-    return left * 2 <= world.fighters.length ? 0.25 : 0;
-  }
-  next(world: World, seconds: number): void {
-    const over = world.phase === 'over', floor = Mood.floor(world);
-    this.wanted = this.wanted < floor ? Math.min(floor, this.wanted + RISES * seconds) : Math.max(over ? Math.min(this.wanted, 0.1) : floor, this.wanted - (over ? 0.22 : FALLS) * seconds);
-    this.level += (this.wanted - this.level) * (1 - Math.exp(-seconds / 0.15));
+  private duck(next: Ducks['now']): void { if (next.db <= this.by(next.from)) this.now = next; }
+  /** Decibels */
+  by(at: number): number {
+    const { db, from, holds, release } = this.now;
+    return db * Math.max(0, Math.min(1, 1 - (at - from - holds) / release));
   }
 }
 
@@ -120,19 +98,17 @@ interface Loop { clip: Ready; source: AudioBufferSourceNode; gain: GainNode }
 const factor = (db: number): number => 10 ** (db / 20);
 
 export class Audience {
-  private readonly mood = new Mood();
+  private readonly ducks = new Ducks();
   private readonly cries: Cries;
   private readonly loops = new Map<AudioBuffer, Loop>();
   /** When each pair would have been at its beginning: the calm and the excited one always say the same */
   private readonly starts = new Map<string, number>();
   private kills: Playing[] = [];
   private wins: Playing[] = [];
-  private last = -1;
 
-  constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode, private readonly files: Recordings) { this.cries = new Cries(files); }
+  constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode, private readonly files: Recordings, private readonly mood: Mood = shared) { this.cries = new Cries(files); }
 
   begin(): void {
-    this.mood.begin();
     // The cheering has gone on through the tally until here
     for (const p of this.wins) this.fade(p, 0, 0.4);
     this.wins = [];
@@ -143,16 +119,13 @@ export class Audience {
     switch (cue) {
       case 'roar': return this.kill(now, living(world));
       case 'cheer': return this.win(now);
-      case 'excitement': return this.mood.stir(0.03);
-      case 'gasp': return this.mood.stir(0.08);
-      case 'angry': return this.mood.stir(0.3);
       default: return;
     }
   }
   private kill(now: number, left: number): void {
     const next = this.cries.kill(now, left);
-    if (!next) return this.mood.stir(KILL / 2);
-    this.mood.kill(now);
+    if (!next) return;
+    this.ducks.kill(now);
     // Two at most, and the older one steps back
     this.kills = this.kills.filter((p) => p.until > now);
     if (!next.cry) this.files.heard?.('killCheer', '');
@@ -165,7 +138,9 @@ export class Audience {
   private win(now: number): void {
     const { cry, accents } = this.cries.win(now);
     if (!cry) { this.files.heard?.('winCheer', ''); return; }
-    this.mood.win(now);
+    this.ducks.win(now);
+    // Whoever is seen cheers for as long as it is heard
+    this.mood.cheers(cry.delay + cry.clip.length / cry.rate);
     for (const p of this.kills) this.fade(p, factor(-4), 0.15);
     for (const p of this.wins) this.fade(p, 0, 0.15);
     this.wins = [cry, ...accents].map((shot) => this.shoot(shot, now));
@@ -186,18 +161,15 @@ export class Audience {
   private fade({ gain }: Playing, to: number, seconds: number): void { gain.gain.setTargetAtTime(to, this.ctx.currentTime, seconds); }
 
   /** Every picture */
-  update(world: World): void {
-    const now = this.ctx.currentTime, seconds = this.last < 0 ? 0 : Math.min(0.25, now - this.last);
-    this.last = now;
-    this.mood.next(world, seconds);
-    const wanted = this.files.of('crowdBed'), pairs = new Set(wanted.map((c) => c.take)).size;
+  update(): void {
+    const now = this.ctx.currentTime, wanted = this.files.of('crowdBed'), pairs = new Set(wanted.map((c) => c.take)).size;
     for (const [buffer, loop] of this.loops) if (!wanted.includes(loop.clip)) {
       loop.gain.gain.setTargetAtTime(0, now, 0.15);
       loop.source.stop(now + 1);
       this.loops.delete(buffer);
     }
     for (const clip of wanted) if (!this.loops.has(clip.buffer)) this.loops.set(clip.buffer, this.loop(clip, now));
-    const e = this.mood.level, usual = MORE + DB.bed + DB.swell * e + this.mood.duckedBy(now) + (pairs === 1 ? DB.alone : 0);
+    const e = this.mood.level, usual = MORE + DB.bed + DB.swell * e + this.ducks.by(now) + (pairs === 1 ? DB.alone : 0);
     for (const { clip, gain } of this.loops.values()) {
       // Whatever has no other half is heard all the time, and swells by itself
       const half = wanted.some((c) => c.take === clip.take && !!c.excited !== !!clip.excited), share = clip.excited ? Math.sin((Math.PI / 2) * e) : Math.cos((Math.PI / 2) * e);
