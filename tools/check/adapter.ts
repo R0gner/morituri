@@ -15,9 +15,13 @@ import { Figure } from '../../src/view/fighter/figure';
 import { Pen } from '../../src/view/pen';
 import { Things } from '../../src/view/things';
 import eight from '../../tests/plays/eight-bots.json';
+import caught from '../../tests/plays/catch.json';
 import narrow from '../../tests/plays/narrow.json';
+import last from '../../tests/plays/last-kill.json';
+import second from '../../tests/plays/second.json';
 import two from '../../tests/plays/two-people.json';
 import wide from '../../tests/plays/wide.json';
+import worst from '../../tests/plays/worst.json';
 import { browser, place, sameChance } from './pretended';
 
 /** What a device says: who, and what they hold from now on, as `pack()` makes it */
@@ -29,8 +33,9 @@ const at = new Vector3(), turn = new Quaternion(), size = new Vector3();
 const drawn = (id: string, kind: string, large: number, matrix: Readonly<Matrix4>): Drawn => { matrix.decompose(at, turn, size); return { id, kind, at: at.toArray(), size: large, turn: turn.toArray() }; };
 /** A round shaft turns in the hand as the arm wants, and in a body as that does, and nobody sees it: of its turn only where it points counts */
 const points = new Vector3(), pointed = new Vector3(), way = new Quaternion();
-/** Another weapon in the same hand is another thing: they are swapped */
-const body = (n: number): string[] => [`head ${n}`, `chest ${n}`, ...WEAPON_KINDS.flatMap((kind) => [`left hand ${n} ${kind}`, `right hand ${n} ${kind}`])];
+/** Another weapon in the same hand is another thing: they are swapped. Also one of the same sort, taken up right after the first one was thrown. */
+const OTHER = ' other';
+const body = (n: number): string[] => [`head ${n}`, `chest ${n}`, ...WEAPON_KINDS.flatMap((kind) => ['left', 'right'].flatMap((side) => ['', OTHER].map((other) => `${side} hand ${n} ${kind}${other}`)))];
 /** The things an event is about. What is taken or falls has no id in the event: it is one of this kind that is new or not there any more. */
 function told(e: GameEvent, changed: ReadonlyMap<string, string>): Happened {
   const all = e as Partial<Record<'who' | 'by' | 'a' | 'b' | 'on' | 'thing', number> & { kind: string }>, who = e.type === 'roundOver' ? [0, 1, 2, 3, 4, 5, 6, 7] : [all.who, all.by, all.a, all.b, all.on].filter((n) => n !== undefined);
@@ -60,15 +65,20 @@ class Lens {
     this.behind(Figure.prototype, 'show', function (this: Figure, [f]) {
       const { id, holds: [left, right] } = f;
       lens.things.push(drawn(`head ${id}`, 'head', 0.3, this.head), { id: `chest ${id}`, kind: 'chest', at: this.chest.toArray(), size: 0.4 });
-      if (left) lens.things.push(lens.inHand(`left hand ${id} ${left}`, left, this.hands[0]));
-      if (right) lens.things.push(lens.inHand(`right hand ${id} ${right}`, right, this.hands[1]));
+      lens.inHand(`left hand ${id}`, left, this.hands[0]);
+      lens.inHand(`right hand ${id}`, right, this.hands[1]);
     });
     const thing = function (this: object, [t]: [Thing]): void { const it = lens.shaft(drawn(`thing ${t.id}`, 'thing', 0.8, (this as { matrix: Matrix4 }).matrix), t.kind); lens.things.push({ ...it, size: 0.8 * size.x }); };
     this.behind(Things.prototype as unknown as { solid(t: Thing): void }, 'solid', thing);
     this.behind(Pen.prototype, 'draw', () => { lens.pieces++; });
   }
   private readonly shafts = new Map<string, Quaternion>();
-  private inHand(id: string, kind: WeaponKind, matrix: Readonly<Matrix4>): Drawn { return this.shaft(drawn(id, 'hand', 0.2, matrix), kind); }
+  private readonly held = new Map<string, { kind: WeaponKind | null; other: boolean }>();
+  private inHand(hand: string, kind: WeaponKind | null, matrix: Readonly<Matrix4>): void {
+    const last = this.held.get(hand), other = !!last?.other !== (!!kind && last?.kind !== kind);
+    this.held.set(hand, { kind, other });
+    if (kind) this.things.push(this.shaft(drawn(`${hand} ${kind}${other ? OTHER : ''}`, 'hand', 0.2, matrix), kind));
+  }
   /** Right after drawn(), whose `turn` it needs */
   private shaft(it: Drawn, kind: WeaponKind): Drawn {
     const { id } = it, last = this.shafts.get(id);
@@ -128,7 +138,6 @@ const HANDED_ON: readonly Exception[] = [
   { rule: 'suddenly-gone', kind: 'thing', on: 'pickup', reason: 'what lay on the sand is in the hand from now on' },
   { rule: 'suddenly-there', kind: 'hand', on: 'catch', reason: 'what flew is in the hand from now on' },
   { rule: 'suddenly-gone', kind: 'thing', on: 'catch', reason: 'what flew is in the hand from now on' },
-  { rule: 'flicker', kind: 'hand', on: 'throw', reason: 'one is thrown, and another one of the same sort is taken up right after it' },
   { rule: 'suddenly-gone', kind: 'hand', on: 'throw', reason: 'what was in the hand flies from now on' },
   { rule: 'suddenly-there', kind: 'thing', on: 'throw', reason: 'what was in the hand flies from now on' },
   { rule: 'suddenly-gone', kind: 'hand', on: 'drop', reason: 'what falls out of a hand is a thing of its own from now on' },
@@ -139,18 +148,16 @@ const HANDED_ON: readonly Exception[] = [
 /** docs/architecture.md: nothing of a body jumps, "except in the blow of a strike" */
 const BLOWS: readonly Exception[] = [
   { rule: 'jump', kind: 'hand', on: 'swing', within: 0.12, most: 1.15, mostTurn: 135, reason: 'the blow itself: the weapon is at the other side within two or three steps' },
-  { rule: 'jump', kind: 'hand', on: 'punch', within: 0.05, most: 1.15, mostTurn: 135, reason: 'the punch itself: from above the head into them within three steps' },
 ];
 
 /** Time is eight times slower at once from the last kill on, `LAST_KILL`: whoever is in the middle of a blow has been quick until then. It is told when the weapon is there, half a second later. */
-const LAST: readonly Exception[] = [{ rule: 'jump', kind: 'hand', on: 'roundOver', before: 0.6, within: 0, most: 0.3, reason: 'the last kill: from one picture to the next time goes slowly' },
-  ...['head', 'chest'].map((kind): Exception => ({ rule: 'jump', kind, on: 'roundOver', before: 0.6, within: 0, most: 0.35, reason: 'the last kill: whoever strikes is quick until time goes slowly' }))];
+const LAST = ['head', 'chest'].map((kind): Exception => ({ rule: 'jump', kind, on: 'roundOver', before: 0.6, within: 0, most: 0.35, reason: 'the last kill: whoever strikes is quick until time goes slowly' }));
 
 const subject: Subject<Said> = {
   name: 'morituri',
   step: 1000 * numbers.STEP,
   begin,
-  plays: { 'eight bots': eight as unknown as Recording<Said>, 'two people': two as unknown as Recording<Said>, narrow: narrow as unknown as Recording<Said>, wide: wide as unknown as Recording<Said> },
+  plays: { 'eight bots': eight, 'two people': two, narrow, wide, worst, second, 'last kill': last, catch: caught } as unknown as Record<string, Recording<Said>>,
   // A hand in a blow is quicker than anything else of a body. Half of a head may be beyond an open edge: the other half is seen on the other side
   kinds: { head: { back: 0.0025, backTurn: 0.25, outside: 0.01 }, chest: {}, hand: { back: 0.005, jump: 0.15 }, thing: {} },
   // The most there can be: nine hatches of three parts, eight that open at once with shaft, platform, weapon, four ropes and the sand that falls, eight helmets and eight shields.
@@ -167,6 +174,12 @@ export const everything = (people: number, row = 0) => (step: number): Said | un
   const n = step / 12, way = Math.floor(chance(n + row) * 8) * (Math.PI / 4), does = Math.floor(chance(n + row + 0.5) * 8);
   return [`p${n % people}`, does === 7 ? NOTHING : pack({ ...emptyInput(), moveX: Math.cos(way), moveY: Math.sin(way), strike: does === 1 || does === 2, take: does === 3, throw: does === 4, roll: does === 5, jump: does === 6, block: does === 0 })];
 };
+const PEOPLE = [8, 4, 2], GRADES: readonly Grade[] = ['middle', 'hard', 'easy'], ARENAS = ['sands', 'cross', 'pit', 'gates', 'columns', 'passage'];
+/** The round a row of chance makes, for `npm run rounds`: in every fourth one there is a person */
+export function chosen(row: number): { seed: number; setup: Setup; input: (step: number) => Said | undefined } {
+  const all = PEOPLE[row % 3]!, people = row % 4 ? 0 : 1;
+  return { seed: row, setup: { people, bots: all - people, arenas: [ARENAS[row % 6]!], rounds: 9, grade: GRADES[Math.floor(row / 3) % 3]! }, input: everything(1, row) };
+}
 /** Makes tests/plays/ anew, `node tools/check.mjs --record`: only when the inputs or the state have another form, otherwise it stays what it was */
 export async function recorded(version: string): Promise<Record<string, Recording<Said>>> {
   const bots = { seed: 8, steps: 1200, version, setup: { people: 0, bots: 8, arenas: ['sands'], rounds: 2 } satisfies Setup };
@@ -174,5 +187,11 @@ export async function recorded(version: string): Promise<Record<string, Recordin
     // The arena in the shape of a window of 4:3 and of 21:9. They look for what goes wrong at the edges and with the size. In many other rounds
     // hands and heads jump, at 16:9 just as often as here (about 5 findings in 1200 steps of eight bots): that is up to the figures.
     narrow: await record(subject, { ...bots, seed: 413, setup: { people: 0, bots: 4, arenas: ['cross'], rounds: 2, window: [1440, 1080] } satisfies Setup }),
-    wide: await record(subject, { ...bots, seed: 103, setup: { people: 0, bots: 4, arenas: ['gates'], rounds: 2, window: [2560, 1080] } satisfies Setup }) };
+    wide: await record(subject, { ...bots, seed: 103, setup: { people: 0, bots: 4, arenas: ['gates'], rounds: 2, window: [2560, 1080] } satisfies Setup }),
+    // Out of `npm run rounds`. The first two had the most to see before that was repaired: weapons that meet, axes that tremble, punches, somebody struck.
+    // In the other two time goes slowly for the last kill in the middle of a blow, and somebody catches a weapon.
+    ...Object.fromEntries(await Promise.all(([['worst', 13, 870], ['second', 57, 1000], ['last-kill', 11, 1200], ['catch', 5, 760]] as const).map(async ([name, row, steps]) => {
+      const { seed, setup, input } = chosen(row);
+      return [name, await record(subject, { seed, steps, version, setup, ...(setup.people && { input }) })] as const;
+    }))) };
 }

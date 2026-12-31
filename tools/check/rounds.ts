@@ -7,9 +7,9 @@
  */
 import type { Finding, Recording } from 'couchgames-check/check';
 import { check } from 'couchgames-check/check';
-import { numbers, type Fighter, type GameEvent, type Grade } from '../../src/sim';
+import { numbers, type Fighter, type GameEvent } from '../../src/sim';
 import type { Stage } from '../../src/net/stage';
-import subject, { everything, type Said, type Setup } from './adapter';
+import subject, { chosen, type Said } from './adapter';
 
 export interface Options { rows: number; from: number; steps: number; rates: number[]; threads: number; list: boolean }
 export function optionsOf(args: readonly string[]): Options {
@@ -17,13 +17,12 @@ export function optionsOf(args: readonly string[]): Options {
   return { rows: +of('rows', '40'), from: +of('from', '1'), steps: +of('steps', '1500'), rates: of('rates', '60,144').split(',').map(Number), threads: +of('threads', '4'), list: args.includes('--list') };
 }
 
-const PEOPLE = [8, 4, 2], GRADES: readonly Grade[] = ['middle', 'hard', 'easy'], ARENAS = ['sands', 'cross', 'pit', 'gates', 'columns', 'passage'];
 export interface Job { row: number; steps: number; rates: number[] }
 export const jobsOf = ({ rows, from, steps, rates }: Options): Job[] => Array.from({ length: rows }, (_, i) => ({ row: from + i, steps, rates }));
 export function playOf({ row, steps }: Job): Recording<Said> {
-  const all = PEOPLE[row % 3]!, people = row % 4 ? 0 : 1, input = everything(1, row), inputs: [number, Said][] = [];
-  for (let step = 0; people && step < steps; step++) { const said = input(step); if (said) inputs.push([step, said]); }
-  return { game: 'morituri', version: '', seed: row, steps, setup: { people, bots: all - people, arenas: [ARENAS[row % 6]!], rounds: 9, grade: GRADES[Math.floor(row / 3) % 3]! } satisfies Setup, inputs };
+  const { setup, input } = chosen(row), inputs: [number, Said][] = [];
+  for (let step = 0; setup.people && step < steps; step++) { const said = input(step); if (said) inputs.push([step, said]); }
+  return { game: 'morituri', version: '', seed: row, steps, setup, inputs };
 }
 
 /** One of them in one step, and what happened to them just now */

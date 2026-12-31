@@ -58,7 +58,7 @@ const arms = new Map<string, Pose>();
 /** Out of the way of a blade: the shield is swung back beside the body, or before it if the blade comes from its side */
 const ASIDE = { back: hold([0.42, -0.42, 0.96], [-0.05, 0.3, 0.95], [0.75, -0.65, 0.1], [0.4, -0.9, -0.2]), fore: hold([0.24, 0.52, 1.1], [-0.05, -0.2, 0.97], [0.2, 0.95, 0.2], [0.8, -0.4, -0.5]) };
 /** Degrees from the front to the side of the shield: within from and to a blade comes past where it is carried. From turns on it gives way to the front, a raised one from up on. Within so many seconds, and back within. */
-const OPENS = { from: -40, up: 55, turns: 68, to: 115, within: 0.05, back: 0.14 };
+const OPENS = { from: -40, up: 55, turns: 68, to: 115, within: 0.065, back: 0.14 };
 /** Both arms carrying this, solved for the right hand and mirrored for the left one. front: that shoulder is the one in front. */
 function carried(kind: WeaponKind | null, side: HandSide, front: boolean, raised = false, aside: keyof typeof ASIDE | null = null): Pose {
   const key = `${kind} ${side} ${front} ${raised} ${aside}`, there = arms.get(key);
@@ -111,6 +111,8 @@ const AGAIN = 0.03;
 const shortWay = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** Seconds since the weapon is in whoever it has met: it goes on, has caught up, and the body is back where the movement wants it */
 const STAYS = 0.06, ON = 0.19, BACK = 0.31;
+/** Seconds from one punch into the next: a shield turns so far that it has to be done before it lands */
+const PUNCHES = { fist: 0.07, shield: 0.05 };
 /** Whoever was to be met and is not there any more is let go within so many seconds */
 const LETS_GO = 0.12;
 /** The movement was ahead of its time for them, and gives back so much of it in each second: slowly, or a blow would stop in the middle */
@@ -125,7 +127,7 @@ const EARLY = 0.48, EARLIER = 0.06;
 const CLASHES = 0.05;
 /** Seconds before a hit: whoever is seen then is no surprise */
 const SEEN_EARLY = 0.08;
-/** The weapon goes into the last bit of its way to them quicker and quicker, as a blow does. 1: evenly */
+/** The weapon goes into the last bit of its way to them quicker and quicker, as a blow does. 1: evenly. Into another weapon it is the other way round: both come at full speed and stop each other. */
 const INTO = 1.6;
 /** When the weapon is where the other one stands: a sweep in its middle, a thrust near its end. For two weapons that meet. */
 const contact = ({ marks: [blow, over] }: Clip, kind: WeaponKind | null): number => blow + (over - blow) * (kind && strikeOf(kind).arc > 0.8 && !WEAPONS[kind].shield ? 0.5 : 0.85);
@@ -321,7 +323,7 @@ export class Figure {
     if (this.shown && state === this.state && held !== this.held && f.state !== 'throw') this.begin(0.14);
     // Another punch: they do not wait for it exactly as it begins
     const punches = this.shown && f.state === 'pin' && last === 'pin' && f.lasts !== this.lasts;
-    if (punches && !isSharp(f.holds[f.hand])) this.begin(0.05);
+    if (punches && !isSharp(f.holds[f.hand])) this.begin(f.holds[f.hand] ? PUNCHES.shield : PUNCHES.fist);
     this.punches = f.state === 'pin' && !isSharp(f.holds[f.hand]) && (punches || this.punches);
     this.lasts = f.lasts;
     this.state = state;
@@ -595,13 +597,13 @@ export class Figure {
     // Before the hit it begins softly
     const eased = met.soft ? part * part * (3 - 2 * part) : part;
     this.aims = (met.had + ((goal ? 1 : 0) - met.had) * eased) * (1 - smoothstep(after, STAYS, BACK));
-    const shows = now.since < 0 ? at + met.ahead + (Math.max(0, there - at) * (EARLY + EARLIER * (this.pace - 1)) - met.ahead) * part * part : this.reaches(at, met.clip, there, rests, after, part);
+    const shows = now.since < 0 ? at + met.ahead + (Math.max(0, there - at) * (EARLY + EARLIER * (this.pace - 1)) - met.ahead) * part * part : this.reaches(at, met.clip, there, rests, after, now.how === 'clash' ? part ** (1 / INTO) : part ** INTO);
     this.ahead = shows - at;
     return shows;
   }
   /** How far the movement is from the hit on: until the weapon is there, and then until it has caught up */
   private reaches(at: number, from: number, there: number, rests: number, after: number, part: number): number {
-    if (after < 0) return from + (there - from) * part ** INTO;
+    if (after < 0) return from + (there - from) * part;
     return after > ON ? at : rests + (Math.max(at, rests) - rests) * smoothstep(after, STAYS, ON);
   }
   /** The movement over the walking: feet go on walking if they do, and the other hand goes on holding what it holds */
