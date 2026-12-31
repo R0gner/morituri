@@ -371,8 +371,8 @@ export class Figure {
     this.stance = this.wantedStance(f);
     const guard = guardOf(f);
     if (guard) this.guard = { by: guard.by, hand: f.hand };
-    // Lowered it still stops a blow for a moment, and sinks slowly for as long
-    this.raised = clamp(this.raised + seconds * (f.state !== 'raise' ? -14 : f.lowers ? -11 : 12), 0, 1);
+    // Lowered a shield still stops a blow for a moment, and sinks for as long. A weapon has more time, and a longer way
+    this.raised = clamp(this.raised + seconds * (this.guard.by !== 'shield' && (f.state === 'raise' ? f.lowers : f.state === 'free') ? -8 : f.state !== 'raise' ? -14 : f.lowers ? -11 : 12), 0, 1);
     const { threat } = scene, from = threat ? Math.atan2(threat.x * Math.cos(spot.turn) - threat.z * Math.sin(spot.turn), -threat.x * Math.sin(spot.turn) - threat.z * Math.cos(spot.turn)) / RAD : 0, aside = f.holds.findIndex(isShield) ? from : -from;
     if (threat && !this.opens) this.opensTo = aside < (this.raised > 0 ? OPENS.up : OPENS.turns) ? 'back' : 'fore';
     this.opens = clamp(this.opens + (threat && aside > OPENS.from && aside < OPENS.to ? seconds : -seconds) / OPENS.within, 0, 1);
