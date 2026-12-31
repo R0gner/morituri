@@ -87,8 +87,12 @@ export const isPacked = (v: unknown): v is number => Number.isInteger(v) && (v a
 export const buttonsOf = (packed: number): number => packed % BUTTONS;
 export const withButtons = (packed: number, buttons: number): number => packed - buttonsOf(packed) + (buttonsOf(packed) | buttons);
 
-/** The last blow is seen slowly, then time gets faster again, so that somebody has fallen before the round is over. Seconds, real ones. */
-const FALL = { from: 0.9, within: 0.4, slow: 0.55 };
+/**
+ * The last blow is seen slowly, then time gets faster again, so that somebody has fallen before the round is over. So many real ticks for
+ * one step of the rules, one after the other, and then always the last number. Always whole ones: a step that would be due between two
+ * ticks is only there with the next one, and every picture until then would stand still.
+ */
+const FALL = [8, 8, 8, 8, 8, 8, 8, 7, 6, 5, 4, 3, 2];
 /** Steps of the rules in a tick once only bots are left. A whole number, so that every picture goes equally far. */
 export const HURRY = 2;
 /** Somebody has played in this round, and only bots are alive: nobody wants to wait for them. A round of bots alone is there to be watched. */
@@ -101,8 +105,10 @@ export function onlyBots({ world, inRound }: Stage): boolean {
 export function slowOf(stage: Stage): number {
   const { world, over } = stage;
   if (world?.phase !== 'over') return onlyBots(stage) ? HURRY : 1;
-  const { slow } = numbers.LAST_KILL, faster = (over / numbers.STEPS_PER_SECOND - FALL.from) / FALL.within;
-  return slow + (FALL.slow - slow) * Math.min(1, Math.max(0, faster));
+  // The first tick of it is the one with the last kill
+  let left = over - 1, i = 0;
+  while (i < FALL.length - 1 && left >= FALL[i]!) left -= FALL[i++]!;
+  return i ? 1 / FALL[i]! : numbers.LAST_KILL.slow;
 }
 
 /** One sixtieth of a real second. `before` is called when the rules are about to do a step, `first` if it is the first one of this tick, `tell` with everything that has happened. */

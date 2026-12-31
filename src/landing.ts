@@ -182,13 +182,18 @@ export class Landing {
   }
 
   private asTheyWere(frame: Frame): Frame {
-    const { world, before } = frame, fighters = world.fighters.slice(), places = before.fighters.slice(), hidden = new Set<number>();
+    const { world, before } = frame, rest = restOf(frame), fighters = world.fighters.slice(), places = before.fighters.slice(), hidden = new Set<number>();
     for (const { people, since, first, events, things } of this.late) {
       for (const { was, on } of people) {
-        const f: Fighter = { ...was, time: was.time + since + (was.phase && on < 0 ? first : 0) + restOf(frame) };
+        const f: Fighter = { ...was, time: was.time + since + (was.phase && on < 0 ? first : 0) + rest };
         if (on >= 0) f.struck = [...was.struck, on];
-        // The last punch: begins now, and goes on when they have got up from whoever is dead
-        if (was.state === 'pin') f.lasts = was.time + numbers.PIN.every;
+        // The last punch: begins now, and goes on when they have got up from whoever is dead. The rules have them getting up already, and it goes by that
+        // clock from the beginning. A blade is pulled out by a movement of its own, see `finish` in whole.ts.
+        if (was.state === 'pin') {
+          const now = world.fighters[was.id]!, kind = was.holds[now.hand];
+          f.lasts = was.time + numbers.PIN.every;
+          if (now.state === 'getup' && (!kind || strikeOf(kind).effect !== 'kill')) f.time = was.time + Math.max(rest, now.time);
+        }
         fighters[was.id] = f;
         places[was.id] = was;
       }

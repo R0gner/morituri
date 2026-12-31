@@ -21,6 +21,7 @@
     "recorded": "node tools/recorded.mjs",
     "look": "couchgames-check dist-check/adapter.js --build \"node tools/check.mjs\"",
     "same": "npm run look -- --against origin/main",
+    "rounds": "node tools/rounds.mjs",
     "art": "node art/build.mjs"
   },
   "dependencies": {
