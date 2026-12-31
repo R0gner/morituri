@@ -20,11 +20,12 @@ const guarded = (f: Found): boolean => /^(guard-|fists-up)/.test(f.move);
  * degrees at most, and why. Whoever repairs one makes its number smaller or takes it out. A new one is repaired and not written down here.
  */
 const KNOWN: readonly (readonly [RegExp, RegExp, number, string])[] = [
-  [/longSpear/, /elbow|arm|wrist|shoulder|neck|thigh/, 97, 'the left hand is far behind on the shaft: it goes from beside the hip to above the shoulder within a tenth of a second'],
   [/pin-sword/, /elbow|wrist/, 93, 'pulls the blade out of somebody who lies there, point down: the hand would have to take hold of it the other way around'],
-  [/greatsword/, /elbow|arm|wrist|shoulder|thigh/, 91, 'one full turn with both hands on a short handle: in the middle of the blow the left lower arm turns over'],
+  [/pin-greatsword/, /elbow|arm|wrist|shoulder|thigh/, 91, 'pulls the blade out of somebody who lies there, and the hands stay where they are on the short handle'],
   [/^die-(left|right)/, /knee|thigh/, 73, 'spun around over a foot that stays where it is'],
+  [/longSpear/, /elbow|arm|wrist|shoulder|neck|thigh/, 65, 'the left hand is far behind on the shaft, and in the second blow it goes across in front of the chest'],
   [/halberd/, /elbow|arm|wrist|shoulder/, 57, 'its other end comes down on somebody who lies there, close to the body'],
+  [/greatsword/, /elbow|arm|wrist|shoulder|thigh/, 47, 'one full turn with both hands on a short handle: the left arm goes across the chest, and a leg stays behind'],
   [/^(throw|show|strike|lying|thrown|miss)-/, /arm|wrist|shoulder|neck|thigh/, 29, 'the end of a swing, a few pictures long'],
   [/^(left|stagger|hit|near|block)-/, /neck|thigh/, 27, 'the head stays with the enemy and the feet stay on the ground while the body turns'],
   [/^win-joy-/, /wrist/, 24, 'a stone or a shield comes down with them'],
