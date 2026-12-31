@@ -262,6 +262,28 @@ test('on a slow machine nothing is lost: to pause, to choose and to press Enter 
   expect(seen).toEqual(['fight true', 'fight true', 'fight false', 'menu true']);
 });
 
+test('a page that has just come up: directions count at once, whoever holds the button that begins begins, and nothing else happens', async ({ page }) => {
+  await page.goto('/?draw=off&seed=2&language=en');
+  await started(page);
+  await page.keyboard.press('Enter');
+  const seen = await page.evaluate(() => {
+    const { flow } = window.morituri, key = (type: string, code: string): void => { window.dispatchEvent(new KeyboardEvent(type, { code })); }, press = (code: string): void => { key('keydown', code); key('keyup', code); flow.picture(0.02); };
+    const out: unknown[] = [];
+    flow.toMenu();
+    press('ArrowUp'); out.push(flow.menu.young, flow.menu.at);
+    press('Enter'); press('Escape'); press('KeyN'); out.push(flow.menu.young, flow.menu.at);
+    press('ArrowDown'); out.push(flow.menu.at);
+    // One press, from the first moment on, and never let go
+    flow.toMenu();
+    key('keydown', 'Enter'); flow.picture(0.02); out.push(flow.menu.young, flow.state);
+    // They have only just joined, that takes a moment as well
+    for (let i = 0; i < 120; i++) flow.picture(0.02);
+    out.push(flow.state);
+    return out;
+  });
+  expect(seen).toEqual([true, 'grade', true, 'grade', 'fight', true, 'menu', 'fight']);
+});
+
 test('with the keyboard alone, and a second one at it', async ({ page }) => {
   await page.goto('/?draw=off&seed=2&language=en');
   await started(page);

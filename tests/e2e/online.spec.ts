@@ -20,7 +20,6 @@ const turn = (lobby: TestLobby, name: string): Promise<void> => lobby.page(name)
 /** Ada holds the key until it begins */
 async function begin(lobby: TestLobby, ada: Frame): Promise<void> {
   const { keyboard } = lobby.page('Ada');
-  await calm(ada);
   await keyboard.down('Enter');
   await expect.poll(() => state(ada)).toBe('fight');
   await keyboard.up('Enter');

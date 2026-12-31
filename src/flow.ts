@@ -512,7 +512,9 @@ export class Flow {
     if (other) this.refresh();
     if (this.joins(device, what)) { this.join(device); return; }
     if (!menu.open) { if (what === 'pause') this.pause(device); return; }
-    if (busy || this.deaf > 0 || menu.young) return;
+    if (busy || this.deaf > 0) return;
+    // Whoever only looks around breaks nothing, and to begin it has to be held anyway
+    if (menu.young && !isWay(what) && !(what === 'ok' && this.begins)) return;
     // Everybody types their own name. Unless whoever began it has lost their controller.
     if (this.card?.by && menu.has(this.card.screen) && this.card.by !== device && this.options.devices.has(this.card.by)) return;
     if (this.state === 'menu' && page && menu.top === this.base) {

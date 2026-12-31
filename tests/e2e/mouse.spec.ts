@@ -1,7 +1,7 @@
 /** A real mouse in the frame of the lobby, beside somebody with a controller: the pointer aims, the buttons strike, the keys walk. */
 import { expect, test } from '@playwright/test';
 import { openLobby } from 'couchgames-sdk/playwright';
-import { calm, placeOf, started, steps } from './helpers';
+import { placeOf, started, steps } from './helpers';
 
 const RISE = 151;
 
@@ -10,7 +10,6 @@ test('aims with the mouse and walks with the keys, until the hands of the keyboa
   try {
     const frame = await lobby.frame(), ada = lobby.idOf('Ada'), ben = lobby.idOf('Ben'), page = frame.page();
     await started(frame);
-    await calm(frame);
     lobby.hold('Ben', { buttons: ['a'] });
     await expect.poll(() => frame.evaluate(() => window.morituri.flow.state)).toBe('fight');
     lobby.hold('Ben', {});
