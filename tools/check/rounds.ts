@@ -82,6 +82,23 @@ export async function playJob(job: Job): Promise<Result> {
   };
 }
 
+/**
+ * What is left: 120 findings in rows 1 to 200, 1.7 for each minute, where there were 11.3. More than half are smaller than 6 pixels.
+ * Whoever repairs one takes it out. [what, findings, pixels at most, why it is still there]
+ */
+export const KNOWN: readonly (readonly [string, number, number, string])[] = [
+  ['a shield goes a little back and forth', 38, 14, 'mostly several movements right after each other, each of them meant: back from a blow, out of the way of a blade, raised'],
+  ['a weapon goes a little back and forth', 29, 12, 'no single cause. The greatsword is in it: smoothing its first arm made the second hand take hold in another way and jump'],
+  ['head or chest go a little back and forth', 19, 9, 'mostly a bot that stands just where it wants to be and goes a step forward and a step back. That is up to `bot.ts`, and would change the balance'],
+  ['what lies or flies turns a little back and forth', 9, 10, 'not looked into'],
+  ['the head goes along with a blow', 7, 27, 'mostly a fist or a shield: the lunge itself, two steps long. Slower it would not be hard'],
+  ['a shield is raised', 4, 41, 'it is up within 70 ms, because it stops a blow from then on'],
+  ['a punch with a shield', 4, 36, 'the punch itself'],
+  ['the last kill while a hand is quick', 4, 70, 'time gets eight times slower from one picture to the next'],
+  ['somebody rolls out of lying, or is struck as they begin', 4, 57, 'the roll turns them half around, and the blow stops them there'],
+  ['a spear in the hand of somebody who is struck', 2, 13, 'not looked into'],
+];
+
 const table = (rows: readonly (readonly string[])[]): string => { const wide = rows[0]!.map((_, i) => Math.max(...rows.map((r) => r[i]!.length))); return rows.map((r) => r.map((c, i) => (i ? c.padStart(wide[i]!) : c.padEnd(wide[i]!))).join('  ').trimEnd()).join('\n'); };
 /** A jump in one place shows at head, chest and both hands: whoever looks sees one of them */
 export const momentsOf = (found: readonly Seen[]): Seen[] => found.slice().sort((a, b) => b.pixels - a.pixels).reduce<Seen[]>((all, f) => { const who = (s: Seen): string => s.what.replace(/.*?(\d).*/, '$1'); if (!all.some((o) => o.row === f.row && who(o) === who(f) && o.cause === f.cause && Math.abs(o.step - f.step) < 15)) all.push(f); return all; }, []);

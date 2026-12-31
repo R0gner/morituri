@@ -184,8 +184,7 @@ export function chosen(row: number): { seed: number; setup: Setup; input: (step:
 export async function recorded(version: string): Promise<Record<string, Recording<Said>>> {
   const bots = { seed: 8, steps: 1200, version, setup: { people: 0, bots: 8, arenas: ['sands'], rounds: 2 } satisfies Setup };
   return { 'eight-bots': await record(subject, bots), 'two-people': await record(subject, { ...bots, seed: 13, steps: 1800, setup: { people: 2, bots: 2, arenas: ['cross'], rounds: 3 } satisfies Setup, input: everything(2) }),
-    // The arena in the shape of a window of 4:3 and of 21:9. They look for what goes wrong at the edges and with the size. In many other rounds
-    // hands and heads jump, at 16:9 just as often as here (about 5 findings in 1200 steps of eight bots): that is up to the figures.
+    // The arena in the shape of a window of 4:3 and of 21:9. They look for what goes wrong at the edges and with the size.
     narrow: await record(subject, { ...bots, seed: 413, setup: { people: 0, bots: 4, arenas: ['cross'], rounds: 2, window: [1440, 1080] } satisfies Setup }),
     wide: await record(subject, { ...bots, seed: 103, setup: { people: 0, bots: 4, arenas: ['gates'], rounds: 2, window: [2560, 1080] } satisfies Setup }),
     // Out of `npm run rounds`. The first two had the most to see before that was repaired: weapons that meet, axes that tremble, punches, somebody struck.

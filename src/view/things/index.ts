@@ -211,8 +211,8 @@ export class Things {
     m.turned = { pitch: turnTo(0, p.pitch), roll: turnTo(0, p.roll) };
     if (WEAPONS[kind].throw.way === 'point') {
       const turned = turnTo(m.angle, at.angle);
+      if (Math.abs(turned) > THROWN_BACK) m.owes -= turned;
       if (m.trail.empty) m.owes = 0;
-      else if (Math.abs(turned) > THROWN_BACK) m.owes -= turned;
       p.angle += m.owes;
       m.owes *= Math.exp(-passed / TURNS_BACK);
     }
