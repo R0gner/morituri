@@ -37,6 +37,39 @@ test('later there are more only as long as fewer blades lie around than people a
   expect(all(go(world, 9), 'box')).toHaveLength(1);
 });
 
+test('boxes never open on an occupied hatch, wait quietly if all are full, and slide off anything dropped in the last second', () => {
+  // 1. Occupied by a weapon or fallen fighter before commit: moves to a free hatch
+  const world = fight([{ x: 1, y: 1 }, { x: 15, y: 8 }]);
+  const [middle, second] = world.arena.boxes;
+  lay(world, 'stone', middle!.x, middle!.y);
+  world.boxes = [{ x: middle!.x, y: middle!.y, inside: 'greatsword', opensIn: 1.5 }];
+  const moved = all(go(world, 2), 'box');
+  expect(moved).toHaveLength(1);
+  expect([moved[0]!.x, moved[0]!.y]).not.toEqual([middle!.x, middle!.y]);
+
+  // 2. All hatches occupied (by weapons or fallen/dead fighters): waits above 1.0 s without trembling until one is free
+  const full = fight([{ x: 1, y: 1 }, { x: 15, y: 8 }, { x: second!.x, y: second!.y }]);
+  full.fighters[2]!.state = 'dead';
+  for (const b of full.arena.boxes) if (b !== second) lay(full, 'stone', b.x, b.y);
+  full.boxes = [{ x: middle!.x, y: middle!.y, inside: 'sword', opensIn: 1.5 }];
+  expect(all(go(full, 3), 'box')).toHaveLength(0);
+  expect(full.boxes[0]!.opensIn).toBeGreaterThan(1);
+  // Free the middle hatch: now it commits and opens within ~1.1 s
+  full.things = full.things.filter((t) => t.x !== middle!.x || t.y !== middle!.y);
+  expect(all(go(full, 1.3), 'box')).toMatchObject([{ x: middle!.x, y: middle!.y, kind: 'sword' }]);
+
+  // 3. Dropped onto the hatch in the last second (already trembling): opens on schedule and slides the old thing off to the side
+  const late = fight([{ x: 1, y: 1 }, { x: 15, y: 8 }]);
+  late.boxes = [{ x: middle!.x, y: middle!.y, inside: 'axe', opensIn: 0.5 }];
+  lay(late, 'stone', middle!.x, middle!.y);
+  const old = late.things[0]!;
+  expect(all(go(late, 0.55), 'box')).toMatchObject([{ x: middle!.x, y: middle!.y, kind: 'axe' }]);
+  // Wait for the slid stone to land
+  go(late, 0.25);
+  expect(old.mode).toBe('ground');
+  expect(Math.abs(old.x - middle!.x) > 0.8 || Math.abs(old.y - middle!.y) > 0.5).toBe(true);
+});
+
 test('few people get places far from each other', () => {
   for (let seed = 0; seed < 20; seed++) {
     const [a, b] = round(2, seed).fighters;
