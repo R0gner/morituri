@@ -9,7 +9,7 @@ export function made(entry: Entry, seconds: number, hz: number): ReturnType<type
 const crowd = (slot: string, seconds: number, ...takes: string[]): ReturnType<typeof made>[] => takes.map((take, i) => made({ slot, take }, seconds + i * 0.1, 220 + i * 30));
 export const FIGHT = [
   ...crowd('killCheer', 0.8, '1', '2', '3'), ...crowd('killLayer', 0.3, 'shout1', 'shield1', 'drum1'), ...crowd('winCheer', 2, '1', '2'),
-  ...crowd('crowdBed', 1.1, '1', '2'), ...['1', '2'].map((take, i) => made({ slot: 'crowdBed', take, excited: true }, 1.1 + i * 0.1, 400)),
+  ...['1', '2'].flatMap((pair, i) => (['calm', 'excited'] as const).map((mood) => made({ slot: 'crowdBed', take: `${pair}_${mood}`, pair, mood }, 1.1 + i * 0.1, mood === 'calm' ? 220 : 400))),
 ];
 export const RING = [
   ...['A', 'B', 'K'].map((take, i) => made({ slot: 'blow', take, hitAt: 0.1 }, 0.4, 300 + i * 50)),

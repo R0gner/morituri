@@ -55,15 +55,15 @@ export function writeWav({ rate, parts }) {
 
 const opus = (wav, rate) => execFileSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-map_metadata', '-1', '-c:a', 'libopus', '-b:a', `${rate}k`, '-f', 'ogg', 'pipe:1'], { input: wav, maxBuffer: 1e8 });
 
-/** One line of the list, and its file. encode: null leaves the WAV as it is, for tests on machines without ffmpeg. */
-export function clipOf({ slot, take, hitAt, world, words, pair, excited }, wav, encode = opus) {
+/** One line of the list, and its file. pair: a calm loop and an excited one that go on beside each other are one take. encode: null leaves the WAV as it is, for tests on machines without ffmpeg. */
+export function clipOf({ slot, take, hitAt, world, words, pair, mood }, wav, encode = opus) {
   const { rate, parts } = readWav(wav), length = parts[0].length / rate, loop = slot === 'crowdBed', more = loop ? Math.min(parts[0].length, Math.round(AROUND * rate)) : 0;
   // A loop is heard for as long as it lasts, everything else for its loudest moment
   const loud = parts.map((p) => (loop ? 10 * Math.log10(p.reduce((sum, v) => sum + v * v, 0) / p.length + 1e-12) : measureBuffer(p, rate).loudnessDb));
   const longer = more ? parts.map((p) => Float32Array.from([...p.slice(-more), ...p, ...p.slice(0, more)])) : parts;
   const file = more || encode ? writeWav({ rate, parts: longer }) : wav, data = encode ? encode(file, (RATES[slot] ?? 96) * parts.length) : file;
   const text = words ?? world;
-  return { data, clip: { slot, take: String(take), size: data.length, from: more / rate, length, db: Math.round(Math.max(...loud) * 10) / 10, ...(hitAt > 0 && { hitAt }), ...(pair && { pair: String(pair) }), ...(excited && { excited: true }), ...(text && { words: text }) } };
+  return { data, clip: { slot, take: String(pair ?? take), size: data.length, from: more / rate, length, db: Math.round(Math.max(...loud) * 10) / 10, ...(hitAt > 0 && { hitAt }), ...(mood === 'excited' && { excited: true }), ...(text && { words: text }) } };
 }
 /** What open() in src/sound/files.ts reads: the length of the list in four bytes, the list, the files */
 export function pack(clips) {

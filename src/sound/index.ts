@@ -8,7 +8,7 @@ import type { Frame, Part, Person, World } from '../sim';
 import { Blows, type Piece, type Playing } from './blows';
 import { CrowdAudio } from './crowd';
 import { mapEvent, type SoundTrigger } from './events';
-import { recordings } from './files';
+import { recordings, type Slot } from './files';
 import { EdgeFireAudio } from './fire';
 import { FlightAudio } from './flight';
 import { HatchSound } from './hatches';
@@ -26,6 +26,8 @@ export interface SoundPart extends Part {
   activeVoices(): number;
   /** Current AudioContext state, or 'unavailable' when sound has not started / is unsupported. */
   state(): AudioContextState | 'unavailable';
+  /** Somebody flips through the finished sounds: what comes only now and then is heard at once */
+  preview(slot: Slot): void;
   /** Release audio resources and input listeners. */
   dispose(): void;
 }
@@ -200,6 +202,10 @@ export function createSound(): SoundPart {
 
       fire.update(frame, pitch);
       crowd.update(frame, pitch);
+    },
+
+    preview(slot: Slot): void {
+      if (slot === 'winCheer' && ctx?.state === 'running') crowd?.react('cheer');
     },
 
     dispose(): void {

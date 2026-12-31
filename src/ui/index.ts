@@ -7,7 +7,7 @@ export { Fps } from './fps';
 export { make, icon, fill } from './dom';
 export { howScreen } from './how';
 export { Menu, type Screen } from './menu';
-export { choose, onOptions, options, type Options } from './options';
+export { choose, loud, onOptions, options, type Options } from './options';
 export { News } from './news';
 export { personScreen } from './person';
 export { codeScreen, inviteScreen, onlineScreen, sorryScreen } from './rooms';

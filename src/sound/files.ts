@@ -21,9 +21,8 @@ export interface Clip {
   db: number;
   /** Seconds at which the blow lands: before that it is only air */
   hitAt?: number;
-  /** Of the audience all the time: the same with more excitement, and which one it belongs to */
+  /** Of the audience all the time: the same take with more excitement, just as long */
   excited?: boolean;
-  pair?: string;
   /** What somebody has called it */
   words?: string;
 }
