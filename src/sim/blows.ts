@@ -1,5 +1,5 @@
 /** Who hits whom. First everything of a step is found out, then all of it happens: whoever dies in a step still kills in it. */
-import { CAN, enter, push, shieldIn, strikeOf } from './fighter';
+import { CAN, enter, guardOf, push, strikeOf } from './fighter';
 import { letGo } from './ground';
 import { drop, dropAll } from './hands';
 import { asin, atan2, hypot } from './math';
@@ -43,7 +43,7 @@ function strikeOne(world: World, a: Fighter, b: Fighter, after: After): void {
   a.struck.push(b.id);
   if (b.state === 'pin') a.struck.push(b.other);    // the strike that frees somebody does not hit them as well
   const [dx, dy] = wrapDelta(world, b.x - a.x, b.y - a.y), angle = dx || dy ? atan2(dy, dx) : a.angle;
-  if (covers(b, -dx, -dy)) { blockStrike(world, a, b, angle, after); return; }
+  if (covers(b, -dx, -dy) && stops(b, effect)) { blockStrike(world, a, b, angle, after); return; }
   after.push(() => hurt(world, b, { by: a.id, kind: kind ?? 'fist', effect, angle, thrown: false }));
 }
 
@@ -65,26 +65,32 @@ function clash(world: World, a: Fighter, b: Fighter, after: After): void {
   });
 }
 
-/** Whether a raised shield is between them and what comes from there */
-export const covers = (f: Fighter, dx: number, dy: number): boolean =>
-  f.state === 'raise' && shieldIn(f, f.hand) && faces(f, dx, dy, WEAPONS[f.holds[f.hand]!].shield!.arc);
-/** Whether the shield was raised at the last moment */
-export const perfect = (f: Fighter): boolean => f.fresh[f.hand] && f.held[f.hand] <= PERFECT;
+/** Whether somebody blocks towards what comes from there, with whatever they have */
+export function covers(f: Fighter, dx: number, dy: number): boolean {
+  const guard = guardOf(f);
+  return !!guard && faces(f, dx, dy, guard.arc);
+}
+/** Whether the shield came up at the last moment */
+export const perfect = (f: Fighter): boolean => guardOf(f)?.by === 'shield' && f.sharp && f.blocks <= PERFECT;
+/** Only a shield stops more than a fist */
+const stops = (f: Fighter, effect: Effect): boolean => effect === 'push' || guardOf(f)!.by === 'shield';
 
 function blockStrike(world: World, a: Fighter, b: Fighter, angle: number, after: After): void {
   const kind = a.holds[a.hand], weapon = kind ? WEAPONS[kind] : null, inTime = perfect(b), broken = !inTime && !!weapon?.breaksBlock;
   world.events.push({ type: 'block', who: b.id, by: a.id, kind: kind ?? 'fist', perfect: inTime, broken, x: b.x, y: b.y });
   after.push(() => {
-    if (broken) { knock(world, b, angle); return; }
+    if (broken) { tear(world, b, angle, STAGGER.broken); return; }
     stagger(a, inTime ? STAGGER.perfect : STAGGER.blocked, angle + Math.PI, PUSH.block);
-    if (!inTime && weapon?.tearsShield) tear(world, b, angle);
+    if (inTime) return;
+    if (weapon?.tearsShield) { tear(world, b, angle); return; }
+    if (b.state === 'raise') push(b, angle, PUSH.held);
   });
 }
 /** The raised shield is gone */
-export function tear(world: World, f: Fighter, angle: number): void {
+export function tear(world: World, f: Fighter, angle: number, seconds = STAGGER.torn): void {
   if (f.state !== 'raise') return;
   drop(world, f, f.hand);
-  stagger(f, STAGGER.torn, angle, PUSH.block);
+  stagger(f, seconds, angle, PUSH.block);
 }
 
 export function stagger(f: Fighter, seconds: number, angle: number, speed: number): void {

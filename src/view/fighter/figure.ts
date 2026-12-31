@@ -3,7 +3,7 @@
  * state over it, then a short blend from the last pose, then knees and bones.
  */
 import { Color, MathUtils, Matrix4, Object3D, Quaternion, Vector3 } from 'three/webgpu';
-import { numbers, strikeOf, WEAPONS, type Fighter, type HandSide, type WeaponKind } from '../../sim';
+import { guardOf, numbers, strikeOf, WEAPONS, type Fighter, type HandSide, type WeaponKind } from '../../sim';
 import { aimAt, apply, between, type Aim, type Meets } from './aim';
 import { ARM, CHEST, frame, HEAD, LEG, NAMES, OFFSETS, PARENTS, RESTS, SKIRT, turned } from './bones';
 import { beats, clipOf, timeAt, type Beat } from './clips';
@@ -11,12 +11,12 @@ import { fingersAt, Hands, PER_HAND } from './fingers';
 import { gripOf } from './grips';
 import { Legs, type Place } from './legs';
 import { makeBones, makeMesh, SKIRTS } from './model';
-import { EMPTY, FISTS, MOVES } from './moves';
+import { EMPTY, FISTS, FISTS_UP, MOVES } from './moves';
 import { mainHand } from './moves/winning';
 import { ARM_SIZE, ARMS, FEET, FOOT, mirrorArm, mix, mixOn, mixArm, mixFeet, mixTrunk, newPose, sample, spin, TURNS, turnOf, type Clip, type Pose } from './pose';
 import { Reel } from './reel';
 import { cleared, Room } from './room';
-import { solve, type Hand, type Move } from './solve';
+import { hold, solve, type Hand, type Move } from './solve';
 import { Swing } from './swing';
 import { Whole, type Wins } from './whole';
 
@@ -31,6 +31,8 @@ export interface Scene {
   pace?: number;
   /** Whom their strike has met: the weapon goes there */
   meets?: Meets | null;
+  /** From where a blade is about to go into them, in the axes of the arena: a shield in its way gives way */
+  threat?: { x: number; z: number } | null;
   thrown?: boolean;                                 // something thrown is in them
   other?: Figure;                                   // of the one below or above, `f.other`: they fit together then
 }
@@ -50,11 +52,15 @@ const standing = (front: boolean, hand: Hand, kind: WeaponKind | null): Move => 
   };
 };
 const arms = new Map<string, Pose>();
+/** Out of the way of a blade: the shield is swung back beside the body, or before it if the blade comes from its side */
+const ASIDE = { back: hold([0.42, -0.42, 0.96], [-0.05, 0.3, 0.95], [0.75, -0.65, 0.1], [0.4, -0.9, -0.2]), fore: hold([0.24, 0.52, 1.1], [-0.05, -0.2, 0.97], [0.2, 0.95, 0.2], [0.8, -0.4, -0.5]) };
+/** Degrees from the front to the side of the shield: within from and to a blade comes past where it is carried. From turns on it gives way to the front, a raised one from up on. Within so many seconds. */
+const OPENS = { from: -40, up: 55, turns: 82, to: 115, within: 0.03 };
 /** Both arms carrying this, solved for the right hand and mirrored for the left one. front: that shoulder is the one in front. */
-function carried(kind: WeaponKind | null, side: HandSide, front: boolean, raised = false): Pose {
-  const key = `${kind} ${side} ${front} ${raised}`, there = arms.get(key);
+function carried(kind: WeaponKind | null, side: HandSide, front: boolean, raised = false, aside: keyof typeof ASIDE | null = null): Pose {
+  const key = `${kind} ${side} ${front} ${raised} ${aside}`, there = arms.get(key);
   if (there) return there;
-  const moves = kind && MOVES[kind], place = front ? 'front' : 'back', hand = raised ? moves!.raise!.front : (moves ? moves.carry : EMPTY)[place];
+  const moves = kind && MOVES[kind], place = front ? 'front' : 'back', hand = aside ? ASIDE[aside] : raised ? (moves ? moves.block : FISTS_UP).hand : (moves ? moves.carry : EMPTY)[place];
   const clip = solve(standing(front, hand, kind)), pose = clip.poses[0]!, made = newPose();
   made.set(pose);
   if (!side && !isTwo(kind)) mirrorArm(made, pose, 1);
@@ -197,6 +203,11 @@ export class Figure {
   private walks = 0;
   private hipSpeed = 0;
   private raised = 0;
+  /** How far the shield has given way to a blade that kills */
+  private opens = 0;
+  private opensTo: keyof typeof ASIDE = 'back';
+  /** What is held up, or was a moment ago: the shield alone, or whatever is in both hands */
+  private guard: { by: 'fists' | 'weapon' | 'shield'; hand: HandSide } = { by: 'fists', hand: 1 };
   private slow = { x: 0, z: 0 };                    // the speed a moment ago: whoever speeds up leans into it
   private breath = Math.random() * 6;
   private thrown: WeaponKind | null = null;
@@ -263,7 +274,7 @@ export class Figure {
     if (before !== spot.turn) { if (this.fade < 1) spin(this.from, before - spot.turn); spin(this.last, before - spot.turn); }
     this.reel.next(seconds);
 
-    const speed = this.walk(f, spot, seconds, scene.enemy ?? null), act = this.act(f, spot, time, seconds, scene);
+    const speed = this.walk(f, spot, seconds, scene), act = this.act(f, spot, time, seconds, scene);
     if (!act) this.pose.set(this.walkPose);
     else this.over(f, act, speed);
     if (this.fade < 1) {
@@ -310,7 +321,7 @@ export class Figure {
       const dx = va.x - vb.x + right, dz = va.z - vb.z + fore, far = Math.hypot(dx, dz), most = (Math.hypot(f.vx, f.vy) > 1.5 ? 12 : 6.5) * seconds, late = walks && f.state !== 'roll' && far > most ? 1 - most / far : 0;
       pose[i]! -= dx * late;
       pose[i + 2]! -= dz * late;
-      const speed = (far * (1 - late)) / seconds, up = this.lift[side], wanted = walks && speed > 0.3 ? Math.min(0.06, speed * 0.022) : 0;
+      const speed = (far * (1 - late)) / seconds, up = this.lift[side], wanted = (walks || f.state === 'jump') && speed > 0.3 ? Math.min(0.06, speed * 0.022) : 0;
       this.lift[side] = clamp(wanted, up - 0.7 * seconds, up + 1.6 * seconds);
       // Whatever is in the air already needs no more
       pose[i + 1]! += Math.max(0, this.lift[side] - Math.max(0, va.y - 0.015));
@@ -324,8 +335,11 @@ export class Figure {
   jar(f: Fighter, x: number, z: number): void { this.reel.jar(x, z, this.at.turn, f.hand); }
   /** Another state, or the same one again */
   private changes(f: Fighter, last: string, turn: number, thrown: boolean): void {
-    this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
-    this.rolled = last === 'roll' && HURT.has(f.state);
+    // How far a block is raised is a blend already: a second one over it would hold the arm back and let it go again
+    const raises = (last === 'free' && f.state === 'raise') || (last === 'raise' && f.state === 'free' && !this.wins);
+    if (!raises) this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
+    // Turned over it is half a turn as well, and there is no shorter way around
+    this.rolled = (last === 'roll' && HURT.has(f.state)) || this.whole.turnsOver;
     if (f.state !== 'strike' || last !== 'strike' || f.time < 0.03) { this.met = this.aim = null; this.aims = this.ahead = 0; }
     if (f.state === 'stagger') this.reel.begin(f, turn);
   }
@@ -344,7 +358,7 @@ export class Figure {
 
   /** 1: the left side in front, as for a weapon in the right hand. A shield is in front, a weapon behind. */
   private wantedStance(f: Fighter): number {
-    if (f.state === 'raise') return f.hand ? -1 : 1;
+    if (guardOf(f)?.by === 'shield') return f.hand ? -1 : 1;
     const [left, right] = f.holds;
     if (left && isTwo(left)) return MOVES[left].leads ? -1 : 1;
     if (isShield(right) && !isShield(left)) return -1;
@@ -352,10 +366,16 @@ export class Figure {
   }
 
   /** Fills walkPose, gives how much of it is walking: 0 to 1 */
-  private walk(f: Fighter, spot: Spot, seconds: number, enemy: number | null): number {
-    const p = this.walkPose, speed = Math.hypot(f.vx, f.vy), moves = ['free', 'strike', 'raise', 'throw'].includes(f.state), wanted = moves ? smoothstep(speed, 0.3, 1.8) : 0, w = this.walks = moves ? clamp(wanted, this.walks - 7 * seconds, this.walks + 14 * seconds) : 0;
+  private walk(f: Fighter, spot: Spot, seconds: number, scene: Scene): number {
+    const enemy = scene.enemy ?? null, p = this.walkPose, speed = Math.hypot(f.vx, f.vy), moves = ['free', 'strike', 'raise', 'throw'].includes(f.state), wanted = moves ? smoothstep(speed, 0.3, 1.8) : 0, w = this.walks = moves ? clamp(wanted, this.walks - 7 * seconds, this.walks + 14 * seconds) : 0;
     this.stance = this.wantedStance(f);
-    this.raised = clamp(this.raised + (f.state === 'raise' ? seconds : -seconds) * 14, 0, 1);
+    const guard = guardOf(f);
+    if (guard) this.guard = { by: guard.by, hand: f.hand };
+    // Lowered a shield still stops a blow for a moment, and sinks for as long. A weapon has more time, and a longer way
+    this.raised = clamp(this.raised + seconds * (this.guard.by !== 'shield' && (f.state === 'raise' ? f.lowers : f.state === 'free') ? -8 : f.state !== 'raise' ? -14 : f.lowers ? -11 : 12), 0, 1);
+    const { threat } = scene, from = threat ? Math.atan2(threat.x * Math.cos(spot.turn) - threat.z * Math.sin(spot.turn), -threat.x * Math.sin(spot.turn) - threat.z * Math.cos(spot.turn)) / RAD : 0, aside = f.holds.findIndex(isShield) ? from : -from;
+    if (threat && !this.opens) this.opensTo = aside < (this.raised > 0 ? OPENS.up : OPENS.turns) ? 'back' : 'fore';
+    this.opens = clamp(this.opens + (threat && aside > OPENS.from && aside < OPENS.to ? seconds : -seconds) / OPENS.within, 0, 1);
     // Seen from the body: forward and to the right
     const c = Math.cos(spot.turn), s = Math.sin(spot.turn), right = f.vx * c - f.vy * s, fore = -f.vx * s - f.vy * c;
     const way = Math.atan2(right, fore) / RAD, back = Math.abs(way) > (this.hipYaw * way > 0 ? 75 : 105), along = back ? way - Math.sign(way) * 180 : way;
@@ -369,7 +389,7 @@ export class Figure {
     this.slow.z += kz * (1 - Math.exp(-seconds * 9));
     const pushRight = kx * c - kz * s, pushFore = -kx * s - kz * c;
 
-    const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w * this.ease, sign = this.against += ((back ? -1 : 1) - this.against) * (1 - Math.exp(-seconds * 12)), low = this.raised * (MOVES[f.holds[f.hand] ?? 'sword'].raise?.low ?? 0.07), breath = Math.sin(this.breath * 1.9) * (1 - w * 0.6), shift = (Math.sin(this.breath * 0.83) + 0.5 * Math.sin(this.breath * 0.37 + 1)) * (1 - w);
+    const phase = f.walked / numbers.STRIDE, beat = Math.cos(Math.PI * phase) * w * this.ease, sign = this.against += ((back ? -1 : 1) - this.against) * (1 - Math.exp(-seconds * 12)), low = this.raised * (MOVES[f.holds[this.guard.hand] ?? 'sword'].block.low), breath = Math.sin(this.breath * 1.9) * (1 - w * 0.6), shift = (Math.sin(this.breath * 0.83) + 0.5 * Math.sin(this.breath * 0.37 + 1)) * (1 - w);
     const bob = Math.cos(2 * Math.PI * (phase - 0.2)) * w * this.ease * Math.min(1, speed / 4);
     p[0] = 0.02 * this.stance * (1 - w) + 0.012 * beat + 0.022 * shift;
     p[1] = MathUtils.lerp(0.832, 0.895, w) - 0.03 * bob - low + breath * 0.006 - 0.006 * Math.abs(shift);
@@ -408,7 +428,9 @@ export class Figure {
     const kind = f.holds[side], front = side === 0 ? this.stance > 0 : this.stance < 0, two = isTwo(kind), p = this.walkPose, at = ARMS[side];
     const arm = carried(kind, two ? 1 : side, two ? !!MOVES[kind!].leads : front);
     p.set(arm.subarray(at, at + ARM_SIZE), at);
-    if (this.raised > 0 && kind && MOVES[kind].raise && side === f.hand) mixArm(p, p, carried(kind, side, front, true), side, this.raised * (2 - this.raised));
+    const { guard } = this, up = guard.by === 'shield' ? isShield(kind) && side === guard.hand : !isShield(kind);
+    if (this.raised > 0 && up) mixArm(p, p, carried(kind, two ? 1 : side, two ? !!MOVES[kind!].leads : front, true), side, this.raised * (2 - this.raised));
+    if (this.opens > 0 && isShield(kind)) mixArm(p, p, carried(kind, side, front, false, this.opensTo), side, this.opens * this.opens * (3 - 2 * this.opens));
     const swing = (kind ? MOVES[kind].swings : 1) * beat * w * (side ? 1 : -1) * (1 - this.raised);
     if (!swing) return;
     // Against the leg of the same side, around the shoulder from left to right

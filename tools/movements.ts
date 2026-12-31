@@ -8,7 +8,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { Landing } from '../src/landing';
 import { numbers, remember, strikeOf, WEAPON_KINDS, WEAPONS, type Fighter, type WeaponKind, type World } from '../src/sim';
 import { NAMES, PARENTS, RESTS } from '../src/view/fighter/bones';
-import { createFighter, meetingOf, type Figure } from '../src/view/fighter';
+import { createFighter, meetingOf, threatOf, type Figure } from '../src/view/fighter';
 import { DEMOS, step, worldOf, type Demo, type Named } from '../src/view/fighter/lab';
 import { hangsOn } from '../src/view/fighter/model';
 import { apart, BODY, inBoard, RODS, type Stick } from '../src/view/fighter/shapes';
@@ -221,6 +221,7 @@ export function look({ id, length, what }: Named, every = 1): Found[] {
       const o = shown.fighters[1 - k];
       figures[k]!.show(f, { x: f.x, z: f.y, turn: -f.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 0, {
         wins: what.wins && !k ? { way: what.wins, since: now } : null, other: figures[f.other], enemy: o ? -Math.atan2(o.y - f.y, o.x - f.x) - Math.PI / 2 : null, meets: meetingOf({ ...ARENA, id: 'lab', walls: [], columns: [], places: [], boxes: [] }, meets, shown.fighters, k, f),
+        threat: threatOf({ ...ARENA, id: 'lab', walls: [], columns: [], places: [], boxes: [] }, meets, shown.fighters, k),
       });
     });
     if (i % every) continue;

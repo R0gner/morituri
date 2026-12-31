@@ -3,7 +3,7 @@
  * 0 is a fist, RELAXED hangs loosely, 1 is flat with the fingers spread. Whatever holds something is a fist.
  */
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import type { Fighter, HandSide } from '../../sim';
+import { guardOf, type Fighter, type HandSide } from '../../sim';
 import { ARM, RESTS } from './bones';
 
 const RAD = MathUtils.DEG2RAD, { clamp, lerp } = MathUtils;
@@ -86,6 +86,7 @@ export class Hands {
   }
   private empty(f: Fighter, side: HandSide): number {
     if (f.state === 'dead' && f.time > LIMP) return RELAXED;
+    if (guardOf(f) && guardOf(f)!.by !== 'shield') return 0;
     // With nothing at all they stand in guard, ready for a fist
     if (f.state === 'free' && !f.holds[0] && !f.holds[1]) return lerp(GUARD, RELAXED, clamp(Math.hypot(f.vx, f.vy) / 3, 0, 1));
     return EMPTY[f.state][side === f.hand ? 0 : 1];

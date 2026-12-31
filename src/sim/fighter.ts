@@ -1,16 +1,15 @@
 /** What a gladiator does with their buttons: walk, turn, begin and end a state. Whom they hit stands in blows.ts. */
 import { atan2, cos, hypot, sin } from './math';
-import { EARLY, GETUP, GRIP, PICKUP, RADIUS, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STRIDE, TAP, THROW, TURN, WALK } from './numbers';
-import { awaits, pickUp } from './hands';
-import { lies } from './blows';
+import { ASKEW, EARLY, GETUP, GRIP, GUARD_ARC, LOWER, PICKUP, REST, ROLL, ROLL_UP, ROW, SLOWED, STEP, STILL_UP, STRIDE, THROW, TURN, WALK } from './numbers';
+import { takes } from './hands';
 import { beginJump, onTop, whileJumping } from './ground';
-import { place, turnTo, wrapDelta } from './space';
+import { place, turnTo } from './space';
 import { aim } from './stands';
 import { throwIt } from './things';
 import type { Button, Fighter, FighterState, HandSide, Input, StrikePhase, WeaponKind, World } from './types';
 import { FIST, WEAPONS, type Strike } from './weapons';
 
-/** What can be done in which state. act: strike, throw, roll, pick up. stands: others cannot walk through. aloft: what flies hits. */
+/** What can be done in which state. act: strike, throw, roll, pick up, block. Whoever blocks can only throw, roll and jump. stands: others cannot walk through. aloft: what flies hits. */
 interface Can { act: boolean; stands: boolean; aloft: boolean; hit: boolean }
 const can = (act: boolean, stands: boolean, aloft: boolean, hit: boolean): Can => ({ act, stands, aloft, hit });
 export const CAN: Readonly<Record<FighterState, Can>> = {
@@ -40,35 +39,46 @@ export function enter(f: Fighter, state: FighterState, lasts = 0): void {
 
 /** The numbers of a strike with this in the hand */
 export const strikeOf = (kind: WeaponKind | null): Strike => (kind ? WEAPONS[kind].strike : FIST);
-export const HANDS: readonly HandSide[] = [0, 1];
-/** Whether this hand holds a shield */
-export const shieldIn = (f: Fighter, hand: HandSide): boolean => !!f.holds[hand] && !!WEAPONS[f.holds[hand]!].shield;
-
-/** The buttons of the two hands in Fighter.early */
-export const HAND_BUTTON = ['hand0', 'hand1'] as const;
-const THROW_BUTTON = ['throw0', 'throw1'] as const;
+/** Which hand strikes: the one with the weapon, else the one with the shield, else both fists in turn */
+export const strikesWith = (f: Fighter, combo = f.combo): HandSide => (f.holds[1] || (!f.holds[0] && combo % 2) ? 1 : 0);
+/** Which hand throws: the shield from behind it, else the weapon, else whatever there is. null: nothing */
+export function throwsWith(f: Fighter, blocks: boolean): HandSide | null {
+  const [left, right] = f.holds;
+  if (blocks && left && WEAPONS[left].shield) return 0;
+  if (right) return 1;
+  return left ? 0 : null;
+}
+/** Which hand blocks: the left one with a shield, else the one with the weapon, else both fists are up */
+export const blocksWith = (f: Fighter): HandSide => (f.holds[0] && WEAPONS[f.holds[0]].shield ? 0 : 1);
+/** What somebody blocks with, and the whole angle it covers. null: they do not. */
+export function guardOf(f: Fighter): { by: 'fists' | 'weapon' | 'shield'; arc: number } | null {
+  if (f.state !== 'raise') return null;
+  const kind = f.holds[f.hand], shield = kind && WEAPONS[kind].shield;
+  return shield ? { by: 'shield', arc: shield.arc } : { by: kind ? 'weapon' : 'fists', arc: GUARD_ARC };
+}
 
 /** What is new in this step counts for a moment longer */
 export function press(f: Fighter, input: Input): void {
   const { early, before } = f;
-  const wait = (button: Button, down: boolean, was: boolean, lasts = EARLY): void => {
-    if (down && !was) { early[button] = lasts; return; }
-    if (early[button]) early[button] = Math.max(0, early[button] - STEP);
+  const wait = (button: Button, lasts = EARLY): void => {
+    if (input[button] && !before[button]) { early[button] = lasts; return; }
+    // Whoever presses it behind the shield and then lowers that strikes as soon as it is down
+    const waits = button === 'strike' && (input.block ? input.strike : f.lowers > 0);
+    if (early[button] && !waits) early[button] = Math.max(0, early[button] - STEP);
   };
-  wait('roll', input.roll, before.roll);
-  wait('jump', input.jump, before.jump);
-  for (const hand of HANDS) {
-    wait(THROW_BUTTON[hand], input.throw[hand], before.throw[hand]);
-    wait(HAND_BUTTON[hand], input.hand[hand], before.hand[hand], f.holds[hand] || f.state === 'pin' || f.state === 'dead' ? EARLY : PICKUP.early);
-    if (!input.hand[hand] || before.hand[hand]) { f.held[hand] += STEP; continue; }
-    f.fresh[hand] = f.held[hand] >= REST;
-    f.held[hand] = 0;
-  }
+  wait('strike');
+  wait('throw');
+  wait('take', PICKUP.early);
+  wait('roll');
+  wait('jump');
+  if (input.block && !before.block) { f.sharp = f.blocks >= REST; f.blocks = 0; } else f.blocks += STEP;
+  if (input.take && !before.take) { f.fresh = f.held >= REST; f.held = 0; f.wants = true; } else f.held += STEP;
+  if (!input.take && !early.take) f.wants = false;
 }
 /** What was pressed in this step, for the next one */
-export function keep(before: Input, { moveX, moveY, lookX, lookY, hand, throw: throws, roll, jump }: Input): void {
-  before.moveX = moveX; before.moveY = moveY; before.lookX = lookX; before.lookY = lookY; before.roll = roll; before.jump = jump;
-  for (const side of HANDS) { before.hand[side] = hand[side]; before.throw[side] = throws[side]; }
+export function keep(before: Input, { moveX, moveY, lookX, lookY, strike, block, throw: throws, take, roll, jump }: Input): void {
+  before.moveX = moveX; before.moveY = moveY; before.lookX = lookX; before.lookY = lookY;
+  before.strike = strike; before.block = block; before.throw = throws; before.take = take; before.roll = roll; before.jump = jump;
 }
 
 /** One step of one gladiator */
@@ -76,6 +86,7 @@ export function act(world: World, f: Fighter, input: Input): void {
   f.time += STEP;
   f.rollAgain = Math.max(0, f.rollAgain - STEP);
   f.fistsFor = Math.max(0, f.fistsFor - STEP);
+  f.lowers = Math.max(0, f.lowers - STEP);
   f.spared = Math.max(0, f.spared - STEP);
   f.safe = Math.max(0, f.safe - STEP);
   if (f.state !== 'strike') f.row = Math.max(0, f.row - STEP);
@@ -124,10 +135,12 @@ function whileStriking(world: World, f: Fighter): void {
   if (!phase) enter(f, 'free');
 }
 function whileRaised(_: World, f: Fighter, input: Input): void {
-  if (!shieldIn(f, f.hand)) { enter(f, 'free'); return; }
-  if (input.hand[f.hand]) return;
-  if (f.held[f.hand] <= TAP) beginStrike(f, f.hand);
-  else enter(f, 'free');
+  if (input.block) { f.lowers = 0; return; }
+  if (guardOf(f)!.by === 'shield') {
+    if (!f.lowers) f.lowers = LOWER;
+    if (f.lowers > LOWER - STILL_UP) return;
+  }
+  enter(f, 'free');
 }
 function whileThrowing(world: World, f: Fighter): void {
   const kind = f.holds[f.hand];
@@ -144,49 +157,24 @@ function whileThrowing(world: World, f: Fighter): void {
 function choose(world: World, f: Fighter, input: Input): void {
   if (f.early.roll && !f.rollAgain) { beginRoll(world, f, input); return; }
   if (f.early.jump) { beginJump(world, f); return; }
-  for (const hand of HANDS) if (f.early[THROW_BUTTON[hand]] && f.holds[hand]) { beginThrow(f, hand); return; }
-  for (const hand of HANDS) {
-    const left = f.early[HAND_BUTTON[hand]];
-    if (!left) continue;
-    f.early[HAND_BUTTON[hand]] = 0;
-    if (useHand(world, f, hand, input, left)) return;
-  }
-  if (f.state === 'raise') return;
-  for (const hand of HANDS) if (input.hand[hand] && shieldIn(f, hand)) { raise(f, hand); return; }
+  const throwing = f.early.throw ? throwsWith(f, input.block) : null;
+  if (throwing !== null) { beginThrow(f, throwing); return; }
+  // Nothing else goes with a block. What is pressed meanwhile waits, or runs out.
+  if (input.block) { if (f.state !== 'raise') { enter(f, 'raise'); f.hand = blocksWith(f); } return; }
+  if (f.wants) takes(world, f, input.take);
+  if (f.early.strike && !f.lowers) beginStrike(f);
 }
-
-/** Whether something has begun by it. left: seconds in which the press still counts. */
-function useHand(world: World, f: Fighter, hand: HandSide, input: Input, left: number): boolean {
-  if (!f.holds[hand] && pickUp(world, f, hand)) {
-    if (f.state === 'raise' && !shieldIn(f, f.hand)) enter(f, 'free');      // it needs both hands, the shield is gone
-    return false;
-  }
-  if (!f.holds[hand] && !punches(world, f, left)) { f.early[HAND_BUTTON[hand]] = left; return false; }
-  const raises = shieldIn(f, hand) && f.state !== 'raise';
-  if (raises && input.hand[hand]) { raise(f, hand); return true; }
-  beginStrike(f, hand);
-  return true;
-}
-/** An empty hand, and nothing to take. Next to a weapon the button is not for punching, unless somebody is there. What was pressed a while ago only picks up. */
-function punches(world: World, f: Fighter, left: number): boolean {
-  if (left <= PICKUP.early - EARLY) return false;
-  const near = RADIUS + FIST.reach + PICKUP.foe;
-  return world.fighters.some((o) => o !== f && CAN[o.state].hit && !lies(o) && hypot(...wrapDelta(world, o.x - f.x, o.y - f.y)) < near) || !awaits(world, f);
-}
-function raise(f: Fighter, hand: HandSide): void {
-  enter(f, 'raise');
-  f.hand = hand;
-}
-function beginStrike(f: Fighter, hand: HandSide): void {
+function beginStrike(f: Fighter): void {
+  f.early.strike = 0;
   enter(f, 'strike');
-  f.hand = hand;
-  f.phase = 'windup';
   f.combo = f.row > 0 ? f.combo + 1 : 0;
+  f.hand = strikesWith(f);
+  f.phase = 'windup';
   f.row = ROW;
   f.struck = [];
 }
 function beginThrow(f: Fighter, hand: HandSide): void {
-  f.early[THROW_BUTTON[hand]] = 0;
+  f.early.throw = 0;
   enter(f, 'throw');
   f.hand = hand;
   f.phase = 'windup';
@@ -208,9 +196,16 @@ function speedOf(f: Fighter): number {
     case 'free': return walk;
     case 'strike': return walk * SLOWED.strike;
     case 'throw': return walk * SLOWED.throw;
-    case 'raise': return WEAPONS[f.holds[f.hand]!].shield!.walk;
+    case 'raise': return (f.holds[f.hand] && WEAPONS[f.holds[f.hand]!].shield?.walk) || walk * SLOWED.block;
     default: return 0;
   }
+}
+/** What is left of the speed for whoever goes this way and looks there: one curve through ahead, the side and backwards. x, y: a direction, at most 1 long. */
+export function pace(angle: number, x: number, y: number): number {
+  const far = hypot(x, y);
+  if (!far) return 1;
+  const ahead = (x * cos(angle) + y * sin(angle)) / far, { side, back } = ASKEW;
+  return side + ((1 - back) / 2) * ahead + ((1 + back) / 2 - side) * ahead * ahead;
 }
 function turnOf(f: Fighter): number {
   switch (f.state) {
@@ -223,12 +218,14 @@ function turnOf(f: Fighter): number {
 
 function move(world: World, f: Fighter, input: Input): void {
   if (f.state === 'jump' || f.state === 'pin' || f.state === 'pinned') return;
-  const speed = speedOf(f), looks = input.lookX || input.lookY, walks = input.moveX || input.moveY;
+  const looks = input.lookX || input.lookY, walks = input.moveX || input.moveY;
   const [lx, ly] = looks ? [input.lookX, input.lookY] : [input.moveX, input.moveY];
   if (looks || walks) {
     const most = turnOf(f) * STEP, turn = turnTo(f.angle, atan2(ly, lx));
     f.angle = turnTo(0, f.angle + Math.max(-most, Math.min(most, turn)));
   }
+  // Whoever has nothing to look with looks where they walk, and only has to turn there
+  const speed = speedOf(f) * (looks ? pace(f.angle, input.moveX, input.moveY) : 1);
   if (f.state === 'roll') {
     const v = (ROLL.far / ROLL.time) * (1.4 - (0.8 * f.time) / ROLL.time);
     f.vx = cos(f.angle) * v;
@@ -236,7 +233,7 @@ function move(world: World, f: Fighter, input: Input): void {
   } else {
     const far = Math.max(1, hypot(input.moveX, input.moveY));
     const dx = (input.moveX / far) * speed - f.vx, dy = (input.moveY / far) * speed - f.vy;
-    const much = hypot(dx, dy), most = (speed ? GRIP.feet : GRIP.slide) * STEP, part = much > most ? most / much : 1;
+    const much = hypot(dx, dy), most = (speed && f.state !== 'raise' ? GRIP.feet : GRIP.slide) * STEP, part = much > most ? most / much : 1;
     f.vx += dx * part;
     f.vy += dy * part;
   }

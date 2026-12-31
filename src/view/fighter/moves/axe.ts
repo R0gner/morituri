@@ -42,6 +42,7 @@ const THROW: Move = {
 };
 
 export const axe: WeaponMoves = {
+  block: { hand: hold([0.28, 0.44, 1.28], [-0.92, 0.1, 0.38], [0.1, 0.98, 0], [0.8, -0.3, -0.5], { bend: 70 }), low: 0.07 },
   tilt: 25, swings: 0.3, carry: { back: CARRY, front: hold([0.3, 0.3, 1.06], [-0.3, 0.5, 0.8], [0, 0.85, -0.55], [0.8, -0.3, -0.6]) },
   strikes: [CHOP, RIP], throw: THROW,
 };

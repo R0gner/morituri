@@ -10,7 +10,7 @@ export interface WeaponMoves {
   second?: { below: number; elbow: Three };         // the left hand, on the same handle
   leads?: boolean;                                  // that hand is on the side in front: long weapons
   swings: number;                                   // how much the arm swings while walking: 1 like an empty one
-  raise?: { front: Hand; low: number };             // a shield up, and how much lower one stands behind it
+  block: { hand: Hand; low: number };               // held up against a blow, and how much lower one stands behind it
   strikes: readonly Move[];                         // one after the other in a row
   throw: Move;
 }

@@ -3,4 +3,4 @@ import { emptyInput, type Input } from '../sim';
 
 export const fingers: Input = emptyInput();
 export const letGo = (): void => { Object.assign(fingers, emptyInput()); };
-export const readFingers = (): Input => ({ ...fingers, hand: [...fingers.hand], throw: [...fingers.throw] });
+export const readFingers = (): Input => ({ ...fingers });

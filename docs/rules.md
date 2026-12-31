@@ -19,19 +19,31 @@ A broken column (0.9 m high) stops feet, but neither what flies nor a strike. In
 Whoever leaves in the middle of a round dies, killed by nobody. Whoever comes plays from the next round on.
 
 ## A gladiator
-A circle of 0.4 m. Runs 4.8 m/s with empty hands and 4.4 with a weapon, so that one can run from a blade and has to be hit by a throw. With a weapon held with both hands 4.0, with a raised shield 2.2. Two hands, left and right, each empty or with something in it. Weapons for both hands take both.
+A circle of 0.4 m. Runs 4.8 m/s with empty hands and 4.4 with a weapon, so that one can run from a blade and has to be hit by a throw. With a weapon held with both hands or a large shield 4.0. That is ahead, towards where one looks: to the side 0.85 of it is left, backwards 0.65, and in between it changes evenly. **A weapon is always in the right hand, a shield always in the left one.** Weapons for both hands take both, and reach further.
 
-States: `rising` (start of a round), `free`, `strike`, `raise` (shield up), `throw`, `roll`, `stagger`, `down`, `getup`, `jump`, `missed` (lies there after a jump onto nobody), `pin` (sits on somebody), `pinned`, `dead`. What can be done in which state is one table.
+States: `rising` (start of a round), `free`, `strike`, `raise` (blocks), `throw`, `roll`, `stagger`, `down`, `getup`, `jump`, `missed` (lies there after a jump onto nobody), `pin` (sits on somebody), `pinned`, `dead`. What can be done in which state is one table.
 
-Feet are at full speed within 0.08 s. Turning takes a sixth of a second for half a turn, behind a shield a third. While striking one is 60 % slower, while throwing 40 %, and from the active time on one cannot turn any more. During a roll one goes through others.
+Feet are at full speed within 0.08 s. Turning takes a sixth of a second for half a turn, while blocking a third. While striking one is 60 % slower, while throwing 40 %, and from the active time on one cannot turn any more. During a roll one goes through others.
 
 A button pressed up to 0.12 s too early still counts, picking up longer. A strike cannot be broken off.
 
-**Buttons:** move, look (if there is no second stick: where one walks), left hand, right hand, throw left, throw right, roll, jump on.
-- **At the keyboard** WASD or the arrows walk, space rolls. Whoever has a mouse looks at the pointer, its two buttons are the hands, Q and E throw left and right, F jumps on. Without a mouse J and K are the hands, U and I throw, L jumps on, and one looks where one walks. Nobody chooses: moving the mouse in the fight or a click begins to aim with it, J, K, U or I end that, and after that only a click brings it back, because a touchpad is brushed all the time. One turns as fast as with a controller. The dead move their mark to the pointer. Two at one keyboard play without the mouse.
-- **A hand button** with something in the hand: strike, or raise the shield as long as it is held (let go within 0.15 s is a bash). While one shield is raised the other hand can strike, and a second shield bashes. With an empty hand: picks up what is in reach, into that hand, or punches.
-- **Picking up** reaches 1.5 m, and up to 1.9 m in the direction one runs, or looks if one stands. The nearest thing first, one ahead before one behind. What still falls can be taken as well, only not what flies. While the other hand holds something, a thing for both hands is only taken if nothing else is in reach, and that hand drops what it holds. A press waits 0.4 s for something to come into reach, or for a roll to be over. If something is meant that is not in reach yet (up to 0.5 m beyond, or one runs towards it, or a box opens in that time) there is no punch into the air, unless somebody is within 1.7 m. A ring on the ground shows what the hand would take, with one dot or two for the hands it needs.
-- **Throw** throws what is in that hand, from an empty hand nothing.
+**Buttons:** move, look (if there is no second stick: where one walks), and six more, the same on every device:
+
+| | controller | mouse and keyboard | keyboard alone | two at one keyboard |
+|---|---|---|---|---|
+| strike | right trigger | left button, J | J | F, and K |
+| block, as long as it is held | left trigger, or the right stick pressed | right button, Shift | K, Shift | G or left Shift, and L or right Shift |
+| throw | right shoulder | Q | U | R, and I |
+| pick up, held: swap | left button (X, Y or Square) | E | I | T, and O |
+| roll | lower button (A, B or Cross) | Space | Space | Space, and Enter |
+| jump on | right button (B, A or Circle) | F | L | V, and comma |
+
+- **Fingers and phones** have the same six. Under the right thumb strike and block are large and next to each other, and the thumb slides from one to the other without being lifted. The button to pick up is only there while something is near, and the one to jump while somebody is down.
+- **At the keyboard** WASD or the arrows walk. Whoever has a mouse looks at the pointer. Without one looks where one walks. Nobody chooses: moving the mouse in the fight or a click begins to aim with it, the keys of the keyboard alone end that, and after that only a click brings it back, because a touchpad is brushed all the time. One turns as fast as with a controller. The dead move their mark to the pointer. Two at one keyboard play without the mouse.
+- **Strike** uses the weapon. Without one, but with a shield, it is a bash. With nothing in the hands it is a punch, left and right in turn.
+- **Block** works as long as it is held, only to the front, and then one neither strikes nor picks up. See below.
+- **Throw** throws the weapon, and while blocking the shield. Whoever holds only one thing throws that. With empty hands nothing happens.
+- **Pick up**, a tap: the nearest thing the hand it belongs to is free for. Held for 0.33 s: the nearest thing in any case, and what was in that hand falls. The same as what is in the hand already does not count. If both would do something, a tap acts when it is let go. It reaches 1.5 m, and up to 1.9 m in the direction one runs, or looks if one stands, one ahead before one behind. What still falls can be taken as well, only not what flies. A press waits 0.4 s for something to come into reach, or for a roll to be over. A ring on the ground shows what a tap would take, a broken ring what holding on would take.
 - **Roll:** 0.45 s, 2.6 m, low for the first 0.32 s, then 0.4 s until the next one. Low means: what flies passes above.
 - **Jump on:** throws oneself forward onto the ground, 1.6 m in the direction one looks, whoever lies there or not. While sitting on somebody the same button gets up.
 
@@ -42,14 +54,14 @@ A button pressed up to 0.12 s too early still counts, picking up longer. A strik
 | sword | 1 | 0.18 / 0.10 / 0.22 | 1.7 | 120 | kills | 14, turns | 0.16 |
 | short spear | 1 | 0.28 / 0.08 / 0.44 | 1.9 | 20 | kills | 13, point first | 0.24 |
 | axe | 1 | 0.24 / 0.12 / 0.26 | 1.8 | 120 | kills, tears a shield out of the hand | 15, turns | 0.16 |
-| round shield | 1 | bash 0.12 / 0.10 / 0.30 | 0.95 | 70 | knocks down, blocks 120 deg | 13, flat like a disc, knocks down | 0.16 |
-| large shield | 1 | bash 0.18 / 0.10 / 0.34 | 0.95 | 80 | knocks down, blocks 170 deg, walks slower | 9, knocks down | 0.16 |
+| round shield | 1 | bash 0.12 / 0.10 / 0.30 | 0.95 | 70 | knocks down | 13, flat like a disc, knocks down | 0.16 |
+| large shield | 1 | bash 0.18 / 0.10 / 0.34 | 0.95 | 80 | knocks down | 9, knocks down | 0.16 |
 | greatsword | 2 | 0.38 / 0.16 / 0.42 | 2.3 | 200 | kills, breaks a block | 11, turns | 0.26 |
-| halberd | 2 | 0.34 / 0.12 / 0.48 | 2.3 | 90 | kills, breaks a block | 11, turns | 0.26 |
-| long spear | 2 | 0.38 / 0.08 / 0.58 | 2.3 | 15 | kills | 12, point first | 0.30 |
+| halberd | 2 | 0.34 / 0.12 / 0.48 | 2.3 | 98 | kills, breaks a block | 11, turns | 0.26 |
+| long spear | 2 | 0.38 / 0.08 / 0.58 | 2.3 | 15 | kills, breaks a block | 12, point first | 0.30 |
 | stone | 1 | 0.16 / 0.08 / 0.26 | 0.95 | 60 | knocks down | 15, knocks down | 0.14 |
 
-The large shield: 4.0 m/s when carried, 1.8 when raised.
+The large shield: 4.0 m/s when carried.
 
 A strike reaches whoever is touched by its reach and arc at any moment of the active time, everybody once, and never through a wall. It can hit several.
 
@@ -57,7 +69,17 @@ Two who strike at each other in their active time, or one of them at most 0.08 s
 
 A punch pushes and staggers 0.15 s: it breaks off whatever the other one was winding up.
  
-A strike against a raised shield from the front is stopped, the one who struck staggers 0.3 s. Heavy ones (greatsword, halberd) break the block: the one behind the shield goes down. An axe tears the shield away, with a stagger of 0.4 s. A shield raised within 0.10 s before the strike is a **perfect block**: nothing breaks or tears it, and the one who struck staggers 0.6 s, long enough to be hit.
+## Blocking
+| what is held up | stops | front (deg) | walks (m/s) |
+|---|---|---|---|
+| round shield | every strike, and what flies | 120 | 1.6 |
+| large shield | every strike, and what flies | 170 | 1.3 |
+| a weapon without a shield, or bare fists | only fists | 90 | 0.35 of what is left |
+
+- Whoever strikes a raised shield staggers 0.42 s, long enough to be struck back. The one behind it is pushed a little and keeps it: a shield does not break by itself.
+- An **axe** tears it out of the hand, with a stagger of 0.4 s. **Weapons for both hands** break the block: the shield falls, and the one behind it staggers 0.5 s. Nobody is hurt by either.
+- A shield raised within 0.10 s before the strike is a **perfect block**: nothing breaks or tears it, and the one who struck staggers 0.6 s. It only works if the button was left alone for 0.4 s before: hammering does not help.
+- Let go, the shield still stops a blow for 0.07 s, as long as one sees it up. The next strike begins 0.15 s after letting go. Pressed earlier it waits for that.
 
 ## Throwing
 Leaves the hand after the time in the table, for all to see, then 0.22 s until one can do something else. From behind a raised shield as well. It starts with the blade in front: a sword that has flown up to 1.2 m kills, from 1.2 to 3.5 m it meets with the pommel, up to 5.8 m with the blade again, and so on every 4.7 m (axe 4.3, greatsword and halberd 3.7).
@@ -68,15 +90,15 @@ Leaves the hand after the time in the table, for all to see, then 0.22 s until o
 - Every edge makes it 8 % faster, up to 24 m/s. At the fifth edge it comes down within 3 m and lies there.
 - **Turning weapons** (sword, axe, greatsword, halberd) turn about three times per second. At the moment of the hit the angle decides: the blade half kills, the other half knocks down. No dice.
 - Spears stick in walls and columns, everything else bounces off and falls. What falls hurts nobody. What lies on the ground can be picked up.
-- **Answers:** roll. Or a strike or bash whose active time meets it, within its reach and arc: knocked away, hard. A bare fist does not. Or the hand button of an empty hand within 0.08 s before it arrives, from the front (140 deg): caught. Something for both hands needs both hands empty. Or raise a shield within 0.10 s before it arrives: sent back to where it came from, 25 % faster, and now it belongs to whoever sent it. **A shield that was up already** saves the life, but is torn out of the hand, with a stagger of 0.4 s. Catching and the perfect block only work if the button was left alone for 0.4 s before: hammering does not help.
+- **Answers:** roll. Or a strike or bash whose active time meets it, within its reach and arc: knocked away, hard. A bare fist does not. Or the button to pick up within 0.08 s before it arrives, from the front (140 deg), if the hand it belongs to is free: caught. Something for both hands needs both hands empty. Or raise a shield within 0.10 s before it arrives: sent back to where it came from, 25 % faster, and now it belongs to whoever sent it. **A shield that was up already** stops it and stays in the hand. Only an axe and what is for both hands tear it away, with a stagger of 0.4 s. Catching, too, only works if the button was left alone for 0.4 s before.
 
 ## On the ground
 - `down` lasts 2.6 s, then `getup` 0.4 s. **After 1.4 s the roll button rolls away**, low as always, and one is up again. What was in the hands falls next to them. A blade kills somebody on the ground as well, what flies passes above. Fists, shields and stones do nothing to somebody who is down, and only push whoever is getting up: nobody is kept on the ground for ever.
-- **Jumping on** takes a third of a second, always 1.6 m straight ahead, and nothing steers it. Whoever is on the ground within 0.9 m of the landing place is met, the nearest one first: somebody who is down, who has missed, or who is just getting up. **Missed**, also onto somebody who stands or is taken already: one lies there for 0.7 s like somebody who is down, keeps what one holds, and gets up in 0.4 s. Met: one slides onto them, then the one below cannot do anything, the one above strikes with the hand buttons, one punch every 0.35 s, six kill. With a blade in that hand one blow is enough. Getting off takes 0.5 s, with the jump button or the roll button at any time after the first 0.25 s, and so does getting up after the kill. While both get up they move apart, both as far, until they no longer stand in each other: along the line between them, or the one who got off steps back. Whoever sits on somebody covers them: only the one above can be hit. Whoever hits them frees the one below, and the same strike does not hit that one. After 6 s without a kill both are apart by themselves.
+- **Jumping on** takes a third of a second, always 1.6 m straight ahead, and nothing steers it. Whoever is on the ground within 0.9 m of the landing place is met, the nearest one first: somebody who is down, who has missed, or who is just getting up. **Missed**, also onto somebody who stands or is taken already: one lies there for 0.7 s like somebody who is down, keeps what one holds, and gets up in 0.4 s. Met: one slides onto them, then the one below cannot do anything, the one above strikes with the button to strike, one punch every 0.35 s, six kill. With a blade in the hand one blow is enough. Getting off takes 0.5 s, with the jump button or the roll button at any time after the first 0.25 s, and so does getting up after the kill. While both get up they move apart, both as far, until they no longer stand in each other: along the line between them, or the one who got off steps back. Whoever sits on somebody covers them: only the one above can be hit. Whoever hits them frees the one below, and the same strike does not hit that one. After 6 s without a kill both are apart by themselves.
 
 ## A round
 1. 2.5 s: the platforms rise, bare fists, nobody can hit yet.
-2. Boxes open after 3, 9 and 14 s, then one every 8 s as long as fewer blades lie around than people are alive. The places are symmetrical, and what lies opposite is the same: first shields, then blades, then something heavy in the middle. Later boxes stand there for 2 s before they open, a third of them with something heavy in the middle.
+2. After 3 s a box with a shield opens in every place around the middle, after 9 s one with a blade in the same places, so everybody finds both, and after 14 s something heavy in the middle. Then one every 8 s, as long as somebody alive has no blade or no shield and too few lie around. The places are symmetrical, and what lies opposite is the same. Later boxes stand there for 2 s before they open, a third of them with something heavy in the middle. A box that would open where a weapon or somebody lies goes to a free place, or waits for one. Only a shield does not keep a blade waiting: it slides off to the side.
 3. **Out:** those who are dead choose a place with a mark that all can see and throw a stone from the stands, 0.8 s of shadow before it lands, the first one 2 s after the death. One every 5 s with up to four people, half a second sooner for everyone more: every 3 s with eight. Whoever is hit staggers for 0.35 s and can do nothing with their hands, but keeps what they hold, and no other stone hits them for 4 s. It does nothing to somebody on the ground. The dead are there to annoy, not to decide: fewer than one round in ten. The stone stays there and can be used. A roll does not help against what comes from above, walking away does.
 4. **The edge closes** if only two are left and have not met for 12 s, not before 14 s of the fight. With two people from the start the 12 s count from the moment they can move, so two who avoid each other see it at 14 s. Met means a hit, a block, a clash or a punch between the two, not what the dead or the crowd throw. Then the crowd throws spears from the edge inwards, one every 0.8 s: at whoever stands outside of the open middle, else just beyond its line, so that all see where it is. They have the shadow of 0.8 s and kill. In 20 s the open middle shrinks evenly to 40 % of the width and the height, and stays so. Once begun it goes on until the round is over. Walls and gates stay as they are. New boxes come only on the open ground, as long as fewer than two weapons lie there.
 5. After 60 s spears come from the stands too, more and more, each with a shadow of 0.8 s before: every 2.5 s at first, eight a second after two minutes, near somebody or where they are going. They kill. No more than 24 things lie around, what lies beyond the closing edge goes first, then the oldest stones. The last two weapons on the open ground never go.

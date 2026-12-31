@@ -12,9 +12,9 @@
   "minutes": 10,
   "pad": {
     "rows": [
-      [{ "button": 6, "name": { "en": "Left hand", "de": "Linke Hand" }, "hold": true }, { "button": 7, "name": { "en": "Right hand", "de": "Rechte Hand" }, "hold": true }],
-      [{ "button": 2, "name": { "en": "Jump on", "de": "Sprung" } }, { "button": 0, "name": { "en": "Roll", "de": "Rollen" } }],
-      [{ "button": 4, "name": { "en": "Throw left", "de": "Links werfen" } }, { "button": 5, "name": { "en": "Throw right", "de": "Rechts werfen" } }]
+      [{ "button": 6, "name": { "en": "Block", "de": "Blocken" }, "hold": true }, { "button": 7, "name": { "en": "Strike", "de": "Schlagen" }, "hold": true }],
+      [{ "button": 0, "name": { "en": "Roll", "de": "Rollen" } }, { "button": 5, "name": { "en": "Throw", "de": "Werfen" } }],
+      [{ "button": 1, "name": { "en": "Jump on", "de": "Sprung" } }, { "button": 2, "name": { "en": "Pick up", "de": "Aufheben" }, "hold": true }]
     ]
   }
 }

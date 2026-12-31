@@ -101,8 +101,8 @@ body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padd
 .person .head .icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
 #signs .person input { font: 800 max(6 * var(--u), 18px)/1.2 Cinzel, 'Times New Roman', serif; width: 11em; min-height: max(9 * var(--u), 44px); box-sizing: border-box; padding: 0 .4em; color: var(--light); background: rgba(12, 6, 2, .75); border: max(.28 * var(--u), 1.5px) solid #7c5628; border-radius: calc(.7 * var(--u)); outline: none; user-select: text; -webkit-user-select: text; }
 #signs .person input:focus, #signs .person input.on { border-color: #ffe9bd; }
-.letters { display: grid; gap: calc(.9 * var(--u)); }
-.letters > div { display: flex; justify-content: center; gap: calc(.9 * var(--u)); }
+.letters { display: grid; gap: calc(.7 * var(--u)); }
+.letters > div { display: flex; justify-content: center; gap: calc(.7 * var(--u)); }
 #signs .letter { width: calc(8 * var(--u)); height: calc(7.4 * var(--u)); display: grid; place-items: center; font-size: calc(4 * var(--u)); background: rgba(38, 22, 11, .9); border: max(.24 * var(--u), 1px) solid rgba(124, 86, 40, .8); border-radius: calc(.7 * var(--u)); }
 #signs .letter.long { width: calc(24 * var(--u)); font-size: var(--text); }
 #signs .letter.on { color: #2b1605; background: linear-gradient(#ffdf9b, #d39a48); border-color: #ffe9bd; }
@@ -220,7 +220,7 @@ body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padd
 .how .buttons { display: flex; justify-content: center; gap: calc(8 * var(--u)); }
 .how .buttons.pad { gap: calc(1.5 * var(--u)); height: calc(52 * var(--u)); }
 .how .controller { width: calc(80 * var(--u)); height: calc(52 * var(--u)); }
-.side { display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
+.side { display: flex; flex-direction: column; gap: calc(.7 * var(--u)); }
 .pad .side { gap: 0; width: calc(43 * var(--u)); }
 .side .item { display: flex; align-items: center; gap: .6em; }
 .pad .item { flex: 1 1 0; }
@@ -230,6 +230,22 @@ body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padd
 .item span { white-space: nowrap; }
 .item small { display: block; font-size: max(2.4 * var(--u), 12px); color: #d8b885; white-space: nowrap; letter-spacing: -.01em; }
 .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: .2em 1.6em; color: var(--light); text-align: center; }
+
+/* What somebody holds, left hand and right hand: below the name and inside of the bar, because above it somebody may stand. While a button is told there, the name and these make room for it. */
+.hands { position: absolute; display: flex; gap: calc(.6 * var(--u)); opacity: .65; }
+.hands .icon { width: calc(2.4 * var(--u)); height: calc(2.4 * var(--u)); }
+.hands .none { opacity: .4; }
+.mine .hands { opacity: 1; color: var(--light); }
+.dead .hands { visibility: hidden; }
+body:not(.touch) .chip .hands { left: calc(5.9 * var(--u)); bottom: calc(.1 * var(--u)); }
+body:not(.touch) .chip .name { align-self: flex-start; font-size: max(var(--least), calc(2.4 * var(--u) * var(--fits, 1))); }
+body:not(.touch) .chip:is(.told, .waits) .hands { visibility: hidden; }
+/* Fingers are at the bottom and the bar is at the top: there is room below it */
+.touch .hands { left: 50%; top: calc(100% + .3 * var(--u)); transform: translateX(-50%); }
+.touch .mine .hands { padding: calc(.35 * var(--u)) calc(.9 * var(--u)); border-radius: calc(2 * var(--u)); background: rgba(24, 12, 5, .6); }
+.touch .mine .hands .icon { width: max(3.9 * var(--u), 18px); height: max(3.9 * var(--u), 18px); }
+/* At a thing on the ground: what the button does there */
+.grab { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .35em; padding: .15em .5em; white-space: nowrap; font-size: max(2.4 * var(--u), 12px); border-radius: 1em; background: rgba(24, 12, 5, .7); text-shadow: 0 1px 3px #000; }
 
 /* Fingers */
 .fingers { position: absolute; inset: 0; touch-action: none; }
@@ -241,15 +257,15 @@ body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padd
 .finger.pale { opacity: .3; }
 .finger.down { background: rgba(217, 169, 87, .75); color: #1c0f05; }
 .finger .icon { width: 32px; height: 32px; }
-.hand-left, .hand-right { width: 72px; height: 72px; }
-.hand-left .icon { transform: scaleX(-1); }
-.throw-left .icon { transform: scaleX(-1); }
-.hand-right { right: 14px; bottom: 78px; }
-.hand-left { right: 100px; bottom: 50px; }
-.throw-right { right: 20px; bottom: 160px; }
-.throw-left { right: 96px; bottom: 134px; }
-.roll { right: 176px; bottom: 10px; }
-.jump { right: 24px; bottom: 10px; }
+.finger.off { visibility: hidden; }
+/* Under the thumb: one slides from the block to the strike */
+.finger.strike { right: 16px; bottom: 46px; width: 92px; height: 92px; }
+.finger.block { right: 120px; bottom: 24px; width: 84px; height: 84px; }
+.finger.strike .icon, .finger.block .icon { width: 46px; height: 46px; }
+.finger.throw { right: 34px; bottom: 152px; }
+.finger.take { right: 104px; bottom: 122px; width: 62px; height: 62px; }
+.finger.roll { right: 216px; bottom: 12px; width: 62px; height: 62px; }
+.finger.jump { right: 171px; bottom: 136px; }
 /* The thumbs are at the bottom, so the signs go to the top */
 .touch .chips { transform-origin: top; bottom: auto; top: calc(max(.5 * var(--u), 5px) + var(--in-top)); }
 /* Below the names, which are as wide as the screen */

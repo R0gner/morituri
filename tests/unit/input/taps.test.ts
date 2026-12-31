@@ -21,7 +21,7 @@ function phone() {
     devices.has('seat-a');
     devices.commands(1 / rate);
     game.picture(1 / rate);
-    const now = game.world!.fighters.find((f) => f.person === 'a')!.before.hand[1];
+    const now = game.world!.fighters.find((f) => f.person === 'a')!.before.strike;
     if (now && !held) strikes++;
     held = now;
   };

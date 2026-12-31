@@ -14,7 +14,7 @@ function hammer(rng: Rng, last: Input): Input {
   const angle = between(rng, 0, Math.PI * 2), far = random(rng), often = (share: number): boolean => random(rng) < share;
   return {
     ...emptyInput(), moveX: Math.cos(angle) * far, moveY: Math.sin(angle) * far, lookX: often(0.5) ? between(rng, -1, 1) : 0, lookY: 0,
-    hand: [often(0.4), often(0.4)], throw: [often(0.1), often(0.1)], roll: often(0.1), jump: often(0.3),
+    strike: often(0.4), take: often(0.3), throw: often(0.15), roll: often(0.1), jump: often(0.3), block: often(0.2),
   };
 }
 

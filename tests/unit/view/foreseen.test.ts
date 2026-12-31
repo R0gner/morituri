@@ -19,7 +19,7 @@ function fight(far: number): World {
   Object.assign(o!, { x: 30 + far, y: 30, angle: Math.PI });
   return world;
 }
-const inputs = (strikes: boolean, comes: boolean): Input[] => [{ ...emptyInput(), lookX: 1, hand: [false, strikes] }, { ...emptyInput(), lookX: -1, moveX: comes ? -1 : 0 }, emptyInput()];
+const inputs = (strikes: boolean, comes: boolean): Input[] => [{ ...emptyInput(), lookX: 1, strike: strikes }, { ...emptyInput(), lookX: -1, moveX: comes ? -1 : 0 }, emptyInput()];
 
 /** Plays it at so many pictures in a step, and gives everything that was seen of the one who strikes */
 function seen(world: World, comes: (step: number) => boolean, parts = 3): { since: number | null; head: Vector3; hit: boolean }[] {
