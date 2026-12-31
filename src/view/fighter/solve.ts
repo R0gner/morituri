@@ -242,11 +242,11 @@ export function solve(move: Move, rate = 60): Clip {
   }));
 
   /** Between two keys: place and directions on their own, the arm after that */
-  const between = move.exact ? (['p', 'd', 'e', 'el'] as const).map((part) => new Track(move.right.map((k) => k[0]), move.right.map((k) => (k[1] as Hand)[part]), move.right.map((k) => easeOf(k, 'pass')))) : null;
+  const between = move.exact ? (['p', 'd', 'e', 'el'] as const).map((part) => new Track(move.right.map((k) => k[0]), move.right.map((k) => (k[1] as Hand)[part]), move.right.map((k) => easeOf(k, 'pass')))) : null, bends = move.exact ? numbers(move.right.map((k) => [k[0], (k[1] as Hand).bend ?? 50])) : null;
   const before: Before = {}, other: Before = {};
   const handAt = (t: number): Hand => {
     const [p, d, e, el] = between!.map((track) => track.at(t) as unknown as Three);
-    return { ...(move.right[0]![1] as Hand), bend: Math.max(...move.right.map((k) => (k[1] as Hand).bend ?? 50)), p: p!, d: d!, e: e!, el: el! };
+    return { ...(move.right[0]![1] as Hand), bend: bends!.at(t)[0]!, p: p!, d: d!, e: e!, el: el! };
   };
   const poseAt = (t: number): Pose => {
     const { p, turns } = torso(t), body = turns[CHEST]!, [yaw, pitch] = head.at(t) as [number, number], locals: Quaternion[] = [];
