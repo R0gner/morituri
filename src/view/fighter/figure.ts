@@ -321,7 +321,7 @@ export class Figure {
       const dx = va.x - vb.x + right, dz = va.z - vb.z + fore, far = Math.hypot(dx, dz), most = (Math.hypot(f.vx, f.vy) > 1.5 ? 12 : 6.5) * seconds, late = walks && f.state !== 'roll' && far > most ? 1 - most / far : 0;
       pose[i]! -= dx * late;
       pose[i + 2]! -= dz * late;
-      const speed = (far * (1 - late)) / seconds, up = this.lift[side], wanted = walks && speed > 0.3 ? Math.min(0.06, speed * 0.022) : 0;
+      const speed = (far * (1 - late)) / seconds, up = this.lift[side], wanted = (walks || f.state === 'jump') && speed > 0.3 ? Math.min(0.06, speed * 0.022) : 0;
       this.lift[side] = clamp(wanted, up - 0.7 * seconds, up + 1.6 * seconds);
       // Whatever is in the air already needs no more
       pose[i + 1]! += Math.max(0, this.lift[side] - Math.max(0, va.y - 0.015));
