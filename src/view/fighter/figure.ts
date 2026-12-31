@@ -96,15 +96,20 @@ frame(OFFSETS[LEG[0] + 2]!, HINGE, restCalf).transpose();
 const put = (pose: Pose, joint: number, q: Quaternion): void => { q.toArray(pose, turnOf(joint)); };
 const get = (pose: Pose, joint: number, q: Quaternion): Quaternion => q.fromArray(pose, turnOf(joint));
 
-const HURT = new Set(['stagger', 'down', 'dead']);
+const HURT = new Set(['stagger', 'down', 'dead']), LAY = new Set(['down', 'missed', 'pinned']);
+/** Time goes twice as quick, or no longer: the trunk gets used to it within about so many seconds */
+const EASES = 0.05;
+/** Whoever was held back until a blow lands has turned on meanwhile. They are there within about so many seconds, and not at once. */
+const OWES = 0.05, TURNS_ITSELF = new Set(['free', 'strike', 'throw', 'raise', 'stagger']);
+const shortWay = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** Seconds since the weapon is in whoever it has met: it goes on, has caught up, and the body is back where the movement wants it */
 const STAYS = 0.06, ON = 0.19, BACK = 0.31;
 /** Whoever was to be met and is not there any more is let go within so many seconds */
 const LETS_GO = 0.12;
 /** Whoever goes so many metres elsewhere than it looked is aimed at anew */
 const STRAYS = 0.08;
-/** So much of what is still missing at the hit the movement makes up for before it */
-const EARLY = 0.48;
+/** So much of what is still missing at the hit the movement makes up for before it, and so much more while time goes twice as quick: or the head would jump */
+const EARLY = 0.48, EARLIER = 0.06;
 /** The weapon goes into the last bit of its way to them quicker and quicker, as a blow does. 1: evenly */
 const INTO = 1.6;
 /** When the weapon is where the other one stands: a sweep in its middle, a thrust near its end. For two weapons that meet. */
@@ -199,6 +204,9 @@ export class Figure {
   /** 1: arms and shoulders swing against the legs as if walking forward, -1: backwards */
   private against = 1;
   private hipYaw = 0;
+  /** Where the rules had them in the last picture, and how far they are still from there, radians */
+  private faced = 0;
+  private owes = 0;
   /** How much of it is walking: whoever turns back does not stand in between */
   private walks = 0;
   private hipSpeed = 0;
@@ -246,18 +254,26 @@ export class Figure {
     const f = scene.wins && isTwo(rules.holds[1]) ? { ...rules, holds: heldFor(rules.holds, scene.wins.way) } : rules, { at } = this, before = at.turn;
     const time = Math.max(0, f.time - rest);
     this.pace = scene.pace ?? 1;
-    this.ease = 1 / this.pace ** 2;
+    this.ease += (1 / this.pace ** 2 - this.ease) * (this.shown ? 1 - Math.exp(-seconds / this.pace / EASES) : 1);
     this.whole.notice(f, time, spot.turn, seconds, scene.other?.whole, scene.thrown);
     at.x = spot.x;
     at.z = spot.z;
     at.rise = spot.rise;
-    at.turn = this.whole.turn;
+    at.turn = this.turnsIn(f, seconds);
     if (seconds > 0 || !this.shown) this.think(f, at, before, seconds, time, scene);
     this.palms.next(f, this.shown ? seconds : 9, scene.wins ? palmsOf(f, scene.wins) : null);
     this.seconds = this.shown ? seconds / this.pace : 0;
     this.place(f, at);
     this.swing(seconds);
     this.shown = true;
+  }
+
+  /** Whoever was held back until a blow lands has turned on meanwhile: what is more than anybody can turn in this picture is made up for softly */
+  private turnsIn(f: Fighter, seconds: number): number {
+    const { turn } = this.whole, far = shortWay(turn - this.faced), most = 1.05 * numbers.TURN.free * seconds;
+    this.faced = turn;
+    this.owes = this.shown && TURNS_ITSELF.has(f.state) && this.state.startsWith(f.state) ? (this.owes - (seconds > 0 ? far - clamp(far, -most, most) : 0)) * Math.exp(-seconds / OWES) : 0;
+    return turn + this.owes;
   }
 
   private think(f: Fighter, spot: Spot, before: number, seconds: number, time: number, scene: Scene): void {
@@ -339,7 +355,7 @@ export class Figure {
     const raises = (last === 'free' && f.state === 'raise') || (last === 'raise' && f.state === 'free' && !this.wins);
     if (!raises) this.begin(this.whole.last ? 0.04 : fadeInto(f, last, this.state.includes(' true'), this.whole.turnsOver, !!this.wins, thrown));
     // Turned over it is half a turn as well, and there is no shorter way around
-    this.rolled = (last === 'roll' && HURT.has(f.state)) || this.whole.turnsOver;
+    this.rolled = (last === 'roll' && HURT.has(f.state)) || (f.state === 'roll' && LAY.has(last)) || this.whole.turnsOver;
     if (f.state !== 'strike' || last !== 'strike' || f.time < 0.03) { this.met = this.aim = null; this.aims = this.ahead = 0; }
     if (f.state === 'stagger') this.reel.begin(f, turn);
   }
@@ -505,7 +521,7 @@ export class Figure {
     // Before the hit it begins softly
     const eased = met.soft ? part * part * (3 - 2 * part) : part;
     this.aims = (met.had + ((goal ? 1 : 0) - met.had) * eased) * (1 - smoothstep(after, STAYS, BACK));
-    const shows = now.since < 0 ? at + met.ahead + (Math.max(0, there - at) * EARLY - met.ahead) * part * part : this.reaches(at, met.clip, there, rests, after, part);
+    const shows = now.since < 0 ? at + met.ahead + (Math.max(0, there - at) * (EARLY + EARLIER * (this.pace - 1)) - met.ahead) * part * part : this.reaches(at, met.clip, there, rests, after, part);
     this.ahead = Math.max(0, shows - at);
     return shows;
   }
