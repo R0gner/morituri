@@ -9,8 +9,9 @@ test('a stick that rests a little beside the middle does nothing, and no one is 
 });
 
 test('sticks, cross, triggers, shoulders and buttons', () => {
-  expect(readController(pad([1, 0, 0, -1], 6, 5, 0))).toEqual({ moveX: 1, moveY: 0, lookX: 0, lookY: -1, hand: [true, false], throw: [false, true], roll: true, jump: false, block: false });
-  expect(readController(pad([0, 0, 0, 0], 11)).block).toBe(true);
+  expect(readController(pad([1, 0, 0, -1], 6, 5, 0))).toEqual({ moveX: 1, moveY: 0, lookX: 0, lookY: -1, strike: false, block: true, throw: true, take: false, roll: true, jump: false });
+  const does = (button: number): string[] => Object.entries(readController(pad([0, 0, 0, 0], button))).filter(([, on]) => on === true).map(([what]) => what);
+  expect([7, 6, 11, 5, 2, 0, 1, 4, 3].map(does)).toEqual([['strike'], ['block'], ['block'], ['throw'], ['take'], ['roll'], ['jump'], [], []]);
   const cross = readController(pad([0, 0, 0, 0], 13, 15));
   expect([cross.moveX, cross.moveY]).toEqual([expect.closeTo(Math.SQRT1_2), expect.closeTo(Math.SQRT1_2)]);
 });

@@ -26,7 +26,7 @@ for (const arena of ARENAS) {
         // All into one corner, along the walls, and in circles, by turns. Hands, throws and rolls all the time.
         world.fighters.forEach(({ person }, i) => {
           const way = step % 900 < 300 ? -2.4 : step % 900 < 600 ? i : step / 40 + i, on = (every: number): boolean => (step + i) % every < every / 2;
-          hold(person, { moveX: Math.cos(way), moveY: Math.sin(way), lookX: 0, lookY: 0, hand: [on(22), on(34)], throw: [on(90), on(70)], roll: on(110), jump: on(26), block: on(50) });
+          hold(person, { moveX: Math.cos(way), moveY: Math.sin(way), lookX: 0, lookY: 0, strike: on(22), take: on(34), throw: on(70), roll: on(110), jump: on(26), block: on(50) });
         });
         game.step(1);
         for (const f of world.fighters) {

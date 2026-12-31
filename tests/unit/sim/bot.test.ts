@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ARENAS, botInput, createBrain, emptyInput, isOpen, numbers, stepWorld, wrapDelta, type Brain, type GameEvent, type Grade } from '../../../src/sim';
-import { fight, go, THROW_RIGHT } from './help';
+import { fight, go, THROW } from './help';
 import { atan2, cos, sin } from '../../../src/sim/math';
 import { brainsOf, playBots, start } from './many';
 
@@ -57,7 +57,7 @@ test.each(DELAYS)('%s bots do nothing about a throw before %f s have gone since 
     for (let i = 0; i / 60 < delay - 0.02; i++) {
       const input = botInput(world, 1, brain);
       expect(brain.answer).toBe(null);
-      go(world, 1 / 60, THROW_RIGHT, input);
+      go(world, 1 / 60, THROW, input);
     }
   }
 });

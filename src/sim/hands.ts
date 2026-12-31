@@ -59,8 +59,8 @@ export function somethingNear(world: World, f: Fighter): boolean {
 /** Somebody has pressed it, and holds it still or not. As long as both a tap and holding on would do something, only letting go says which. */
 export function takes(world: World, f: Fighter, held: boolean): void {
   const { tap, swap } = wouldTake(world, f), long = held && f.held >= PICKUP.swap - STEP / 2;
-  if (long && swap) pickUp(world, f, swap);
-  else if (tap && (long || f.early.take) && !(held && swap)) pickUp(world, f, tap);
+  if (long && swap) { pickUp(world, f, swap); return; }
+  if (tap && (long || f.early.take) && !(held && swap)) pickUp(world, f, tap);
 }
 
 function pickUp(world: World, f: Fighter, t: Thing): void {

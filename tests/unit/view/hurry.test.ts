@@ -43,7 +43,7 @@ test.each([1, 2])('the time in the picture goes on evenly, %i steps in a tick', 
 test('a hit takes as long to be seen at double speed', () => {
   const takes = [1, 2].map((slow) => {
     let known = -1, told = -1, picture = 0;
-    watch(fight(1.5), slow, 60, (step) => ({ ...emptyInput(), lookX: 1, hand: [false, step >= 10 && step < 12] }), ({ soon, events }) => {
+    watch(fight(1.5), slow, 60, (step) => ({ ...emptyInput(), lookX: 1, strike: step >= 10 && step < 12 }), ({ soon, events }) => {
       if (known < 0 && soon?.some((e) => e.type === 'hit')) known = picture;
       if (told < 0 && events.some((e) => e.type === 'hit')) told = picture;
       picture++;
@@ -57,7 +57,7 @@ test('a hit takes as long to be seen at double speed', () => {
 test('a throw at double speed does not tear the head along', () => {
   const quickest = [1, 2].map((slow) => {
     let last: Vector3 | null = null, most = 0;
-    watch(fight(9), slow, 60, (step) => ({ ...emptyInput(), lookX: 1, throw: [false, step >= 10 && step < 12] }), (_, figure) => { const now = headOf(figure); if (last) most = Math.max(most, now.distanceTo(last)); last = now; });
+    watch(fight(9), slow, 60, (step) => ({ ...emptyInput(), lookX: 1, throw: step >= 10 && step < 12 }), (_, figure) => { const now = headOf(figure); if (last) most = Math.max(most, now.distanceTo(last)); last = now; });
     return most;
   });
   expect(quickest[1]!).toBeLessThan(quickest[0]! * 1.2);
@@ -69,7 +69,7 @@ test('whoever turns more than half around while a blow still fades does not flip
     const nose = new Vector3(), last = new Vector3();
     let most = 0;
     for (let step = 0; step < 80; step++) {
-      stepWorld(world, [{ ...emptyInput(), lookX: 1, hand: [false, step === 5] }, emptyInput(), emptyInput()]);
+      stepWorld(world, [{ ...emptyInput(), lookX: 1, strike: step === 5 }, emptyInput(), emptyInput()]);
       // Out of the blow and right around, quicker than the rules would turn them
       const over = step - 24, turned = over < 0 ? 0 : Math.min(over * 0.4, 4) * way;
       figure.show(over < 0 ? f : { ...f, state: 'free', phase: null, time: over * numbers.STEP }, { x: f.x, z: f.y, turn: -Math.PI / 2 + turned, rise: 0 }, numbers.STEP);

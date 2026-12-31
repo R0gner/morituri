@@ -13,7 +13,7 @@ const MISSED: Readonly<Record<Kind, number>> = { limb: 0.2, weapon: 1.5, sand: 0
 
 /** The same for those who block with fists or a weapon, which came later */
 const GUARDED: Readonly<Record<Kind, number>> = { limb: 3.5, weapon: 0.2, sand: 0.1, slides: 0.1, joint: 1, turn: 7, jump: 27, cloth: 10 };
-const guarded = (f: Found): boolean => /^(guard-|parry|fists-up)/.test(f.move);
+const guarded = (f: Found): boolean => /^(guard-|fists-up)/.test(f.move);
 
 test('no movement of the lab is worse than it was', () => {
   const found: Found[] = DEMOS.flatMap((move) => look(move)), sum = (all: Found[]): number => all.reduce((n, f) => n + f.bad, 0);

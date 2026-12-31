@@ -26,11 +26,11 @@ function step(world: World, landing: Landing, inputs: Input[]): Frame {
 }
 const joints = (figure: Figure): Vector3[] => (figure as unknown as { bones: { bones: { matrixWorld: Matrix4 }[] } }).bones.bones.map((b) => new Vector3().setFromMatrixPosition(b.matrixWorld));
 /** How far a weapon is from the middle of a body, which goes from the hip over the chest to the head */
-function between(by: Figure, who: Figure, kind: keyof typeof HITS): number {
+function between(by: Figure, who: Figure, kind: keyof typeof HITS, hand: 0 | 1): number {
   const all = joints(who), line = [0, 2, 3, 5].map((i) => all[i]!), p = new Vector3(), way = new Vector3();
   let least = Infinity;
   for (let k = 0; k <= 20; k++) for (const point of HITS[kind]) {
-    p.set(...point).multiplyScalar(k / 20).applyMatrix4(by.hands[1]);
+    p.set(...point).multiplyScalar(k / 20).applyMatrix4(by.hands[hand]);
     for (let j = 0; j < 3; j++) {
       way.copy(line[j + 1]!).sub(line[j]!);
       const t = Math.max(0, Math.min(1, (p.clone().sub(line[j]!)).dot(way) / way.lengthSq()));
@@ -47,11 +47,11 @@ test('when the hit is told the weapon is in the body, near and far, at both side
     if (lies && effect !== 'kill') continue;
     for (const far of [0.85, reach * 0.8, reach + 0.3]) for (const side of [-1, 0, 1]) {
       const world = fight(3), [f, o] = world.fighters, landing = new Landing(), figures = world.fighters.map(() => new Figure(new Color())), a = (side * arc) / 2, words = `${kind ?? 'fist'} ${far.toFixed(2)} m ${side}${lies ? ' lying' : ''}${walks ? ' walking' : ''}`;
-      Object.assign(f!, { x: 30, y: 30, angle: 0, holds: kind && WEAPONS[kind].hands === 2 ? [kind, kind] : [null, kind] });
+      Object.assign(f!, { x: 30, y: 30, angle: 0, holds: kind && WEAPONS[kind].hands === 2 ? [kind, kind] : kind && WEAPONS[kind].shield ? [kind, null] : [null, kind] });
       Object.assign(o!, { x: 30 + Math.cos(a) * far, y: 30 + Math.sin(a) * far, angle: Math.PI + a, ...(lies ? { state: 'down', lasts: 9, vx: 0.4 } : {}) });
       let hit = -1, told = -1;
       for (let i = 0; i < 70 && told < 0; i++) {
-        const { world: shown, events, meets } = step(world, landing, [{ ...emptyInput(), lookX: 1, moveX: walks && i > 10 ? 0.3 : 0, hand: [false, i === 12] }, emptyInput(), emptyInput()]);
+        const { world: shown, events, meets } = step(world, landing, [{ ...emptyInput(), lookX: 1, moveX: walks && i > 10 ? 0.3 : 0, strike: i === 12 }, emptyInput(), emptyInput()]);
         if (world.events.some((e) => e.type === 'hit')) hit = i;
         shown.fighters.forEach((g, k) => figures[k]!.show(g, { x: g.x, z: g.y, turn: -g.angle - Math.PI / 2, rise: 0 }, numbers.STEP, 0, { meets: meetingOf(ARENA, meets!, shown.fighters, k, g) }));
         if (events.some((e) => e.type === 'hit')) told = i;
@@ -59,7 +59,7 @@ test('when the hit is told the weapon is in the body, near and far, at both side
       if (hit < 0) { wrong.push(`${words}: the rules do not hit`); continue; }
       if (told < hit || (told - hit) * numbers.STEP > 0.08) wrong.push(`${words}: told after ${told - hit} steps`);
       // Blades go in, whatever is blunt or flat stops in front of the chest
-      const least = between(figures[0]!, figures[1]!, kind ?? 'fist');
+      const least = between(figures[0]!, figures[1]!, kind ?? 'fist', f!.hand);
       if (least > (effect === 'kill' ? 0.24 : 0.3)) wrong.push(`${words}: ${least.toFixed(2)} m beside`);
     }
   }
@@ -72,7 +72,7 @@ test('until then whoever is hit stands as they were, holds what they held, and n
   Object.assign(o!, { x: 31.6, y: 30, angle: Math.PI, holds: ['roundShield', 'axe'] });
   let waited = 0;
   for (let i = 0; i < 40; i++) {
-    const { world: shown, events, soon } = step(world, landing, [{ ...emptyInput(), lookX: 1, hand: [false, i === 5] }, emptyInput(), emptyInput()]);
+    const { world: shown, events, soon } = step(world, landing, [{ ...emptyInput(), lookX: 1, strike: i === 5 }, emptyInput(), emptyInput()]);
     if (o!.state !== 'dead') continue;
     if (events.some((e) => e.type === 'death')) {
       expect(events.map((e) => e.type)).toEqual(['hit', 'drop', 'drop', 'death', 'twoLeft']);
@@ -98,7 +98,7 @@ test('something thrown in the last kill flies on until the camera is there, and 
     let died = -1, seen = -1, last = -Infinity;
     for (let i = 0; i < 200 && seen < 0; i++) {
       const before = remember(world);
-      stepWorld(world, world.fighters.map((_, k) => ({ ...emptyInput(), lookX: k === 1 ? -1 : 1, throw: [false, !k && i === 5] })));
+      stepWorld(world, world.fighters.map((_, k) => ({ ...emptyInput(), lookX: k === 1 ? -1 : 1, throw: !k && i === 5 })));
       const over = world.phase === 'over', frame = landing.next({ world, before, blend: 1, slow: 1, seconds: numbers.STEP, events: world.events });
       told.push(...frame.events);
       if (o!.state === 'dead' && died < 0) died = i;

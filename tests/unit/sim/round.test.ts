@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { arenaOf, createWorld, leave, numbers, WEAPONS, type World } from '../../../src/sim';
-import { all, fight, go, lay, RIGHT, states, tap } from './help';
+import { all, fight, go, STRIKE, states, tap } from './help';
 
 const round = (people: number, seed = 1): World => {
   const world = createWorld({ arena: arenaOf('sands', people), people: Array.from({ length: people }, (_, i) => `p${i}`), seed });
@@ -19,22 +19,27 @@ test('boxes open after 3, 9 and 14 s: shields, blades, something heavy in the mi
   const world = round(4), kinds = (seconds: number): string[] => all(go(world, seconds), 'box').map((e) => e.kind);
   expect(kinds(2.9)).toEqual([]);
   const first = kinds(0.2), second = kinds(6), third = kinds(5);
-  expect(['roundShield', 'largeShield']).toContain(first[0]);
-  expect(first[0]).toBe(first[1]);                  // the same for both sides
-  expect(['sword', 'spear', 'axe']).toContain(second[0]);
+  // One of each for everybody, and the same for both sides
+  for (const [found, of] of [[first, ['roundShield', 'largeShield']], [second, ['sword', 'spear', 'axe']]] as const) {
+    expect(found).toHaveLength(4);
+    for (const kind of found) expect(of).toContain(kind);
+    expect(found.slice(0, 2)).toEqual(found.slice(2));
+  }
   expect(third).toHaveLength(1);
   expect(WEAPONS[third[0] as 'halberd'].hands).toBe(2);
-  expect(world.things).toHaveLength(5);
+  expect(world.things).toHaveLength(9);
 });
 
-test('later there are more only as long as fewer blades lie around than people are alive', () => {
+test('later there are more only as long as somebody would not find a blade or a shield', () => {
   const world = round(4);
   go(world, 15);
-  expect(world.things).toHaveLength(5);
-  for (let i = 0; i < 4; i++) lay(world, 'sword', 1 + i);
   expect(all(go(world, 20), 'box')).toHaveLength(0);
-  world.things = world.things.filter((t) => t.kind.includes('Shield'));
-  expect(all(go(world, 9), 'box')).toHaveLength(1);
+  const { things } = world, isShield = (t: { kind: string }): boolean => t.kind.includes('Shield');
+  for (const missing of [true, false]) {
+    world.things = things.filter((t) => isShield(t) !== missing);
+    const [box] = all(go(world, 8), 'box');
+    expect(isShield(box!) === missing || WEAPONS[box!.kind].hands === 2).toBe(true);
+  }
 });
 
 test('few people get places far from each other', () => {
@@ -49,9 +54,9 @@ test('the dead move a mark that all can see and throw stones: 0.8 s of shadow, t
   go(world, 1, null, { moveX: -1 });
   expect(world.fighters[1]!.mark!.x).toBeCloseTo(1, 0);
   Object.assign(world.fighters[1]!.mark!, { x: 5.3, y: 5 });
-  expect(all(tap(world, 0.5, null, RIGHT), 'stoneThrown')).toHaveLength(0);   // the first one only after 2 s
+  expect(all(tap(world, 0.5, null, STRIKE), 'stoneThrown')).toHaveLength(0);   // the first one only after 2 s
   go(world, 0.6);
-  expect(all(tap(world, 0.7, null, RIGHT), 'stoneThrown')).toMatchObject([{ from: 1, landsIn: 0.8, kind: 'stone', x: 5.3 }]);
+  expect(all(tap(world, 0.7, null, STRIKE), 'stoneThrown')).toMatchObject([{ from: 1, landsIn: 0.8, kind: 'stone', x: 5.3 }]);
   expect(states(world)[0]).toBe('free');
   const events = go(world, 0.2);
   expect(all(events, 'stoneLands')).toHaveLength(1);
@@ -60,9 +65,9 @@ test('the dead move a mark that all can see and throw stones: 0.8 s of shadow, t
   go(world, numbers.STAGGER.stone);
   expect(states(world)[0]).toBe('free');
   expect(world.things).toMatchObject([{ kind: 'stone', mode: 'ground' }]);
-  expect(all(tap(world, 3.2, null, RIGHT), 'stoneThrown')).toHaveLength(0);
+  expect(all(tap(world, 3.2, null, STRIKE), 'stoneThrown')).toHaveLength(0);
   go(world, 0.6);
-  expect(all(tap(world, 0.1, null, RIGHT), 'stoneThrown')).toHaveLength(1);
+  expect(all(tap(world, 0.1, null, STRIKE), 'stoneThrown')).toHaveLength(1);
 });
 
 test('whoever is hit by a stone keeps what they hold, cannot strike for a moment, and is spared by the next ones', () => {
@@ -70,7 +75,7 @@ test('whoever is hit by a stone keeps what they hold, cannot strike for a moment
   Object.assign(world.fighters[1]!, { state: 'dead' });
   stone();
   expect(all(go(world, 1 / 60), 'hit')).toHaveLength(1);
-  expect(all(tap(world, numbers.STAGGER.stone - 0.05, RIGHT), 'swing')).toHaveLength(0);
+  expect(all(tap(world, numbers.STAGGER.stone - 0.05, STRIKE), 'swing')).toHaveLength(0);
   expect(world.fighters[0]!.holds).toEqual(['roundShield', 'sword']);
   go(world, 1);
   Object.assign(world.fighters[0]!, { x: 5, y: 5 });
@@ -94,14 +99,14 @@ test('a stone frees nobody from the ground and holds nobody there', () => {
 test.each([[3, 5], [4, 5], [6, 4], [8, 3]])('with %i people the dead throw every %i s', (people, seconds) => {
   const world = fight(Array.from({ length: people }, (_, i) => ({ x: 1 + i * 2 })));
   Object.assign(world.fighters[0]!, { state: 'dead', mark: { x: 1, y: 1, again: 0 } });
-  tap(world, 0.1, RIGHT);
+  tap(world, 0.1, STRIKE);
   expect(world.fighters[0]!.mark!.again).toBeCloseTo(seconds - 0.1, 1);
 });
 
 test('a stone can be dodged by walking', () => {
   const world = oneOut();
   world.fighters[1]!.mark = { x: 5, y: 5, again: 0 };
-  expect(all([...tap(world, 0.1, null, RIGHT), ...go(world, 0.9, { moveY: 1 })], 'hit')).toHaveLength(0);
+  expect(all([...tap(world, 0.1, null, STRIKE), ...go(world, 0.9, { moveY: 1 })], 'hit')).toHaveLength(0);
 });
 
 test('after 60 s spears come from the stands, more and more, and they kill', () => {

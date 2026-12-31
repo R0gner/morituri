@@ -28,6 +28,8 @@ test('it counts with everything in the hands, and while blocking', () => {
   expect(speed(180, {}, { both: 'halberd' })).toBeCloseTo(WEAPONS.halberd.walk * 0.65);
   expect(speed(180, BLOCK, { left: 'roundShield' })).toBeCloseTo(WEAPONS.roundShield.shield!.walk * 0.65);
   expect(speed(0, BLOCK)).toBeCloseTo(numbers.WALK * numbers.SLOWED.block);
+  // Much slower than without: less than half
+  for (const holds of [{}, { left: 'roundShield' }, { left: 'largeShield' }, { right: 'sword' }, { both: 'halberd' }] as const) expect(speed(0, BLOCK, holds)).toBeLessThan(speed(0, {}, holds) * 0.4);
 });
 test('whoever has nothing to look with is as fast in every direction', () => {
   for (const way of [1, -1]) {

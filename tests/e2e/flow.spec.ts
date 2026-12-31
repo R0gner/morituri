@@ -372,7 +372,7 @@ test('20 taps on a phone, each over before the next picture, are 20 strikes', as
       const { game, flow } = window.morituri, devices = (flow as unknown as Inside).options.devices, read = devices.read.bind(devices);
       let count = 0, held = false, pictures = 0;
       devices.read = (device) => {
-        const input = read(device), now = input.hand[1];
+        const input = read(device), now = input.strike;
         if (device === `seat-${id}` && now && !held) count++;
         held = now;
         return input;

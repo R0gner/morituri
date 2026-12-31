@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { ARENAS, arenaOf, numbers, wrapDeltaIn, type Arena, type Point } from '../../../src/sim';
-import { all, fight, go, tap, THROW_RIGHT } from './help';
+import { all, fight, go, tap, THROW } from './help';
 
 const GRID = 0.25;
 const isFree = (arena: Arena, x: number, y: number, radius: number): boolean =>
@@ -53,7 +53,7 @@ describe.each(both)('%s, %s', (_id, _size, arena, people) => {
     for (const { x, y } of arena.places) for (let i = 0; i < 16; i++) {
       const world = fight([{ x, y, angle: (i / 16) * Math.PI * 2, right: i % 2 ? 'spear' : 'sword' }, { x, y }], arena);
       Object.assign(world.fighters[1]!, { state: 'down', lasts: 99 });
-      go(world, 0.35, THROW_RIGHT);
+      go(world, 0.35, THROW);
       Object.assign(world.fighters[0]!, { state: 'down', time: 0, lasts: 99 });
       go(world, 14);
       expect(world.things).toHaveLength(1);
@@ -68,7 +68,7 @@ describe.each(both)('%s, %s', (_id, _size, arena, people) => {
 test('Four Gates: a spear and feet come through a gate, beside it they do not', () => {
   const arena = arenaOf('gates', 2), middle = arena.height / 2;
   const world = fight([{ x: 14, y: middle, right: 'spear' }, { x: 14, y: 2, right: 'spear' }], arena);
-  const events = tap(world, 0.6, THROW_RIGHT, THROW_RIGHT);
+  const events = tap(world, 0.6, THROW, THROW);
   expect(all(events, 'edge')).toHaveLength(1);
   expect(all(events, 'wall')).toMatchObject([{ sticks: true }]);
   const feet = fight([{ x: 14, y: middle }, { x: 14, y: 2 }], arena);

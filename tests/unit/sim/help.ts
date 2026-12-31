@@ -24,8 +24,7 @@ export function fight(fighters: Setup[], arena: Partial<Arena> = {}): World {
 }
 
 export type Press = Partial<Input>;
-export const LEFT: Press = { hand: [true, false] }, RIGHT: Press = { hand: [false, true] };
-export const THROW_LEFT: Press = { throw: [true, false] }, THROW_RIGHT: Press = { throw: [false, true] };
+export const STRIKE: Press = { strike: true }, THROW: Press = { throw: true }, TAKE: Press = { take: true };
 export const ROLL: Press = { roll: true }, JUMP: Press = { jump: true }, BLOCK: Press = { block: true };
 
 /** Seconds until a strike with it is active, one step before, and until it is over */

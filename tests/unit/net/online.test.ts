@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { read, sumOf, write } from '../../../src/net/copy';
 import { toServer } from '../../../src/net/messages';
-import { createStage, NOTHING, pack, tick, unpack } from '../../../src/net/stage';
+import { createStage, isPacked, NOTHING, pack, tick, unpack } from '../../../src/net/stage';
 import { evening, report } from './evening';
 
 const line = (ping: number, jitter = 5, stall = 0) => ({ ping, jitter, stall, every: 2000 });
@@ -58,8 +58,12 @@ test('whoever has another stage gets the whole one and goes on', () => {
 });
 
 test('an input is one number, and never longer than before', () => {
-  const input = { moveX: -0.6, moveY: 0.8, lookX: 1, lookY: -1, hand: [true, false] as [boolean, boolean], throw: [false, true] as [boolean, boolean], roll: true, jump: false, block: true };
+  const input = { moveX: -0.6, moveY: 0.8, lookX: 1, lookY: -1, strike: false, block: false, throw: false, take: false, roll: false, jump: false };
   expect(unpack(pack(input))).toEqual(input);
+  // Every button for itself, and all together
+  const buttons = ['strike', 'block', 'throw', 'take', 'roll', 'jump'] as const, all = Object.fromEntries(buttons.map((b) => [b, true]));
+  for (const more of [...buttons.map((b) => ({ [b]: true })), all]) expect(unpack(pack({ ...input, ...more }))).toEqual({ ...input, ...more });
+  expect(isPacked(pack({ ...input, moveX: 1, moveY: 1, lookX: 1, ...all }))).toBe(true);
   expect(pack(unpack(NOTHING))).toBe(NOTHING);
   const { moveX, moveY } = unpack(pack({ ...input, moveX: Math.SQRT1_2, moveY: Math.SQRT1_2 }));
   expect(moveX * moveX + moveY * moveY).toBeLessThanOrEqual(1);
