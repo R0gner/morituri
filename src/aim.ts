@@ -1,5 +1,5 @@
 /** From the pointer on the screen to what an Input says: where the gladiator of the person with the mouse looks, as they are seen. */
-import { midway, numbers, type Frame, type Part } from './sim';
+import { midway, numbers, paceOf, type Frame, type Part } from './sim';
 
 interface Point { x: number; y: number }
 export interface Aimed { lookX: number; lookY: number; /** The dead do not look, they move their mark */ mark: Point | null }
@@ -8,8 +8,8 @@ export interface Aimed { lookX: number; lookY: number; /** The dead do not look,
 const CHEST = 1;
 /** Closer than that to themselves a direction means nothing, and they go on looking where they looked */
 const NEAR = 0.3;
-/** Metres for one step of the mark, and how far it stays away from the edge, behind which is the other side */
-const STEP = numbers.MARK * numbers.STEP, EDGE = 0.1;
+/** Metres for one step of the mark, steps over which it settles into the pointer without overshooting HURRY or online delay, and edge margin */
+const STEP = numbers.MARK * numbers.STEP, SETTLE = 4, EDGE = 0.1;
 
 export class Aim implements Part {
   private frame: Frame | null = null;
@@ -36,7 +36,8 @@ export class Aim implements Part {
   private toMark(mark: Point, pointer: Point, { width, height }: { width: number; height: number }): Point {
     const to = this.place(pointer.x, pointer.y, 0);
     if (!to) return { x: 0, y: 0 };
-    const inside = (v: number, size: number): number => Math.max(EDGE, Math.min(size - EDGE, v)), x = inside(to.x, width) - mark.x, y = inside(to.y, height) - mark.y, much = Math.max(STEP, Math.hypot(x, y));
+    const pace = paceOf(this.frame?.slow ?? 1), settle = STEP * pace * SETTLE;
+    const inside = (v: number, size: number): number => Math.max(EDGE, Math.min(size - EDGE, v)), x = inside(to.x, width) - mark.x, y = inside(to.y, height) - mark.y, much = Math.max(settle, Math.hypot(x, y));
     return { x: x / much, y: y / much };
   }
 }

@@ -21,7 +21,7 @@ import { arrived, modelOf, shape } from './models';
 import { closely, doing, drawsWith, note, noteShaders } from '../report';
 import { clothOf } from './colors';
 import { showGrabs } from './grab';
-import { marks } from './marks';
+import { Marks } from './marks';
 import { Pen } from './pen';
 import { createRenderer, instead, readable, wayOf } from './renderer';
 import { GRADES, settings, Watch, type Quality } from './settings';
@@ -66,7 +66,7 @@ export const createView = async (place: HTMLElement, which: string | undefined, 
 async function createOnce(place: HTMLElement, which: string, trouble: Trouble): Promise<View> {
   const canvas = document.createElement('canvas');
   place.replaceChildren(canvas);
-  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), covers = new Covers(), triumph = new Triumph();
+  const renderer = await createRenderer(canvas, which, trouble), scene = new Scene(), sun = new Sun(), eye = new Eye(), pen = new Pen(scene), watch = new Watch(), effects = new Effects(scene, eye), things = new Things(scene), hatches = new Hatches(scene), closing = new Closing(), covers = new Covers(), triumph = new Triumph(), deadMarks = new Marks();
   // Shaders take seconds on a slow computer. They are made ahead and at the side: until then nothing is drawn, and nothing stands still.
   let warm: 'waits' | 'cold' | 'makes' | 'hidden' | 'ready' = 'waits', hidden = 0, coldFor = 0, done = (): void => {};
   const ready = new Promise<void>((resolve) => { done = resolve; });
@@ -195,6 +195,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       effects.begin(world, ground, colors);
       things.begin(world, people);
       hatches.begin(world);
+      deadMarks.begin();
       closing.begin();
       triumph.begin();
       grade(quality);
@@ -247,7 +248,7 @@ async function createOnce(place: HTMLElement, which: string, trouble: Trouble): 
       effects.burn(stands!.fires);
       // Above everything else on the sand, also above the night
       showGrabs(world, everybody, colors, effects);
-      marks(world, everybody, colors, effects, realTime += seconds);
+      deadMarks.show(frame, everybody, colors, effects, realTime += seconds);
       effects.last();
       pen.end();
       stands!.bars.visible = k > 0;

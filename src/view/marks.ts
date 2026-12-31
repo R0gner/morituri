@@ -5,7 +5,7 @@
  * closing edge.
  */
 import { Color, Vector3 } from 'three/webgpu';
-import { numbers, type Arena, type Mark, type Point, type World } from '../sim';
+import { numbers, restOf, wrapDeltaIn, type Arena, type Frame, type Mark, type Point, type World } from '../sim';
 import { rimOf } from './colors';
 import { copiesOf } from './pen';
 import type { Quads } from './quads';
@@ -23,22 +23,64 @@ export function filled({ again }: Mark, people: number): number {
   return Math.max(0, Math.min(1, 1 - again / (four - sooner * Math.max(0, people - 4))));
 }
 
+/** Keeps the marks of the last step so moving marks blend evenly on screens faster than 60 Hz */
+export class Marks {
+  private step = -1;
+  private prev = new Map<number, Mark>();
+  private curr = new Map<number, Mark>();
+
+  begin(): void { this.step = -1; this.prev.clear(); this.curr.clear(); }
+
+  show(frame: Frame, people: readonly { id: string; bot: boolean }[], colors: readonly Color[], quads: { ground: Quads; above: Quads }, time: number): void {
+    const { world, blend } = frame;
+    if (world.phase !== 'fight') return;
+    if (world.step !== this.step) {
+      if (this.step >= 0 && world.step > this.step) this.prev = new Map(this.curr);
+      else this.prev.clear();
+      this.step = world.step;
+      this.curr.clear();
+      for (const f of world.fighters) if (f.mark && f.state === 'dead') this.curr.set(f.id, { ...f.mark });
+    }
+    const rest = restOf(frame), { arena } = world;
+    const blended = new Map<number, Mark>();
+    for (const f of world.fighters) {
+      if (!f.mark || f.state !== 'dead') continue;
+      const was = this.prev.get(f.id);
+      if (!was || blend >= 1) { blended.set(f.id, f.mark); continue; }
+      const [dx, dy] = wrapDeltaIn(arena, f.mark.x - was.x, f.mark.y - was.y);
+      const smooth = dx * dx + dy * dy <= 4, back = 1 - blend;
+      const x = smooth ? ((f.mark.x - dx * back) % arena.width + arena.width) % arena.width : f.mark.x;
+      const y = smooth ? ((f.mark.y - dy * back) % arena.height + arena.height) % arena.height : f.mark.y;
+      const again = was.again >= f.mark.again ? Math.min(was.again, f.mark.again + rest) : f.mark.again;
+      blended.set(f.id, { x, y, again });
+    }
+    drawMarks(world, people, colors, quads, time, blended);
+  }
+}
+
 /** Whoever aims at this device has to find theirs at once. What others do, and bots, is only to be seen. */
-export function marks(world: World, people: readonly { id: string; bot: boolean }[], colors: readonly Color[], { ground, above }: { ground: Quads; above: Quads }, time: number): void {
+export function marks(world: World, people: readonly { id: string; bot: boolean }[], colors: readonly Color[], quads: { ground: Quads; above: Quads }, time: number): void {
+  drawMarks(world, people, colors, quads, time);
+}
+
+function drawMarks(world: World, people: readonly { id: string; bot: boolean }[], colors: readonly Color[], { ground, above }: { ground: Quads; above: Quads }, time: number, blended?: ReadonlyMap<number, Mark>): void {
   if (world.phase !== 'fight') return;
   // The strong ones on top
   for (const own of [false, true]) for (const f of world.fighters) {
     if (!f.mark || f.state !== 'dead') continue;
+    const at = blended?.get(f.id) ?? f.mark;
     const person = people.find((p) => p.id === f.person);
-    if ((!!person && !person.bot && settings.own(f.person)) === own) mark(onWall(world.arena, f.mark) ? above : ground, world.arena, f.mark, filled(f.mark, world.fighters.length), colors[f.id]!, own, time);
+    if ((!!person && !person.bot && settings.own(f.person)) === own) mark(onWall(world.arena, at) ? above : ground, world.arena, at, filled(at, world.fighters.length), colors[f.id]!, own, time);
   }
 }
 
 /** A wall or a column hides what lies on the sand behind it, and nobody finds a mark again that is gone */
-export function onWall({ walls, columns }: Arena, { x, y }: Point): boolean {
+export function onWall(arena: Arena, { x, y }: Point): boolean {
   const near = REACH + 0.3;
-  return walls.some((w) => x > w.x - near && x < w.x + w.width + near && y > w.y - near && y < w.y + w.height + near)
-    || columns.some((c) => Math.hypot(x - c.x, y - c.y) < c.radius + near);
+  return arena.walls.some((w) => {
+    const [dx, dy] = wrapDeltaIn(arena, x - (w.x + w.width / 2), y - (w.y + w.height / 2));
+    return Math.abs(dx) < w.width / 2 + near && Math.abs(dy) < w.height / 2 + near;
+  }) || arena.columns.some((c) => Math.hypot(...wrapDeltaIn(arena, x - c.x, y - c.y)) < c.radius + near);
 }
 
 function mark(ground: Quads, arena: Arena, at: Mark, full: number, person: Color, own: boolean, time: number): void {
@@ -61,7 +103,7 @@ function mark(ground: Quads, arena: Arena, at: Mark, full: number, person: Color
   }
 }
 export function arc(ground: Quads, x: number, z: number, inner: number, outer: number, from: number, to: number, color: Color, alpha: number, pieces = PIECES): void {
-  const put = (out: Vector3, far: number, a: number): Vector3 => out.set(x + Math.cos(a) * far, 0.04, z + Math.sin(a) * far);
+  const put = (out: Vector3, far: number, a: number): Vector3 => out.set(x + Math.cos(a) * far, 0.05, z + Math.sin(a) * far);
   for (let i = 0; i < pieces; i++) {
     const a = from + ((to - from) * i) / pieces, b = from + ((to - from) * (i + 1)) / pieces;
     ground.strip(put(A0, inner, a), put(B0, inner, b), put(A1, outer, a), put(B1, outer, b), color, alpha, alpha);
