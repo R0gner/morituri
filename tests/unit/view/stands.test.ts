@@ -23,10 +23,12 @@ test('from above only those are drawn who can be seen, and all of them once the 
   stands.seenFrom(high, aspect);
   for (let i = 0; i < 3; i++) stands.next(1 / 60, false, true);
   expect(drawn(stands)).toBeLessThan(all * 0.6);
+  // Eight bodies would be drawn one after the other: only four are up there
+  expect(crowdOf(stands).meshes.filter((m) => m.visible).length).toBeLessThanOrEqual(8);
   expect(drawn(stands)).toBeGreaterThan(20);
   for (const mesh of crowdOf(stands).meshes) for (let i = 0; mesh.visible && i < mesh.count; i++) {
     mesh.getMatrixAt(i, at);
-    if (at.elements[15]) expect(inPicture(high, aspect, at.elements[12]!, at.elements[13]! + 1, at.elements[14]!, 1.6)).toBe(true);
+    if (at.elements[15]) expect(inPicture(high, aspect, at.elements[12]!, at.elements[13]! + 1, at.elements[14]!, 0.9)).toBe(true);
   }
   stands.next(1 / 60, false, false);
   expect(drawn(stands)).toBe(all);
@@ -62,7 +64,7 @@ test('around an open arena nothing is drawn from above, after everything has bee
 });
 
 test('at a kill those who are near jump up first, never all at once, and all calm down again', () => {
-  const stands = new Stands(walled, GRADE, new Color()), { people } = crowdOf(stands), sit = people.filter((p) => !p.stands && !p.front), up = (some = sit): number => some.filter((p) => p.up > 0.5).length / some.length;
+  const stands = new Stands(walled, GRADE, new Color()), { people } = crowdOf(stands), sit = people.filter((p) => !p.stands && p.row > 0), up = (some = sit): number => some.filter((p) => p.up > 0.5).length / some.length;
   const far = (p: { x: number; z: number }): number => Math.hypot(p.x + 10, p.z + 5), near = sit.filter((p) => far(p) < 7), away = sit.filter((p) => far(p) > 18);
   passes(stands, 1);
   expect(up()).toBe(0);

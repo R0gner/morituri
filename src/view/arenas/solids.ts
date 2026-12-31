@@ -94,7 +94,7 @@ const SEATS = [[0.84, 0], [0.04, 0.45], [-0.76, 0.9]] as const, BEHIND = [-1.12,
 
 interface Flag { at: Matrix4; beat: number }
 /** Metres beside the picture: as wide as somebody is, and as far as a hit shakes the camera */
-const BESIDE = 1.5;
+const BESIDE = 0.8;
 
 /** Rows of stone around the arena, with people on them who never sit quite still and jump up when somebody falls */
 export class Stands {
@@ -118,8 +118,8 @@ export class Stands {
     const { group } = this, roll = dice(77), rows: Matrix4[] = [], blocks: Matrix4[] = [], front: Matrix4[] = [], flags: Matrix4[] = [], bars: Matrix4[] = [], seats: Seat[] = [];
     const w = arena.width / 2, h = arena.height / 2, open = openParts(arena);
     /** People along a row. where: a place in it, so far to the side and further back than usual. */
-    const sit = (from: number, to: number, full: number, stands: boolean, front: boolean, turn: number, where: (at: number, back: number) => [number, number, number]): void => {
-      for (const { at, back, lean, friend } of row(from, to, full * share, roll)) { const [x, y, z] = where(at, back); seats.push({ x, y, z, turn: turn + lean, stands, front, friend }); }
+    const sit = (from: number, to: number, full: number, stands: boolean, which: Seat['row'], turn: number, where: (at: number, back: number) => [number, number, number]): void => {
+      for (const { at, back, lean, friend } of row(from, to, full * share, roll)) { const [x, y, z] = where(at, back); seats.push({ x, y, z, turn: turn + lean, stands, row: which, friend }); }
     };
     const gaps = { x: wideOpen(arena, 'x') ? FARTHER : 0, y: wideOpen(arena, 'y') ? FARTHER : 0 };
     /** Four sides, seen from the middle. `along` goes to the right of whoever sits there. */
@@ -137,9 +137,9 @@ export class Stands {
           const [x, z] = place(along, middle), from = tier === 1 ? LINTEL : -0.2;
           blocks.push(put(x, from, z, turn, each, y - from, DEPTH));
           rows.push(put(x, y, z, turn, each / 4, 1, 1));
-          for (const [deep, up] of tier === tiers - 1 ? [...SEATS, BEHIND] : SEATS) {
+          for (const [i, [deep, up]] of (tier === tiers - 1 ? [...SEATS, BEHIND] : SEATS).entries()) {
             const stands = up === BEHIND[1];
-            sit(along - each / 2 + 0.3, along + each / 2 - 0.25, stands ? 0.45 : 1, stands, !tier && !up, turn, (at, back) => at3(place(at, middle - deep + back), y + up));
+            sit(along - each / 2 + 0.3, along + each / 2 - 0.25, stands ? 0.45 : 1, stands, tier || i > 1 ? 2 : i ? 1 : 0, turn, (at, back) => at3(place(at, middle - deep + back), y + up));
           }
           if (tier !== 1) continue;
           // Blocks in front, on pillars, and dark in between
@@ -159,7 +159,7 @@ export class Stands {
     for (const r of arena.walls) {
       if (Math.min(r.width, r.height) <= 1.2) continue;
       const mz = r.y + r.height / 2 - h, turn = mz > 0 ? Math.PI : 0, part = (r.height - 1.3) / 2.4;
-      for (const [deep, up] of SEATS) sit(r.x + 1, r.x + r.width - 0.8, 1, false, !up, turn, (x, back) => [x - w, TOP - 0.13 + up, mz + Math.cos(turn) * (deep * part - 0.1 - back)]);
+      for (const [deep, up] of SEATS) sit(r.x + 1, r.x + r.width - 0.8, 1, false, up ? 1 : 0, turn, (x, back) => [x - w, TOP - 0.13 + up, mz + Math.cos(turn) * (deep * part - 0.1 - back)]);
     }
     const flat = { shadow: false };
     group.add(...still(block(), blocks, flat), ...still(wall(), front, flat), ...still(steps(), rows, flat), this.bars);
@@ -201,9 +201,9 @@ export class Stands {
   next(passed: number, calm: boolean, above: boolean, camera: PerspectiveCamera | null = null): void {
     const far = above && ++this.pictures > 2, turned = far !== this.above;
     if (turned) this.show(far);
-    // From above every third picture is enough. From close by it would be seen.
+    // Clothes in the wind and people far away need fewer pictures than fighters: every third one from above, every second one from close by
     this.waited += passed;
-    if (++this.turns % (far ? 3 : calm ? 2 : 1) && !turned) return;
+    if (++this.turns % (far ? 3 : 2) && !turned) return;
     const seconds = this.waited;
     this.waited = 0;
     this.time += seconds;
@@ -254,8 +254,8 @@ export class Audience {
   private readonly mood = { level: 0, cheering: 0 };
   private last = 0;
   constructor() {
-    const roll = dice(5), seats: Seat[] = (['youth', 'veiled', 'elder', 'drinker', 'farmer', 'waver', 'hooded', 'father'] as const).map((kind, i) => ({ kind, x: 2.8 - i * 0.8, y: 0, z: -SEATS[0][0], turn: Math.PI, stands: kind === 'father', front: true, friend: i % 2 ? 0.7 : -0.7 }));
-    for (const [deep, up] of [...SEATS.slice(1), BEHIND]) for (const { at, back, lean, friend } of row(-3.8, 3.8, up === BEHIND[1] ? 0.45 : 1, roll)) seats.push({ x: at, y: up, z: -deep + back, turn: Math.PI + lean, stands: up === BEHIND[1], front: false, friend });
+    const roll = dice(5), seats: Seat[] = (['youth', 'veiled', 'elder', 'drinker', 'farmer', 'waver', 'hooded', 'father'] as const).map((kind, i) => ({ kind, x: 2.8 - i * 0.8, y: 0, z: -SEATS[0][0], turn: Math.PI, stands: kind === 'father', row: 0 as const, friend: i % 2 ? 0.7 : -0.7 }));
+    for (const [deep, up] of [...SEATS.slice(1), BEHIND]) for (const { at, back, lean, friend } of row(-3.8, 3.8, up === BEHIND[1] ? 0.45 : 1, roll)) seats.push({ x: at, y: up, z: -deep + back, turn: Math.PI + lean, stands: up === BEHIND[1], row: 2, friend });
     this.crowd = new Crowd(seats, person, light, 99, this.mood);
     this.object.add(...still(steps(), [put(-2, 0, 0, Math.PI), put(2, 0, 0, Math.PI)]), ...this.crowd.meshes);
   }

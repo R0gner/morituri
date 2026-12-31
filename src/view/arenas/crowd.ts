@@ -13,7 +13,7 @@ import { materials, POSES, type Model, type Slot } from '../models';
 import { dice } from '../noise';
 
 /** Somebody's place: their feet are there, and they look along `turn`. stands: all the time, behind the last row. */
-export interface Seat { x: number; y: number; z: number; turn: number; stands: boolean; /** In the first row, whoever stands up there hides the others and is cut off by the edge of the picture from down there */ front: boolean; /** Radians: how far to one side whoever they talk to sits, 0: alone */ friend: number; /** Only for the lab: this body */ kind?: Kind }
+export interface Seat { x: number; y: number; z: number; turn: number; stands: boolean; /** Which row it is: 0 right behind the wall, 1 the next one, 2 all others */ row: 0 | 1 | 2; /** Radians: how far to one side whoever they talk to sits, 0: alone */ friend: number; /** Only for the lab: this body */ kind?: Kind }
 
 /** Muted, as wool and linen are, and none of them close to the full colour of a player. The first ones are seen more often. */
 const CLOTHES = ['#b7a78c', '#a99372', '#8d7a5c', '#c4b594', '#7c4a36', '#6f5a41', '#8f6a3a', '#666a55', '#6a6672', '#8b5f4c', '#59606a', '#9a8a5e'].map((c) => new Color(c));
@@ -27,6 +27,8 @@ const FOLK: Readonly<Record<Kind, { often: number; light: 0 | 1 }>> = {
   youth: { often: 5, light: 0 }, veiled: { often: 3.5, light: 1 }, elder: { often: 2.5, light: 0 }, drinker: { often: 2.5, light: 0 }, farmer: { often: 2, light: 0 },
   waver: { often: 3, light: 1 }, hooded: { often: 1.6, light: 1 }, father: { often: 0, light: 0 },
 };
+/** The two rows that are seen from above during the whole fight have only these, so that less is drawn one after the other. Their heads differ most from up there. */
+const FIRST: readonly Kind[] = ['veiled', 'elder', 'farmer', 'waver'];
 /** How they cheer: both arms and jump, clap, a fist or whatever is in the hand again and again */
 type Way = 'jump' | 'clap' | 'pump';
 const WAYS: Readonly<Record<Kind, readonly Way[]>> = {
@@ -53,11 +55,14 @@ class Bodies {
   readonly meshes: InstancedMesh[];
   count = 0;
   private readonly poses: DataTexture | null;
+  /** Who was drawn at which place, and whether that is different now: only then colours are written and sent */
+  private readonly who: (Person | undefined)[] = [];
+  private others = false;
   constructor(model: Model, private readonly most: number) {
     const both = [model.plain, model.team].filter((g): g is BufferGeometry => !!g), size = Math.max(2, most), width = POSES.length + 1;
     this.poses = both.some((g) => g.morphAttributes['position']) ? new DataTexture(new Float32Array(width * size), width, size, RedFormat, FloatType) : null;
     this.meshes = both.map((geometry) => {
-      const mesh = new InstancedMesh(geometry, materials.team, size);
+      const mesh = new InstancedMesh(geometry, this.poses ? materials.posed : materials.team, size);
       mesh.setColorAt(0, TONES[0]!);
       if (geometry.morphAttributes['position']) mesh.morphTexture = this.poses;
       mesh.name = geometry === model.team ? 'cloth' : 'body';
@@ -77,6 +82,9 @@ class Bodies {
     m[i + 12] = x; m[i + 13] = y; m[i + 14] = z; m[i + 15] = 1;
     const mix = this.poses?.image.data as Float32Array | undefined, k = n * (POSES.length + 1);
     if (mix) { mix[k] = 1; mix[k + 1] = p.up; mix[k + 2] = p.lean; mix[k + 3] = p.clap; mix[k + 4] = p.arms; }
+    if (this.who[n] === p) return;
+    this.who[n] = p;
+    this.others = true;
     for (const mesh of this.meshes) mesh.setColorAt(n, mesh.name === 'cloth' ? p.color : p.tone);
   }
   end(): void {
@@ -88,9 +96,10 @@ class Bodies {
       mesh.visible = count > 0;
       if (!count) continue;
       mesh.count = drawn;
-      send(mesh.instanceColor!, drawn);
+      if (this.others) send(mesh.instanceColor!, drawn);
     }
     if (!count) return;
+    this.others = false;
     send(at, drawn);
     if (poses) poses.needsUpdate = true;
   }
@@ -180,7 +189,8 @@ export class Crowd {
     // At the end they come up again and again, with short rests, each when they like
     const again = mood.cheering > 0.4 * beat && time >= p.from ? Math.min(1, Math.max(0, 1.9 + 1.9 * Math.sin(time * (0.9 + 0.8 * lively) + phase * 3))) * (0.7 + 0.3 * lively) : 0;
     const wild = Math.max(much, again), waits = this.risen && calm < 0.8 ? 1 : 0;
-    const stands = p.stands ? 1 : wild > 0.35 ? (lively > (p.front ? 0.8 : 0.2) ? 1 : 0) : waits;
+    // Whoever stands up in the first row hides the others, and from down there the edge of the picture cuts off their head
+    const stands = p.stands ? 1 : wild > 0.35 ? (lively > (p.row ? 0.2 : 0.8) ? 1 : 0) : waits;
     let arms = 0, clap = 0, hop = 0;
     switch (p.way) {
       case 'jump': arms = wild * (0.88 + 0.12 * Math.sin(time * 9 + phase)); hop = wild; break;
@@ -207,14 +217,14 @@ export class Crowd {
 function settle(seats: readonly Seat[]): Person[] {
   const roll = dice(4711), last: { kind: Kind; color: number }[] = [];
   const any = <T>(all: readonly T[]): T => all[Math.floor(roll() * all.length)]!;
-  const kindFor = (stands: boolean): Kind => {
+  const kindFor = ({ stands, row }: Seat): Kind => {
     if (stands && roll() < 0.22) return 'father';
-    const free = KINDS.filter((k) => !last.slice(-3).some((l) => l.kind === k)), sum = free.reduce((n, k) => n + FOLK[k].often, 0);
+    const free = (row < 2 ? FIRST : KINDS).filter((k) => !last.slice(row < 2 ? -2 : -3).some((l) => l.kind === k)), sum = free.reduce((n, k) => n + FOLK[k].often, 0);
     let at = roll() * sum;
     return free.find((k) => (at -= FOLK[k].often) <= 0) ?? free[0]!;
   };
   return seats.map((seat) => {
-    const kind = seat.kind ?? kindFor(seat.stands);
+    const kind = seat.kind ?? kindFor(seat);
     let color = 0;
     do color = Math.floor(roll() ** 1.35 * CLOTHES.length); while (last.slice(-3).some((l) => l.color === color));
     last.push({ kind, color });

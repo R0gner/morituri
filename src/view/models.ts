@@ -40,7 +40,8 @@ function placeOf(rough: number, metal: number): number {
 }
 const material = (): MeshStandardMaterial => new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface });
 /** The one material of everything solid. `team` is multiplied with the colour of each instance. */
-export const materials = { plain: material(), team: material() };
+/** posed: for what has poses (POSES). The same look, but the old renderer remembers one shader for a material, and would look for it again at every turn between a body with poses and a thing without. */
+export const materials = { plain: material(), team: material(), posed: material() };
 
 /** A part of a model on its way into one */
 export interface Piece { geometry: BufferGeometry; look: Look; matrix?: Matrix4; tint?: number }
