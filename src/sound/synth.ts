@@ -3,7 +3,7 @@
  * (live or OfflineAudioContext) with deterministic seeded randomness so each of the four variations
  * is repeatable, measurably distinct, and stays cohesive with its siblings.
  */
-import { MATERIALS, type Material } from './materials';
+import { DARK_MATERIALS, MATERIALS, type Material } from './materials';
 
 /** Small fast deterministic PRNG (Mulberry32) for reproducible sound variations. */
 export type Rand = () => number;
@@ -149,7 +149,7 @@ export class Synth {
   }
 
   /** Smooth air-displacement whoosh peaking at peakFrac, with ultrasonic rolloff so low swings stay truly deep. */
-  whoosh(len: number, vol: number, f0: number, f1: number, q: number, at = 0, peakFrac = 0.36): void {
+  whoosh(len: number, vol: number, f0: number, f1: number, q: number, at = 0, peakFrac = 0.36, rolloffScale = 1.85): void {
     const t = this.start + at;
     const src = this.ctx.createBufferSource();
     src.buffer = noiseBufferOf(this.ctx);
@@ -166,7 +166,7 @@ export class Synth {
     const rolloff = this.ctx.createBiquadFilter();
     rolloff.type = 'lowpass';
     rolloff.Q.value = 0.7;
-    rolloff.frequency.setValueAtTime(this.clampFreq(Math.max(f0, f1) * 1.85), t);
+    rolloff.frequency.setValueAtTime(this.clampFreq(Math.max(f0, f1) * rolloffScale), t);
 
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(1e-5, t);
@@ -223,7 +223,7 @@ export class Synth {
   }
 
   /** Inharmonic metallic ring whose upper partials decay faster than the fundamental. */
-  metalRing(material: Material, fundamental: number, len: number, vol: number, at = 0, spread = 0.018): void {
+  ringingMetalRing(material: Material, fundamental: number, len: number, vol: number, at = 0, spread = 0.018): void {
     const props = MATERIALS[material];
     if (!props.partials.length || props.sustain <= 0) return;
     const nyquist = this.ctx.sampleRate * 0.42;
@@ -238,6 +238,58 @@ export class Synth {
     });
   }
 
+  /** Gritty forged metallic ring: FM-roughened partials through gentle saturation and closing lowpass, never a clean bell. */
+  forgedMetalRing(material: Material, fundamental: number, len: number, vol: number, at = 0, spread = 0.024): void {
+    const props = DARK_MATERIALS[material];
+    if (!props.partials.length || props.sustain <= 0) return;
+    const t = this.start + at;
+    const nyquist = this.ctx.sampleRate * 0.4;
+    const totalLen = Math.max(0.05, len * props.sustain);
+    const dark = material === 'bronze';
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.65;
+    lp.frequency.setValueAtTime(this.clampFreq(dark ? fundamental * 4.8 : fundamental * 7.8), t);
+    lp.frequency.exponentialRampToValueAtTime(
+      this.clampFreq(dark ? Math.max(460, fundamental * 2.0) : Math.max(1300, fundamental * 2.9)),
+      t + totalLen,
+    );
+
+    const shaper = this.ctx.createWaveShaper();
+    shaper.curve = saturationCurve(dark ? 1.85 : 2.5);
+    shaper.oversample = '2x';
+    shaper.connect(lp).connect(this.out);
+    const inner = new Synth(this.ctx, shaper, this.rand, this.start);
+
+    // Gritty metallic impact scrape in the first 14..28 ms so iron/bronze hits feel forged, not musical
+    inner.burst(
+      Math.min(0.032, totalLen * 0.25),
+      vol * (dark ? 0.52 : 0.92),
+      'bandpass',
+      fundamental * (dark ? 2.3 : 3.1),
+      fundamental * (dark ? 1.05 : 1.65),
+      1.35,
+      at,
+      0.0005,
+    );
+
+    props.partials.forEach((ratio, index) => {
+      const f = fundamental * ratio * this.jitter(spread);
+      if (f >= nyquist) return;
+      const partialLen = Math.max(0.024, totalLen / (1 + index * props.decaySlope));
+      const partialVol = (vol * (dark ? 0.72 : 0.68)) / (1 + index * (dark ? 0.76 : 0.64));
+      const glide = f * (1 - 0.007 * (index + 1));
+      const fmRatio = dark ? 1.41 + index * 0.23 : 1.73 + index * 0.31;
+      const fmDepth = index < 2 ? (dark ? 0.13 : 0.22) : 0.08;
+      inner.tone('sine', f, glide, partialLen, partialVol, at, {
+        attack: 0.0006,
+        drop: Math.min(0.045, partialLen),
+        fm: [fmRatio, fmDepth],
+      });
+    });
+  }
+
   /** Short, dull wooden impact built from tightly damped bandpass resonances. */
   woodKnock(modes: readonly number[], len: number, vol: number, at = 0): void {
     modes.forEach((mode, index) => {
@@ -248,12 +300,33 @@ export class Synth {
     });
   }
 
+  /** Short, dull wooden impact: dry timber smack plus tightly damped low-mid body knock. */
+  thuddingWoodKnock(modes: readonly number[], len: number, vol: number, at = 0): void {
+    const low = modes[0] ?? 180;
+    this.burst(Math.min(0.024, len * 0.3), vol * 0.72, 'lowpass', low * 5.2, low * 1.4, 0.8, at, 0.0007);
+    this.thump(low * 0.85, low * 0.42, Math.min(0.075, len * 0.7), vol * 0.52, at, 0.022);
+    modes.forEach((mode, index) => {
+      const f = mode * this.jitter(0.055);
+      const mLen = Math.max(0.018, (len * 0.75) / (1 + index * 0.75));
+      const mVol = (vol * 1.15) / (1 + index * 0.58);
+      this.burst(mLen, mVol, 'bandpass', f, f * 0.86, 4.6, at, 0.0009);
+    });
+  }
+
   /** Dry mineral stone impact: short crack, grit, and low rock mass. */
   stoneHit(fundamental: number, len: number, vol: number, at = 0): void {
     this.crack(fundamental * 2.1, vol * 0.55, at, 0.01);
     this.woodKnock([fundamental * 0.78, fundamental * 1.65], len * 0.55, vol * 0.65, at);
     this.thump(fundamental * 0.24, fundamental * 0.09, len * 0.75, vol * 0.6, at, 0.032);
     this.dust(len * 0.8, vol * 0.3, fundamental * 1.6, at + 0.004);
+  }
+
+  /** Dry mineral stone impact: short crack, grit, and low rock mass. */
+  heavyStoneHit(fundamental: number, len: number, vol: number, at = 0): void {
+    this.crack(fundamental * 1.85, vol * 0.55, at, 0.01);
+    this.thuddingWoodKnock([fundamental * 0.7, fundamental * 1.48], len * 0.5, vol * 0.65, at);
+    this.thump(fundamental * 0.22, fundamental * 0.085, len * 0.7, vol * 0.6, at, 0.03);
+    this.dust(len * 0.75, vol * 0.32, fundamental * 1.35, at + 0.004);
   }
 
   /** Flesh impact: low body thump + filtered noise smack, optionally with wet squelch sweep. */
@@ -266,6 +339,27 @@ export class Synth {
     }
     this.burst(len * 0.85, vol * 0.65, 'bandpass', baseHz * 0.55, baseHz * 1.55, 3.6, at + 0.01, 0.01);
     this.burst(len * 0.6, vol * 0.4, 'bandpass', baseHz * 1.4, baseHz * 0.42, 4.2, at + len * 0.28, 0.008);
+  }
+
+  /** Dull flesh impact: heavy body thud; when wet, staggered low-Q dampened bursts without synth filter sweeps. */
+  dullFleshHit(baseHz: number, len: number, vol: number, wet: boolean, at = 0): void {
+    this.thump(Math.min(138, baseHz * 0.24), Math.max(36, baseHz * 0.095), Math.max(0.08, len * 0.7), vol * 0.88, at, 0.042);
+    this.burst(Math.min(0.065, len * 0.42), vol * 0.82, 'lowpass', Math.min(1100, baseHz * 1.65), Math.min(260, baseHz * 0.38), 0.75, at, 0.002);
+    if (!wet) {
+      this.burst(len * 0.48, vol * 0.42, 'lowpass', Math.min(620, baseHz * 0.9), 150, 0.8, at + 0.004, 0.003);
+      return;
+    }
+    // Layered organic wet meat/tear bursts at low Q (never high-Q sci-fi wah sweeps)
+    const wetTimes = [0.006, 0.024, 0.048, 0.078];
+    const wetFreqs = [baseHz * 1.35, baseHz * 0.82, baseHz * 1.12, baseHz * 0.62];
+    const wetVols = [0.68, 0.56, 0.44, 0.3];
+    for (let i = 0; i < wetTimes.length; i++) {
+      const wt = at + wetTimes[i]! * this.jitter(0.14);
+      const wf = wetFreqs[i]! * this.jitter(0.12);
+      const wl = Math.max(0.028, len * (0.26 + 0.08 * i));
+      this.burst(wl, vol * wetVols[i]!, 'bandpass', wf, wf * 0.68, 1.35, wt, 0.004);
+    }
+    this.burst(len * 0.75, vol * 0.45, 'lowpass', Math.min(900, baseHz * 1.15), 190, 0.7, at + 0.012, 0.01);
   }
 
   /**
@@ -284,6 +378,24 @@ export class Synth {
     this.tone('triangle', f0 * 0.5, f1 * 0.5, len, vol * 0.35, at, { attack });
   }
 
+  /** Warm bronze arena horn (Roman cornu) routed through a mellow brass lowpass. */
+  mellowHorn(f0: number, f1: number, len: number, vol: number, at = 0, attack = 0.065): void {
+    const t = this.start + at;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.85;
+    lp.frequency.setValueAtTime(this.clampFreq(f0 * 3.4), t);
+    lp.frequency.exponentialRampToValueAtTime(this.clampFreq(f1 * 2.1), t + len);
+    lp.connect(this.out);
+    const h = new Synth(this.ctx, lp, this.rand, this.start);
+    for (const detune of [0.994, 1.005]) {
+      h.tone('sine', f0 * detune, f1 * detune, len, vol * 0.44, at, { attack, fm: [1, 1.45] });
+    }
+    h.tone('triangle', f0 * 0.5, f1 * 0.5, len, vol * 0.36, at, { attack });
+    // Subtle warm breath air inside the brass tube
+    h.burst(len * 0.85, vol * 0.14, 'bandpass', f0 * 2.2, f1 * 1.6, 1.4, at, attack * 1.1);
+  }
+
   /** Short formant-filtered vocal exhale/grunt for fatal blows. */
   vocal(f0: number, f1: number, len: number, vol: number, formants: readonly number[], at = 0): void {
     const t = this.start + at;
@@ -299,5 +411,23 @@ export class Synth {
       inner.tone('sawtooth', f0, f1, len, scale * 0.9, at, { attack: 0.015, fm: [0.41, 0.1] });
       inner.burst(len, scale * 0.35, 'lowpass', 2400, 900, 0.8, at, 0.015);
     });
+  }
+
+  /** Breathless dark formant exhale without pitched oscillator buzz. */
+  breathVocal(_f0: number, _f1: number, len: number, vol: number, formants: readonly number[], at = 0): void {
+    const t = this.start + at;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.7;
+    lp.frequency.value = 1150;
+    lp.connect(this.out);
+    const inner = new Synth(this.ctx, lp, this.rand, this.start);
+    formants.forEach((f, idx) => {
+      const hz = Math.min(1050, f);
+      const scale = (vol * 0.85) / (1 + idx * 0.5);
+      inner.burst(len, scale, 'bandpass', hz * 1.06, hz * 0.78, 1.9, at, Math.min(0.06, len * 0.18));
+    });
+    inner.burst(len, vol * 0.4, 'lowpass', 360, 180, 0.7, at, Math.min(0.05, len * 0.15));
+    void t;
   }
 }
