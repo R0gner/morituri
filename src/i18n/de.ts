@@ -12,7 +12,7 @@ export const de: Texts = {
       model: 'Modell', colors: 'Alle Farben', stand: 'Stehen', walk: 'Gehen in alle Richtungen', show: 'Alle Schläge, dann der Wurf', strike: 'Schläge schnell hintereinander', throw: 'Werfen', 'throw-left': 'Werfen mit links', raise: 'Hochhalten', bash: 'Stoßen', roll: 'Rolle', far: 'Knapp zu weit weg',
       near: 'Treffer ganz nah', right: 'Treffer am rechten Rand', left: 'Treffer am linken Rand', lying: 'Treffer auf Liegende', hit: 'Treffer', miss: 'Sich nach vorne werfen, daneben', thrown: 'Der letzte Wurf bleibt im Körper stecken', pin: 'Festgehaltene töten', 'win-sky': 'Sieg: zum Himmel', 'win-clang': 'Sieg: aneinanderschlagen', 'win-boot': 'Sieg: Fuß darauf', 'win-roar': 'Sieg: Brüllen', 'win-joy': 'Sieg: ganzes Match',
       look: 'Jemanden ansehen', turn: 'Umdrehen', rising: 'In die Arena fahren', 'roll-sideways': 'Rolle zur Seite', 'roll-up': 'Vom Boden aufrollen', 'stagger-back': 'Taumeln nach hinten', 'stagger-face': 'Taumeln nach vorn', 'stagger-right': 'Taumeln nach rechts', 'stagger-left': 'Taumeln nach links', 'fall-back': 'Nach hinten fallen, aufstehen', 'fall-face': 'Nach vorn fallen, aufstehen', 'fall-right': 'Nach rechts fallen, aufstehen', 'fall-left': 'Nach links fallen, aufstehen', 'die-back': 'Sterben: nach hinten', 'die-face': 'Sterben: nach vorn', 'die-right': 'Sterben: nach rechts', 'die-left': 'Sterben: nach links',
-      'pin-back': 'Anspringen, liegt auf dem Rücken', 'pin-face': 'Anspringen, liegt auf dem Bauch', 'hit-bash': 'Treffer mit dem Schild', clash: 'Zwei Schwerter treffen sich', block: 'Schwert abwehren', 'block-axe': 'Axt abwehren', 'block-perfect': 'Im letzten Moment abwehren', guard: 'Blocken', 'fists-up': 'Eine Faust abwehren', hatch: 'Die Luke geht auf', crate: 'Kiste', wall: 'Mauer', gate: 'Tor', portcullis: 'Fallgitter', column: 'Säule', columnBroken: 'Zerbrochene Säule', banner: 'Banner', torch: 'Feuerschale', standRow: 'Tribüne', spectator1: 'Zuschauer 1', spectator2: 'Zuschauer 2', spectator3: 'Zuschauer 3', turning: 'Fliegende Klingen', points: 'Fliegende Spitzen und Schilde', walls: 'Gegen eine Wand', stands: 'Von den Rängen', sounds: 'Alle Klänge', music: 'Musik',
+      'pin-back': 'Anspringen, liegt auf dem Rücken', 'pin-face': 'Anspringen, liegt auf dem Bauch', 'hit-bash': 'Treffer mit dem Schild', clash: 'Zwei Schwerter treffen sich', block: 'Schwert abwehren', 'block-axe': 'Axt abwehren', 'block-perfect': 'Im letzten Moment abwehren', guard: 'Blocken', 'fists-up': 'Eine Faust abwehren', hatch: 'Die Luke geht auf', crate: 'Kiste', wall: 'Mauer', gate: 'Tor', portcullis: 'Fallgitter', column: 'Säule', columnBroken: 'Zerbrochene Säule', banner: 'Banner', torch: 'Feuerschale', standRow: 'Tribüne', audience: 'Das Publikum', spectatorYouth: 'Junger Mann', spectatorVeiled: 'Frau mit Kopftuch', spectatorElder: 'Alter Mann in der Toga', spectatorDrinker: 'Mann mit Becher', spectatorFarmer: 'Mann mit Strohhut', spectatorWaver: 'Frau mit einem Tuch', spectatorHooded: 'Mann mit Kapuze', spectatorFather: 'Vater mit Kind', spectatorLight1: 'Mann, leicht', spectatorLight2: 'Frau, leicht', turning: 'Fliegende Klingen', points: 'Fliegende Spitzen und Schilde', walls: 'Gegen eine Wand', stands: 'Von den Rängen', sounds: 'Alle Klänge', music: 'Musik',
     } as Record<string, string>,
   },
   ui: {
@@ -58,6 +58,16 @@ export const de: Texts = {
   ring: {
     link: 'Klang-Ring', title: 'Morituri, Klänge im Ring', today: 'Wie heute, gezeichnet', turns: 'Alle im Wechsel, wie im Spiel', on: 'der nächste', back: 'der davor', mark: 'Bewerten', open: 'Liste öffnen', fold: 'Einklappen', end: 'Ende einer Runde', told: 'Urteile kopieren', leave: 'Zurück ins Labor', copy: 'Kopieren', close: 'Schließen', copied: 'Kopiert, du kannst es jetzt einfügen.', notCopied: 'Das Kopieren ging nicht. Bitte den Text markieren und kopieren.', plays: '{place}: {what}', nowPlays: '{place}, läuft jetzt: {what}', byPad: 'Kreuz: wählen. Minus: bewerten. Plus: einklappen.', byKeys: 'Pfeile: wählen. Enter: bewerten. Tab: einklappen.',
     places: { blow: 'Schlag', metalWood: 'Metall auf Holz', killCheer: 'Schrei beim Kill', crowdBed: 'Publikum die ganze Zeit', winCheer: 'Jubel am Ende' },
+    notes: {
+      up: 'Daumen hoch', down: 'Daumen runter', speak: 'Halten und sprechen', write: 'Etwas schreiben', anew: 'Neue Klänge laden', phone: 'Handy als Mikrofon', fresh: 'neu',
+      rated: { up: 'Daumen hoch: {what}', down: 'Daumen runter: {what}' }, other: 'Links, rechts: anderer Klang', longer: 'Länger halten: sprechen',
+      asks: 'Dein Browser fragt, ob er das Mikrofon benutzen darf.', talks: 'Aufnahme läuft, sprich jetzt', about: 'Es geht um: {what}', letGo: 'Loslassen: abschicken', drops: { pad: 'Linke Taste: verwerfen', keys: 'Escape: verwerfen', fingers: 'Vom Knopf wegziehen: verwerfen' },
+      dead: 'Das Mikrofon hört gar nichts. Ist es ausgeschaltet?', dropped: 'Verworfen.', short: 'Halte die Taste, solange du sprichst.', noMicrophone: 'Hier gibt es kein Mikrofon. Du kannst stattdessen schreiben.', refused: 'Der Browser darf das Mikrofon nicht benutzen. Du kannst stattdessen schreiben.',
+      field: 'Was hältst du davon?', send: 'Abschicken', close: 'Verwerfen', arrived: 'Angekommen', understood: 'Verstanden: {text}', notUnderstood: 'Angekommen, aber es waren keine Worte zu verstehen. Sag es noch einmal oder schreib es.', waiting: '{n} warten noch, werden von selbst geschickt', full: 'Dort ist kein Platz mehr. {n} warten hier.', stranger: 'Bitte neu anmelden: Lade die Seite neu. {n} warten hier, nichts ist verloren.', notWanted: '{n} wurden nicht angenommen. Sie bleiben hier.',
+      loading: 'Suche nach neuen Klängen', loaded: 'Neue Klänge sind da: {n}', same: 'Noch nichts Neues.', notLoaded: 'Die neuen Klänge konnten nicht geladen werden, die alten bleiben.',
+      scan: 'Scanne das mit deinem Handy, halte dort den großen Knopf und sprich.', phoneHere: 'Das Handy ist verbunden.', phoneTalks: 'Das Handy nimmt auf', phoneGone: 'Das Handy ist nicht mehr erreichbar. Bitte öffne den Code noch einmal.',
+      byPad: 'Rechten Stick drücken: Daumen hoch oder runter. Halten: sprechen.', byPadAlone: 'Rechten Stick drücken: Daumen hoch oder runter.', byKeys: 'T, G: Daumen hoch, runter. V halten: sprechen. B: schreiben.', byKeysAlone: 'T, G: Daumen hoch, runter.',
+    },
     marks: { super: 'super', fine: 'brauchbar', no: 'nein' },
     arms: { both: 'Schwert und Schild', sword: 'Nur Schwert', axe: 'Axt', greatsword: 'Großschwert' },
     variants: {
@@ -154,8 +164,8 @@ export const de: Texts = {
       boxLight: 'Kiste öffnet sich (normal)',
       boxHeavy: 'Kiste öffnet sich (Mitte schwer)',
       hatchTremble: 'Klappe bebt im Sand',
-      boxRise: 'Kiste fährt hoch',
-      boxSink: 'Kiste sinkt wieder ab',
+      boxRise: 'Aufzug kommt hoch',
+      boxSink: 'Leerer Aufzug fährt hinunter',
       edgeIgnite: 'Rand schließt sich: Feuer zündet',
       edgeFire: 'Rand schließt sich: Feuerlinie',
       stoneThrown: 'Ränge: Stein fällt',

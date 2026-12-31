@@ -13,8 +13,8 @@ vi.mock('../../../src/view/fighter/model', async (original) => ({ ...(await orig
 test('nothing looks wrong at any picture rate', async () => {
   const report = await check(subject);
   expect(report.findings.length, textOf(report, subject)).toBe(0);
-}, 60_000);
+}, 240_000);          // 20 s alone, four times as long while others compute here
 
 test('a recorded game plays the same again', async () => {
   for (const [name, play] of Object.entries(subject.plays)) expect(await compare(subject, subject, play), name).toBeNull();
-});
+}, 60_000);

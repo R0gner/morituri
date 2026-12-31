@@ -204,7 +204,6 @@ export class Effects {
       case 'down': this.dust(x, z, 14, 2.2, 0.75); this.eye.shake(0.25); this.sand.stamp('scuff', e.x, e.y, 1.7, 1.1, world.fighters[e.who]!.angle, TROD, 0.7); break;
       case 'jump': this.dust(x, z, 6, 1.5, 0.5); break;
       case 'lands': this.dust(x, z, 10, 1.8, 0.6); break;
-      case 'box': this.dust(x, z, 18, 2.4, 0.8); break;
       case 'stoneLands': this.dust(x, z, 16, 2.6, 0.8); this.eye.shake(0.45); this.sand.stamp('disc', e.x, e.y, 0.9, 0.9, 0, TROD, 0.6); break;
       case 'roundStart': for (const f of world.fighters) this.dust(f.x - this.arena.width / 2, f.y - this.arena.height / 2, 7, 1.6, 0.6); break;
       default: break;

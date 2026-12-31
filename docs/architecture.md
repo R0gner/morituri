@@ -16,9 +16,10 @@ the network ──────────────────────�
 | | what | may import |
 |---|---|---|
 | `src/sim/` | rules, arenas, bots. No DOM, no engine, no clock, no `Math.random()` | only itself |
-| `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera. `renderer.ts` is the only place that makes a renderer (`?renderer=old`: the `WebGLRenderer`), `labstage.ts` shows an object in the lab | `sim` (types, numbers), `landing` (only the lab), `address`, `report`, three.js |
+| `src/view/` | the picture with three.js: stage, light, arena, fighters, things, blood, dust, camera. `renderer.ts` is the only place that makes a renderer (`?renderer=old`: the `WebGLRenderer`), `labstage.ts` shows an object in the lab | `sim` (types, numbers), `landing` (only the lab), `address`, `report`, `mood`, three.js |
 | `src/audio.ts` | the one AudioContext of the page, and the limiter in front of the loudspeakers | nothing |
-| `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `i18n` for the lab |
+| `src/mood.ts` | how excited the audience is, and how long it still cheers. The sound moves it on, the sound and the people in the stands both go by it | `sim` (types) |
+| `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `mood`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input`, `names` |
 | `src/names.ts`, `src/ownnames.ts` | what a name may look like, and the names and colours that are kept on this device, by what somebody holds | nothing, `names` |
 | `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs, the `Game` of `couchgames-sdk/net`), `client.ts` (guesses ahead and goes back), `check.ts` (whether a state from somewhere else is one), `digest.ts` (what is kept instead of a key), `codes.ts` (codes as people write them) | `sim`, `names`, `couchgames-sdk/net` |
@@ -27,7 +28,7 @@ the network ──────────────────────�
 | `src/room.ts` | the `Table` of a room without a lobby: its code, its link, and the places of this device, kept until the tab is closed | `net`, `line`, `people` |
 | `server/` | the server for playing online: `server.ts` (sockets, `/healthz`), `page.ts` (gives out `dist/` with `npm run server`). Rooms, codes, places and limits are those of `couchgames-sdk/net/server` | `online` |
 | `src/i18n/` | `en.ts`, `de.ts`, all visible text | nothing |
-| `src/input/` | devices to `Input`. `mouse.ts` decides whether somebody aims with the mouse | `sim` (types), SDK |
+| `src/input/` | devices to `Input`. `mouse.ts` decides whether somebody aims with the mouse, `aside.ts` what a page like the ring has for itself | `sim` (types), SDK |
 | `src/aim.ts` | from the pointer to where somebody looks, as they are drawn. The view says which place is seen at a pixel (`place()`) | `sim` |
 | `src/lobby.ts` | the only place that knows the Couchgames SDK | SDK |
 | `src/landing.ts` | holds a hit back until the drawn weapon is there, for picture, sound and signs alike | `sim` |
@@ -36,7 +37,7 @@ the network ──────────────────────�
 | `src/kept.ts` | what a match needs to go on after the page was loaded again, because the picture did not come back | `sim` |
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
-| `src/ring/` | `#lab=ring`: a fight against three who only stand there, to try finished sounds. `stage.ts` (the rules, without an end), `list.ts` (the list at the edge), `marks.ts` (what is chosen and what somebody thinks of it) | everything |
+| `src/ring/` | `#lab=ring`: a fight against three who only stand there, to try finished sounds. `stage.ts` (the rules, without an end), `list.ts` (the list at the edge), `marks.ts` (what is chosen and what somebody thinks of it), and for the notes below `notes.ts` (choice, recording, field), `heard.ts`, `told.ts`, `voice.ts` (the microphone), `phone.ts` (one that is somewhere else), `post.ts` (the way there), `listener.ts` (whether somebody listens) | everything |
 | `src/speed.ts`, `src/speedtext.ts` | `#lab=speed`: how quickly this device draws, as a text to be copied | everything |
 | `src/report.ts` | what has gone wrong on this device, and where a page stopped that hung. Kept on the device for the last three pages, shown by `#lab=speed` | nothing, all may import it |
 | `src/labitem.ts` | the types for it | nothing, all may import it |
@@ -62,6 +63,8 @@ Lines, rooms, codes, places and coming back are those of `couchgames-sdk/net`, s
 - **A tick is always 1/60 of a real second.** All that has to be the same everywhere is in `Stage`, plain data. Whoever adds something that all have to agree on puts it there and changes it only in `tick()`.
 - **Page and server only play together with the same `src/sim/` and `src/net/`**: `tools/rules.mjs` makes a word out of them, both sides have it built in, and the version of the SDK counts as well. A page with another one loads itself again.
 - **At one screen it is the same code** with a delay of 0 and without a server.
+- **The shape of the arena is part of the state, and there is one place that knows it: `world.arena`.** `arenaOf(id, people, shape)` makes it (`src/sim/arenas/`), 16:9 without a shape. At one screen `Game` asks `Flow` for the window with every picture and writes it into `match.shape`, which counts from the next round on. The network never brings a shape, so online it is 16:9 for everybody. In the text of a state `arena` is `null`, or its shape if it is another one, and `net/check.ts` believes only those between `SHAPE.least` and `SHAPE.most`. Whoever needs a size takes it from `world.arena`, never from `SMALL` or `LARGE`.
+- On a phone the fight waits until the page fills the screen (`FullScreen.begin()`), or its first arena would be that of the smaller window. The picture (`#stage`) begins beside the hole of the camera and ends 32 px before the edge where the thumb is, so with up to four people nobody rises below a button.
 - **Without the lobby** somebody opens a room on the first page, others come with its code or its link (`#room=`). The rules of play are the same. Every device speaks for the people who sit there, bots fill the rest. After a new start of the server everybody is together again under the same code. A room is closed when nobody has touched a page in it for 30 minutes (`Room.idle`, the rest does `couchgames-sdk/net`), and gone two minutes after the last one has left.
 - Try it: `npm run server` and two windows of http://localhost:8090, or `npx couchgames-lobby http://localhost:8090 --mode own`.
 
@@ -268,7 +271,7 @@ All sounds are drawn in code. For some places there are finished files that soun
 - `npm run recorded -- <folder> --blow K --metalWood H` packs a folder of WAV files with its `index.json` (needs ffmpeg): `fight.ogg` for every fight, and `ring.ogg` with all other variants, which only `#lab=ring` loads. What it writes into `sounds/morituri/` goes into the private repository as it is.
 - `publish.yml` needs the secret `SOUNDS_KEY`, a key that can only read. If it is set and the files are missing or not those of their list (`-- --check`), nothing is published. To hear them on your own machine, with access: `git clone git@github.com:R0gner/couchgames-sounds.git sounds`.
 - `src/sound/files.ts` loads and decodes them at the side, and says which variant is heard in which place (`recordings.chosen`). `blows.ts` plays the air of a blow so early that it ends when the weapon arrives, and the hit with the event. The mixer treats a file like a drawn sound: voices, place, slow motion, loudness.
-- `audience.ts` is the audience from files: two loops that never meet at the same place again, each calm and excited (`Mood`: how excited, by kills, by how many are left and by who lies on the ground), a cry at a kill with drums, shields and voices at random (`Cries`), and the cheering at the end, which goes on until the next round begins. Several kills within a third of a second are one cry. It has its own clock, so slow motion does not stretch it. What has files is silent in `crowd.ts`, place by place. After a change of its loudness: `REAL_SOUNDS=1 PRINT_SOUND_TABLE=1 npx playwright test clinks` listens to the real files, if they lie there.
+- `audience.ts` is the audience from files: two loops that never meet at the same place again, each calm and excited (`src/mood.ts`: how excited, by kills, by how many are left and by who lies on the ground), a cry at a kill with drums, shields and voices at random (`Cries`), and the cheering at the end, which goes on until the next round begins. Several kills within a third of a second are one cry. It has its own clock, so slow motion does not stretch it. What has files is silent in `crowd.ts`, place by place. After a change of its loudness: `REAL_SOUNDS=1 PRINT_SOUND_TABLE=1 npx playwright test clinks` listens to the real files, if they lie there.
 - Tests bring small ones of their own (`recordedSounds`, `tests/unit/sound/made.ts`), whatever lies in `sounds/`.
 
 ## The picture
@@ -286,6 +289,31 @@ All sounds are drawn in code. For some places there are finished files that soun
 - `#lab=ring`: the real fight for trying finished sounds, also from the menu of the lab. One is bare, one holds a round shield and one a large one. In the list one flips through the variants of each place, and the next blow already sounds like it. Controller: the cross chooses, minus marks, plus folds the list away. Keyboard: arrows, Enter, Tab. `&arms=axe` (`both`, `sword`, `greatsword`) begins with another weapon.
 - `window.morituri` in test builds: `flow.state`, `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
 
+### Notes from the ring
+
+Whoever tries sounds says what they think of them without stopping. The ring sends notes to the page it comes from, if somebody listens there. The published game has nobody: then only the thumbs are there, they stay in the browser and are copied as text.
+
+| | controller | keyboard | fingers |
+|---|---|---|---|
+| thumb up, thumb down | press the right stick, then up or down with it or the cross. Left and right: another sound of the last ones | T, G | two buttons at the left edge |
+| talk, for as long as it is held, 60 s at most | hold the right stick (0.35 s) | V | the button below them |
+| throw it away | left button | Escape | slide off the button |
+| a phone as the microphone | "Phone as microphone" in the list, if there is one | the same | the same |
+| write | "Write something" in the list | B | in the list |
+
+In the ring the right stick is no shield, the left trigger is. Minus still marks what is chosen in the list. A thumb is for the sound heard last. A deadly blow and the cry about it are one moment, there the place chosen in the list decides (`heard.ts`).
+
+What the other side has to answer, all on the same origin:
+
+- `GET /api/lab?game=morituri`: `{ "lab": 1, "packs": { "fight": "<address>", "ring": "<address>" }, "phone": false }` as JSON. Anything else means that nobody listens. `packs` may be empty, then those of the build are loaded. Another address means other sounds: "Load new sounds" asks again and only loads what has another one. Variants that were not there on the last visit have a dot until they are heard.
+- `POST /api/notes`: a `Note` (`post.ts`) as JSON. The id is made here, and the same note may come twice. It says the sound heard last and the five before it, everything chosen, what the player holds, the last events, the commit of the build, the hashes of the packs as in their `index.json`, and the device.
+- `POST /api/notes/<id>/voice`: the recording, `audio/webm`, `audio/mp4` or `audio/ogg`, after its note.
+- `GET /api/notes/<id>`: `{ "state": "waiting" | "text" | "failed", "text": "..." }`, what was understood of the recording.
+- With `"phone": true`, `POST /api/mic`: `{ "token", "address" }`. The address is shown as a code to scan, on that page somebody talks. `GET /api/mic/<token>/events` is a stream of events: `{ "what": "here" }`, and `begin`, `end` or `drop` with the `id` of a recording. The ring makes the note with this id, the phone sends the voice to it.
+- 400, 413 and 415 mean that it is never wanted, 401 that somebody has to sign in again, 507 that there is no room. After everything else it is sent again by itself. Until a yes it stays in the browser (IndexedDB).
+
+The microphone is only opened while somebody talks, and needs a page that allows it (`Permissions-Policy: microphone=(self)`), which the published game does not. The game is silent meanwhile.
+
 ## What looks wrong (`tools/check/`)
 
 `couchgames-check/check` plays recorded games without drawing them, at 60, 75, 144 and 165 pictures per second, and finds what goes back and forth, jumps, flickers, is suddenly there or gone, or is outside of the picture: heads, chests, what is in the hands, and what lies or flies. `adapter.ts` says where that is, which limits there are, and what is fine although it looks wrong. The rules themselves: `docs/check.md` in Couchgames.
@@ -293,7 +321,7 @@ All sounds are drawn in code. For some places there are finished files that soun
 - **`couchgames-check` in devDependencies is the package `couchgames-sdk` once more, under another name and newer:** the check is only in 1.0.0-beta.16 and later, here beta.19, and the game itself stays with the version of its connection. Only `tools/check/` and tests take something from it (`couchgames-check/playwright` for the menus), never `src/` or `server/`. As soon as `couchgames-sdk` is at beta.16 or later the second entry goes away, and the imports are `couchgames-sdk/check`. Until then npm links the command `couchgames-lobby` from the newer one as well, because both have it and the name comes first. The test lobby is the same in both.
 - `steady.test.ts` does it with every `npm test`. `npm run look` says the same as text, `npm run look -- --play "eight bots" --rate 144 --thing "head 3" --at 412` shows one thing picture by picture.
 - `npm run same` says whether the rules still play the recorded games exactly as on `origin/main`, and otherwise the first step and field that is different. Whoever changes a rule or a bot is different, and that is no mistake.
-- Chance is held still while it looks (`sameChance()` in `pretended.ts`): where a breath begins decides how far a head shakes, and otherwise the same code would be fine in one run and not in the next. Limits have to hold for other numbers in `CHANCE` as well.
+- Chance is held still while it looks: couchgames-check lends `Math.random()` a row of numbers, because where a breath begins decides how far a head shakes, and otherwise the same code would be fine in one run and not in the next. `npm run look -- --chance 7` plays with another row, `--chances 10` with the first ten, and the limits have to hold for them as well.
 - `tests/plays/` are the recorded games: seed, setup and inputs. `node tools/check.mjs --record` makes them anew, only needed when an input has another form.
 - **A finding is repaired and not hidden behind a wider limit.** What is meant like this gets an exception with a reason in `adapter.ts`, for the event that does it. Whoever changes the bots gets other plays from the same recordings, and with them other old faults: they are repaired as well.
 
@@ -329,6 +357,7 @@ It reads `Fighter` and changes nothing, and nothing in it knows about effects. E
 - **Nothing goes through anything.** `shapes.ts` has the body, the weapons and the shields as simple shapes. `room.ts` uses them for every picture: whatever a hand holds is pushed out of the trunk, the head, the legs and the sand, and the arm follows. A weapon that is in whoever it met only makes way for the sand. Strikes, throws and triumphs are known in advance: `cleared` in `room.ts` goes through them once, so the arm begins to make way early instead of too late.
 - **A foot on the sand never slides** (`steps` in `figure.ts`): whatever wants it somewhere else, it is lifted and gets there in a step.
 - **Nothing jumps**: no joint turns further than 34 degrees from one picture to the next, except in the blow of a strike, which has to be where the rules say (`calm` in `figure.ts`).
+- **Joints are those of a person**: `PERSON` in `src/view/fighter/limits.ts` has how far a shoulder, elbow, lower arm, wrist, neck, hip and knee go, from the tables for bodies and never from what a movement does. What still goes further is in `KNOWN` in `tests/unit/view/moves.test.ts`, the worst first. A new movement is repaired and not written down there. Three things go wrong most often: `el` points where no elbow goes, a hand is placed for somebody upright while the body leans, and a hand that stays where it is swings past its place because its next key is far away: that needs `'rest'`, or no key in the lean.
 - Whoever walks sideways or backwards takes flat steps and the hip turns along. A roll is one file, `moves/roll.ts`, with a place close to the chest for each weapon.
 - **On the ground** everything is in `moves/ground.ts`: the leap (`diveOf`), landing on nobody (`flatOf`: a blade lies ahead, a pole across, a shield under the arm), landing on somebody (`LAND`, and `CRUSHED` for the one below), 2.6 seconds of trying to get up (`DOWN_BACK`, `DOWN_FACE`) and getting off (`offOf`). In the leap nobody knows yet whether somebody is below, so its last pose fits both.
 - **The skirt has four joints** (`SKIRTS` in `model.ts`): in front and behind, for the left and the right thigh. It hangs down by its weight and swings a little. Only a thigh that has turned far enough to reach the cloth pushes it: the part in front of it forward, the one behind it back. `npm run moves -- --kind cloth` says how far the hem stands out where no thigh is lifted, and where a thigh comes through.

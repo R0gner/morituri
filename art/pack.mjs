@@ -5,6 +5,8 @@
  *   places    steps of a fraction of a millimetre in 16 bits. The node of the shape brings them back, or the matrices of the joints.
  *   normals   8 bits for each number, colours and weights as well. The weights of a corner are together exactly one.
  *   corners   nobody can tell apart are there once
+ *   poses     (shape keys) go through the same steps, as the difference to the shape itself.
+ *             Without normals: whoever loads them works those out (src/view/models.ts)
  *   pictures  stay as they are, their places take 16 bits
  *   triangles stand beside the last ones: that is quicker to draw, and the file is packed better on its way
  */
@@ -46,11 +48,12 @@ export function pack(file) {
     const all = primitives.map((p) => read(p.attributes.POSITION));
     return [0, 1, 2].map((k) => all.reduce((low, at) => at.reduce((m, v) => Math.min(m, v[k]), low), Infinity));
   });
-  const meshes = json.meshes.map((mesh, m) => ({ ...mesh, primitives: mesh.primitives.map(({ attributes: a, indices, ...rest }) => {
-    const at = read(a.POSITION), normal = read(a.NORMAL), color = a.COLOR_0 === undefined ? null : read(a.COLOR_0), joints = a.JOINTS_0 === undefined ? null : read(a.JOINTS_0), weights = joints && read(a.WEIGHTS_0), uv = a.TEXCOORD_0 === undefined ? null : read(a.TEXCOORD_0);
+  const meshes = json.meshes.map((mesh, m) => ({ ...mesh, primitives: mesh.primitives.map(({ attributes: a, indices, targets = [], ...rest }) => {
+    const at = read(a.POSITION), normal = outwards(at, read(a.NORMAL), read(indices).flat()), color = a.COLOR_0 === undefined ? null : read(a.COLOR_0), joints = a.JOINTS_0 === undefined ? null : read(a.JOINTS_0), weights = joints && read(a.WEIGHTS_0), uv = a.TEXCOORD_0 === undefined ? null : read(a.TEXCOORD_0);
+    const poses = targets.map((t) => read(t.POSITION));
     const corner = (i) => {
-      const far = Math.hypot(...normal[i]) || 1, place = at[i].map((v, k) => Math.round((v - lows[m][k]) / STEP)), hangs = joints ? hanging(place, whole(joints[i], weights[i])) : { joints: [], weights: [] };
-      return { at: place, normal: normal[i].map((v) => Math.round(((v / far) * 127) / FINE.normal) * FINE.normal), color: color ? color[i].slice(0, 3).map((v) => Math.round(v * 255)) : [], uv: uv ? uv[i].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 65535)) : [], ...hangs };
+      const place = at[i].map((v, k) => Math.round((v - lows[m][k]) / STEP)), hangs = joints ? hanging(place, whole(joints[i], weights[i])) : { joints: [], weights: [] };
+      return { at: place, normal: small(normal[i]), poses: poses.map((p) => p[i].map((v, k) => Math.round((at[i][k] + v - lows[m][k]) / STEP) - place[k])), color: color ? color[i].slice(0, 3).map((v) => Math.round(v * 255)) : [], uv: uv ? uv[i].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 65535)) : [], ...hangs };
     };
     const { corners, order } = fewer(read(indices).flat(), corner), count = corners.length;
     before += at.length;
@@ -62,7 +65,12 @@ export function pack(file) {
     if (uv) attributes.TEXCOORD_0 = put(rows('uv', Uint16Array, 2), 5123, 'VEC2', { count, normalized: true }, four);
     if (joints) attributes.JOINTS_0 = put(rows('joints', Uint8Array, 4), 5121, 'VEC4', { count }, four);
     if (joints) attributes.WEIGHTS_0 = put(rows('weights', Uint8Array, 4), 5121, 'VEC4', { count, normalized: true }, four);
-    return { ...rest, attributes, indices: put(Uint16Array.from(order), 5123, 'SCALAR', { count: order.length }, { target: 34963 }) };
+    const moved = targets.map((_, t) => {
+      const row = new Int16Array(count * 4), end = (pick) => [0, 1, 2].map((k) => corners.reduce((v, c) => pick(v, c.poses[t][k]), corners[0].poses[t][k]));
+      corners.forEach((c, i) => row.set(c.poses[t], i * 4));
+      return { POSITION: put(row, 5122, 'VEC3', { count, min: end(Math.min), max: end(Math.max) }, { byteStride: 8, target: 34962 }) };
+    });
+    return { ...rest, ...(moved.length ? { targets: moved } : {}), attributes, indices: put(Uint16Array.from(order), 5123, 'SCALAR', { count: order.length }, { target: 34963 }) };
   }) }));
   const nodes = json.nodes.map((n) => ({ ...n }));
   // Without joints the shape gets a node of its own below the old one, whose children stay where they are
@@ -88,8 +96,24 @@ export function pack(file) {
   return { file: Buffer.concat([head, words, next, body]), before, after };
 }
 
+/** A normal in 8 bits. Never 128: that is -128 there, and the face is lit from behind */
+const small = (normal) => { const far = Math.hypot(...normal) || 1; return normal.map((v) => Math.max(-126, Math.min(126, Math.round(((v / far) * 127) / FINE.normal) * FINE.normal))); };
+/** Where triangles were taken away a corner may be left that looks away from every one it belongs to: it looks as they do together */
+function outwards(at, normals, order) {
+  const best = new Map();
+  for (let i = 0; i < order.length; i += 3) {
+    const own = order.slice(i, i + 3), [a, b, c] = own.map((n) => at[n]), u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]);
+    const out = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], long = Math.hypot(...out);
+    if (!long) continue;
+    for (const n of own) {
+      const known = best.get(n) ?? { fits: -1, sum: [0, 0, 0] }, normal = normals[n];
+      best.set(n, { fits: Math.max(known.fits, normal.reduce((sum, w, k) => sum + w * out[k], 0) / (long * (Math.hypot(...normal) || 1))), sum: known.sum.map((w, k) => w + out[k]) });
+    }
+  }
+  return normals.map((normal, n) => ((best.get(n)?.fits ?? 1) < -0.05 ? best.get(n).sum : normal));
+}
 /** Nobody sees a difference between two corners at the same place */
-const alike = (a, b) => a.normal.reduce((sum, v, k) => sum + v * b.normal[k], 0) >= SAME.normal * Math.hypot(...a.normal) * Math.hypot(...b.normal) && a.color.every((v, k) => Math.abs(v - b.color[k]) <= SAME.color) && a.uv.every((v, k) => Math.abs(v - b.uv[k]) <= 2) && a.joints.join() === b.joints.join() && a.weights.join() === b.weights.join();
+const alike = (a, b) => a.normal.reduce((sum, v, k) => sum + v * b.normal[k], 0) >= SAME.normal * Math.hypot(...a.normal) * Math.hypot(...b.normal) && a.color.every((v, k) => Math.abs(v - b.color[k]) <= SAME.color) && a.poses.every((p, t) => p.join() === b.poses[t].join()) && a.uv.every((v, k) => Math.abs(v - b.uv[k]) <= 2) && a.joints.join() === b.joints.join() && a.weights.join() === b.weights.join();
 /** The corners that are left, numbered as the triangles need them */
 function fewer(indices, corner) {
   const places = new Map(), all = [], known = new Map(), used = indices.map((i) => {

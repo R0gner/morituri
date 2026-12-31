@@ -5,6 +5,10 @@ const isPhone = (): boolean => matchMedia('(pointer: coarse)').matches && Math.m
 /** From the home screen, or with F11: there is no bar, and nothing to switch */
 const isWhole = (): boolean => !document.fullscreenElement && (matchMedia('(display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone === true);
 
+/** Milliseconds: the bars of the system leave a little later than the page is told, and nobody waits for a browser that says nothing */
+const SETTLES = 250, LONGEST = 1200;
+const wait = (ms: number): Promise<void> => new Promise((done) => { setTimeout(done, ms); });
+
 export class FullScreen {
   /** The browser has refused it: only a finger, a mouse or a key may ask for it */
   refused = false;
@@ -36,8 +40,11 @@ export class FullScreen {
     this.left = false;
     if (this.on) await this.lay(); else await this.fill();
   }
-  /** With the press that begins a fight on a phone */
-  begin(): void { if (isPhone() && !this.left && !this.on && this.way === 'switch') void this.fill(); }
+  /** With the press that begins a fight on a phone. Says when the window is as large as it will be, so that the arena is made for that one. null: it stays as it is. */
+  begin(): Promise<void> | null {
+    if (!isPhone() || this.left || this.on || this.way !== 'switch') return null;
+    return Promise.race([this.fill().then((filled) => (filled ? wait(SETTLES) : undefined)), wait(LONGEST)]);
+  }
 
   private async fill(): Promise<boolean> {
     try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { return false; }

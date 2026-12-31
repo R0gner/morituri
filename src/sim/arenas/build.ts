@@ -1,11 +1,17 @@
 /**
  * Arenas are written down in metres from the middle, and only one half of them: the other half is the same, turned around
  * the middle by half a turn. So nobody ever has the better side.
+ *
+ * They are written for 16:9. In another shape, with the same area, places and distances are stretched with it (`at`, `wide`, `high`),
+ * and what people know by its size stays: how thick a wall and a column is, how wide a gate, and that a way is 2 m wide.
  */
-import type { Arena, Column, Point, Rect } from '../types';
+import { SHAPE } from '../numbers';
+import type { Arena, ArenaPlan, Column, Point, Rect } from '../types';
 
 type At = readonly [x: number, y: number];
 type Size = { width: number; height: number };
+/** How large the field is, and by how much it is wider and higher than at 16:9. There both are exactly 1, so nothing changes there. */
+export interface Field extends Size { wide: number; high: number; at(x: number, y: number): At }
 export interface Half {
   /** x, y of the middle of the wall, how wide and how high */
   walls?: readonly (readonly [x: number, y: number, width: number, height: number])[];
@@ -23,7 +29,7 @@ export const THICK = 0.5;
 export const GATE = 3;
 const COLUMN = 0.45;
 
-export function build(id: string, { width, height }: Size, { walls = [], columns = [], broken = [], places, first, second }: Half): Arena {
+function build(id: string, { width, height }: Size, { walls = [], columns = [], broken = [], places, first, second }: Half): Arena {
   const point = ([x, y]: At): Point => ({ x: width / 2 + x, y: height / 2 + y });
   const both = (half: readonly At[]): Point[] => [...half, ...half.map(([x, y]): At => [-x, -y])].map(point);
   const column = (low: boolean) => (p: Point): Column => ({ ...p, radius: COLUMN, low });
@@ -35,6 +41,21 @@ export function build(id: string, { width, height }: Size, { walls = [], columns
     places: both(places),
     boxes: [point([0, 0]), ...a.flatMap((p, i) => [p, b[i]!])],
   };
+}
+
+/** The same area in another shape */
+function fieldOf(usual: Size, shape: number): Field {
+  const width = shape === SHAPE.usual ? usual.width : Math.sqrt(usual.width * usual.height * shape), height = shape === SHAPE.usual ? usual.height : width / shape;
+  const wide = width / usual.width, high = height / usual.height;
+  return { width, height, wide, high, at: (x, y) => [x * wide, y * high] };
+}
+/** small, large: how large it is at 16:9, and what stands in it */
+export function plan(id: string, small: Size, large: Size, inSmall: (field: Field) => Half, inLarge: (field: Field) => Half): ArenaPlan {
+  const make = (people: 'small' | 'large', shape: number): Arena => {
+    const field = fieldOf(people === 'small' ? small : large, shape), arena = build(id, field, (people === 'small' ? inSmall : inLarge)(field));
+    return shape === SHAPE.usual ? arena : { ...arena, shape };
+  };
+  return { id, small: make('small', SHAPE.usual), large: make('large', SHAPE.usual), make };
 }
 
 /** Four people or eight in rows: everybody is equally far from the next one and from the next box, also through an edge. */

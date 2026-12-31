@@ -1,11 +1,11 @@
 /** Bots play many rounds, and this counts: how long they take, what kills, which weapon wins. tools/balance.mjs starts it. */
-import { ARENAS, arenaOf, botInput, createBrain, createRng, createWorld, stepWorld, WEAPONS, WEAPON_KINDS, type Brain, type Fighter, type Grade, type WeaponKind, type World } from '../src/sim';
+import { ARENAS, arenaOf, botInput, createBrain, createRng, createWorld, shapeOf, stepWorld, WEAPONS, WEAPON_KINDS, type Brain, type Fighter, type Grade, type WeaponKind, type World } from '../src/sim';
 
 import { beginnerInput, createBeginner } from './beginner';
 import { createTurtle, turtleInput } from './turtle';
 import { feelJobs, feelRows, playFeel, type FeelJob, type FeelResult } from './feel';
 
-export interface Options { feel: boolean; turtle: boolean; beginner: boolean; rounds: number; people: number[]; grades: Grade[]; threads: number; seed: number; arenas: string[]; duels: boolean; only: boolean }
+export interface Options { feel: boolean; turtle: boolean; beginner: boolean; rounds: number; people: number[]; grades: Grade[]; threads: number; seed: number; arenas: string[]; duels: boolean; only: boolean; shape: number }
 const GRADES: readonly Grade[] = ['easy', 'middle', 'hard'];
 
 export function optionsOf(args: readonly string[]): Options {
@@ -13,6 +13,8 @@ export function optionsOf(args: readonly string[]): Options {
   return {
     feel: args.includes('--feel'), turtle: args.includes('--turtle'), beginner: args.includes('--beginner'), rounds: Number(read('rounds', '2000')), people: read('people', '2,4,8').split(',').map(Number), grades: read('grades', GRADES.join(',')).split(',') as Grade[],
     threads: Number(read('threads', '4')), seed: Number(read('seed', '1')), arenas: read('arenas', ARENAS.map((a) => a.id).join(',')).split(','), duels: !args.includes('--no-duels'), only: args.includes('--only-duels'),
+    // Width by height, 4:3 for example, as in a window like that. 16:9 is what everybody has online.
+    shape: ((of) => shapeOf(of[0]!, of[1] ?? 1))(read('shape', '16:9').split(':').map(Number)),
   };
 }
 
@@ -25,7 +27,7 @@ type SetName = keyof typeof SETS;
 const SET_NAMES = Object.keys(SETS) as SetName[];
 
 /** beginner: the first one is no bot but somebody on their first evening */
-export interface Job { beginner?: boolean; turtle?: boolean; id: number; from: number; count: number; seed: number; arenas: string[]; people: number; grades: Grade[]; sets: [SetName, SetName] | null }
+export interface Job { beginner?: boolean; turtle?: boolean; id: number; from: number; count: number; seed: number; arenas: string[]; people: number; grades: Grade[]; sets: [SetName, SetName] | null; shape?: number }
 type Count = Record<string, number>;
 export interface Result { id: number; people: number; name: string; seconds: number[]; waits: number[]; lives: number[]; arena: string; nobody: number; kills: Count; events: Count; picked: Count; held: Count; victims: Count; heldWon: Count; expected: Count; won: Count; played: Count; sets: [SetName, SetName] | null; turtle: boolean }
 
@@ -35,7 +37,12 @@ const HIDES: readonly SetName[] = ['sword + round', 'sword + large'];
 /** A stone from the stands has decided a round if the last one to die still suffered from it, or had only been free for so many seconds */
 const DECIDES = 0.5;
 const SUFFERS: readonly string[] = ['stagger', 'down', 'missed', 'getup', 'pinned'];
-export function jobsOf({ feel, turtle, beginner, rounds, people, grades, seed, arenas, duels, only }: Options): Job[] | FeelJob[] {
+export function jobsOf(options: Options): Job[] | FeelJob[] {
+  const jobs = roundsOf(options);
+  for (const job of jobs) if (!('scene' in job)) job.shape = options.shape;
+  return jobs;
+}
+function roundsOf({ feel, turtle, beginner, rounds, people, grades, seed, arenas, duels, only }: Options): Job[] | FeelJob[] {
   if (feel) return feelJobs(rounds, grades, seed);
   const jobs: Job[] = [], add = (count: number, more: Pick<Job, 'people' | 'grades' | 'sets'>): void => {
     for (let from = 0; from < count; from += PIECE) jobs.push({ id: jobs.length, from, count: Math.min(PIECE, count - from), seed, arenas, ...more });
@@ -69,8 +76,8 @@ export function playJob(job: Job | FeelJob): Result | FeelResult {
   return result;
 }
 
-function playRound({ people, grades, sets, arenas, seed, beginner, turtle }: Job, i: number, out: Result): void {
-  const rng = createRng(seed * 7919 + i * 104729 + people), arena = arenaOf(arenas[i % arenas.length]!, people);
+function playRound({ people, grades, sets, arenas, seed, beginner, turtle, shape }: Job, i: number, out: Result): void {
+  const rng = createRng(seed * 7919 + i * 104729 + people), arena = arenaOf(arenas[i % arenas.length]!, people, shape);
   const world = createWorld({ arena, people: Array.from({ length: people }, (_, k) => `${k}`), seed: rng.state }), turn = i % 2;
   const gradeOf = (k: number): Grade => grades[(k + turn) % grades.length]!, setOf = (k: number): SetName => sets![(k + turn) % 2]!;
   const brains = world.fighters.map((f): Brain => createBrain(gradeOf(f.id), rng.state + f.id * 31 + 1)), had = world.fighters.map(() => new Set<WeaponKind>());
@@ -80,9 +87,10 @@ function playRound({ people, grades, sets, arenas, seed, beginner, turtle }: Job
   let first = -1, last = -1, closed = false, lived = 0;
   if (sets) equip(world, setOf);
   while (world.phase !== 'over' && world.step < 18000) {
-    const were = world.fighters.map(conditionOf);
+    const were = world.fighters.map(conditionOf), at = world.fighters.map(({ x, y }) => ({ x, y }));
     stepWorld(world, world.fighters.map((f) => (beginning && !f.id ? beginnerInput(world, 0, beginning) : hides && f.id === hidden ? turtleInput(world, f.id, hides) : botInput(world, f.id, brains[f.id]!))));
     for (const f of world.fighters) if (stoned[f.id] === world.step - 1 && SUFFERS.includes(f.state)) stoned[f.id] = world.step;
+    for (const f of world.fighters) if (Math.abs(f.x - at[f.id]!.x) > arena.width / 2 || Math.abs(f.y - at[f.id]!.y) > arena.height / 2) add(out.events, 'somebody goes through an edge');
     if (world.edge && !closed) { closed = true; add(out.events, 'the edge closes'); }
     for (const e of world.events) {
       if (e.type === 'hit' && e.kind === 'stone' && world.fighters[e.by]?.state === 'dead') { stoned[e.who] = world.step; add(out.events, 'stones from the stands that hit'); }

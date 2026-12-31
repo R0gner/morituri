@@ -3,7 +3,7 @@ import { hurt, lies, type After } from './blows';
 import { isOpen } from './edge';
 import { CAN } from './fighter';
 import { atan2, cos, hypot, power, sin } from './math';
-import { AGAIN, BOXES, FLIGHT, MARK, MOST_THINGS, RADIUS, SPEARS, SPEARS_AFTER, STEP, STONE, WEAPONS_STAY } from './numbers';
+import { AGAIN, BOXES, FLIGHT, LIFT, MARK, MOST_THINGS, RADIUS, SPEARS, SPEARS_AFTER, STEP, STONE, WEAPONS_STAY } from './numbers';
 import { between, pick, random } from './rng';
 import { firstWall, place, wrap, wrapDelta } from './space';
 import { layDown, newThing } from './things';
@@ -12,11 +12,13 @@ import { IN_BOXES, WEAPONS } from './weapons';
 
 /** Half-size of a hatch opening plus clearance for lying things, and extra margin for fallen fighters */
 const HATCH = { x: 0.95, y: 0.65, body: 0.35 };
-/** Just before the 1 s tremble signal of picture and sound: a waiting box stays calm until a place is free */
-const COMMIT = 1.05;
+/** Seconds before the weapon is there: from now on the leaves tremble, and from then on there is a hole */
+const TREMBLES = LIFT.before + LIFT.opens + LIFT.up, GAPES = LIFT.opens + LIFT.up;
+/** Just before picture and sound begin to tremble: a waiting box stays calm until a place is free */
+const COMMIT = TREMBLES + 0.05;
 /** A box that had to wait goes where another one may just have opened: so many seconds more, until that hatch is shut and can tremble again */
 const SHUTS = 1;
-/** Whatever was dropped on a hatch during the last second slides off to the side when it opens */
+/** Whatever lies on a hatch when its leaves go down, or falls into the hole after that, slides off to the side */
 const SLIDE = { time: 0.1, out: 0.25, height: 0.46 };
 
 /** So many in all places around the middle. What lies opposite is the same, so nobody has it better. */
@@ -35,8 +37,8 @@ export function firstBoxes(world: World): void {
 
 export function boxes(world: World): void {
   if (world.time >= world.nextBox) {
-    const [, blades, heavy] = BOXES.first as [number, number, number];
-    if (world.nextBox < blades) { around(world, IN_BOXES.blades, BOXES.ahead); world.nextBox = heavy + BOXES.every; }
+    const [, blades] = BOXES.first as [number, number, number];
+    if (world.nextBox < blades) { around(world, IN_BOXES.blades, BOXES.ahead); world.nextBox = BOXES.later - BOXES.ahead; }
     else { world.nextBox += BOXES.every; moreBoxes(world); }
   }
   for (const box of world.boxes) {
@@ -49,12 +51,34 @@ export function boxes(world: World): void {
       if (box.opensIn === COMMIT) box.opensIn += SHUTS;
     }
     box.opensIn -= STEP;
+    if (box.opensIn < GAPES) slideOff(world, box);
     if (box.opensIn > 0) continue;
-    slideOff(world, box);
-    layDown(world, newThing(world, box.inside, box, between(world.rng, -Math.PI, Math.PI)));
+    // Along the lift, as it has come up
+    layDown(world, newThing(world, box.inside, box, 0));
     world.events.push({ type: 'box', kind: box.inside, x: box.x, y: box.y });
   }
   world.boxes = world.boxes.filter((b) => b.opensIn > 0);
+}
+/** Nobody stands in the hole: it grows with the leaves from its middle, so whoever stands there is pushed off gently, and later nobody gets in. Whoever leaps is above it. */
+export function outOfHoles(world: World, f: Fighter): void {
+  if (f.state === 'jump') return;
+  for (const { x, y, opensIn } of world.boxes) {
+    if (opensIn >= GAPES || opensIn <= 0) continue;
+    const open = Math.min(1, (GAPES - opensIn) / LIFT.opens), [dx, dy] = wrapDelta(world, f.x - x, f.y - y);
+    const inX = (LIFT.x + LIFT.feet) * open - Math.abs(dx), inY = (LIFT.y + LIFT.feet) * open - Math.abs(dy);
+    if (inX <= 0 || inY <= 0) continue;
+    if (inX < inY) place(world.arena, f, f.x + (dx < 0 ? -1 : 1) * Math.min(inX, LIFT.push), f.y);
+    else place(world.arena, f, f.x, f.y + (dy < 0 ? -1 : 1) * Math.min(inY, LIFT.push));
+  }
+}
+/** Whether the empty platform at this place may go down again: nothing lies there, and nobody is there or about to be */
+export function liftFree(world: World, at: Point): boolean {
+  const beside = (p: Point): number => {
+    const [dx, dy] = wrapDelta(world, p.x - at.x, p.y - at.y);
+    return hypot(Math.max(0, Math.abs(dx) - LIFT.x), Math.max(0, Math.abs(dy) - LIFT.y));
+  };
+  return !world.things.some((t) => (t.mode === 'ground' || t.falls > 0) && beside(t) < 0.3)
+    && !world.fighters.some((f) => beside(f) < 0.8 + hypot(f.vx, f.vy) * 0.6);
 }
 const isBlade = (kind: WeaponKind | null): boolean => !!kind && WEAPONS[kind].strike.effect === 'kill';
 /** Whether a weapon, stone or fallen fighter lies on this hatch. A shield nobody took is no reason for a blade to wait: they come in the same places, and it slides off. */
@@ -77,10 +101,10 @@ function freePlace(world: World, prefer: number, skip?: Box): number {
   const all = places.map((_, i) => i).filter(ok);
   return all.length ? pick(world.rng, all) : -1;
 }
-/** Anything still on the hatch when it opens (dropped in the last second) slides off to the nearest clear side */
-function slideOff(world: World, box: Point): void {
+/** To the nearest clear side. What is on its way down already comes first to the ground, if there is still time. */
+function slideOff(world: World, box: Box): void {
   for (const t of world.things) {
-    if ((t.mode !== 'ground' && !t.falls) || t.into >= 0) continue;
+    if ((t.mode !== 'ground' && (!t.falls || box.opensIn > 0)) || t.into >= 0) continue;
     const [dx, dy] = wrapDelta(world, t.x - box.x, t.y - box.y);
     if (Math.abs(dx) >= HATCH.x || Math.abs(dy) >= HATCH.y) continue;
     const alongX = Math.abs(dx) / HATCH.x > Math.abs(dy) / HATCH.y;

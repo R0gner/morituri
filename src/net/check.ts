@@ -1,5 +1,5 @@
 /** A stage may come from the page of somebody else. Whatever the rules could not go on with has to be found here: it throws. */
-import { ARENAS } from '../sim';
+import { ARENAS, isShape } from '../sim';
 import { copyStage } from './copy';
 import { isObject, isWhole, peopleOf, wishOf } from './messages';
 import { HURRY, isPacked, tick, type Stage } from './stage';
@@ -34,6 +34,7 @@ export function checkStage(stage: Stage): Stage {
   sure(!match === !world, 'the match');
   if (!match || !world) return stage;
   sure(wishOf({ goal: match.options.goal, arenas: match.options.arenas, fill: 0, grade }, arenas) && arenas.includes(match.arena), 'what is played');
+  sure([match.shape, world.arena.shape].every((s) => s === undefined || isShape(s)), 'the shape of the arena');
   // All who are in the round fight. In a decider only those who are level, in the same order.
   const { goal } = match.options, decides = goal.kind === 'fixed' && match.round >= goal.rounds;
   let next = 0;

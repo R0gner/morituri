@@ -8,6 +8,9 @@
 import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, Matrix3, NearestFilter, Vector3, type Color, type Matrix4, type Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+/** POSES: what the people in the stands can do, as shape keys in their files (art/arena/folk.py) */
+export const POSES = ['stand', 'lean', 'clap', 'arms'] as const;
+
 export interface Model { plain: BufferGeometry | null; team: BufferGeometry | null; points: Readonly<Record<string, Vector3>> }
 /** What stands for a name. `model` changes once, when the file has arrived. */
 export interface Slot { name: string; model: Model; real: boolean }
@@ -37,7 +40,8 @@ function placeOf(rough: number, metal: number): number {
 }
 const material = (): MeshStandardMaterial => new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface });
 /** The one material of everything solid. `team` is multiplied with the colour of each instance. */
-export const materials = { plain: material(), team: material() };
+/** posed: for what has poses (POSES). The same look, but the old renderer remembers one shader for a material, and would look for it again at every turn between a body with poses and a thing without. */
+export const materials = { plain: material(), team: material(), posed: material() };
 
 /** A part of a model on its way into one */
 export interface Piece { geometry: BufferGeometry; look: Look; matrix?: Matrix4; tint?: number }
@@ -73,7 +77,48 @@ function melt(pieces: readonly Piece[]): BufferGeometry | null {
   out.setAttribute('color', new BufferAttribute(color, 3));
   out.setAttribute('uv', new BufferAttribute(uv, 2));
   out.setIndex(index);
+  if (pieces.some((p) => p.geometry.morphAttributes['position'])) posed(out, pieces);
   return out;
+}
+
+/** The poses of all pieces, as the difference to the shape. Their files have no normals for them, so those are worked out here. */
+function posed(out: BufferGeometry, pieces: readonly Piece[]): void {
+  const at = out.getAttribute('position'), normal = out.getAttribute('normal'), index = out.index!, { count } = at, v = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3();
+  // Corners at one place that look the same way are one, or there would be a line where only the colour changes
+  const places = new Map<string, number[]>(), one = Array.from({ length: count }, (_, i) => {
+    const key = [at.getX(i), at.getY(i), at.getZ(i)].map((n) => Math.round(n * 5000)).join(), there = places.get(key) ?? [];
+    places.set(key, there);
+    const same = there.find((k) => a.fromBufferAttribute(normal, k).dot(b.fromBufferAttribute(normal, i)) > 0.7) ?? i;
+    there.push(i);
+    return same;
+  });
+  out.morphTargetsRelative = true;
+  const poses = POSES.map((_, pose) => {
+    const moves = new Float32Array(count * 3), sums = new Float32Array(count * 3);
+    let first = 0;
+    for (const { geometry: g, matrix } of pieces) {
+      const from = g.morphAttributes['position']?.[pose], n = g.getAttribute('position').count, e = matrix?.elements;
+      if (from) for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(from, i);
+        // Without its place: it is a difference
+        if (e) v.set(e[0] * v.x + e[4] * v.y + e[8] * v.z, e[1] * v.x + e[5] * v.y + e[9] * v.z, e[2] * v.x + e[6] * v.y + e[10] * v.z);
+        v.toArray(moves, (first + i) * 3);
+      }
+      first += n;
+    }
+    const place = (to: Vector3, i: number): Vector3 => to.fromBufferAttribute(at, i).add(v.fromArray(moves, i * 3));
+    for (let t = 0; t < index.count; t += 3) {
+      const [i, j, k] = [index.getX(t), index.getX(t + 1), index.getX(t + 2)] as const;
+      place(a, i); place(b, j).sub(a); place(c, k).sub(a);
+      b.cross(c);
+      for (const corner of [i, j, k]) { const s = one[corner]! * 3; sums[s]! += b.x; sums[s + 1]! += b.y; sums[s + 2]! += b.z; }
+    }
+    const turns = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) v.fromArray(sums, one[i]! * 3).normalize().sub(a.fromBufferAttribute(normal, i)).toArray(turns, i * 3);
+    return [new BufferAttribute(moves, 3), new BufferAttribute(turns, 3)] as const;
+  });
+  out.morphAttributes['position'] = poses.map(([moves]) => moves);
+  out.morphAttributes['normal'] = poses.map(([, turns]) => turns);
 }
 
 /** A shape made here, from three's simple ones: [geometry, material, how bright] */

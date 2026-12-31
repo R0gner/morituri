@@ -21,6 +21,7 @@ export interface Tools {
   pen: Pen;                                         // solid things
   ground: Quads;                                    // flat on the sand, below everything
   air: Quads;                                       // trails and glints, above it
+  on?(t: Thing): Matrix4 | null;                    // where it lies if not on the sand: on a lift
 }
 
 /** What belongs to nobody: undyed leather */
@@ -118,7 +119,7 @@ export class Things {
     return m;
   }
 
-  private thing(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, rest: number, arena: Arena, { pen, air }: Tools): void {
+  private thing(t: Thing, m: Memory, at: { x: number; y: number; angle: number }, height: number, now: number, rest: number, arena: Arena, { pen, air, on }: Tools): void {
     const { kind } = t, p = this.pose, since = now - m.since;
     p.x = at.x - arena.width / 2;
     p.z = at.y - arena.height / 2;
@@ -134,7 +135,8 @@ export class Things {
         break;
       case 'ground': this.onGround(t, m, since, p); break;
     }
-    matrixOf(kind, p, this.matrix);
+    const lift = t.mode === 'ground' ? on?.(t) : null;
+    if (lift) this.matrix.copy(lift); else matrixOf(kind, p, this.matrix);
     if (t.mode === 'air' && !t.falls) (m.drawn ??= new Matrix4()).copy(this.matrix);
     pen.at(arena, at.x, at.y);
     this.solid(t, m, now, t.mode === 'air' ? -1 : since, { pen, air });

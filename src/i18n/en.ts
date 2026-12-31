@@ -11,7 +11,7 @@ export const en = {
       model: 'Model', colors: 'All colours', stand: 'Stand', walk: 'Walk in all directions', show: 'All strikes, then the throw', strike: 'Strikes, quickly one after the other', throw: 'Throw', 'throw-left': 'Throw with the left', raise: 'Hold it up', bash: 'Bash', roll: 'Roll', far: 'Just out of reach',
       near: 'Hit from close by', right: 'Hit at the right edge', left: 'Hit at the left edge', lying: 'Hit somebody who lies', hit: 'Hit', miss: 'Throw oneself forward and miss', thrown: 'The last throw stays in the body', pin: 'Kill whoever is held down', 'win-sky': 'Win: to the sky', 'win-clang': 'Win: struck together', 'win-boot': 'Win: a boot on them', 'win-roar': 'Win: a roar', 'win-joy': 'Win: the match',
       look: 'Look at somebody', turn: 'Turn', rising: 'Rise into the arena', 'roll-sideways': 'Roll sideways', 'roll-up': 'Roll up from the ground', 'stagger-back': 'Stagger backwards', 'stagger-face': 'Stagger forwards', 'stagger-right': 'Stagger to the right', 'stagger-left': 'Stagger to the left', 'fall-back': 'Fall backwards and get up', 'fall-face': 'Fall forwards and get up', 'fall-right': 'Fall to the right and get up', 'fall-left': 'Fall to the left and get up', 'die-back': 'Die: backwards', 'die-face': 'Die: forwards', 'die-right': 'Die: to the right', 'die-left': 'Die: to the left',
-      'pin-back': 'Jump on somebody, on the back', 'pin-face': 'Jump on somebody, on the face', 'hit-bash': 'Hit with the shield', clash: 'Two swords meet', block: 'Block a sword', 'block-axe': 'Block an axe', 'block-perfect': 'Block at the last moment', guard: 'Block', 'fists-up': 'Block a fist', hatch: 'The hatch opens', crate: 'Box', wall: 'Wall', gate: 'Gate', portcullis: 'Portcullis', column: 'Column', columnBroken: 'Broken column', banner: 'Banner', torch: 'Fire bowl', standRow: 'Stand', spectator1: 'Spectator 1', spectator2: 'Spectator 2', spectator3: 'Spectator 3', turning: 'Flying blades', points: 'Flying points and shields', walls: 'Against a wall', stands: 'From the stands', sounds: 'All sounds', music: 'Music',
+      'pin-back': 'Jump on somebody, on the back', 'pin-face': 'Jump on somebody, on the face', 'hit-bash': 'Hit with the shield', clash: 'Two swords meet', block: 'Block a sword', 'block-axe': 'Block an axe', 'block-perfect': 'Block at the last moment', guard: 'Block', 'fists-up': 'Block a fist', hatch: 'The hatch opens', crate: 'Box', wall: 'Wall', gate: 'Gate', portcullis: 'Portcullis', column: 'Column', columnBroken: 'Broken column', banner: 'Banner', torch: 'Fire bowl', standRow: 'Stand', audience: 'The audience', spectatorYouth: 'Young man', spectatorVeiled: 'Woman with a head scarf', spectatorElder: 'Old man in a toga', spectatorDrinker: 'Man with a cup', spectatorFarmer: 'Man with a straw hat', spectatorWaver: 'Woman with a cloth', spectatorHooded: 'Man with a hood', spectatorFather: 'Father with a child', spectatorLight1: 'Man, light', spectatorLight2: 'Woman, light', turning: 'Flying blades', points: 'Flying points and shields', walls: 'Against a wall', stands: 'From the stands', sounds: 'All sounds', music: 'Music',
     } as Record<string, string>,
   },
   ui: {
@@ -59,6 +59,16 @@ export const en = {
   ring: {
     link: 'Sound ring', title: 'Morituri, sounds in the ring', today: 'As today, drawn', turns: 'All by turns, as in the game', on: 'the next one', back: 'the one before', mark: 'Mark', open: 'Open the list', fold: 'Fold away', end: 'End of a round', told: 'Copy the marks', leave: 'Back to the lab', copy: 'Copy', close: 'Close', copied: 'Copied, you can paste it now.', notCopied: 'Could not copy it. Please mark the text and copy it.', plays: '{place}: {what}', nowPlays: '{place}, playing now: {what}', byPad: 'Cross: choose. Minus: mark. Plus: fold away.', byKeys: 'Arrows: choose. Enter: mark. Tab: fold away.',
     places: { blow: 'Blow', metalWood: 'Metal on wood', killCheer: 'Cry at a kill', crowdBed: 'Audience all the time', winCheer: 'Cheering at the end' },
+    notes: {
+      up: 'Thumb up', down: 'Thumb down', speak: 'Hold to talk', write: 'Write something', anew: 'Load new sounds', phone: 'Phone as microphone', fresh: 'new',
+      rated: { up: 'Thumb up: {what}', down: 'Thumb down: {what}' }, other: 'Left, right: another sound', longer: 'Hold longer: talk',
+      asks: 'Your browser asks whether it may use the microphone.', talks: 'Recording, talk now', about: 'About: {what}', letGo: 'Let go: send', drops: { pad: 'Left button: throw away', keys: 'Escape: throw away', fingers: 'Slide off the button: throw away' },
+      dead: 'The microphone hears nothing at all. Is it switched off?', dropped: 'Thrown away.', short: 'Hold the button for as long as you talk.', noMicrophone: 'There is no microphone here. You can write instead.', refused: 'The browser may not use the microphone. You can write instead.',
+      field: 'What do you think of it?', send: 'Send', close: 'Throw away', arrived: 'Arrived', understood: 'Understood: {text}', notUnderstood: 'It has arrived, but no words were understood. Say it again or write it.', waiting: '{n} still waiting, sent again by itself', full: 'There is no room for more there. {n} waiting here.', stranger: 'Please sign in again: load the page anew. {n} waiting here, nothing is lost.', notWanted: 'It did not want {n} of them. They stay here.',
+      loading: 'Looking for new sounds', loaded: 'New sounds are there: {n}', same: 'Nothing new yet.', notLoaded: 'The new sounds could not be loaded, the old ones stay.',
+      scan: 'Scan this with your phone, then hold the large button there and talk.', phoneHere: 'The phone is connected.', phoneTalks: 'The phone is recording', phoneGone: 'The phone cannot be reached any more. Please open the code again.',
+      byPad: 'Press the right stick: thumb up or down. Hold it: talk.', byPadAlone: 'Press the right stick: thumb up or down.', byKeys: 'T, G: thumb up, down. Hold V: talk. B: write.', byKeysAlone: 'T, G: thumb up, down.',
+    },
     marks: { super: 'super', fine: 'usable', no: 'no' },
     arms: { both: 'Sword and shield', sword: 'Sword alone', axe: 'Axe', greatsword: 'Greatsword' },
     variants: {
@@ -155,8 +165,8 @@ export const en = {
       boxLight: 'Box opens (regular)',
       boxHeavy: 'Box opens (heavy middle)',
       hatchTremble: 'Hatch trembles in sand',
-      boxRise: 'Box rises from hatch',
-      boxSink: 'Box sinks back down',
+      boxRise: 'Lift comes up',
+      boxSink: 'Empty lift goes down',
       edgeIgnite: 'Closing edge: fire ignites',
       edgeFire: 'Closing edge: burning line',
       stoneThrown: 'Stands: Incoming stone',

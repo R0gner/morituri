@@ -17,6 +17,8 @@ The look: simple, strong shapes with good light. Late afternoon in an arena, war
 - Bevel edges that catch light (5 to 15 mm). No loose or overlapping faces, no holes, normals outward. Weapons are closed shapes.
 - The silhouette from above tells which weapon it is. If two look alike at 80 pixels, change one.
 
+- Somebody in the stands has 1100 to 1700 triangles, the light one at most 200, all files of them together at most 400 KB. They have a nose, a brow, lips and hollows for the eyes, but no eyes: from the arena those only stare. The poses are shape keys of the same mesh, made by the same script.
+
 ## Materials
 - Few, plain, with these names: `iron`, `bronze`, `leather`, `wood`, `cloth`, `skin`, `gold`, `bone`, `stone`, `sand`, `team`. Colour, roughness and metalness, no picture textures unless there is a reason, then at most 512 x 512.
 - `team` takes the colour of the player. A shield has it on its face, a gladiator on shoulders, skirt and crest: wide enough to be seen from above.
@@ -30,5 +32,5 @@ The look: simple, strong shapes with good light. Late afternoon in an arena, war
 - The figure stays where the rules put it: movements do not move the root. Feet do not slide.
 
 ## Files
-- One Blender script for each model, `art/<kind>/<name>.py`, built without a window by `npm run art -- <name>` into `public/models/<name>.glb`. The script is the source, the `.glb` is committed as well, so that nobody needs Blender to play or to test. `art/pack.mjs` makes each file smaller right after it is built (numbers in fewer bits, equal corners only once); a test looks that none was forgotten.
+- One Blender script for each model, `art/<kind>/<name>.py`, built without a window by `npm run art -- <name>` into `public/models/<name>.glb`. The script is the source, the `.glb` is committed as well, so that nobody needs Blender to play or to test. `art/pack.mjs` makes each file smaller right after it is built (numbers in fewer bits, equal corners only once); a test looks that none was forgotten, and that no corner looks into its model: such a face is lit from behind.
 - Every script also makes a preview: from above at the size of the game, and from close by.

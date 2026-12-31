@@ -21,6 +21,8 @@ const middle = OBSTACLES.map(() => new Vector3()), here = new Vector3();
 const UPPER = OFFSETS[ARM[0] + 2]!.length(), LOWER = OFFSETS[ARM[0] + 3]!.length();
 /** Metres: so far something may be in the other, that is only flesh. How far a hand gives way at most, and how quickly, m/s. */
 const SOFT = 0.004, MOST = 0.34, QUICK = 4.5, TIMES = 3;
+/** What is in the way changes from one picture to the next while somebody rolls: a hand comes nearer to where it should be by such a part each second, and does not shake. Otherwise, and with a stone, which is as thick as a thigh, it is there at once. */
+const SOFTLY = 40;
 
 const from = new Vector3(), to = new Vector3(), push = new Vector3(), way = new Vector3(), side3 = new Vector3(), old = new Vector3(), now = new Vector3(), q = new Quaternion(), hand = new Matrix4(), ONE = new Vector3(1, 1, 1), inverse = new Matrix4();
 /** A stick where its joint is */
@@ -44,11 +46,11 @@ export class Room {
     for (const side of two ? [1 as const] : SIDES) {
       const { shift: wanted, up, bends } = wants(f.holds, side, two, places, turns, grips, sand, side === busy, TIMES);
       for (const one of two ? SIDES : [side]) {
-        const most = seconds > 0 ? QUICK * seconds : 9;
-        this.hands[one]!.add(way.subVectors(wanted, this.hands[one]!).clampLength(0, most));
+        const most = seconds > 0 ? QUICK * seconds : 9, soft = seconds > 0 && f.state === 'roll' && f.holds[one] !== 'stone' ? 1 - Math.exp(-SOFTLY * seconds) : 1;
+        this.hands[one]!.add(way.subVectors(wanted, this.hands[one]!).multiplyScalar(soft).clampLength(0, most));
         // Whatever comes down on the sand is never in it, however quick it is
         if (f.state === 'strike' && up > this.hands[one]!.y) this.hands[one]!.y = up;
-        this.elbows[one]!.add(way.subVectors(bends[one], this.elbows[one]!).clampLength(0, most));
+        this.elbows[one]!.add(way.subVectors(bends[one], this.elbows[one]!).multiplyScalar(soft).clampLength(0, most));
       }
     }
     for (const side of SIDES) {
@@ -115,18 +117,29 @@ function pushed(holds: Holds, side: HandSide, two: boolean, places: readonly Vec
   }
   return hit;
 }
+/** How far a shield has to go forward so that a round stick is behind it, seen from its grip. Only the piece within the rim counts, worked
+ *  out from end to end: a few places along it would come in and go out one by one, and the shield would jump with each. */
+export function inside(kind: 'roundShield' | 'largeShield', from: Vector3, to: Vector3, r: number): number {
+  const { wide, high, z } = BOARD[kind], x = from.x / wide, y = from.y / high, dx = to.x / wide - x, dy = to.y / high - y, a = dx * dx + dy * dy, half = x * dx + y * dy, c = x * x + y * y - 1, under = half * half - a * c;
+  let first = 0, last = 1;
+  if (a <= 1e-9 ? c >= 0 : under <= 0) return 0;
+  if (a > 1e-9) {
+    const root = Math.sqrt(under);
+    first = Math.max(0, (-half - root) / a);
+    last = Math.min(1, (root - half) / a);
+    if (first >= last) return 0;
+  }
+  // Whoever holds it is behind it
+  const behind = from.z + (to.z - from.z) * (to.z < from.z ? last : first) - z;
+  return Math.max(0, Math.min(r * 2, r + 0.01 - SOFT - behind));
+}
 function board(kind: 'roundShield' | 'largeShield', shift: Vector3): boolean {
-  const { wide, high, z } = BOARD[kind];
   let most = 0;
   inverse.copy(hand).invert();
   for (const o of OBSTACLES) {
     from.copy(o.a).sub(shift).applyMatrix4(inverse);
     to.copy(o.b).sub(shift).applyMatrix4(inverse);
-    for (let i = 0; i <= 4; i++) {
-      old.lerpVectors(from, to, i / 4);
-      // Whoever holds it is behind it
-      if ((old.x / wide) ** 2 + (old.y / high) ** 2 < 1) most = Math.max(most, Math.min(o.r * 2, o.r + 0.01 - SOFT - (old.z - z)));
-    }
+    most = Math.max(most, inside(kind, from, to, o.r));
   }
   if (most <= 0) return false;
   shift.addScaledVector(way.set(0, 0, -1).transformDirection(hand), most);

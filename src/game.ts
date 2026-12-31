@@ -19,6 +19,8 @@ export interface GameOptions {
   parts: readonly Part[];
   /** What everybody does, by the id of the person. Whoever is a bot is not asked. */
   read(): ReadonlyMap<string, Input>;
+  /** When all play at one screen: which shape the arena of the next round should have, `shapeOf()` the window. Without it all are 16:9. */
+  shape?(): number;
   /** Somebody has won the match. The last picture stays until start() is called again. */
   over?(match: Match): void;
   /** A round is over and counted. The next one begins after SCORE_TIME. */
@@ -52,7 +54,7 @@ export class Game {
   start(match: Omit<MatchOptions, 'people'>, people: readonly Person[], grade: Grade = 'middle', kept?: Match): void {
     this.source = this.local;
     this.round = -1;
-    this.local.act({ t: 'start', match, people: people.slice(), grade, ...(kept && { kept }) });
+    this.local.act({ t: 'start', match, people: people.slice(), grade, ...(kept && { kept }), ...(this.options.shape && { shape: this.options.shape() }) });
   }
   /** A match that somebody else counts. They call turned() after every tick. */
   watch(source: Source): void {
@@ -72,15 +74,19 @@ export class Game {
   picture(seconds: number): void {
     const real = this.paused ? 0 : Math.min(LONGEST_PICTURE, seconds);
     doing('no picture: rules');
+    this.measure();
     if (this.auto && !this.online && real) this.local.pass(real * this.speed * numbers.STEPS_PER_SECOND, () => this.sample());
     this.show(real, seconds > MISSED);
   }
   /** So many steps by hand, and one picture of the end. pretended: the picture and the sound are told that this has happened as well. */
   step(count = 1, pretended: readonly GameEvent[] = []): void {
     this.auto = false;
+    this.measure();
     this.local.step(count, this.sample());
     this.show(count * numbers.STEP, false, pretended);
   }
+  /** The window may have changed: the round that is there keeps its arena, nobody is moved in the middle of a fight */
+  private measure(): void { const { shape } = this.options; if (shape && !this.online) this.local.shape(shape()); }
   sample(): Record<string, number> { return Object.fromEntries(Array.from(this.options.read(), ([id, input]) => [id, pack(input)])); }
 
   /** After every tick that is sure: has a round begun, or is it over? */

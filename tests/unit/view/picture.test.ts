@@ -1,6 +1,6 @@
 import { Bone, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, Object3D, Raycaster, Scene, Skeleton, SkinnedMesh, Vector3 } from 'three/webgpu';
 import { describe, expect, test, vi } from 'vitest';
-import { ARENAS, arenaOf, type Arena, type World } from '../../../src/sim';
+import { ARENAS, arenaOf, shapeOf, type Arena, type World } from '../../../src/sim';
 import { isOpen, openParts } from '../../../src/view/arenas/edges';
 import { below, CUT, Eye, inPicture, MARGIN, pictureIn, RIDE, shapeFor, shotAt } from '../../../src/view/camera';
 import { Covers } from '../../../src/view/covers';
@@ -14,6 +14,9 @@ const sands: Arena = { ...arenaOf('sands', 8), width: 28, height: 15.75 };
 const walled: Arena = { ...sands, walls: [{ x: 0, y: 0, width: 10, height: 0.5 }, { x: 14, y: 0, width: 14, height: 0.5 }] };
 
 const WINDOWS = [['32:9', 3840, 1080], ['21:9', 2560, 1080], ['19.5:9', 915, 412], ['16:9', 1920, 1080], ['16:10', 1280, 800], ['4:3', 1024, 768]] as const;
+
+/** All of them at 16:9, as online, and in the shape of this window */
+const arenasIn = (w: number, h: number): Arena[] => ARENAS.flatMap(({ id }) => [4, 8].flatMap((people) => [arenaOf(id, people), arenaOf(id, people, shapeOf(w, h))]));
 
 /** How much of somebody is seen, 0 to 1: points of a body as they are drawn from above, those outside of the picture and below a cover are not */
 function seenOf(arena: Arena, w: number, h: number, x: number, y: number): number {
@@ -31,7 +34,7 @@ function seenOf(arena: Arena, w: number, h: number, x: number, y: number): numbe
   return seen / all;
 }
 test.each(WINDOWS)('nobody is seen whole on both sides of an open edge, and nobody disappears in it: %s', (_, w, h) => {
-  for (const arena of ARENAS.flatMap((a) => [a.small, a.large])) for (const { along, from, to } of openParts(arena)) {
+  for (const arena of arenasIn(w, h)) for (const { along, from, to } of openParts(arena)) {
     const long = (from + to) / 2, deep = along === 'x' ? arena.height : arena.width;
     for (let off = -1; off <= 1; off += 0.1) {
       const there = [off, deep + off].map((d) => (along === 'x' ? seenOf(arena, w, h, long, d) : seenOf(arena, w, h, d, long)));
@@ -42,9 +45,17 @@ test.each(WINDOWS)('nobody is seen whole on both sides of an open edge, and nobo
   }
 });
 
+test.each(WINDOWS.slice(1))('an arena in the shape of the window fills it: %s', (_, w, h) => {
+  for (const { id } of ARENAS) for (const people of [4, 8]) {
+    const { width, height } = pictureIn(arenaOf(id, people, shapeOf(w, h)), w, h), fills = (width * height) / (w * h);
+    // The Passage is walled above and below and open beside, so a little of the stands is seen there and nothing beside it
+    expect(fills, `${id} ${people}`).toBeGreaterThan(id === 'passage' ? 0.86 : 0.995);
+  }
+});
+
 describe('the camera', () => {
   test.each(WINDOWS)('all of every arena fits, and an open edge is the edge of the picture: %s', (_, w, h) => {
-    for (const arena of ARENAS.flatMap((a) => [a.small, a.large])) {
+    for (const arena of arenasIn(w, h)) {
       const eye = new Eye();
       eye.fit(arena, w, h);
       eye.next(0, false);

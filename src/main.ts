@@ -50,7 +50,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const view = picture && await picture.createView(stage, wanted.get('renderer'), lostToday() as Way | null);
   if (view) parts.push(view);
   // Or nothing is drawn, but it can be measured where it would be
-  const measure = TESTS && wanted.has('measure') ? (await import('./view/measure')).createMeasure() : null;
+  const measure = TESTS && wanted.has('measure') ? (await import('./view/measure')).createMeasure(stage) : null;
   if (measure) parts.push(measure);
   parts.push(sound.createSound(), music.createMusic(() => flow.state));
   // Everybody on their own device. At one screen there is no server at all.
@@ -60,6 +60,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
     place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: (view ?? measure)?.spot ?? null, under: (view ?? measure)?.place ?? null,
     seed: wanted.has('seed') ? Number(wanted.get('seed')) : null, arena: wanted.get('arena') ?? null,
     credits: music.credits,
+    window: () => { const { width, height } = stage.getBoundingClientRect(); return width && height ? { width, height } : null; },
     owns(check) { if (picture) picture.settings.own = check ?? (() => true); },
     // In the lobby a page that is gone for long looks broken
     lab: lobby ? null : (what) => { location.hash = `#lab=${what}`; location.reload(); },

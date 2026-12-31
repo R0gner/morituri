@@ -20,6 +20,8 @@ export class Local implements Source {
     follow(this.sure, act);
     this.after(round);
   }
+  /** The arena of the next round has this shape. The one that is there stays as it is. */
+  shape(shape: number): void { if (this.sure.match) this.sure.match.shape = shape; }
   pass(ticks: number, sample: () => Readonly<Record<string, number>>): void {
     this.byHand = false;
     this.rest += ticks;

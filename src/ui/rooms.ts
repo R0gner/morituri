@@ -41,7 +41,7 @@ export function codeScreen(kind: DeviceKind, { read, letters, length, join, clos
 }
 
 /** Dark on light with a wide rim, as every camera wants it */
-function scan(link: string): HTMLElement {
+export function scan(link: string): HTMLElement {
   const code = qrcode(0, 'M'), rim = 4;
   code.addData(link);
   code.make();
