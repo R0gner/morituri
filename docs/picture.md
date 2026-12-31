@@ -40,6 +40,8 @@ If the next weapon comes in the same place while the platform is still up, it go
 
 **Why one sees it from above.** The camera hangs 40 m high: two metres deeper is 5 % smaller, that is nothing. So the shaft gets narrower towards its ground, to one half (`narrowAt()`), and whatever is in it gets smaller with it, as if one looked into it from close by. The four walls are seen, ropes and beams run together, and the weapon grows on its way up. The dark is 14 thin layers one above the other, one drawing for all hatches: whatever comes up through them gets brighter, its highest end first. The shadow of the edge is the real one: the walls are closed blocks and keep the low sun out.
 
+With eight people it costs one drawing more while all is shut, and five more while eight lifts come up at once (69 instead of 64, 663k triangles instead of 641k). In the browser without a graphics chip a picture takes as long as before on both renderers, within what the machine varies by itself.
+
 A weapon lies with its point on a rest (`lifted()` in `things/pose.ts`). One that is longer than the hole stands up in the shaft as steeply as it has to, so its point comes out first, and lies down while the last bit is pulled up. Until it can be taken the hatch draws it, afterwards the things do, at the place the hatch gives them (`on()`), until somebody takes it.
 
 ## The edge closes

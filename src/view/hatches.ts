@@ -7,7 +7,7 @@
  * deeper it is (`narrowAt`), and with it everything in it gets smaller: as if one looked into it from close by. The dark in it are thin
  * layers one above the other, so whatever comes up through them gets brighter from its highest end on. The shadow of the edge is the real one.
  */
-import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { BoxGeometry, Color, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import { liftFree, numbers, restOf, type Arena, type Frame, type Thing, type WeaponKind, type World } from '../sim';
 import { ownShape, shape, type LookName, type Model } from './models';
 import type { Pen } from './pen';
@@ -59,11 +59,12 @@ const block = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: n
 
 /** A frame of stone around the hole, level with the sand, with iron at its corners */
 function rimShape(): Model {
-  const { x, y } = LIFT, wide = 0.13, out = 0.03, bits: Bit[] = [];
+  // It hangs over the edge a little, so that no sand is seen between it and the wall
+  const x = LIFT.x - 0.004, y = LIFT.y - 0.004, wide = 0.134, low = -0.02, out = 0.03, bits: Bit[] = [];
   for (const side of [-1, 1]) {
     const from = side < 0 ? -y - wide : y, edge = side < 0 ? -x - wide : x;
-    bits.push([block(-x, x, -0.05, out, from, from + wide), 'stone', 0.75], [block(edge, edge + wide, -0.05, out, -y, y), 'stone', 0.66]);
-    for (const end of [-x - wide, x]) bits.push([block(end, end + wide, -0.05, out + 0.006, from, from + wide), 'iron', 0.16]);
+    bits.push([block(-x, x, low, out, from, from + wide), 'stone', 0.75], [block(edge, edge + wide, low, out, -y, y), 'stone', 0.66]);
+    for (const end of [-x - wide, x]) bits.push([block(end, end + wide, low, out + 0.006, from, from + wide), 'iron', 0.16]);
   }
   return shape(...bits);
 }
@@ -71,7 +72,7 @@ function rimShape(): Model {
 function leafShape(): Model {
   const bits: Bit[] = [], long = LIFT.x - 0.006, half = LIFT.y - 0.01, planks = 5, each = (half * 2) / planks, tints = [0.82, 0.66, 0.9, 0.72, 0.8];
   for (const [from, to, iron] of [[-long, -long + 0.072, true], [-long + 0.072, -0.17, false], [-0.17, -0.09, true], [-0.09, 0, false]] as const) {
-    if (iron) { bits.push([block(from, to, -0.04, 0.006, -half, half), 'iron', 0.14]); continue; }
+    if (iron) { bits.push([block(from, to, -0.04, 0.002, -half, half), 'iron', 0.14]); continue; }
     for (let i = 0; i < planks; i++) bits.push([block(from, to, -0.04, 0, -half + i * each + 0.004, -half + (i + 1) * each - 0.004), 'wood', tints[i]]);
   }
   return shape(...bits);
@@ -80,7 +81,7 @@ function leafShape(): Model {
 function shaftShape(): Model {
   const { x, y } = LIFT, thick = 0.12, rows = 6, high = (DEEP + 0.15) / rows, bits: Bit[] = [];
   for (let row = 0; row < rows; row++) {
-    const top = -0.004 - row * high, low = top - high, shift = row % 2 ? 0.5 : 0;
+    const top = -0.001 - row * high, low = top - high, shift = row % 2 ? 0.5 : 0;
     for (const side of [-1, 1]) {
       for (const [half, far, along] of [[x, y, true], [y, x, false]] as const) {
         const n = along ? 4 : 2, each = (half * 2) / n;
@@ -115,7 +116,7 @@ function plateShape(): Model {
 }
 const rim = () => ownShape('hatchRim', rimShape), leaf = () => ownShape('hatchLeaf', leafShape), shaft = () => ownShape('hatchShaft', shaftShape), plate = () => ownShape('hatchPlate', plateShape);
 const rope = () => ownShape('hatchRope', () => shape([block(-0.018, 0.018, -1, 0, -0.018, 0.018), 'cloth', 1.25]));
-const grain = () => ownShape('hatchGrain', () => shape([new BoxGeometry(1, 1, 1), 'sand', 1.5]));
+const grain = () => ownShape('hatchGrain', () => shape([new IcosahedronGeometry(0.62, 0), 'sand', 1.5]));
 
 /** Sand that runs into the gap while they tremble, and from the leaves when they fall: when it comes, along the gap, how far beside it at first, how large */
 const GRAINS = Array.from({ length: 22 }, (_, i) => {

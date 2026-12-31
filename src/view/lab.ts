@@ -23,7 +23,9 @@ function standing(id: string, slot: () => Slot): LabItem {
 }
 
 const ARENA: Arena = { id: 'lab', width: 12, height: 12, walls: [], columns: [], places: [{ x: 1, y: 1 }], boxes: [{ x: 6, y: 6 }] };
-/** With the real rules: it trembles, a box comes up, opens, and goes down again */
+/** Then somebody has taken it, and the empty platform goes down */
+const TAKEN = 4.6;
+/** With the real rules: the leaves tremble and open, a weapon comes up, is gone, and all of it closes again */
 class Opening implements Moving {
   readonly object = new Group();
   private readonly pen = new Pen(this.object as unknown as Scene);
@@ -48,7 +50,7 @@ class Opening implements Moving {
     if (steps < this.world.step) this.again();
     do {
       const { world } = this, plays = world.step < steps;
-      if (plays) { this.before = remember(world); stepWorld(world, []); }
+      if (plays) { this.before = remember(world); stepWorld(world, []); if (world.step * numbers.STEP > TAKEN) world.things = []; }
       this.draw(plays, world.step < steps ? 1 : 1 - (steps - time / numbers.STEP));
     } while (this.world.step < steps);
   };

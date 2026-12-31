@@ -62,7 +62,8 @@ interface Hole { x: number; z: number }
 const holesOf = (arena: Arena): Hole[] => arena.boxes.flatMap(({ x, y }) => copiesOf(arena, x, y).map(([dx, dz]) => ({ x: x - arena.width / 2 + dx, z: y - arena.height / 2 + dz })));
 /** Flat, with these holes: a net of rectangles without those. Every line goes all the way through, so there are no cracks. */
 export function holed(wide: number, high: number, holes: readonly Hole[]): BufferGeometry {
-  const { x: hx, y: hz } = numbers.LIFT, lines = (half: number, at: readonly number[], size: number): number[] => [...new Set([-half, half, ...at.flatMap((c) => [c - size, c + size])].filter((v) => Math.abs(v) <= half))].sort((a, b) => a - b);
+  // Its edge is below the frame of the hatch
+  const hx = numbers.LIFT.x + 0.04, hz = numbers.LIFT.y + 0.04, lines = (half: number, at: readonly number[], size: number): number[] => [...new Set([-half, half, ...at.flatMap((c) => [c - size, c + size])].filter((v) => Math.abs(v) <= half))].sort((a, b) => a - b);
   const xs = lines(wide / 2, holes.map((h) => h.x), hx), zs = lines(high / 2, holes.map((h) => h.z), hz), index: number[] = [];
   for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < xs.length; i++) {
     const x = (xs[i]! + xs[i + 1]!) / 2, z = (zs[j]! + zs[j + 1]!) / 2, a = j * xs.length + i, b = a + xs.length;
