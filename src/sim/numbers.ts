@@ -95,7 +95,13 @@ export const PIN = { every: 0.35, kills: 6, longest: 6, slide: 0.1, stays: 0.25 
 
 export const RISE = 2.5;
 /** first: a shield for everybody, a blade for everybody, something heavy in the middle. heavy: the share of heavy things later. ahead: a later box stands there so long before it opens. */
-export const BOXES = { first: [3, 9, 14], every: 8, heavy: 0.35, ahead: 2 };
+export const BOXES = { first: [3, 9, 14], later: 24, every: 8, heavy: 0.35, ahead: 2.5 };
+/**
+ * A weapon comes up on a lift. Seconds: the leaves tremble (before), swing down into the shaft (opens), the platform comes up (up), and
+ * then it can be taken. x, y: half of the hole. From the moment the leaves go down until it is there nobody stands in it: whoever does is
+ * pushed off as it opens, `feet` from its edge and never by more than `push` metres in a step.
+ */
+export const LIFT = { before: 1, opens: 0.4, up: 1, x: 0.72, y: 0.42, feet: 0.3, push: 0.12 };
 /** From the stands: how long the shadow is there, and how long until the next one */
 export const STONE = { shadow: 0.8, first: 2, radius: { stone: 0.35, spear: 0.2 } };
 /** Seconds in which nothing hits somebody whose device has just gone. The pause comes after about one. */

@@ -305,16 +305,16 @@ describe('winner celebration, hatches, and closing edge timing', () => {
     expect(roarCue!.crowd).toBe('matchWin');
   });
 
-  test('hatches tremble at -1 s, rise at -0.5 s, and sink at +0.56 s from sim steps without repeating', () => {
+  test('lifts tremble 2.4 s before, come up from 1.4 s before, and go down after a second once the weapon is gone, without repeating', () => {
     const world = createWorld({ arena: ARENAS[0]!.small, people: ['a', 'b'], seed: 5 });
     world.phase = 'fight';
     const place = world.arena.boxes[0]!;
-    world.boxes = [{ x: place.x, y: place.y, inside: 'greatsword', opensIn: 1.2 }];
+    world.boxes = [{ x: place.x, y: place.y, inside: 'greatsword', opensIn: 2.6 }];
     const hatches = new HatchSound();
     hatches.begin(world);
 
     const seen: { step: number; recipe: string }[] = [];
-    for (let step = 1; step <= 130; step++) {
+    for (let step = 1; step <= 260; step++) {
       world.step = step;
       const events: GameEvent[] = [];
       if (world.boxes.length) {
@@ -329,13 +329,10 @@ describe('winner celebration, hatches, and closing edge timing', () => {
     }
 
     expect(seen.map((s) => s.recipe)).toEqual(['hatchTremble', 'boxRise', 'boxSink']);
-    // Tremble ~0.2s in (12 steps), rise ~0.7s in (42 steps), open at 72, sink at ~106 steps
-    expect(seen[0]!.step).toBeGreaterThanOrEqual(11);
-    expect(seen[0]!.step).toBeLessThanOrEqual(14);
-    expect(seen[1]!.step).toBeGreaterThanOrEqual(41);
-    expect(seen[1]!.step).toBeLessThanOrEqual(44);
-    expect(seen[2]!.step).toBeGreaterThanOrEqual(105);
-    expect(seen[2]!.step).toBeLessThanOrEqual(108);
+    // Of 156 steps until it can be taken. Nothing lies there and nobody is near
+    expect(Math.abs(seen[0]!.step - 12)).toBeLessThan(3);
+    expect(Math.abs(seen[1]!.step - 72)).toBeLessThan(3);
+    expect(Math.abs(seen[2]!.step - 217)).toBeLessThan(3);
   });
 
   test('closing edge fire strength ramps smoothly from world.edge and fades on round over', () => {

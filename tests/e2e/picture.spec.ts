@@ -36,9 +36,9 @@ for (const renderer of ['', 'old']) {
     expect(above).toBeGreaterThan(0.3);
     expect(below).toBeLessThan(0.05);
     await page.goto('about:blank');
-    await page.goto(`/?renderer=${renderer}#lab=hatch&t=0.5`);
+    await page.goto(`/?renderer=${renderer}#lab=hatch&t=2.5`);
     await expect(page.locator('.lab-views canvas')).toHaveCount(1);
-    await expect(page.locator('.lab output')).toHaveText('0.50');
+    await expect(page.locator('.lab output')).toHaveText('2.50');
     expect(errors).toEqual([]);
   });
 }

@@ -9,6 +9,7 @@ export { blocksWith, guardOf, strikeOf, strikesWith, throwsWith } from './fighte
 export { handFor, hasRoom, somethingNear, wouldTake } from './hands';
 export { somebodyDown } from './ground';
 export { isOpen, openGround } from './edge';
+export { liftFree } from './stands';
 export { createMatch, endRound, startRound, wonBy } from './match';
 export { botInput, createBrain } from './bot';
 export { turnTo, wrap, wrapDelta, wrapDeltaIn } from './space';

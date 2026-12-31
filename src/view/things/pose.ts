@@ -42,6 +42,17 @@ export function lying(kind: WeaponKind, id: number, out: Pose): Pose {
   return Object.assign(out, { y: lift, pitch: pitch * way, roll: roll * side, pivot: isShield(kind) ? 0 : (tip + pommel) / 2 });
 }
 
+/**
+ * On the platform of a lift, that is 0,0,0: its lower end to the left, the higher one on the rest. Whatever is longer than the hole (`half` of
+ * it) stands up in the shaft as steeply as it has to, so its point is in the light first, and lies down while the last bit is pulled up.
+ * settled: 1 it has slid back to the middle, where the rules have it.
+ */
+export function lifted(kind: WeaponKind, rest: { x: number; high: number }, half: number, deep: number, settled: number, out: Pose): Pose {
+  const { tip, pommel, lift } = SHAPES[kind], long = tip - pommel, low = mix(Math.max(-half, -long / 2), -long / 2, settled);
+  const steep = Math.max(Math.atan2(rest.high, rest.x - low), Math.min(Math.atan2(deep, half * 2), long > half * 2 ? Math.acos((half * 2) / long) : 0));
+  return Object.assign(out, { x: low, y: lift, z: 0, angle: 0, pitch: -steep, roll: 0, pivot: pommel });
+}
+
 /** From the air to the ground. `left`: 1 it has just stopped flying, 0 it lies. It tumbles once around itself. flew: how a stone was turned when it stopped, it goes on from there. */
 export function falling(kind: WeaponKind, id: number, height: number, left: number, out: Pose, flew = { pitch: 0, roll: 0 }): Pose {
   lying(kind, id, out);

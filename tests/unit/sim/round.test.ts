@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { arenaOf, createWorld, leave, numbers, WEAPONS, type World } from '../../../src/sim';
-import { all, fight, go, lay, STRIKE, states, tap } from './help';
+import { all, FIELD, fight, go, lay, STRIKE, states, tap } from './help';
 
 const round = (people: number, seed = 1): World => {
   const world = createWorld({ arena: arenaOf('sands', people), people: Array.from({ length: people }, (_, i) => `p${i}`), seed });
@@ -49,21 +49,21 @@ test('boxes never open on an occupied hatch, wait quietly if all are full, and s
   const world = fight([{ x: 1, y: 1 }, { x: 15, y: 8 }]);
   const [middle, second] = world.arena.boxes;
   lay(world, 'stone', middle!.x, middle!.y);
-  world.boxes = [{ x: middle!.x, y: middle!.y, inside: 'greatsword', opensIn: 1.5 }];
-  const moved = all(go(world, 2), 'box');
+  world.boxes = [{ x: middle!.x, y: middle!.y, inside: 'greatsword', opensIn: 2.6 }];
+  const moved = all(go(world, 3), 'box');
   expect(moved).toHaveLength(1);
   expect([moved[0]!.x, moved[0]!.y]).not.toEqual([middle!.x, middle!.y]);
 
-  // 2. All hatches occupied (by weapons or fallen/dead fighters): waits above 1.0 s without trembling until one is free
+  // 2. All hatches occupied (by weapons or fallen/dead fighters): waits above 2.4 s without trembling until one is free
   const full = fight([{ x: 1, y: 1 }, { x: 15, y: 8 }, { x: second!.x, y: second!.y }]);
   full.fighters[2]!.state = 'dead';
   for (const b of full.arena.boxes) if (b !== second) lay(full, 'stone', b.x, b.y);
-  full.boxes = [{ x: middle!.x, y: middle!.y, inside: 'sword', opensIn: 1.5 }];
+  full.boxes = [{ x: middle!.x, y: middle!.y, inside: 'sword', opensIn: 2.6 }];
   expect(all(go(full, 3), 'box')).toHaveLength(0);
-  expect(full.boxes[0]!.opensIn).toBeGreaterThan(1);
-  // Free the middle hatch: now it commits and opens within ~1.1 s
+  expect(full.boxes[0]!.opensIn).toBeGreaterThan(2.4);
+  // Free the middle hatch: now it commits and opens after ~2.4 s
   full.things = full.things.filter((t) => t.x !== middle!.x || t.y !== middle!.y);
-  expect(all(go(full, 1.3), 'box')).toMatchObject([{ x: middle!.x, y: middle!.y, kind: 'sword' }]);
+  expect(all(go(full, 2.6), 'box')).toMatchObject([{ x: middle!.x, y: middle!.y, kind: 'sword' }]);
 
   // 3. Dropped onto the hatch in the last second (already trembling): opens on schedule and slides the old thing off to the side
   const late = fight([{ x: 1, y: 1 }, { x: 15, y: 8 }]);
@@ -80,12 +80,32 @@ test('boxes never open on an occupied hatch, wait quietly if all are full, and s
 test('a shield nobody took keeps no blade waiting: it opens on time and the shield lies beside it (#73)', () => {
   const world = fight([{ x: 1, y: 1 }, { x: 15, y: 8 }]), [, place] = world.arena.boxes;
   lay(world, 'roundShield', place!.x, place!.y);
-  world.boxes = [{ x: place!.x, y: place!.y, inside: 'sword', opensIn: 1.5 }];
-  expect(all(go(world, 1.55), 'box')).toMatchObject([{ x: place!.x, y: place!.y, kind: 'sword' }]);
+  world.boxes = [{ x: place!.x, y: place!.y, inside: 'sword', opensIn: 2.6 }];
+  expect(all(go(world, 2.65), 'box')).toMatchObject([{ x: place!.x, y: place!.y, kind: 'sword' }]);
   go(world, 0.3);
   const [shield] = world.things;
   expect([shield!.kind, shield!.mode]).toEqual(['roundShield', 'ground']);
   expect(Math.abs(shield!.x - place!.x) > 0.8 || Math.abs(shield!.y - place!.y) > 0.5).toBe(true);
+});
+
+test('nobody stands in the hole of a lift: whoever is there is pushed off gently as it opens, whoever runs stops at its edge, and it is floor again when the weapon is there', () => {
+  const { LIFT } = numbers, [middle] = FIELD.boxes, { x, y } = { ...middle!, y: 5 }, arena = { boxes: [{ x, y }] };
+  const inHole = (f: { x: number; y: number }): boolean => Math.abs(f.x - x) < LIFT.x && Math.abs(f.y - y) < LIFT.y;
+  const world = fight([{ x: x + 0.05, y: y + 0.05 }, { x: x - 3, y: y + 0.02 }], arena);
+  world.boxes = [{ x, y, inside: 'sword', opensIn: 2 }];
+  let most = 0;
+  for (let i = 0; i < 60 * 1.95; i++) {
+    const was = { ...world.fighters[0]! };
+    go(world, 1 / 60, null, { moveX: 1 });
+    const [stood, runs] = world.fighters;
+    most = Math.max(most, Math.hypot(stood!.x - was.x, stood!.y - was.y));
+    if (world.boxes[0]!.opensIn < LIFT.up) expect([inHole(stood!), inHole(runs!)]).toEqual([false, false]);
+  }
+  expect(most * 60).toBeLessThan(3);
+  expect(most).toBeGreaterThan(0);
+  expect(states(world)).toEqual(['free', 'free']);
+  go(world, 0.4, null, { moveX: 1 });
+  expect(inHole(world.fighters[1]!)).toBe(true);
 });
 
 test('few people get places far from each other', () => {

@@ -36,6 +36,7 @@ the network ──────────────────────�
 | `src/kept.ts` | what a match needs to go on after the page was loaded again, because the picture did not come back | `sim` |
 | `src/people.ts` | who is there: from the lobby, or whoever has pressed something. Bots. | everything |
 | `src/lab.ts` | the frame of `#lab`. What is shown there comes from `lab.ts` in each folder | everything |
+| `src/ring/` | `#lab=ring`: a fight against three who only stand there, to try finished sounds. `stage.ts` (the rules, without an end), `list.ts` (the list at the edge), `marks.ts` (what is chosen and what somebody thinks of it) | everything |
 | `src/speed.ts`, `src/speedtext.ts` | `#lab=speed`: how quickly this device draws, as a text to be copied | everything |
 | `src/report.ts` | what has gone wrong on this device, and where a page stopped that hung. Kept on the device for the last three pages, shown by `#lab=speed` | nothing, all may import it |
 | `src/labitem.ts` | the types for it | nothing, all may import it |
@@ -260,6 +261,16 @@ export interface Part {
 }
 ```
 
+## Finished sounds
+
+All sounds are drawn in code. For some places there are finished files that sound better (#87): a blow with a blade, metal on a shield, and the audience. They may be part of the game but not be public, so **they are never committed here**, shown in a log or attached anywhere. They lie in the folder `morituri/` of a private repository, and `publish.yml` puts them into `sounds/morituri/`, which Git ignores. Everywhere else, in every checkout, pull request and test, they are missing and everything is drawn. So it is until they are loaded, and in browsers that do not know Opus (Safari before 18.4).
+
+- `npm run recorded -- <folder> --blow K --metalWood H` packs a folder of WAV files with its `index.json` (needs ffmpeg): `fight.ogg` for every fight, and `ring.ogg` with all other variants, which only `#lab=ring` loads. What it writes into `sounds/morituri/` goes into the private repository as it is.
+- `publish.yml` needs the secret `SOUNDS_KEY`, a key that can only read. If it is set and the files are missing or not those of their list (`-- --check`), nothing is published. To hear them on your own machine, with access: `git clone git@github.com:R0gner/couchgames-sounds.git sounds`.
+- `src/sound/files.ts` loads and decodes them at the side, and says which variant is heard in which place (`recordings.chosen`). `blows.ts` plays the air of a blow so early that it ends when the weapon arrives, and the hit with the event. The mixer treats a file like a drawn sound: voices, place, slow motion, loudness.
+- `audience.ts` is the audience from files: two loops that never meet at the same place again, each calm and excited (`Mood`: how excited, by kills, by how many are left and by who lies on the ground), a cry at a kill with drums, shields and voices at random (`Cries`), and the cheering at the end, which goes on until the next round begins. Several kills within a third of a second are one cry. It has its own clock, so slow motion does not stretch it. What has files is silent in `crowd.ts`, place by place. After a change of its loudness: `REAL_SOUNDS=1 PRINT_SOUND_TABLE=1 npx playwright test clinks` listens to the real files, if they lie there.
+- Tests bring small ones of their own (`recordedSounds`, `tests/unit/sound/made.ts`), whatever lies in `sounds/`.
+
 ## The picture
 
 - `view.show(frame)` is called for every picture. It keeps a pool of entities and never asks the rules for anything else.
@@ -272,6 +283,7 @@ export interface Part {
 
 - `#lab`: every figure, weapon, movement, thing of the arena and sound, one by one, with a slider for the time. Needed for looking at things and for the pictures in tests. `#lab=<id>&t=<seconds>` opens one and stops it there, `&path=1` shows the way of the blade and what the rules count as a hit, `&helmet=0..3` and `&color=0..7` dress them. The settings lead there. Several versions of a model are compared there: `public/models/versions/<name>/<version>.glb` (`fighter`, `spear`, `helmetFins`, ...) shows up by itself as a button that goes on to the next one, `&v.<name>=<version>` in the address. The game never loads one. Whoever has decided moves the file to `public/models/<name>.glb` and deletes the folder. Each folder has a `lab.ts` with a list of `LabItem` (`src/labitem.ts`).
 - `#play=bots&arena=<id>&seed=<n>`: a round of bots at once, `&speed=8` faster. `#play=keys`: into the fight with the keyboard, past the menu.
+- `#lab=ring`: the real fight for trying finished sounds, also from the menu of the lab. One is bare, one holds a round shield and one a large one. In the list one flips through the variants of each place, and the next blow already sounds like it. Controller: the cross chooses, minus marks, plus folds the list away. Keyboard: arrows, Enter, Tab. `&arms=axe` (`both`, `sword`, `greatsword`) begins with another weapon.
 - `window.morituri` in test builds: `flow.state`, `game.world`, `game.step(n)` goes on by hand and stops the clock, `hold(person, input)`. Browser tests use that, not the clock. `?draw=off` loads no picture at all.
 
 ## What looks wrong (`tools/check/`)

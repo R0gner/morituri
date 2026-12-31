@@ -55,6 +55,17 @@ export const en = {
     lost: 'NOTE: the graphics device was lost while it was measured. That is a fault of the driver or the browser.',
     behind: 'NOTE: this device does not keep up with its screen.', lowered: 'NOTE: the picture was too slow and was made simpler by itself.', away: 'NOTE: the page was in the background for a while, so the numbers do not count. Please measure again.',
   },
+  // #lab=ring: finished sounds, tried in the fight. The letters are those of the comparison before.
+  ring: {
+    link: 'Sound ring', title: 'Morituri, sounds in the ring', today: 'As today, drawn', turns: 'All by turns, as in the game', on: 'the next one', back: 'the one before', mark: 'Mark', open: 'Open the list', fold: 'Fold away', end: 'End of a round', told: 'Copy the marks', leave: 'Back to the lab', copy: 'Copy', close: 'Close', copied: 'Copied, you can paste it now.', notCopied: 'Could not copy it. Please mark the text and copy it.', plays: '{place}: {what}', nowPlays: '{place}, playing now: {what}', byPad: 'Cross: choose. Minus: mark. Plus: fold away.', byKeys: 'Arrows: choose. Enter: mark. Tab: fold away.',
+    places: { blow: 'Blow', metalWood: 'Metal on wood', killCheer: 'Cry at a kill', crowdBed: 'Audience all the time', winCheer: 'Cheering at the end' },
+    marks: { super: 'super', fine: 'usable', no: 'no' },
+    arms: { both: 'Sword and shield', sword: 'Sword alone', axe: 'Axe', greatsword: 'Greatsword' },
+    variants: {
+      blow: { A: 'Exaggerated and brutal', B: 'Punchy 16-bit FM synthesis', C: 'Drawn swing and blow (dark)', D: 'Sharp stroke of a metal blade', E: 'Crisp mobile game', F: 'Dry, built from single layers', G: 'Short dry fantasy blow', H: 'Comic and cartoon', I: 'Wet cut through flesh', J: 'Pure foley (cabbage and leather)', K: 'Film trailer with deep bass', L: 'Samurai katana, quick as lightning', M: 'Dramatic impact of a sword', N: '16-bit console', O: 'Loud hard stroke of steel', P: 'Short swing into a hard hit', Q: 'Arcade of the nineties', R: 'Heavy Japanese action game', S: 'Drawn swing and blow (bright)' } as Record<string, string>,
+      metalWood: { A: 'Arcade of the nineties', B: 'Drawn dull knock on wood (tight)', C: 'Exaggerated, with splinters', D: 'Blade bounces hard off armour', E: 'Short hard knock of metal', F: 'Wooden clapper and a deep thud of the shield', G: 'Dry, built from single layers', H: 'Full heavy blow on wood', I: 'Documentary oak foley', J: '16-bit console', K: 'Short dry knock on hardwood', L: 'Comic bonk with metal bouncing off', M: 'Heavy Japanese action game', N: 'Crisp dry block of wood', O: 'Bright parry of metal blades', P: 'Drawn dull knock on wood (old)', Q: 'Film trailer with heavy bass', R: 'Physical model of a wooden board', S: 'Crisp mobile game' } as Record<string, string>,
+    },
+  },
   sound: {
     title: 'Sound lab',
     master: 'Master',
@@ -144,8 +155,8 @@ export const en = {
       boxLight: 'Box opens (regular)',
       boxHeavy: 'Box opens (heavy middle)',
       hatchTremble: 'Hatch trembles in sand',
-      boxRise: 'Box rises from hatch',
-      boxSink: 'Box sinks back down',
+      boxRise: 'Lift comes up',
+      boxSink: 'Empty lift goes down',
       edgeIgnite: 'Closing edge: fire ignites',
       edgeFire: 'Closing edge: burning line',
       stoneThrown: 'Stands: Incoming stone',

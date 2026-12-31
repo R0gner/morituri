@@ -49,8 +49,8 @@ export function hushKeys(): void {
 }
 
 /** At most once for a picture: it forgets the taps of this layout */
-export function readKeyboard(layout: KeyLayout = 'keys'): Input {
-  const codes = (name: KeyPart): readonly string[] => (layout === 'keys' ? [...LAYOUTS.keys[name], ...WITH_MOUSE[name]] : LAYOUTS[layout][name]);
+export function readKeyboard(layout: KeyLayout = 'keys', without: readonly string[] = []): Input {
+  const codes = (name: KeyPart): readonly string[] => (layout === 'keys' ? [...LAYOUTS.keys[name], ...WITH_MOUSE[name]] : LAYOUTS[layout][name]).filter((k) => !without.includes(k));
   const on = (name: KeyPart): boolean => codes(name).some((k) => tapped.has(k) || (held.has(k) && !old.has(k)));
   const x = Number(on('right')) - Number(on('left')), y = Number(on('down')) - Number(on('up')), far = Math.max(1, Math.hypot(x, y));
   const input: Input = { ...emptyInput(), moveX: x / far, moveY: y / far, strike: on('strike'), block: on('block'), throw: on('throw'), take: on('take'), roll: on('roll'), jump: on('jump') };
