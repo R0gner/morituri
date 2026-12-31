@@ -42,7 +42,7 @@ const THROW: Move = {
 };
 
 export const spear: WeaponMoves = {
-  block: { hand: level([0.27, 0.41, 1.23], [-0.9, 0.03, 0.44], [0.38, 0.86, -0.34]), low: 0.07 },
+  block: { hand: level([0.27, 0.41, 1.23], [-0.9, 0.03, 0.44], [0.1, -0.95, -0.3]), low: 0.07 },
   tilt: 30, swings: 0.2, carry: { back: CARRY, front: level([0.33, 0.23, 1.07], [-0.13, 0.93, 0.36], [0.56, -0.1, -0.83]) },
   strikes: [LOW, HIGH], throw: THROW,
 };

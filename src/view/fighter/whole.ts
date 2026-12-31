@@ -178,7 +178,7 @@ function withBoth(move: Move, kind: WeaponKind | null): Move {
   if (!second) return move;
   const known = both.get(move) ?? new Map<WeaponKind, Move>(), there = known.get(kind);
   if (there) return there;
-  const made: Move = { ...move, left: undefined, tilt: MOVES[kind].tilt, second: { below: second.below, elbow: move.second?.elbow ?? [[0, MOVES[kind].leads ? [-0.48, -0.36, -0.8] : [-0.67, 0.19, -0.71]]] } };
+  const made: Move = { ...move, left: undefined, tilt: MOVES[kind].tilt, second: { below: second.below, elbow: move.second?.elbow ?? [[0, MOVES[kind].leads ? [-0.66, -0.06, -0.75] : [-0.38, -0.58, -0.72]]] } };
   both.set(move, known.set(kind, made));
   return made;
 }

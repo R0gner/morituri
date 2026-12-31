@@ -124,7 +124,6 @@ const HANDED_ON: readonly Exception[] = [
 const BLOWS: readonly Exception[] = [
   { rule: 'jump', kind: 'hand', on: 'swing', within: 0.12, most: 1.15, mostTurn: 135, reason: 'the blow itself: the weapon is at the other side within two or three steps' },
   { rule: 'back-and-forth', kind: 'hand', on: 'swing', before: 0.3, within: 0.3, most: 0.05, mostTurn: 8, reason: 'a weapon is drawn back, goes through and comes back again' },
-  { rule: 'back-and-forth', kind: 'hand', on: 'throw', before: 0.4, within: 0.1, most: 0.05, mostTurn: 10.5, reason: 'a spear tilts while it is drawn back, and the other arm swings against it' },
 ];
 
 /** Time is eight times slower at once from the last kill on, `LAST_KILL`: whoever is in the middle of a blow has been quick until then. It is told when the weapon is there, half a second later. */

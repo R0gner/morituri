@@ -4,7 +4,7 @@ import { free, hold, type Hand, type Move, type Steps, type Three } from '../sol
 import { BELOW, FACE_ARM, FACE_LEFT, FALL_BACK, FALL_FACE, HIGH, HOLDS_DOWN, KNEES, LIFTED, BACK_ARM, BACK_LEFT, GUARD, OTHER, PUNCH, UP_FACE } from './body';
 import { air } from './feet';
 import { MOVES } from './index';
-import { CHEST, HIP } from './stand';
+import { CHEST, CHEST2, HIP, HIP2 } from './stand';
 
 // ---------------------------------------------------------------- the leap
 type Right = Move['right'];
@@ -22,10 +22,10 @@ export const DIVE: Move = {
 const UNDER: Move['second'] = { below: 0, elbow: [[0, [0.39, 0.42, -0.82]]] };
 const OUT: Move['second'] = { below: 0, elbow: [[0, [-0.7, -0.42, -0.56]]] };
 /** With a blade: the point goes first */
-const BLADE = hold([0.26, 0.82, 0.5], [0.3, 0.32, 0.9], [-0.21, 0.3, -0.93], [-0.12, -0.96, 0.25], { bend: 70 });
+const BLADE = hold([0.19, 0.82, 0.53], [0.62, 0.28, 0.73], [-1, -0.06, -0.09], [-0.47, -0.81, -0.34], { bend: 70 });
 const DIVE_STAB: Move = { ...DIVE, second: UNDER, right: [[0, hold([0.34, 0.2, 1.0], [0.1, 0.85, 0.5], [0, 0.5, -0.85], [0.9, -0.4, 0], { bend: 70 })], [0.16, hold([0.22, 0.86, 0.94], [0.12, 0.82, 0.56], [-0.75, 0.33, -0.57], [0.18, -0.98, 0.05], { bend: 70 })], [1 / 3, BLADE]] };
 /** A pole goes across, so that it does not dig itself in */
-const ACROSS = hold([0.32, 0.9, 0.41], [0.86, 0.22, 0.46], [-0.25, 0.96, -0.11], [-0.18, -0.67, -0.72], { bend: 70 });
+const ACROSS = hold([0.28, 0.92, 0.5], [0.93, 0.23, 0.29], [-0.18, 0.98, -0.12], [-0.27, -0.81, -0.53], { bend: 70 });
 const DIVE_BUTT: Move = { ...DIVE, exact: true, second: OUT, right: [[0, hold([0.12, 0.44, 1.08], [0.5, 0.5, 0.7], [-0.1, 0.8, -0.55], [0.9, -0.3, -0.4], { bend: 70 })], [0.06, hold([0.15, 0.82, 1.07], [0.6, 0.57, 0.56], [-0.33, 0.92, -0.23], [-0.03, -0.5, -0.87], { bend: 70 })], [0.16, hold([0.19, 0.82, 0.97], [0.78, 0.45, 0.44], [-0.4, 0.92, -0.03], [-0.13, -0.54, -0.83], { bend: 70 })], [1 / 3, ACROSS]] };
 
 /** Nobody there: flat onto the chest, it throws them up once more, the legs whip over. Then dazed, the hands look for the ground. */
@@ -42,7 +42,7 @@ export const MISS: Move = {
 
 /** What is in the hand comes down flat, for the point went first: a blade ahead of them, a pole across beyond the head, a shield under the arm */
 const lay = (p: Three, d: Three, e: Three, el: Three = [0.8, -0.4, 0.45]): Hand => hold(p, d, e, el, { bend: 80 });
-const BLADE_LIES = lay([0.32, 0.94, 0.06], [0.1, 0.99, 0.02], [0.99, -0.1, 0]), POLE_LIES = lay([0.3, 0.98, 0.07], [0.995, 0.06, 0.02], [-0.06, 0.995, 0], [-0.2, -0.72, -0.66]);
+const BLADE_LIES = lay([0.3, 0.94, 0.09], [0.12, 0.98, 0.1], [0.99, -0.1, 0]), POLE_LIES = lay([0.3, 0.98, 0.07], [0.995, 0.06, 0.02], [-0.06, 0.995, 0], [-0.2, -0.72, -0.66]);
 const ROUND_LIES = lay([0.52, 0.66, 0.12], [0, 1, 0], [0, 0, 1]), LARGE_LIES = lay([0.52, 0.66, 0.12], [-1, 0, 0], [0, 0, 1]);
 const lying = (from: Hand, lies: Hand): Move => ({ ...MISS, second: OUT, right: [[0, from], [0.05, lies], [0.12, { ...lies, p: [lies.p[0], lies.p[1], lies.p[2] + 0.06] }], [0.2, lies], [0.7, lies]] });
 const FLAT = { blade: lying(BLADE, BLADE_LIES), pole: { ...lying(ACROSS, POLE_LIES), exact: true }, roundShield: lying(free([0.32, 0.86, 0.3], [0.96, -0.15, 0.25], 40, 12), ROUND_LIES), largeShield: lying(free([0.32, 0.86, 0.3], [0.96, -0.15, 0.25], 40, 12), LARGE_LIES) };
@@ -59,6 +59,8 @@ function carried(name: 'jump' | 'up' | 'off', move: Move, kind: WeaponKind): Mov
   const key = `${name} ${kind}`, there = known.get(key), { carry: { back }, second } = MOVES[kind], stands = second?.elbow, elbows = move.second?.elbow;
   if (there) return there;
   const made: Move = { ...move, right: name === 'jump' ? [[0, back], ...move.right.slice(1)] : [...move.right.slice(0, -1), [move.length, back]] };
+  // A long pole is held with the other foot in front
+  if (isPole(kind) && name !== 'jump') Object.assign(made, { hip: [...move.hip.slice(0, -1), [move.length, ...HIP2]], chest: [...move.chest.slice(0, -1), [move.length, CHEST2]] });
   // So does the left hand, if it holds it as well
   if (stands && elbows) made.second = { below: second.below, elbow: name === 'jump' ? [[0, stands], [0.16, elbows[0]![1]]] : [[0, elbows[0]![1]], [move.length * 0.5, elbows[0]![1]], [move.length, stands]] };
   known.set(key, made);
@@ -89,8 +91,8 @@ const landing = (right: Right): Move => ({
 });
 const RAISED = PUNCH.right[PUNCH.right.length - 1]![1] as Hand;
 export const LAND = landing([[0, free([0.28, 0.84, 0.44], [0.87, -0.36, 0.33], 39, 13)], [0.08, free([0.18, 0.72, 0.32], [0.92, -0.15, 0.36], 40, 14)], [0.15, free([0.25, 0.65, 0.42], [0.97, -0.12, 0.23], 7, 10)], [0.27, free([0.42, 0.03, 1.27], [-0.37, -0.93, -0.01], -35, -28)], [0.35, RAISED]]);
-export const LAND_STAB = landing([[0, BLADE], [0.1, hold([0.36, 0.56, 0.6], [0.3, 0.91, 0.28], [0.96, -0.27, -0.03], [-0.11, -0.94, 0.33], { bend: 70 })], [0.28, HIGH], [0.35, HIGH]]);
-export const LAND_BUTT: Move = { exact: true, ...landing([[0, ACROSS], [0.08, hold([0.27, 0.98, 0.89], [0.87, 0.17, 0.46], [-0.26, 0.89, 0.38], [0.25, 0.32, -0.91], { bend: 70 })], [0.19, hold([0.18, 0.67, 1.38], [0.59, -0.21, 0.78], [-0.3, 0.93, 0.22], [0.27, 0.92, 0.3], { bend: 70 })], [0.3, LIFTED], [0.35, LIFTED]]) };
+export const LAND_STAB = landing([[0, BLADE], [0.1, hold([0.33, 0.5, 0.58], [0.53, 0.83, 0.18], [0.94, -0.32, 0.14], [-0.32, -0.82, 0.47], { bend: 70 })], [0.28, HIGH], [0.35, HIGH]]);
+export const LAND_BUTT: Move = { exact: true, ...landing([[0, ACROSS], [0.08, hold([0.26, 1.05, 0.85], [0.82, 0.05, 0.57], [-0.27, 0.88, 0.39], [-0.03, -0.35, -0.94], { bend: 70 })], [0.19, hold([0.19, 0.7, 1.4], [0.5, -0.36, 0.79], [-0.23, 0.95, 0.2], [0.3, 0.93, 0.22], { bend: 70 })], [0.3, LIFTED], [0.35, LIFTED]]) };
 
 /** Somebody has landed on them: folded around the knees, no air left, the head falls back. Goes over into BELOW. */
 export const CRUSHED: Move = {

@@ -12,7 +12,7 @@ import { createFighter, meetingOf, threatOf, type Figure } from '../src/view/fig
 import { DEMOS, step, worldOf, type Demo, type Named } from '../src/view/fighter/lab';
 import { hangsOn } from '../src/view/fighter/model';
 import { armOver, neckOver, PERSON } from '../src/view/fighter/limits';
-import { heldFor } from '../src/view/fighter/moves/winning';
+import { heldFor, JOY, waysWith } from '../src/view/fighter/moves/winning';
 import { apart, BODY as BONES, HELMET, inBoard, RODS, type Stick } from '../src/view/fighter/shapes';
 
 export { thrownReport } from './thrown';
@@ -263,13 +263,16 @@ const LIGHT = [null, ...WEAPON_KINDS.filter((k) => WEAPONS[k].hands === 1)], HEA
 const HOLDS: readonly (readonly [WeaponKind | null, WeaponKind | null])[] = [...LIGHT.flatMap((l) => LIGHT.map((r) => [l, r] as const)), ...HEAVY.map((k) => [k, k] as const)];
 const UP = -Math.PI / 2;
 /** The lab shows twelve pairs. These are all of them, for what is done with whatever one has. */
-const PAIRED: readonly Named[] = HOLDS.flatMap((holds) => {
+export const PAIRED: readonly Named[] = HOLDS.flatMap((holds) => {
   const name = holds[0] === holds[1] ? `${holds[0] ?? 'fists'}${holds[0] && WEAPONS[holds[0]].hands === 1 ? 's' : ''}` : `${holds[0] ?? 'nothing'}+${holds[1] ?? 'nothing'}`;
   const one = (id: string, length: number, what: Demo): Named => ({ id: `${id}-${name} (both hands)`, length, what: { holds, ...what } });
   const walks = (t: number): { moveX: number; moveY: number; lookX: number; lookY: number } => { const a = UP + (Math.floor(t / 0.8) * Math.PI) / 4; return { moveX: Math.cos(a), moveY: Math.sin(a), lookX: 0, lookY: -1 }; };
   return [
     one('roll', 1.2, { press: (t) => ({ moveY: -1, lookY: -1, roll: t > 0.2 && t < 0.25 }) }), one('walk', 6.4, { press: walks }),
     one('strike right', 1.5, { press: (t) => ({ lookY: -1, hand: [false, t > 0.3 && t < 1.1 && t % 0.5 < 0.05] }) }), one('strike left', 1.5, { press: (t) => ({ lookY: -1, hand: [t > 0.3 && t < 1.1 && t % 0.5 < 0.05, false] }) }),
+    one('guard', 1.4, { press: (t) => ({ lookY: -1, block: t > 0.2 && t < 1 }) }),
+    ...(holds.some(Boolean) ? [one('throw', 1.2, { press: (t) => ({ lookY: -1, throw: t > 0.18 && t < 0.24 }) })] : []),
+    ...[...waysWith(holds, true), 'joy' as const].map((way) => one(`win-${way}`, way === 'joy' ? JOY : 2.4, { wins: way })),
   ];
 });
 export const ALL: readonly Named[] = [...DEMOS, ...PAIRED];

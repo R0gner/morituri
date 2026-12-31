@@ -124,14 +124,19 @@ function boot(main: WeaponKind | null, other: WeaponKind | null): Winning {
 
 const ROAR = 0.7;
 function roar(main: WeaponKind | null, other: WeaponKind | null): Winning {
-  const up = wide(main), low = isTwo(main) ? HEAVY : main ? hold([0.42, 0.44, 1.1], [-0.68, 0.32, 0.66], [-0.81, 0.28, -0.52], [0.12, -0.95, -0.3]) : free([0.35, 0.28, 0.91], [-0.29, -0.64, 0.71], -35, 32);
-  const lowLeft = left(other ? carry(other) : free([0.35, 0.28, 0.91], [-0.29, -0.64, 0.71], -35, 32)), upLeft = left(wide(other)), more = (h: Hand, x: number, z: number): Hand => ({ ...h, p: [h.p[0] + x, h.p[1], h.p[2] + z] });
+  const crouched = (kind: WeaponKind | null): Hand => {
+    if (isTwo(kind)) return HEAVY;
+    if (kind === 'roundShield') return { ...ROUND, p: [0.42, 0.42, 1.02] };
+    if (kind === 'largeShield') return { ...LARGE, p: [0.42, 0.38, 0.98] };
+    return kind ? hold([0.42, 0.44, 1.1], [-0.68, 0.32, 0.66], [-0.81, 0.28, -0.52], [0.12, -0.95, -0.3]) : free([0.35, 0.28, 0.91], [-0.29, -0.64, 0.71], -35, 32);
+  };
+  const up = wide(main), low = crouched(main), lowLeft = left(crouched(other)), upLeft = left(wide(other)), more = (h: Hand, x: number, z: number): Hand => ({ ...h, p: [h.p[0] + x, h.p[1], h.p[2] + z] });
   return { again: ROAR, fists: true, move: {
     length: 3.1, marks: [0, 3.1],
     hip: [[0, ...HIP], [0.34, [0, -0.04, 0.68], [0, 24, 0]], [ROAR, [0, 0.04, 0.9], [0, -9, 0]], [1.1, [0, 0.05, 0.885], [0, -11, 0]], [2.0, [0, 0.05, 0.89], [0, -10, 0]], [2.5, [0, 0, 0.8], [0, 8, 0]], [3.1, [0, 0.04, 0.9], [0, -9, 0]]],
     chest: [[0, CHEST], [0.34, [0, 34, 0]], [ROAR, [0, -26, 0]], [1.1, [4, -30, 0]], [1.55, [-4, -30, 0]], [2.0, [3, -28, 0]], [2.5, [0, 14, 0]], [3.1, [0, -26, 0]]], head: [[0, [0, 3]], [0.34, [0, 34]], [ROAR, [0, -34]], [1.1, [7, -40]], [1.55, [-7, -40]], [2.0, [5, -36]], [2.5, [0, 10]], [3.1, [0, -34]]],
-    right: [[0, begins(main)], [0.34, low], [ROAR, up], [1.1, more(up, 0.05, 0.02)], [2.0, up], [2.5, low], [3.1, up]],
-    left: [[0, ready(other)], [0.34, lowLeft], [ROAR, upLeft], [1.1, more(upLeft, -0.05, 0.02)], [2.0, upLeft], [2.5, lowLeft], [3.1, upLeft]],
+    right: [[0, begins(main)], ...(isShield(main) ? [] : [[0.34, low] as const]), [ROAR, up], [1.1, more(up, 0.05, 0.02)], [2.0, up], [2.5, low], [3.1, up]],
+    left: [[0, ready(other)], ...(isShield(other) ? [] : [[0.34, lowLeft] as const]), [ROAR, upLeft], [1.1, more(upLeft, -0.05, 0.02)], [2.0, upLeft], [2.5, lowLeft], [3.1, upLeft]],
     feet: WIDE,
   } };
 }
@@ -139,12 +144,14 @@ function roar(main: WeaponKind | null, other: WeaponKind | null): Winning {
 /** A jump with everything in the air */
 export const JOY = 1.15;
 function joy(main: WeaponKind | null, other: WeaponKind | null): Winning {
-  const low = isTwo(main) ? HEAVY : main && !isShield(main) ? hold([0.46, 0.31, 0.97], [0.25, 0.44, 0.86], [0.52, 0.69, -0.51], [-0.96, -0.27, 0.09]) : main ? carry(main) : free([0.34, -0.07, 0.94], [0.44, -0.16, 0.88], 31, 15), high = isLong(main) ? hold([0.36, 0.32, 1.92], [0.14, -0.21, 0.97], [0.24, 0.96, 0.11], [0.43, -0.04, -0.9], { bend: 60 }) : wide(main, -0.16, 0.12), flight = [[0, 0], [0.4, 0], [0.5, 1], [0.76, 1], [0.84, 0]] as const;
+  const crouched = (kind: WeaponKind | null): Hand => (kind ? hold([0.46, 0.31, 0.97], [0.25, 0.44, 0.86], [0.52, 0.69, -0.51], [-0.96, -0.27, 0.09]) : free([0.34, -0.07, 0.94], [0.44, -0.16, 0.88], 31, 15));
+  // Down in the knees a shield goes along with the body
+  const low = (kind: WeaponKind | null, turned: (h: Hand) => Hand): [number, Hand][] => (isShield(kind) ? [] : [[0.3, turned(isTwo(kind) ? HEAVY : crouched(kind))]]), high = isLong(main) ? hold([0.36, 0.32, 1.92], [0.14, -0.21, 0.97], [0.24, 0.96, 0.11], [0.43, -0.04, -0.9], { bend: 60 }) : wide(main, -0.16, 0.12), flight = [[0, 0], [0.4, 0], [0.5, 1], [0.76, 1], [0.84, 0]] as const;
   return { again: JOY, fists: true, move: {
     length: JOY, marks: [0, JOY],
     hip: [[0, ...HIP], [0.3, [0, -0.06, 0.6], [0, 30, 0]], [0.44, [0, 0, 0.95], [0, 2, 0]], [0.62, [0, 0, 1.3], [0, -8, 0]], [0.8, [0, 0, 0.93], [0, 2, 0]], [0.92, [0, -0.03, 0.72], [0, 16, 0]], [JOY, [0, 0, 0.88], [0, 2, 0]]],
     chest: [[0, CHEST], [0.3, [0, 30, 0]], [0.46, [0, -12, 0]], [0.62, [0, -24, 0]], [0.92, [0, 12, 0]], [JOY, [0, 0, 0]]], head: [[0, [0, 3]], [0.3, [0, 16]], [0.6, [0, -30]], [0.92, [0, 4]], [JOY, [0, -6]]],
-    right: [[0, begins(main)], [0.3, low], [0.56, high], [0.76, high], [JOY, isTwo(main) ? HEAVY : main ? carry(main) : free([0.51, 0.2, 1.3], [0.85, -0.15, -0.5], 5, 4)]], left: [[0, ready(other)], ...(isShield(other) ? [] : [[0.3, left(other ? carry(other) : free([0.34, -0.07, 0.94], [0.44, -0.16, 0.88], 31, 15))] as const]), [0.56, left(wide(other, -0.16, 0.12))], [0.76, left(wide(other, -0.16, 0.12))], [JOY, left(beside(other))]],
+    right: [[0, begins(main)], ...low(main, (h) => h), [0.56, high], [0.76, high], [JOY, isTwo(main) ? HEAVY : main === 'roundShield' ? ROUND : main ? carry(main) : free([0.51, 0.2, 1.3], [0.85, -0.15, -0.5], 5, 4)]], left: [[0, ready(other)], ...low(other, left), [0.56, left(wide(other, -0.16, 0.12))], [0.76, left(wide(other, -0.16, 0.12))], [JOY, left(other === 'roundShield' ? ROUND : other === 'largeShield' ? LARGE : beside(other))]],
     feet: [stands(-0.17, 0.05, 10, 0.05, 0.2, L), stands(0.17, 0, -14, 0.12, 0.28, R)],
     air: [{ much: flight, places: [[0, -0.05, 0.05, -0.86, 40], [0.62, -0.08, -0.22, -0.66, 60], [0.84, -0.04, 0.04, -0.86, 10]] }, { much: flight, places: [[0, 0.05, 0.05, -0.86, 40], [0.62, 0.08, 0.16, -0.62, 40], [0.84, 0.04, 0.04, -0.86, 10]] }],
   } };
