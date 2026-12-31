@@ -13,7 +13,7 @@ The look: simple, strong shapes with good light. Late afternoon in an arena, war
 - Origin of a shield: the grip. Its face looks along -Z, up is +Y.
 
 ## Shape
-- A weapon has 300 to 1500 triangles, a gladiator at most 14000 (the light one in the lab 7500), its file at most 400 KB, a column 800.
+- A weapon has 300 to 1500 triangles, a gladiator at most 14000 (the light one in the lab 7500), its file at most 400 KB, a column 800. The samples for close by (`A`, `B`, `C` in the lab, issue #80, made by `art/fighter/_near.py`) may have 45000 with helmet, pictures of 1024 and 2.5 MB; `tools/near/shots.mjs` puts them next to each other.
 - Bevel edges that catch light (5 to 15 mm). No loose or overlapping faces, no holes, normals outward. Weapons are closed shapes.
 - The silhouette from above tells which weapon it is. If two look alike at 80 pixels, change one.
 
