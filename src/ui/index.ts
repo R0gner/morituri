@@ -12,7 +12,7 @@ export { News } from './news';
 export { personScreen } from './person';
 export { codeScreen, inviteScreen, onlineScreen, scan, sorryScreen } from './rooms';
 export { showPointer } from './pointer';
-export { endScreen, homeScreen, isTouch, leaveScreen, movedScreen, pauseScreen, startScreen, waitsFor, type Elsewhere, type Row, type StartState, type Ways, withoutScreen } from './screens';
+export { endScreen, homeScreen, isTouch, leaveScreen, movedScreen, pauseScreen, startScreen, waitsFor, type Begins, type Elsewhere, type Row, type StartState, type Ways, withoutScreen } from './screens';
 export { Signs } from './signs';
 export { Upright } from './upright';
 export { showBelow, showUseful, touchButtons } from './touch';

@@ -141,6 +141,10 @@ export class PageRoster implements Roster {
   private suffix = '';
   /** Those at other devices */
   others: readonly Person[] = [];
+  /** Who of this device is ready, on the page where everybody chooses */
+  readonly ready = new Set<string>();
+  /** Nobody has touched this device for long, or looks at it. Only others at other devices need to know it. */
+  idle = false;
   constructor(private readonly has: (device: string) => boolean) {}
 
   people(): Person[] { return this.places.filter((p) => !p.out).map((p) => p.person); }
@@ -151,6 +155,8 @@ export class PageRoster implements Roster {
   }
   /** Online nobody stops the fight because of a controller */
   missing(): Person[] { return this.suffix ? [] : this.places.filter((p) => !p.out && !this.has(p.device)).map((p) => p.person); }
+  /** Nobody waits for them */
+  gone(person: string): boolean { const device = this.deviceOf(person); return !device || !this.has(device) || (!!this.suffix && this.idle); }
   without(person: string): void { const place = this.places.find((p) => p.person.id === person); if (place) place.out = true; }
   keep(): unknown { return { places: this.places, next: this.next, suffix: this.suffix }; }
   back(kept: unknown): void { Object.assign(this, kept); }
@@ -160,6 +166,7 @@ export class PageRoster implements Roster {
     if (on === !!this.suffix) return;
     this.suffix = on ? `-${Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(16).padStart(2, '0')).join('')}` : '';
     if (!on) this.others = [];
+    this.ready.clear();
     for (const { person } of this.places) person.id = person.id.split('-')[0]! + this.suffix;
   }
   /** With a controller somebody gets back what was lost last, whatever number the browser gives it now. others: who fights at the moment, bots as well. false: there is no room. */
@@ -179,6 +186,7 @@ export class PageRoster implements Roster {
   }
   leave(person: string): void {
     this.places = this.places.filter((p) => p.person.id !== person);
+    this.ready.delete(person);
     const keys = this.places.filter((p) => p.device.startsWith('keys'));
     if (keys.length === 1) keys[0]!.device = 'keys';
   }
@@ -191,16 +199,16 @@ export class PageRoster implements Roster {
     first.device = 'keys-left';
     this.join('keys-right');
   }
-  /** The next colour that nobody has */
-  recolor(id: string): void {
+  /** The next colour that nobody has, or the one before */
+  recolor(id: string, by: 1 | -1 = 1): void {
     const person = this.of(id);
     if (!person) return;
-    const at = COLORS.indexOf(person.color), order = [...COLORS.slice(at + 1), ...COLORS.slice(0, at + 1)];
+    const at = COLORS.indexOf(person.color), after = [...COLORS.slice(at + 1), ...COLORS.slice(0, Math.max(0, at))], order = [...(by > 0 ? after : after.reverse()), person.color];
     person.color = order.find((c) => c === person.color || !this.all().some((p) => p.color === c))!;
     this.remember(id);
   }
   /** As the server has it. Nobody has chosen that, so it is not kept. */
-  repaint(id: string, color: string): void { const person = this.of(id); if (person) person.color = color; }
+  repaint(id: string, color: string): void { const person = this.of(id); if (person && person.color !== color) { person.color = color; this.ready.delete(id); } }
   paint(id: string, color: string): void { const person = this.of(id); if (person) { person.color = color; this.remember(id); } }
   rename(id: string, name: string): void {
     const person = this.of(id);

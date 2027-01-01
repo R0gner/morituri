@@ -152,7 +152,9 @@ test('somebody still chooses a figure on the phone that is their controller: bot
   try {
     const ada = await lobby.frame('Ada'), ben = await lobby.frame('Ben'), cem = lobby.idOf('Cem');
     await turn(lobby, 'Ben');
-    for (const name of ['Ada', 'Ben']) await expect(lobby.game(name).locator('[data-go=fight]')).toHaveText('Warte auf Cem');
+    // Only Ada, who decides for all, could go ahead
+    await expect(lobby.game('Ada').locator('[data-go=fight]')).toContainText('Wartet auf Cem');
+    await expect(lobby.game('Ben').locator('[data-go=fight]')).toHaveText('Wartet auf Cem');
     expect(await ada.evaluate(() => (window as unknown as Win).morituri.line.client.members.length)).toBe(2);
     await lobby.game('Ben').locator('[data-go=fight]').tap();
     lobby.choosing('Cem', false);

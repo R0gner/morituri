@@ -13,7 +13,7 @@ export const MENUS = ['rules', 'settings', 'credits', 'how to play'] as const;
 /** Everything around a fight. The notes are above it and above menus. */
 export const FIGHT = ['names above the heads', 'what the buttons do', 'who does not fight', 'the dead', 'a round is over', 'pause', 'somebody is gone', 'without them?', 'the end'] as const;
 /** Only without a lobby */
-export const ALONE = ['a name with the keys', 'a name with a controller', 'whether to leave', 'online', 'a code with the keys', 'a code with a controller', 'a room', 'invite', 'the room is closed', 'a wrong code too often', 'the home screen'] as const;
+export const ALONE = ['who is ready', 'somebody waits', 'a name with the keys', 'a name with a controller', 'whether to leave', 'online', 'a code with the keys', 'a code with a controller', 'a room', 'invite', 'the room is closed', 'a wrong code too often', 'the home screen'] as const;
 type Moment = (typeof MENUS | typeof FIGHT | typeof ALONE)[number];
 
 /** Kinds of devices, as src/input calls them. Each has other signs. */
@@ -28,7 +28,7 @@ interface Inside {
   line: object | null;
   deeds: { names: Map<string, string>; own: Map<string, number>; kills: Map<string, number>; longest: object };
   options: { devices: Record<string, unknown> };
-  page: { has(device: string): boolean; people(): { id: string; name: string }[]; rename(id: string, name: string): void } | null;
+  page: { has(device: string): boolean; ready: Set<string>; people(): { id: string; name: string }[]; rename(id: string, name: string): void } | null;
   roster: { personOf(device: string): string | null; people(): { id: string }[]; missing(): unknown[]; without(id: string): void };
 }
 
@@ -95,6 +95,9 @@ export const show = (at: Page | Frame, moment: Moment, kind?: Kind): Promise<voi
       call(flow, 'finish', { ...game.match!, winner: b.id, wins: Object.fromEntries(wins().map((w, i) => [people()[i]!.id, w.wins])), people: people().map((p) => p.id) }, true);
       (flow as unknown as { deaf: number }).deaf = 0;
     },
+    // The longest that stands on the button that begins: two names, and that whoever leads may go ahead
+    'who is ready': () => { for (const p of f.page!.people()) if (p.id !== 'p2' && p.id !== 'p3') f.page!.ready.add(p.id); call(flow, 'refresh'); },
+    'somebody waits': () => { for (const p of f.page!.people()) if (p.id !== 'p1' && p.id !== 'p3') f.page!.ready.add(p.id); f.kind = 'nintendo'; call(flow, 'refresh'); },
     'a name with the keys': () => f.ways['person']!('p1'),
     'a name with a controller': () => f.ways['person']!('p2'),
     'whether to leave': () => call(flow, 'askLeave', 'p2'),
@@ -114,6 +117,7 @@ export const show = (at: Page | Frame, moment: Moment, kind?: Kind): Promise<voi
 export const leave = (at: Page | Frame): Promise<void> => at.evaluate(() => {
   const { flow, game } = window.morituri, f = flow as unknown as Inside, { signs } = f, call = (on: object, name: string, ...a: unknown[]): unknown => (on as Record<string, (...x: unknown[]) => unknown>)[name]!(...a);
   f.table = null;
+  f.page?.ready.clear();
   if (!game.online) { f.line = null; call(flow, 'lookElsewhere'); }
   f.roster.missing = () => [];
   if (flow.state === 'menu') { call(flow, 'open', call(flow, 'startScreen')); return; }

@@ -9,6 +9,7 @@ import { arenas, checkStage, sure } from './check';
 import { read, sumOf, write } from './copy';
 import { digestOf } from './digest';
 import { groupOf, isObject, isWhole, list, MOST_ORDERS, MOST_PEOPLE, orderOf, parts, seatOf, toServer, wishOf, type Group, type Have, type Hi, type Member, type No, type Seat, type ToDevice, type ToServer, type Wish } from './messages';
+import { missingOf } from './ready';
 import { buttonsOf, createStage, isIn, isPacked, NOTHING, tick, withButtons, type Act, type Order, type Stage } from './stage';
 
 const SECOND = 60;
@@ -388,13 +389,15 @@ export class Room implements Game {
     this.news = false;
     this.wish = null;
     if (news) {
-      const people = this.places.map((p): Member => ({ id: p.seat.id, name: p.seat.name, color: p.seat.color, here: this.isHere(p) })), told = parts({ t: 'room', people });
+      const people = this.places.map((p): Member => ({ id: p.seat.id, name: p.seat.name, color: p.seat.color, here: this.isHere(p), ...(p.seat.ready && { ready: true }), ...(p.seat.gone && { gone: true }) })), told = parts({ t: 'room', people });
       for (const [place, { here }] of this.inside()) if (here) this.send(place, told);
     }
     if (!this.places.length) return;
     if (wish && (!match || match.winner)) {
       const { goal, arenas: chosen, fill, grade } = wish;
       this.bots = fill;
+      // Whoever comes back to the page is not ready
+      for (const { seat } of this.places) if (seat.ready) { delete seat.ready; this.news = true; }
       this.acts.push({ t: 'start', match: { goal, arenas: chosen, seed: this.options.seed() }, people: this.all(), grade });
       return;
     }
@@ -407,6 +410,7 @@ export class Room implements Game {
   private go(place: number, wish: Wish): void {
     const own = this.places.filter((p) => p.device === place), { match, tick: now } = this.stage;
     if (!own.length || (match && !match.winner)) return;
+    if (wish.all && missingOf(this.places.map((p) => ({ id: p.seat.id, ready: !!p.seat.ready, here: this.isHere(p) && !p.seat.gone }))).length) return;
     this.wish ??= wish;
     for (const p of own) p.changed = now;
   }

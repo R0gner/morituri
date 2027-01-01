@@ -59,8 +59,8 @@ export class Menu {
     this.element.classList.toggle('deaf', deaf);
     if (deaf) this.element.style.setProperty('--ready', ready.toFixed(3));
   }
-  /** How much of the ring on it is full, 0 to 1 */
-  ring(part: number): void { this.chosen?.style.setProperty('--held', String(part)); }
+  /** How much of the ring on what begins is full, 0 to 1 */
+  ring(part: number): void { (this.top?.first ?? this.chosen)?.style.setProperty('--held', String(part)); }
 
   /** Instead of all that are open */
   show(screen: Screen | null): void { this.age = 0; this.screens = screen ? [screen] : []; this.draw(); }

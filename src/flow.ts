@@ -10,9 +10,10 @@ import type { Lobby } from './lobby';
 import { CODE_ALPHABET, CODE_LENGTH, isCode, readCode } from './net/codes';
 import { LobbyRoster, MOST, OnlineRoster, PageRoster, withBots } from './people';
 import type { Member } from './net/messages';
+import { leaderOf, missingOf, type Chooser } from './net/ready';
 import { linkTo, RoomTable } from './room';
 import { ARENAS, endRound, numbers, shapeOf, somebodyDown, somethingNear, type Input, type Match, type Part, type Person, type World } from './sim';
-import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, leaveScreen, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, showUseful, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Credit, type Elsewhere, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
+import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScreen, howScreen, icon, inviteScreen, isTouch, leaveScreen, make, Menu, movedScreen, News, onlineScreen, onOptions, options, pauseScreen, personScreen, rulesScreen, showPointer, withoutScreen, settingsScreen, showBelow, showUseful, Signs, sorryScreen, startScreen, touchButtons, waitsFor, type Begins, type Credit, type Elsewhere, type Full, type Options, type Row, type Screen, type Ways, Upright } from './ui';
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
@@ -29,6 +30,8 @@ const COUNT = 3;
 const BODY = 0.7;
 /** Seconds before a weapon is there its hatch begins to tremble */
 const LIFTS = numbers.LIFT.before + numbers.LIFT.opens + numbers.LIFT.up;
+/** Online the others do not wait for a device that nobody has touched for so many seconds */
+const IDLE = 60;
 /** The fight behind the menu */
 const BEHIND = 6;
 
@@ -57,6 +60,8 @@ export interface FlowOptions {
   lab: ((what: 'sounds' | 'strike-spear' | 'speed') => void) | null;
   /** The picture has not come back for longer than any browser refuses it: loads the page again and goes on there. false: that was of no use. */
   anew(kept: Kept): boolean;
+  /** Somebody has said that they are ready: a short sound */
+  readied(): void;
   /** Held by tests */
   held: ReadonlyMap<string, Input>;
 }
@@ -98,6 +103,8 @@ export class Flow {
   /** Of the device that was used last. Before that, of the first one who is here. */
   private kind: DeviceKind = 'keys';
   private used = false;
+  /** The device that was used last */
+  private hand: string | null = null;
   private deaf = 0;
   /** The page is on its way to the whole screen, and the fight begins after that */
   private filling = false;
@@ -107,8 +114,14 @@ export class Flow {
   private joined = 0;
   /** By device: seconds until they may begin */
   private readonly fresh = new Map<string, number>();
-  /** Who holds the button that begins the fight, and for how long */
-  private holds: { device: string; time: number } | null = null;
+  /** Who holds the button that begins the fight, and for how long. without: whom they go ahead without. */
+  private holds: { device: string; time: number; without: readonly string[] } | null = null;
+  /** Everybody on the first page, as it was drawn last, and what the room was told of this device */
+  private chose = '';
+  private said = '';
+  /** Seconds since somebody has touched this device, and whether that was a finger */
+  private untouched = 0;
+  private finger = false;
   /** Whose phone says nothing */
   private readonly silent = new Set<string>();
   /** The device that wanted the pause: it chooses at once, all others only after they have rested */
@@ -155,7 +168,7 @@ export class Flow {
     });
     this.whole = lobby ? null : new FullScreen(() => this.refresh());
     this.ways = {
-      fight: () => this.fightWhole(), toMenu: () => this.toMenu(), goOn: () => this.goOn(), without: () => this.askWithout(),
+      fight: () => { if (this.state === 'menu') this.tapBegin(); else this.fightWhole(); }, toMenu: () => this.toMenu(), goOn: () => this.goOn(), without: () => this.askWithout(),
       rules: () => this.above((redraw, close) => rulesScreen(ARENAS.map((a) => a.id), redraw, close)),
       settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, credits: () => this.credits(), lab: options.lab, language: lobby ? null : () => this.otherLanguage(redraw), full: this.full(redraw) })),
       home: () => this.above((_, close) => homeScreen(close)),
@@ -163,7 +176,7 @@ export class Flow {
       leave: lobby ? () => lobby.leave() : null,
       join: (touch) => this.join(touch ? TOUCH : KEYBOARD),
       second: () => { this.page?.split(); this.changed(); },
-      recolor: (p) => { this.page?.recolor(p); this.changed(); },
+      recolor: (p) => { if (this.isReady(p)) this.takeBack(p); else this.page?.recolor(p); this.changed(); },
       online: () => this.above((_, close) => onlineScreen({ open: () => this.enterRoom(''), join: () => this.askCode(), close })),
       invite: () => { const { table } = this; if (table && isCode(table.code)) this.above((_, close) => inviteScreen(table.code, linkTo(table.code), close)); },
       leaveRoom: () => this.leaveRoom(),
@@ -175,17 +188,129 @@ export class Flow {
     this.corner = make('div.corner', {}, this.small('pause', t().ui.pause.title, () => { if (this.state === 'fight') this.pause(); }), lobby && this.small('leave', t().back, () => lobby.leave()));
     if (isTouch()) { document.body.classList.add('touch'); this.fingers = touchButtons(); }
     if (line) this.listen(line);
-    addEventListener('pointerdown', () => { if (this.table) this.line?.touched(); }, true);
+    addEventListener('pointerdown', (e) => { this.finger = e.pointerType === 'touch'; this.untouched = 0; if (this.table) this.line?.touched(); }, true);
     place.append(this.signs.element, this.signs.note, ...(this.fingers ? [this.fingers] : []), this.menu.element, this.corner, this.news.element, this.fps.element, this.upright.element);
     onOptions(() => this.tune());
     lobby?.on('group', () => this.changed());
     lobby?.on('pause', () => this.still());
+    // Nothing is drawn then, so nobody else would say it
+    document.addEventListener('visibilitychange', () => { if (this.table) this.lookReady(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight' && !this.line) this.pause(); });
   }
 
   /** Who is still choosing their figure, and whom to wait for */
   private get choosing(): readonly Person[] { return this.roster instanceof LobbyRoster ? this.roster.choosing() : []; }
   private get awaited(): readonly Person[] { return this.roster instanceof LobbyRoster ? this.roster.awaited() : []; }
+
+  /** Everybody on the first page who chooses something there, in the order of their places. In the lobby names and colours come from there, and there is nothing to choose. */
+  private choosers(): Chooser[] {
+    const { page } = this;
+    if (!page) return [];
+    const mine = page.people().map(({ id }): Chooser => ({ id, ready: page.ready.has(id), here: !page.gone(id) }));
+    if (!this.table) return mine;
+    const all = this.members.flatMap((m): Chooser[] => { const own = mine.find((c) => c.id === m.id); return own || page.deviceOf(m.id) === null ? [own ?? { id: m.id, ready: !!m.ready, here: m.here && !m.gone }] : []; });
+    return [...all, ...mine.filter((c) => !all.includes(c))];
+  }
+  /** Whom the first page waits for: whoever is not ready, or in the lobby still chooses their figure */
+  private missing(): readonly Person[] {
+    if (!this.page) return this.awaited;
+    const ids = missingOf(this.choosers());
+    return this.everybody().filter((p) => ids.includes(p.id));
+  }
+  /** They may begin without waiting. In the lobby it is whoever decides for all there, unless they are the one who still chooses. */
+  private get leader(): string | null {
+    if (this.page) return leaderOf(this.choosers());
+    const people = this.roster.people(), host = this.options.lobby?.group.host;
+    return (people.find((p) => p.id === host) ?? people[0])?.id ?? null;
+  }
+  /** Whose directions go through the menu of this device */
+  private get steers(): string | null { const { page } = this, people = this.sitting(); return (people.find((p) => !page?.gone(p.id)) ?? people[0])?.id ?? null; }
+  /** Who plays at this device */
+  private sitting(): Person[] { return this.roster.people().filter((p) => this.roster.deviceOf(p.id) !== null); }
+  /** Whoever leads is here and ready */
+  private get leads(): boolean { const { leader } = this; return !!leader && this.isReady(leader) && this.roster.deviceOf(leader) !== null; }
+  /** With one person alone there is nothing to say. In the lobby whoever stands there has chosen already. */
+  private isReady(id: string): boolean { return !this.page || this.page.ready.has(id) || this.choosers().length < 2; }
+  private setReady(id: string): void {
+    const { page } = this;
+    if (!page || page.ready.has(id) || this.choosers().length < 2) return;
+    page.ready.add(id);
+    this.options.readied();
+    this.lookReady();
+  }
+  /** false: there was nothing to take back */
+  private takeBack(id: string): boolean {
+    if (!this.page?.ready.delete(id)) return false;
+    this.lookReady();
+    return true;
+  }
+  /** Every picture, and after every change: draws anew who is ready, and tells it the room */
+  private lookReady(): void {
+    const { page, state } = this;
+    if (!page || state !== 'menu') return;
+    page.idle = document.hidden || this.untouched > IDLE;
+    const all = this.choosers(), now = JSON.stringify(all), own = JSON.stringify(all.filter((c) => page.deviceOf(c.id) !== null));
+    if (all.length < 2) page.ready.clear();
+    if (this.table && own !== this.said) { this.said = own; this.line?.hello(); }
+    if (now !== this.chose) this.refresh();
+  }
+  /** What the button that begins does for whoever holds this device */
+  private beginsNow(): Begins {
+    const missing = this.missing(), { roster } = this, mine = this.sitting(), me = (this.kind === 'touch' && roster.personOf(TOUCH)) || (mine.length === 1 ? mine[0]!.id : null);
+    if (!missing.length) return 'go';
+    if (me && !this.isReady(me)) return 'ready';
+    return this.leads ? 'anyway' : 'waits';
+  }
+  /** A finger or the mouse on the button that begins. It is the one of whoever plays with it, and of whoever is alone at this device. */
+  private tapBegin(): void {
+    const { roster, leader } = this, mine = this.sitting(), me = roster.personOf(this.finger ? TOUCH : KEYBOARD) ?? (mine.length === 1 ? mine[0]!.id : null);
+    if (!this.missing().length) { this.fightWhole(); return; }
+    if (me && !this.isReady(me)) { if (this.joined <= 0) this.setReady(me); return; }
+    if (leader && (me ?? leader) === leader && this.leads) this.fightWhole();
+  }
+  /** What a device says on the first page, where everybody has a card of their own. false: it is for the menu. */
+  private atCards({ device, what, side }: Command): boolean {
+    const { page, menu, roster, steers } = this, escapes = device === KEYBOARD && what === 'pause';
+    if (!roster.people().length) return false;
+    // In the lobby nobody has anything to choose, so the menu is for everybody
+    if (!page) {
+      if (what !== 'ok' || menu.at !== 'fight') return false;
+      this.confirm(roster.personOf(device), device);
+      return true;
+    }
+    const person = (side && page.keyboards === 2 ? page.personOf(side) : null) ?? roster.personOf(device), own = person !== null && person === steers;
+    // Two at one keyboard both go through the menu with it
+    const steering = own || (device === KEYBOARD && !!steers && roster.deviceOf(steers)?.startsWith(KEYBOARD) === true), card = !steering || menu.at === 'fight';
+    if (!person) return true;
+    if (isWay(what)) {
+      if (what === 'up' || what === 'down') return !steering;
+      if (card && !page.ready.has(person)) { page.recolor(person, what === 'left' ? -1 : 1); this.changed(); }
+      return card;
+    }
+    if (what === 'ok') {
+      if (card) this.confirm(person, device);
+      return card || menu.young;
+    }
+    if (menu.young) return true;
+    this.by = device;
+    if (what === 'person') this.ways.person(person);
+    if (what === 'back' || escapes) this.goBack(person, device);
+    this.by = null;
+    return true;
+  }
+  /** Ready first. Whoever was the last one just holds on, and whoever leads presses once more if somebody is missing. */
+  private confirm(person: string | null, device: string): void {
+    const again = person !== null && this.isReady(person);
+    if (person) this.setReady(person);
+    const missing = this.missing();
+    if (!missing.length || (again && person === this.leader)) this.holds = { device, time: 0, without: missing.map((p) => p.id) };
+  }
+  /** Takes "ready" back, and only from there leads out. At one keyboard the one who was the last to come. */
+  private goBack(person: string, device: string): void {
+    const { page } = this, last = device === KEYBOARD ? page!.lastAtKeys() ?? person : person;
+    if (this.takeBack(last) || this.takeBack(person)) return;
+    this.askLeave(last);
+  }
 
   /** All at one screen fight in an arena that fills it. As soon as somebody has a page of their own it is the same for everybody. */
   private shape(): number {
@@ -214,6 +339,7 @@ export class Flow {
       // Nobody sees what they would choose
       if (!this.upright.on) this.command(command);
     }
+    this.untouched = this.options.devices.touched ? 0 : this.untouched + seconds;
     if (this.options.devices.touched) { menu.pressed(); if (this.table) this.line?.touched(); }
     this.holdOn(seconds);
     this.look();
@@ -223,6 +349,7 @@ export class Flow {
     this.game.picture(seconds);
     this.lookElsewhere();
     this.lookRoom();
+    this.lookReady();
     this.drawnFor += seconds;
     this.tellWaiting();
     this.seeThrough();
@@ -247,7 +374,7 @@ export class Flow {
 
   /** With a finger or the mouse, which may also ask for the whole screen. The arena is made for the window, so the fight waits until that is there. */
   private fightWhole(): void {
-    const { whole, state } = this, may = this.mayFight();
+    const { whole, state } = this, may = this.mayFight(), without = this.missing().map((p) => p.id);
     const settled = whole?.begin();
     if (!settled) { this.fight(); return; }
     if (!may || this.filling) return;
@@ -255,18 +382,20 @@ export class Flow {
     void settled.then(() => {
       this.filling = false;
       // Unless somebody has gone somewhere else meanwhile. The menu itself is drawn anew when the window changes.
-      if (this.state === state && this.menu.top === this.base) this.fight(!this.awaited.length);
+      if (this.state !== state || this.menu.top !== this.base) return;
+      if (state === 'menu' ? this.missing().every((p) => without.includes(p.id)) : !this.awaited.length) this.fight(true);
     });
   }
-  private mayFight(): boolean { return Math.max(this.deaf, this.joined) <= 0 && !!this.roster.people().length && !this.awaited.length; }
+  private mayFight(): boolean { return Math.max(this.deaf, this.joined) <= 0 && !!this.roster.people().length && (this.state === 'menu' || !this.awaited.length); }
   fight(now = false): void {
     if (!this.roster.people().length || (!now && !this.mayFight())) return;
+    const all = !!this.table && this.state === 'menu' && !this.missing().length;
     for (const p of this.roster.missing()) this.roster.without(p.id);
     if (!this.roster.people().length) return;
     const { line, options: { arena, seed } } = this, on = ARENAS.map((a) => a.id).filter((id) => (arena ? id === arena : !options.without.includes(id)));
     const goal = { ...options.goal }, arenas = on.length ? on : ARENAS.map((a) => a.id);
     // Online it begins for all at the same time, once the server says so
-    if (line) { line.go({ goal, arenas, fill: options.fill, grade: options.grade }); return; }
+    if (line) { line.go({ goal, arenas, fill: options.fill, grade: options.grade, ...(all && { all }) }); return; }
     this.enter();
     this.game.start({ goal, arenas, seed: seed ?? Date.now() }, this.fighters(), options.grade);
     this.look();
@@ -274,6 +403,7 @@ export class Flow {
   /** From the menu into the fight */
   private enter(): void {
     this.state = 'fight';
+    this.page?.ready.clear();
     this.deeds.clear();
     this.known.clear();
     this.close();
@@ -329,16 +459,20 @@ export class Flow {
     if (members === before) return;
     this.members = members;
     page.others = members.filter((m) => !mine(m.id)).map(({ id, name, color }) => ({ id, name, color, bot: false }));
-    // Somebody else may have had this colour first
-    for (const { id, color } of members) page.repaint(id, color);
+    // Somebody else may have had this colour first. Otherwise ours is newer than what the room has said.
+    const taken = (id: string): boolean => { const own = page.people().find((p) => p.id === id)?.color.toLowerCase(); return members.some((m) => m.id !== id && m.color.toLowerCase() === own); };
+    for (const { id, color } of members) if (taken(id)) page.repaint(id, color);
     const ours = members.findIndex((m) => mine(m.id));
     if (page.yields(members.slice(0, Math.max(0, ours)).filter((m) => !mine(m.id)))) line.hello();
     const news = (list: readonly Member[], than: readonly Member[], text: string): void => { for (const m of list) if (!mine(m.id) && !than.some((o) => o.id === m.id)) this.news.say(fill(text, { name: m.name }), { id: m.id, name: m.name, color: m.color, bot: false }); };
     if (before.length) { news(before, members, t().ui.start.left); news(members, before, t().ui.start.joined); }
     this.refresh();
   }
+  /** Whoever comes back finds what they had, and is not ready */
   toMenu(): void {
     this.state = 'menu';
+    this.page?.ready.clear();
+    this.chose = this.said = '';
     this.signs.element.hidden = true;
     this.behind();
     this.open(this.startScreen());
@@ -394,19 +528,21 @@ export class Flow {
     this.paused = by === KEYBOARD && (this.page?.keyboards ?? 1) > 1 ? undefined : by;
     this.guard(0, this.paused);
   }
-  /** What is chosen begins the fight while others may still change something: only that is held. Another fight after the end is a press. */
-  private get begins(): boolean { const { menu, state } = this; return menu.open && menu.top === this.base && state === 'menu' && menu.at === 'fight'; }
+  /** The first page. It begins while others may still change something: only that is held. Another fight after the end is a press. */
+  private get begins(): boolean { const { menu, state } = this; return menu.open && menu.top === this.base && state === 'menu'; }
   /** To begin takes a moment, and shows how long still */
   private holdOn(seconds: number): void {
     for (const [device, left] of this.fresh) if (left > seconds) this.fresh.set(device, left - seconds); else this.fresh.delete(device);
     const { holds, menu } = this;
     if (!holds) return;
-    if (!this.begins || !this.options.devices.saysYes(holds.device)) { this.holds = null; menu.ring(0); return; }
+    // Somebody has taken it back, or has just come
+    const news = this.begins && this.missing().some((p) => !holds.without.includes(p.id));
+    if (!this.begins || news || !this.options.devices.saysYes(holds.device)) { this.holds = null; menu.ring(0); return; }
     if (!this.fresh.has(holds.device)) holds.time += seconds;
     menu.ring(Math.min(1, holds.time / HOLD));
     if (holds.time < HOLD) return;
     this.holds = null;
-    this.fight();
+    this.fight(true);
   }
   /** This menu has opened in the middle of a fight, where everybody presses something */
   private guard(seconds: number, besides?: string): void {
@@ -458,7 +594,7 @@ export class Flow {
     this.fresh.set(device, NEW);
     // The same finger again would begin the fight
     if (this.state === 'menu') this.joined = DEAF.join;
-    this.kind = this.options.devices.kind(device);
+    Object.assign(this, { kind: this.options.devices.kind(device), hand: device });
     this.changed();
     this.arrived = null;
   }
@@ -481,6 +617,7 @@ export class Flow {
   private personPage(id: string): void {
     const { page, menu } = this, person = page?.people().find((p) => p.id === id), device = person && page!.deviceOf(id);
     if (!page || !person || !device || menu.has(this.card?.screen ?? null)) return;
+    this.takeBack(id);
     const before = person.color, close = (): void => { if (this.card) menu.remove(this.card.screen); this.card = null; this.refresh(); };
     const screen = personScreen({ ...person }, this.options.devices.kind(device), {
       recolor: () => { page.recolor(id); this.changed(); return person.color; },
@@ -502,30 +639,24 @@ export class Flow {
     const first = this.roster.people().map((p) => this.roster.deviceOf(p.id)).find((d) => d !== null);
     if (first && !this.used) this.kind = this.options.devices.kind(first);
   }
-  private command({ device, what, busy }: Command): void {
+  private command(command: Command): void {
+    const { device, what, busy } = command;
     if (this.options.lobby?.paused) return;
     const { menu, page } = this, kind = this.options.devices.kind(device), other = kind !== this.kind;
-    Object.assign(this, { kind, used: true });
+    const changes = this.hand !== device && !!page?.ready.size;
+    Object.assign(this, { kind, used: true, hand: device });
     // Escape pauses the fight, and in a menu it goes back
     const escapes = device === KEYBOARD && what === 'pause';
     // The signs on the buttons are those of the device in the hand
-    if (other) this.refresh();
+    if (other || changes) this.refresh();
     if (this.joins(device, what)) { this.join(device); return; }
     if (!menu.open) { if (what === 'pause') this.pause(device); return; }
     if (busy || this.deaf > 0) return;
-    // Whoever only looks around breaks nothing, and to begin it has to be held anyway
-    if (menu.young && !isWay(what) && !(what === 'ok' && this.begins)) return;
     // Everybody types their own name. Unless whoever began it has lost their controller.
     if (this.card?.by && menu.has(this.card.screen) && this.card.by !== device && this.options.devices.has(this.card.by)) return;
-    if (this.state === 'menu' && page && menu.top === this.base) {
-      const person = page.personOf(device);
-      this.by = device;
-      if (person && what === 'person') this.personPage(person);
-      if (person && (what === 'back' || escapes)) this.askLeave(device === KEYBOARD ? page.lastAtKeys() ?? person : person);
-      this.by = null;
-      if (menu.top !== this.base) return;
-    }
-    if (what === 'ok' && this.begins) { if (!this.awaited.length) this.holds = { device, time: 0 }; return; }
+    if (this.begins && this.atCards(command)) return;
+    // Whoever only looks around breaks nothing
+    if (menu.young && !isWay(what)) return;
     this.by = device;
     if (escapes) menu.quit(); else menu.command(what);
     this.by = null;
@@ -678,8 +809,10 @@ export class Flow {
     return out;
   }
   private startScreen(): Screen {
-    const people = this.everybody(), { page, choosing, awaited, table } = this;
-    return startScreen({ people, choosing, awaited, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, holds: this.holdings(), mine: (p) => !page || page.deviceOf(p) !== null, room: table && { code: table.code }, arrived: this.arrived, keys: !!page?.keyboards, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
+    const people = this.everybody(), { page, choosing, table, kind, roster } = this, last = kind === 'touch' ? TOUCH : this.hand;
+    const ready = new Set(people.length > 1 ? this.choosers().filter((c) => c.ready).map((c) => c.id) : []), me = last && roster.personOf(last);
+    this.chose = JSON.stringify(this.choosers());
+    return startScreen({ people, choosing, awaited: this.missing(), begins: this.beginsNow(), ready, undo: !!me && ready.has(me), leads: page && this.steers, bots: people.length ? this.fighters(choosing).slice(people.length + choosing.length) : [], fixed: this.roster.fixed, holds: this.holdings(), mine: (p) => !page || page.deviceOf(p) !== null, room: table && { code: table.code }, arrived: this.arrived, keys: !!page?.keyboards, second: page?.keyboards === 1 && people.length < MOST && !isTouch(), most: MOST, kind: this.kind, full: this.full(() => this.refresh()), home: this.whole?.way === 'home', changed: () => this.refresh() }, this.ways);
   }
   private pauseScreen(): Screen { return pauseScreen(this.roster.missing(), this.kind, this.line ? { ...this.ways, toMenu: () => this.line!.client.stop() } : this.ways, !!this.table); }
 

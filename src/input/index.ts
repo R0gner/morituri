@@ -8,7 +8,7 @@ import { Aside, type Spare, type Waits } from './aside';
 import { kindOf, Look, readController, type PadKind } from './controller';
 import { Phone } from './phones';
 import { hushKeys, isLayout, keyHeld, keysHeld, listenToKeys, press, readKeyboard, release, type KeyLayout } from './keyboard';
-import { KeyWatch, PadWatch, type Command, type What } from './menu';
+import { KeyWatch, PadWatch, type Command } from './menu';
 import { listenToMouse, Mouse, type Point } from './mouse';
 import { Taps } from './taps';
 import { letGo, readFingers } from './touch';
@@ -132,11 +132,11 @@ export class Devices {
     // While the lobby asks something the phones talk to the lobby
     if (!this.lobby?.paused) for (const phone of this.phones.values()) phone.pass(seconds);
     this.touched = false;
-    const out: Command[] = [], tell = (device: string, held: boolean, pressed: readonly What[]): void => {
+    const out: Command[] = [], tell = (device: string, held: boolean, pressed: readonly Pick<Command, 'what' | 'side'>[]): void => {
       if (pressed.length || (held && !this.down.has(device))) this.touched = true;
       if (held) this.down.add(device); else this.down.delete(device);
       const quiet = this.busy.get(device), busy = quiet !== undefined;
-      out.push(...pressed.map((what) => ({ device, what, busy })));
+      out.push(...pressed.map((p) => ({ device, ...p, busy })));
       if (!busy) return;
       const rested = held || pressed.length ? 0 : quiet + seconds;
       if (rested >= REST) this.busy.delete(device); else this.busy.set(device, rested);
@@ -146,7 +146,7 @@ export class Devices {
       let watch = this.watches.get(device);
       if (!watch) this.watches.set(device, watch = new PadWatch());
       const pressed = watch.next(pad, kind, seconds);
-      tell(device, watch.held, pressed);
+      tell(device, watch.held, pressed.map((what) => ({ what })));
       if (this.page) this.forPage.push(...this.asideOf(device).next(pad, this.waits, seconds).map((what) => ({ device, what })));
       this.tapsOf(device).look(this.forFight(device, pad).buttons, seconds);
       let looks = this.looks.get(device);

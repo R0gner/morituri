@@ -57,6 +57,9 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .place.choosing .shield { animation: chooses 1.4s ease-in-out infinite alternate; }
 @keyframes chooses { from { opacity: .25; } to { opacity: .7; } }
 .plate.waits { opacity: .75; }
+/* Two names of twelve letters have room here, and the button stays as high as it is */
+.plate.big:is(.waits, .anyway) > span:last-of-type { font-size: .72em; line-height: 1.15; }
+.plate.anyway small { display: block; font-size: max(.62em, 12px); }
 .place .name { max-width: 100%; font-size: max(var(--least), calc(var(--text) * var(--fits, 1))) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; letter-spacing: 0; line-height: calc(var(--text) * 1.3) !important; }
 @media (pointer: coarse) { button.name { min-height: 44px !important; } }
 .place .on.shield .icon { filter: drop-shadow(0 0 calc(1.2 * var(--u)) var(--light)); }
@@ -73,6 +76,16 @@ kbd { font: 700 .82em/1 system-ui, sans-serif; color: #2a190d; background: linea
 .joins b { color: var(--light); }
 .joins span { display: inline-flex; align-items: center; gap: .4em; }
 .holds { font-size: max(2.1 * var(--u), 12px); color: #cda66a; white-space: nowrap; }
+/* Across the shield, so that nothing moves: who is ready is seen from the sofa */
+.sure { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); display: flex; align-items: center; gap: .25em; padding: .15em .45em; font-size: max(2.5 * var(--u), 12px); line-height: 1.25; letter-spacing: 0; white-space: nowrap; color: #2a190d; background: var(--light); border-radius: calc(.5 * var(--u)); box-shadow: 0 0 0 max(.2 * var(--u), 1px) #2a190d; }
+@media (pointer: coarse) { .sure { gap: .15em; padding: .1em .25em; } }
+.place .shield .sure .icon { width: .95em; height: .95em; filter: none; }
+/* Left and right change the colour */
+.start .place .shield { width: 100%; display: grid !important; justify-items: center; }
+.place .shield > .icon-less, .place .shield > .icon-more { position: absolute; top: 50%; width: calc(3.6 * var(--u)); height: calc(3.6 * var(--u)); transform: translateY(-50%); color: var(--light); }
+.place .shield > .icon-less { left: 0; }
+.place .shield > .icon-more { right: 0; }
+.start:has(.on:not([data-go=fight])) .leads .icon-less, .start:has(.on:not([data-go=fight])) .leads .icon-more { visibility: hidden; }
 .place.arrived .shield { animation: arrives .5s cubic-bezier(.2, 1.7, .5, 1) both; }
 @keyframes arrives { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .news { position: absolute; z-index: 5; left: 50%; bottom: calc(9 * var(--u) + var(--in-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .5em; padding: .35em 1em; white-space: nowrap; color: var(--light); background: rgba(30, 16, 7, .94); border: 1px solid #d39a48; border-radius: calc(.7 * var(--u)); pointer-events: none; }

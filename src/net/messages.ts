@@ -8,12 +8,14 @@ export const MOST_PEOPLE = 8;
 export const MOST_ORDERS = 90;
 
 /** Somebody who sits at a device. key: secret, whoever has it gets this place back. */
-export interface Seat { id: string; key: string; name: string; color: string }
-export interface Wish { goal: MatchOptions['goal']; arenas: string[]; fill: number; grade: Grade }
+/** ready, gone: on the page where everybody chooses, in a room without a lobby. gone: nobody waits for them. */
+export interface Seat { id: string; key: string; name: string; color: string; ready?: true; gone?: true }
+/** all: only if everybody is ready. Somebody may have taken it back in the same moment. */
+export interface Wish { goal: MatchOptions['goal']; arenas: string[]; fill: number; grade: Grade; all?: true }
 /** Who is in the group of the lobby, as this device knows it. The highest revision is right. */
 export interface Group { revision: number; people: string[] }
 /** here: their device is connected */
-export interface Member extends Omit<Person, 'bot'> { here: boolean }
+export interface Member extends Omit<Person, 'bot'> { here: boolean; ready?: true; gone?: true }
 
 /** group: only in the visit of a lobby. Without one everybody speaks for their own device. */
 export interface Hi { t: 'hi'; seats: Seat[]; group?: Group }
@@ -99,7 +101,7 @@ export function groupOf(v: unknown): Group | null {
 const isColor = (v: unknown): v is string => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v);
 export const seatOf = (v: unknown): Seat | null =>
   (isObject(v) && isId(v['id']) && isText(v['key'], 200) && isText(v['name'], 40) && isColor(v['color'])
-    ? { id: v['id'], key: v['key'], name: v['name'], color: v['color'] } : null);
+    ? { id: v['id'], key: v['key'], name: v['name'], color: v['color'], ...(v['ready'] === true && { ready: true }), ...(v['gone'] === true && { gone: true }) } : null);
 /** A name that somebody has typed on a page of ours. The lobby looks after its own. */
 const typedSeat = (v: unknown): Seat | null => { const seat = seatOf(v), name = seat && cleanName(seat.name); return seat && name ? { ...seat, name } : null; };
 function hiOf(v: Record<string, unknown>): Hi | null {
@@ -141,7 +143,7 @@ export function wishOf(v: unknown, arenas: readonly string[]): Wish | null {
   const { kind, rounds } = v['goal'], { fill, grade } = v, chosen = list(v['arenas'], 50, (a) => (arenas.includes(a as string) ? a as string : null));
   if ((kind !== 'first' && kind !== 'fixed') || !isWhole(rounds, 1, 50) || !isWhole(fill, 0, MOST_PEOPLE) || !chosen?.length) return null;
   if (grade !== 'easy' && grade !== 'middle' && grade !== 'hard') return null;
-  return { goal: { kind, rounds }, arenas: chosen, fill, grade };
+  return { goal: { kind, rounds }, arenas: chosen, fill, grade, ...(v['all'] === true && { all: true }) };
 }
 /** What comes in is used only after it went through here. null: nothing of ours. */
 export function toServer(text: string, arenas: readonly string[]): ToServer | null {

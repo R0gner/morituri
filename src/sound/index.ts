@@ -30,6 +30,8 @@ export interface SoundPart extends Part {
   state(): AudioContextState | 'unavailable';
   /** Somebody flips through the finished sounds: what comes only now and then is heard at once */
   preview(slot: Slot): void;
+  /** Somebody is ready: a blade taps a shield, once and quietly */
+  ready(): void;
   /** Release audio resources and input listeners. */
   dispose(): void;
 }
@@ -224,6 +226,13 @@ export function createSound(): SoundPart {
 
     preview(slot: Slot): void {
       if (slot === 'winCheer' && lastWorld && ctx?.state === 'running') reacts('cheer', lastWorld);
+    },
+
+    ready(): void {
+      if (!mixer || ctx?.state !== 'running') return;
+      mixer.syncSettings();
+      // Behind a menu everything else is far away
+      mixer.play({ recipe: 'block', cacheKey: 'ready', params: { material: 'iron', secondary: 'bronze', weight: 0.3, force: 0.3 }, pan: 0, gain: 2.2, realTime: true }, 0);
     },
 
     dispose(): void {
