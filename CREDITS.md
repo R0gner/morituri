@@ -5,7 +5,7 @@ The code of Morituri is under the MIT licence, see `LICENSE`. Everything else th
 | What | Where | Who | Licence | Origin |
 |---|---|---|---|---|
 | three.js | package | three.js authors | MIT | https://github.com/mrdoob/three.js |
-| Couchgames SDK | package | R0gner | MIT | https://github.com/R0gner/couchgames |
+| Couchgames SDK | package | R0gner | MIT | https://github.com/couchgames-gg/couchgames |
 | ws, the WebSockets of the server | package, built into the server | Einar Otto Stangvik, Luigi Pinca and others | MIT | https://github.com/websockets/ws |
 | qrcode-generator, the code to scan for joining a room | package | Kazuhiro Arase | MIT | https://github.com/kazuhikoarase/qrcode-generator |
 | Polynomials for sine, arc tangent, length and power, from fdlibm | `src/sim/math.ts` | Sun Microsystems, FreeBSD | free to use with the notice in the file | https://github.com/freebsd/freebsd-src, `lib/msun` |

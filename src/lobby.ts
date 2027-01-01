@@ -1,4 +1,4 @@
-/** The only place that talks to the lobby of Couchgames. What it says and expects: docs/platform.md in R0gner/couchgames. */
+/** The only place that talks to the lobby of Couchgames. What it says and expects: docs/platform.md in couchgames-gg/couchgames. */
 import { connect, type Lobby } from 'couchgames-sdk';
 import type { Person } from './sim';
 

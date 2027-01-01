@@ -1,6 +1,6 @@
 # Rules of Morituri, first version
 
-What was decided with the user is in R0gner/couchgames#34. The numbers here are a start, they are found by playing. They live in `src/sim/weapons.ts` and `src/sim/numbers.ts`, nowhere else.
+What was decided with the user is in couchgames-gg/couchgames#34. The numbers here are a start, they are found by playing. They live in `src/sim/weapons.ts` and `src/sim/numbers.ts`, nowhere else.
 
 ## The arena
 Flat, in metres, x to the right, y downwards as on the screen. **Its edges are connected** (a torus): 17 x 9.5625 for up to four people, 23 x 12.9375 for five to eight, so that a gladiator can be seen on a TV from the sofa. Ways are at least 2 m wide. A throw needs about a second from one side to the other. Walls and columns are solid, a gate is a gap in the wall, an open edge has no wall. Whoever leaves on one side comes in on the other, the same for everything that flies. All distances are the short way around the edge.
