@@ -225,6 +225,7 @@ body:not(.touch) .menu:not([hidden]) ~ .news { bottom: calc(.3 * var(--u)); padd
 .toggle[aria-pressed=false] span { opacity: .45; }
 
 .settings .rows { grid-template-rows: repeat(5, auto); }
+.settings .rows:has(> :nth-child(11)) { grid-template-rows: repeat(6, auto); }
 .menu > .settings { gap: calc(2 * var(--u)); }
 .credit { text-align: center; }
 .credit p:first-child { color: var(--light); }

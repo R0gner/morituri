@@ -16,11 +16,11 @@ function row(go: string, label: string, value: Node | string, turn: (by: 1 | -1)
 /** One after the other, and from the last back to the first */
 const next = <T>(list: readonly T[], now: number, by: 1 | -1): T => list[(Math.max(0, now) + by + list.length) % list.length]!;
 
-type Key = 'musicKind' | 'fill' | 'grade' | 'blood' | 'shake' | 'fps' | 'quality';
+type Key = 'musicKind' | 'fill' | 'grade' | 'blood' | 'shake' | 'fps' | 'direct' | 'quality';
 function oneOf<K extends Key>(key: K, label: string, values: readonly Options[K][], name: (v: Options[K]) => string, redraw: () => void): HTMLElement {
   return row(key, label, name(options[key]), (by) => { choose({ [key]: next(values, values.indexOf(options[key]), by) }); redraw(); });
 }
-const onOff = (key: 'blood' | 'shake' | 'fps', label: string, redraw: () => void): HTMLElement =>
+const onOff = (key: 'blood' | 'shake' | 'fps' | 'direct', label: string, redraw: () => void): HTMLElement =>
   oneOf(key, label, [false, true], (v) => (v ? t().ui.settings.on : t().ui.settings.off), redraw);
 
 const GOALS: readonly MatchOptions['goal'][] = [...[1, 2, 3, 5, 7, 10].map((rounds) => ({ kind: 'first' as const, rounds })), ...[3, 5, 10, 15].map((rounds) => ({ kind: 'fixed' as const, rounds }))];
@@ -54,8 +54,8 @@ export function rulesScreen(arenas: readonly string[], redraw: () => void, close
 /** forbidden: the browser has refused it */
 export interface Full { on: boolean; forbidden: boolean; toggle(): void }
 export const fullState = ({ on, forbidden }: Full): string => { const words = t().ui.settings; return forbidden ? words.fullKey : on ? words.on : words.off; };
-export interface SettingsWays { credits(): void; /** null: not here, the lab is a page of its own */ lab: ((what: 'sounds' | 'strike-spear' | 'speed') => void) | null; redraw(): void; close(): void; /** null: that is up to the lobby */ language: (() => void) | null; full: Full | null }
-export function settingsScreen({ redraw, close, language, full, credits, lab }: SettingsWays): Screen {
+export interface SettingsWays { credits(): void; /** null: not here, the lab is a page of its own */ lab: ((what: 'sounds' | 'strike-spear' | 'speed') => void) | null; redraw(): void; close(): void; /** null: that is up to the lobby */ language: (() => void) | null; full: Full | null; online?: boolean }
+export function settingsScreen({ redraw, close, language, full, credits, lab, online }: SettingsWays): Screen {
   const words = t().ui.settings;
   const loud = (key: 'music' | 'sounds' | 'crowd'): HTMLElement => {
     const bar = make('span.loud', {}, ...Array.from({ length: 10 }, (_, i) => make(i < options[key] ? 'i.full' : 'i')));
@@ -69,6 +69,7 @@ export function settingsScreen({ redraw, close, language, full, credits, lab }: 
       make('h2', {}, words.title),
       make('div.rows', {}, first, oneOf('musicKind', words.kind, ['own', 'library'], (k) => words[k], redraw), loud('sounds'), loud('crowd'),
         oneOf('quality', words.quality, ['low', 'middle', 'high'], (q) => words[q], redraw), onOff('blood', words.blood, redraw), onOff('shake', words.shake, redraw), onOff('fps', words.fps, redraw),
+        online && onOff('direct', words.direct, redraw),
         full && row('full', words.full, fullState(full), full.toggle),
         language && row('language', words.language, document.documentElement.lang === 'de' ? 'Deutsch' : 'English', language)),
       make('div.row', {}, plate('done', words.done, close), plate('credits', words.credits, credits), lab && plate('lab', words.lab, () => lab('sounds')), lab && plate('figures', words.figures, () => lab('strike-spear')), lab && plate('faults', words.faults, () => lab('speed')))),
