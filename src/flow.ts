@@ -16,7 +16,7 @@ import { choose, codeScreen, creditsScreen, Deeds, endScreen, fill, Fps, homeScr
 import type { Health } from './view';
 
 /** Real seconds in which no press counts, because it was meant for something else. After that only devices that were let alone for a moment (Devices.rest). */
-const DEAF = { end: 3, lost: 0.6, join: 0.45 };
+const DEAF = { end: 0.8, lost: 0.6, join: 0.45 };
 /** Seconds: whoever has just joined does not begin the fight yet, and to begin it the button is held */
 const NEW = 1.5, HOLD = 0.6;
 /** Seconds: a click on the button that begins counts only after its page has been there for a moment */
@@ -394,8 +394,8 @@ export class Flow {
     this.paused = by === KEYBOARD && (this.page?.keyboards ?? 1) > 1 ? undefined : by;
     this.guard(0, this.paused);
   }
-  /** What is chosen begins a fight for everybody: the first one, or another one after the end */
-  private get begins(): boolean { const { menu, state } = this; return menu.open && menu.top === this.base && ((state === 'menu' && menu.at === 'fight') || (state === 'end' && menu.at === 'again')); }
+  /** What is chosen begins the fight while others may still change something: only that is held. Another fight after the end is a press. */
+  private get begins(): boolean { const { menu, state } = this; return menu.open && menu.top === this.base && state === 'menu' && menu.at === 'fight'; }
   /** To begin takes a moment, and shows how long still */
   private holdOn(seconds: number): void {
     for (const [device, left] of this.fresh) if (left > seconds) this.fresh.set(device, left - seconds); else this.fresh.delete(device);

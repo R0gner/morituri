@@ -330,7 +330,8 @@ The microphone is only opened while somebody talks, and needs a page that allows
 
 What the buttons of a controller do in menus goes by their place and is the same in all games of Couchgames (`docs/controls.md` there). It stands in `src/input/menu.ts`: lower confirms, left goes back, right does one of the two depending on the controller, upper is the one special thing of a page. On the first page it opens the page of the person with name, colour and leaving. On the keyboard it is Enter, Escape and N.
 
-- What begins something for everybody is held (`Flow.begins`), and giving up a place asks first, with staying selected.
+- Only what begins on the first page is held (`Flow.begins`), because others may still be choosing there. Giving up a place asks first, with staying selected.
+- Everything else is a press. The end comes by itself while everybody is still striking: for 0.8 seconds nothing counts there (`DEAF.end`), and after that only devices that were let alone for a moment. Until then the plates are pale and fill up, without changing their size.
 - A page that has just come up takes no press for half a second (`Menu.young`). A press a menu has taken is no strike.
 - While typing with a controller the left button takes away a letter, and goes back once the field is empty.
 - Nothing on the field says what one can do. The fight is explained under "How to play".

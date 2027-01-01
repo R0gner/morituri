@@ -38,7 +38,7 @@ export interface Ways {
 export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 const away = (ways: Ways): HTMLElement | null => ways.leave && plate('leave', t().back, ways.leave, icon('leave'));
 
-/** It begins for everybody. A finger or the mouse means it, everybody else has to hold the button: whoever joins or loses presses it again without looking. */
+/** It begins while others still choose. A finger or the mouse means it, everybody else has to hold the button: whoever joins presses it again without looking. */
 function mustHold(e: HTMLElement, kind: DeviceKind): void { if (kind !== 'touch') e.append(make('small', {}, t().ui.start.hold), make('i.holding')); }
 
 /** choosing: they have a place, but no figure yet. awaited: those of them nobody begins without. */
@@ -87,7 +87,6 @@ export function endScreen({ winner, rows, deeds, kind }: EndState, ways: Ways): 
   const words = t().ui.end, again = plate('again', words.again, ways.fight, glyph(kind, 'ok')), title = make('h2', {}, winner ? fill(words.wins, { name: winner.name }) : t().ui.round.nobody);
   if (winner) inColor(title, winner.color);
   again.classList.add('big');
-  mustHold(again, kind);
   return {
     first: again,
     element: make('section.end', {},

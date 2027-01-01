@@ -60,13 +60,9 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
   await pads.press(1, YES);
   expect(await state()).toBe('end');
   await deaf(page, 0);
-  // The next one is for everybody as well: a tap does not begin it
-  await pads.press(1, YES);
-  expect(await state()).toBe('end');
-  // The right button of a Nintendo controller says yes too
-  await pads.hold(1, 1);
+  // Nobody is choosing anything any more, so a tap is enough. The right button of a Nintendo controller says yes too.
+  await pads.press(1, 1);
   await expect.poll(state).toBe('fight');
-  await pads.hold(1, -1);
   expect(await page.evaluate(() => window.morituri.game.match!.wins)).toEqual({});
 
   // From here on by hand: on a slow machine the match would be over before the next question
@@ -224,25 +220,33 @@ test.describe('while everybody rolls all the time', () => {
     expect(await until(page, 'end')).toBe(true);
     const seen = await mash(page, [0, 1, 2], 8, ROLL);
     expect(seen.states).toEqual(['end']);
+    // Whoever has let go for a moment begins the next one with one press
     await mash(page, [], 0.6, ROLL);
-    // A tap is not enough, whoever holds it begins
-    expect((await mash(page, [0], 0.2, ROLL)).states).toEqual(['end']);
-    expect((await mash(page, [0], 1, ROLL, null, true)).states).toContain('fight');
+    expect((await mash(page, [0], 0.1, ROLL)).states).toContain('fight');
   });
-  test('for three seconds nobody chooses anything at the end, however calm they are', async ({ page }) => {
+  test('for 0.8 seconds nobody chooses anything at the end, however calm they are', async ({ page }) => {
     expect(await until(page, 'end')).toBe(true);
     // The plates fill up meanwhile
     const full = (): Promise<number> => page.evaluate(() => { const e = document.querySelector('.menu.deaf [data-go=again]'); return e ? new DOMMatrix(getComputedStyle(e, '::after').transform).a : -1; });
-    await mash(page, [], 1.5, ROLL);
+    const plate = (): Promise<string> => page.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-go=again]')!, r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); });
+    const clear = (): Promise<string> => page.evaluate(() => getComputedStyle(document.querySelector('[data-go=again]')!).opacity);
+    await mash(page, [], 0.4, ROLL);
+    const before = await plate();
     expect(await full()).toBeCloseTo(0.5, 1);
-    await mash(page, [], 1, ROLL);
-    expect(await full()).toBeCloseTo(0.83, 1);
+    expect(Number(await clear())).toBeLessThan(0.7);
+    await mash(page, [], 0.2, ROLL);
+    expect(await full()).toBeCloseTo(0.75, 1);
     expect((await mash(page, [0], 0.1, ROLL)).states).toEqual(['end']);
+    // Nor with the mouse
+    await page.locator('[data-go=again]').click();
+    expect((await mash(page, [], 0.02, ROLL)).states).toEqual(['end']);
     await mash(page, [], 0.6, ROLL);
     expect(await full()).toBe(-1);
-    // A tap is not enough, whoever holds it begins
-    expect((await mash(page, [0], 0.2, ROLL)).states).toEqual(['end']);
-    expect((await mash(page, [0], 1, ROLL, null, true)).states).toContain('fight');
+    expect(await clear()).toBe('1');
+    expect(await plate()).toBe(before);
+    await expect(page.locator('[data-go=again]')).not.toContainText('halten');
+    await expect(page.locator('[data-go=again] .holding')).toHaveCount(0);
+    expect((await mash(page, [0], 0.1, ROLL)).states).toContain('fight');
   });
 });
 
@@ -329,9 +333,8 @@ test('from the lobby: everybody is there, the result, again, and back', async ({
     await expect.poll(() => lobby.results.length).toBe(1);
     expect(Object.keys(lobby.results[0]!.points).sort()).toEqual(['Ada', 'Ben', 'Cem'].map((n) => lobby.idOf(n)).sort());
     await deaf(frame, 0);
-    lobby.hold('Ben', { buttons: ['a'] });
+    await lobby.press('Ben', 'a');
     await expect.poll(state).toBe('fight');
-    lobby.hold('Ben');
     lobby.check();
   } finally { await lobby.close(); }
 });
