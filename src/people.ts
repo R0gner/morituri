@@ -1,7 +1,7 @@
 /** Who is there: from the lobby, or whoever has pressed something on this page. And bots. */
 import { t } from './i18n';
 import type { Lobby } from './lobby';
-import { peopleOf } from './lobby';
+import { peopleOf, realPad } from './lobby';
 import { keepLooks, looksOf } from './ownnames';
 import type { Person } from './sim';
 
@@ -111,7 +111,7 @@ export class LobbyRoster implements Roster {
     if (!seat) return here;
     if (seat.input !== 'controller') return true;
     const device = deviceOf(seat);
-    if (seat.pad === null) return here && !this.devices.gone(device);
+    if (!realPad(seat)) return here && !this.devices.gone(device);
     const has = this.devices.has(device);
     if (has) this.known.add(device);
     return has || (here && !this.known.has(device));

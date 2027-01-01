@@ -2,7 +2,7 @@
  * All devices, by an id: 'keys', 'keys-left', 'keys-right', 'touch', 'pad-0' (a controller of this page), 'seat-<person>' (a controller
  * the lobby has given to somebody, real or a phone). Who has which one is not known here.
  */
-import { asStandard, pads, type Lobby, type Pad } from 'couchgames-sdk';
+import { asStandard, pads, realPad, type Lobby, type Pad } from 'couchgames-sdk';
 import { emptyInput, type Input } from '../sim';
 import { Aside, type Spare, type Waits } from './aside';
 import { kindOf, Look, readController, type PadKind } from './controller';
@@ -40,7 +40,7 @@ const ofPage = (): Found[] => real().map((pad) => ({ device: `pad-${pad.index}`,
 export const anyPause = (): boolean => ofPage().some(({ pad }) => pad.buttons[9]?.pressed);
 
 /** The lobby knows what the controller is called, the browser shows it to this page only after the first press */
-const kindOfSeat = ({ pad, padId }: Lobby['seats'][number]): PadKind => (typeof pad === 'number' ? kindOf(padId ?? real().find((p) => p.index === pad)?.id) : 'phone');
+const kindOfSeat = (seat: Lobby['seats'][number]): PadKind => (realPad(seat) ? kindOf(seat.padId ?? real().find((p) => p.index === seat.pad)?.id) : 'phone');
 
 /** Nothing is pressed */
 const isFree = (pad: Pad): boolean => !pad.buttons.some((b) => b.pressed || b.value > 0.3);
@@ -52,7 +52,7 @@ export class Devices {
   private readonly hushed = new Set<string>();
   /** Not at rest yet, and for how long nothing was pressed */
   private readonly busy = new Map<string, number>();
-  /** Real controllers as they are now, phones as they were in this picture: a tap on them is there for one look only. look: this is that one. */
+  /** Controllers that this page reads as they are now, those that come as messages as they were in this picture: a tap on them is there for one look only. look: this is that one. */
   private readonly found: (look?: boolean) => Found[];
   private readonly looked = new Map<string, Pad>();
   private readonly taps = new Map<string, Taps>();
@@ -77,13 +77,15 @@ export class Devices {
     listenToKeys();
     listenToMouse(this.mouse);
     if (!lobby) { this.found = ofPage; return; }
-    const controllers = pads(lobby);
+    const controllers = pads(lobby), onPhone = (device: string): boolean => lobby.seats.some((s) => `seat-${s.person}` === device && s.pad === null && !realPad(s));
     lobby.on('pad', ({ person, buttons, axes }) => {
+      // A real controller that only the lobby can read, as in Firefox: it says itself when it is unplugged
+      if (!onPhone(`seat-${person}`)) return;
       const device = `seat-${person}`, phone = this.phones.get(device) ?? new Phone();
       this.phones.set(device, phone);
       phone.heard(JSON.stringify([buttons, axes]));
     });
-    lobby.on('group', ({ seats }) => { for (const device of this.phones.keys()) if (!seats.some((s) => s.pad === null && `seat-${s.person}` === device)) this.phones.delete(device); });
+    lobby.on('group', () => { for (const device of this.phones.keys()) if (!onPhone(device)) this.phones.delete(device); });
     this.found = (look = false) => lobby.seats.flatMap((seat) => {
       const device = `seat-${seat.person}`, known = look || seat.pad !== null ? undefined : this.looked.get(device), pad = known ?? controllers.of(seat.person);
       if (look && pad) this.looked.set(device, pad);
