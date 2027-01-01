@@ -25,7 +25,7 @@
     "art": "node art/build.mjs"
   },
   "dependencies": {
-    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.14/couchgames-sdk-1.0.0-beta.14.tgz",
+    "couchgames-sdk": "https://github.com/couchgames-gg/couchgames/releases/download/sdk-v1.0.0-beta.14/couchgames-sdk-1.0.0-beta.14.tgz",
     "qrcode-generator": "2.0.4",
     "three": "0.187.0"
   },
@@ -34,7 +34,7 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",
-    "couchgames-check": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.19/couchgames-sdk-1.0.0-beta.19.tgz",
+    "couchgames-check": "https://github.com/couchgames-gg/couchgames/releases/download/sdk-v1.0.0-beta.19/couchgames-sdk-1.0.0-beta.19.tgz",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2",

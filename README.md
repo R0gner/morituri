@@ -2,7 +2,7 @@
 
 Gladiators in an arena, everybody against everybody, up to eight people. Seen from straight above, in 3D. Pick up what lies around, strike, block, throw, roll. One hit is enough.
 
-It runs in the browser: at one screen with controllers and a keyboard, on its own or started from the lobby of [Couchgames](https://github.com/R0gner/couchgames).
+It runs in the browser: at one screen with controllers and a keyboard, on its own or started from the lobby of [Couchgames](https://github.com/couchgames-gg/couchgames).
 
 **State:** being built. One can walk around in an empty arena.
 
@@ -22,4 +22,4 @@ Walk with WASD, aim and strike with the mouse, or without one with J and K, or t
 - [How it looks](docs/style.md)
 - [How it is built](docs/architecture.md)
 
-The idea and what was decided about it: [R0gner/couchgames#34](https://github.com/R0gner/couchgames/issues/34).
+The idea and what was decided about it: [couchgames-gg/couchgames#34](https://github.com/couchgames-gg/couchgames/issues/34).

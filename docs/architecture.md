@@ -9,7 +9,7 @@ the network ──────────────────────�
                                                                     └─> src/ui     (menus, signs)
 ```
 
-**The picture is drawn with three.js (R0gner/couchgames#35)**, its `WebGPURenderer`: WebGPU where there is one, otherwise WebGL 2 by itself. The version is pinned exactly. Only `src/view/` may import it.
+**The picture is drawn with three.js (couchgames-gg/couchgames#35)**, its `WebGPURenderer`: WebGPU where there is one, otherwise WebGL 2 by itself. The version is pinned exactly. Only `src/view/` may import it.
 
 ## Folders
 
@@ -269,7 +269,7 @@ export interface Part {
 All sounds are drawn in code. For some places there are finished files that sound better (#87): a blow with a blade, metal on a shield, and the audience. They may be part of the game but not be public, so **they are never committed here**, shown in a log or attached anywhere. They lie in the folder `morituri/` of a private repository, and `publish.yml` puts them into `sounds/morituri/`, which Git ignores. Everywhere else, in every checkout, pull request and test, they are missing and everything is drawn. So it is until they are loaded, and in browsers that do not know Opus (Safari before 18.4).
 
 - `npm run recorded -- <folder> --blow K --metalWood H` packs a folder of WAV files with its `index.json` (needs ffmpeg): `fight.ogg` for every fight, and `ring.ogg` with all other variants, which only `#lab=ring` loads. What it writes into `sounds/morituri/` goes into the private repository as it is.
-- `publish.yml` needs the secret `SOUNDS_KEY`, a key that can only read. If it is set and the files are missing or not those of their list (`-- --check`), nothing is published. To hear them on your own machine, with access: `git clone git@github.com:R0gner/couchgames-sounds.git sounds`.
+- `publish.yml` needs the secret `SOUNDS_KEY`, a key that can only read. If it is set and the files are missing or not those of their list (`-- --check`), nothing is published. To hear them on your own machine, with access: `git clone git@github.com:couchgames-gg/couchgames-sounds.git sounds`.
 - `src/sound/files.ts` loads and decodes them at the side, and says which variant is heard in which place (`recordings.chosen`). `blows.ts` plays the air of a blow so early that it ends when the weapon arrives, and the hit with the event. The mixer treats a file like a drawn sound: voices, place, slow motion, loudness.
 - `audience.ts` is the audience from files: two loops that never meet at the same place again, each calm and excited (`src/mood.ts`: how excited, by kills, by how many are left and by who lies on the ground), a cry at a kill with drums, shields and voices at random (`Cries`), and the cheering at the end, which goes on until the next round begins. Several kills within a third of a second are one cry. It has its own clock, so slow motion does not stretch it. What has files is silent in `crowd.ts`, place by place. After a change of its loudness: `REAL_SOUNDS=1 PRINT_SOUND_TABLE=1 npx playwright test clinks` listens to the real files, if they lie there.
 - Tests bring small ones of their own (`recordedSounds`, `tests/unit/sound/made.ts`), whatever lies in `sounds/`.
