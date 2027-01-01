@@ -22,7 +22,7 @@ the network ──────────────────────�
 | `src/sound/`, `src/music/` | Web Audio | `sim` (types), `audio`, `mood`, `i18n` for the lab |
 | `src/ui/` | menus, settings, signs above the picture, plain DOM | `sim` (types), `i18n`, `input`, `names` |
 | `src/names.ts`, `src/ownnames.ts` | what a name may look like, and the names and colours that are kept on this device, by what somebody holds | nothing, `names` |
-| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs, the `Game` of `couchgames-sdk/net`), `client.ts` (guesses ahead and goes back), `check.ts` (whether a state from somewhere else is one), `digest.ts` (what is kept instead of a key), `codes.ts` (codes as people write them) | `sim`, `names`, `couchgames-sdk/net` |
+| `src/net/` | playing online, pure, without a browser or a server: `stage.ts` (all that is the same everywhere, in ticks), `room.ts` (orders the inputs, the `Game` of `couchgames-sdk/net`), `client.ts` (guesses ahead and goes back), `check.ts` (whether a state from somewhere else is one), `digest.ts` (what is kept instead of a key), `ready.ts` (whom the first page waits for, and who leads), `codes.ts` (codes as people write them) | `sim`, `names`, `couchgames-sdk/net` |
 | `src/online.ts` | the `Rules` for `couchgames-sdk/net`: the room with its bots and colours, for the server and for a page | `net`, `people`, `couchgames-sdk/net` |
 | `src/line.ts` | the connection of a page, for as long as it is open. Who sits here and in which room it gets from a `Table`: `Visit` for the lobby, `RoomTable` in `src/room.ts` for a room with a code | `net`, `lobby`, `online`, `couchgames-sdk/net` |
 | `src/room.ts` | the `Table` of a room without a lobby: its code, its link, and the places of this device, kept until the tab is closed | `net`, `line`, `people` |
@@ -330,7 +330,16 @@ The microphone is only opened while somebody talks, and needs a page that allows
 
 What the buttons of a controller do in menus goes by their place and is the same in all games of Couchgames (`docs/controls.md` there). It stands in `src/input/menu.ts`: lower confirms, left goes back, right does one of the two depending on the controller, upper is the one special thing of a page. On the first page it opens the page of the person with name, colour and leaving. On the keyboard it is Enter, Escape and N.
 
-- Only what begins on the first page is held (`Flow.begins`), because others may still be choosing there. Giving up a place asks first, with staying selected.
+**On the first page everybody chooses for themselves and says that they are ready** ("Choosing something for oneself" in `docs/controls.md` there, `Flow.atCards`). Left and right change the own colour, the lower button says ready, the left one takes that back and only then asks whether to leave. Ready lies across the shield, so nothing on the page moves.
+
+- The button that begins says what it does now (`Begins`): begin, be ready yourself, whom it waits for, or that whoever leads can go ahead without waiting. `beginsNow()` decides it, `tapBegin()` is what a finger or the mouse does there.
+- Whoever leads is the first one who is here, and only their directions go through the menu. With one person alone there is no ready at all: they hold the button, as before.
+- Two at one keyboard each have the keys that are theirs in the fight: W A S D and space, the arrows and Enter.
+- Who is ready belongs to the person (`PageRoster.ready`, by id) and is gone when the page is opened again. Nobody waits for somebody whose device is gone.
+- In a room it travels with the seats (`Seat.ready`, `Seat.gone`), so it is in the state of the room. `Wish.all` says "only if everybody is ready": somebody may take it back in the same moment. A device that nobody has touched for a minute, or that shows something else, is `gone`. Being ready is not playing, and keeps no room open.
+- **In the lobby names and colours come from there.** Nobody has anything to choose on this page, so nobody has to say that they are ready. The page waits for those who still choose their figure on their phone, and the host may go ahead.
+
+- Only what begins on the first page is held (`Flow.holdOn`), because others may still be choosing there. Giving up a place asks first, with staying selected.
 - Everything else is a press. The end comes by itself while everybody is still striking: for 0.8 seconds nothing counts there (`DEAF.end`), and after that only devices that were let alone for a moment. Until then the plates are pale and fill up, without changing their size.
 - A page that has just come up takes no press for half a second (`Menu.young`). A press a menu has taken is no strike.
 - While typing with a controller the left button takes away a letter, and goes back once the field is empty.

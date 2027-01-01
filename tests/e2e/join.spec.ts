@@ -79,7 +79,7 @@ test('a name with a controller alone, the letters on the screen, kept for the ne
   await pads.press(0, YES);
   await pads.press(1, YES);
   await ready(page);
-  await expect(page.locator('.tips .glyph b')).toHaveText(['X', 'Y']);
+  await expect(page.locator('.tips .glyph b')).toHaveText(['B', 'X', 'Y']);
   await pads.press(0, UPPER);
   const field = page.getByRole('textbox', { name: 'Name' });
   await expect(field).toHaveValue('Flamma');

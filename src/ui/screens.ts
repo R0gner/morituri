@@ -26,6 +26,7 @@ export interface Ways {
   leave: (() => void) | null;
   join(touch: boolean): void;
   second(): void;
+  /** The next colour, or the one before. Whoever is ready takes that back with it. */
   recolor(person: string): void;
   /** Playing together over the net */
   online(): void;
@@ -38,24 +39,35 @@ export interface Ways {
 export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 const away = (ways: Ways): HTMLElement | null => ways.leave && plate('leave', t().back, ways.leave, icon('leave'));
 
-/** It begins while others still choose. A finger or the mouse means it, everybody else has to hold the button: whoever joins presses it again without looking. */
-function mustHold(e: HTMLElement, kind: DeviceKind): void { if (kind !== 'touch') e.append(make('small', {}, t().ui.start.hold), make('i.holding')); }
+/** What the button that begins does now. ready: whoever holds this device says so. waits: nothing, somebody is missing. anyway: whoever leads is ready and may begin without them. */
+export type Begins = 'go' | 'ready' | 'waits' | 'anyway';
 
-/** choosing: they have a place, but no figure yet. awaited: those of them nobody begins without. */
-export interface StartState { people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; /** What everybody holds, by person. Only on this page: in the lobby everybody knows. */ holds: ReadonlyMap<string, string>; /** Whether they sit at this device */ mine(person: string): boolean; /** null: at one screen */ room: { /** '' until the server has said it */ code: string } | null; /** Has just come */ arrived: string | null; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean; /** Somebody plays with the keyboard already */ keys: boolean; /** Something about the bots was chosen */ changed(): void }
+/** It begins while others still choose. A finger or the mouse means it, everybody else has to hold the button: whoever joins presses it again without looking. */
+function mustHold(e: HTMLElement, kind: DeviceKind, anyway: boolean): void {
+  const words = t().ui.start, touch = kind === 'touch';
+  // Below the names, which are long enough
+  if (anyway) e.querySelector(':scope > span:last-of-type')!.append(make('small', {}, words[touch ? 'anyway' : 'anywayHold']));
+  if (!anyway && !touch) e.append(make('small', {}, words.hold));
+  if (!touch) e.append(make('i.holding'));
+}
+
+/** choosing: they have a place, but no figure yet. awaited: whom it waits for. ready: who has said so. undo: whoever holds this device has, and can take it back. leads: whose directions go through the menu, null for nobody here. */
+export interface StartState { begins: Begins; ready: ReadonlySet<string>; undo: boolean; leads: string | null; people: readonly Person[]; choosing: readonly Person[]; awaited: readonly Person[]; bots: readonly Person[]; fixed: boolean; /** What everybody holds, by person. Only on this page: in the lobby everybody knows. */ holds: ReadonlyMap<string, string>; /** Whether they sit at this device */ mine(person: string): boolean; /** null: at one screen */ room: { /** '' until the server has said it */ code: string } | null; /** Has just come */ arrived: string | null; second: boolean; most: number; kind: DeviceKind; /** null: there is nothing to switch */ full: Full | null; /** Only from the home screen */ home: boolean; /** Somebody plays with the keyboard already */ keys: boolean; /** Something about the bots was chosen */ changed(): void }
 export function startScreen(state: StartState, ways: Ways): Screen {
   const { people, choosing, awaited, bots, fixed, most, kind, room } = state, mine = people.filter((p) => state.mine(p.id)), words = t().ui.start, who = people.length + choosing.length;
   const count: Bots = { people: who, bots: bots.length, most, changed: state.changed };
   // One bot more for whoever presses an empty place
   const free = (): HTMLElement => (mine.length ? make('button.place.free', { type: 'button', tabIndex: -1, ariaLabel: t().ui.rules.moreBots, onclick: () => turnBots(count, 1) }, icon('place')) : make('div.place.free', {}, icon('place')));
-  const places = make('div.places', {}, ...people.map((p) => { const place = placeOf(p, !fixed && state.mine(p.id), ways, state.holds.get(p.id)); place.classList.toggle('arrived', p.id === state.arrived); return place; }), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
+  const places = make('div.places', {}, ...people.map((p) => { const own = !fixed && state.mine(p.id), place = placeOf(p, own, ways, state.holds.get(p.id)); place.classList.toggle('arrived', p.id === state.arrived); place.classList.toggle('leads', p.id === state.leads); marks(place, state.ready.has(p.id), own && kind !== 'touch'); return place; }), ...choosing.map((p) => { const place = placeOf(p, false, ways); place.classList.add('choosing'); return place; }), ...bots.map((p) => placeOf(p, false, ways)),
     ...Array.from({ length: Math.max(0, most - who - bots.length) }, free));
-  const waits = awaited.length > 0;
-  const fight = waits ? plate('fight', waitsFor(awaited), ways.fight) : mine.length ? plate('fight', words.fight, ways.fight, glyph(kind, 'ok')) : null;
-  fight?.classList.add(waits ? 'waits' : 'big');
-  if (fight && !waits) mustHold(fight, kind);
-  const change = (action: 'person' | 'back', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
-  const tips = !fixed && mine.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [change('person', words.own), change('back', words.leave)])) : null;
+  const { begins } = state, waits = begins === 'waits', label = { go: words.fight, ready: words.ready, waits: waitsFor(awaited), anyway: waitsFor(awaited) }[begins];
+  const fight = mine.length || waits ? plate('fight', label, ways.fight, waits ? null : glyph(kind, 'ok')) : null;
+  fight?.classList.add('big');
+  fight?.classList.toggle('waits', waits);
+  fight?.classList.toggle('anyway', begins === 'anyway');
+  if (fight && (begins === 'go' || begins === 'anyway')) mustHold(fight, kind, begins === 'anyway');
+  const change = (action: 'ok' | 'person' | 'back', word: string): HTMLElement => make('span', {}, glyph(kind, action), word);
+  const tips = !fixed && mine.length ? make('p.tips', {}, ...(kind === 'touch' ? [words.tapChange] : [who > 1 && !fixed ? change('ok', words.ready) : null, change('person', words.own), change('back', state.undo ? words.undo : words.leave)])) : null;
   const joins = !fixed && who < most ? make('p.joins', {}, make('b', {}, mine.length ? words.also : words.joins), make('span', {}, glyph('pad', 'any'), words.byPad), state.keys ? null : make('span', {}, glyph('keys', 'any'), words.byKeys), state.second ? plate('second', words.second, ways.second) : null) : null;
   const join = make('button.join', { type: 'button', tabIndex: -1 }, isTouch() ? words.joinTouch : words.join);
   join.onclick = () => ways.join(isTouch());
@@ -73,6 +85,13 @@ export function startScreen(state: StartState, ways: Ways): Screen {
         state.full && plate('full', `${t().ui.settings.full}: ${fullState(state.full)}`, state.full.toggle), state.home && plate('home', t().ui.settings.full, ways.home),
         away(ways))),
   };
+}
+/** Ready lies across the shield, so nothing moves and nothing gets another size. turns: left and right still change the colour. */
+function marks(place: HTMLElement, ready: boolean, turns: boolean): void {
+  const shield = place.querySelector('.shield')!;
+  place.classList.toggle('ready', ready);
+  if (ready) shield.append(make('span.sure', {}, icon('check'), t().ui.start.ready));
+  if (!ready && turns) shield.append(icon('less'), icon('more'));
 }
 function placeOf(p: Person, own: boolean, ways: Ways, holds?: string): HTMLElement {
   const shield = own ? make('button.shield', { type: 'button', tabIndex: -1, onclick: () => ways.recolor(p.id) }, icon('shield', p.color)) : make('div.shield', {}, icon('shield', p.color));
@@ -98,8 +117,12 @@ export function endScreen({ winner, rows, deeds, kind }: EndState, ways: Ways): 
 }
 
 const namesOf = (people: readonly Person[]): string => people.map((p) => p.name).join(', ');
-/** Who still chooses their figure */
-export const waitsFor = (people: readonly Person[]): string => (people.length > 2 ? fill(t().ui.start.waitsMany, { n: people.length }) : fill(t().ui.start.waits, { name: namesOf(people) }));
+/** Whom the others wait for: one name or two, and a number when it is more */
+export function waitsFor(people: readonly Person[]): string {
+  const words = t().ui.start, [a, b] = people;
+  if (people.length > 2) return fill(words.waitsMany, { n: people.length });
+  return fill(words.waits, { name: a && b ? fill(words.and, { a: a.name, b: b.name }) : a?.name ?? '' });
+}
 export function withoutScreen(missing: readonly Person[], yes: () => void, no: () => void): Screen {
   const words = t().ui.pause, name = namesOf(missing), wait = plate('wait', words.wait, no);
   return {

@@ -45,8 +45,10 @@ test('with a controller alone: join, a whole match, again, back to the menu', as
   await pads.press(0, YES);
   await pads.press(1, 0);
   await expect(page.locator('.place:not(.bot):not(.free)')).toHaveCount(2);
-  // A tap does not begin it, and whoever is new has to wait a moment
+  // Everybody is ready first. A tap does not begin it, and whoever is new has to wait a moment.
   await deaf(page, 0);
+  await pads.press(0, YES);
+  await pads.press(1, YES);
   await pads.press(0, YES);
   expect(await state()).toBe('menu');
   await pads.hold(0, YES);
@@ -295,6 +297,11 @@ test('with the keyboard alone, and a second one at it', async ({ page }) => {
   await page.getByRole('button', { name: 'Second at the keyboard' }).click();
   await expect(page.locator('.place:not(.bot):not(.free)')).toHaveCount(2);
   await deaf(page, 0);
+  // Each with the key that is theirs in the fight: the left one is ready, the right one is the last and holds on
+  const sure = page.locator('.place.ready .name');
+  await page.keyboard.press('KeyD');
+  await page.keyboard.press('Space');
+  await expect(sure).toHaveText(['Flamma']);
   await page.keyboard.down('Enter');
   await expect.poll(() => page.evaluate(() => window.morituri.flow.state)).toBe('fight');
   await page.keyboard.up('Enter');
@@ -604,31 +611,31 @@ test('nobody looks at the phones: a controller on a phone is gone, whoever plays
   } finally { await lobby.close(); }
 });
 
-test('whoever still chooses a figure has a place but does not fight, and nobody begins without them, but not for ever', async ({ browser, baseURL }) => {
+test('whoever still chooses a figure has a place but does not fight, and nobody begins without them by accident', async ({ browser, baseURL }) => {
   const lobby = await openLobby(browser, { game: `${baseURL}/?draw=off&seed=3`, shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'controller' }] });
   try {
     const frame = await lobby.frame(), ben = lobby.idOf('Ben'), page = lobby.page(), fight = lobby.game().locator('[data-go=fight]');
     const fights = (): Promise<string[]> => frame.evaluate(() => window.morituri.game.inRound.map((p) => p.id)), state = (): Promise<string> => frame.evaluate(() => window.morituri.flow.state);
     await expect(fight).toContainText('Kämpfen');
     lobby.choosing('Ben');
-    await expect(fight).toHaveText('Warte auf Ben');
+    await expect(fight).toContainText('Wartet auf Ben');
     await expect(lobby.game().locator('.place.choosing')).toHaveText('Ben');
     // The place is Ben's and not one of a bot
     await expect(lobby.game().locator('.place.bot')).toHaveCount(2);
-    await fight.click();
-    await page.keyboard.down('Enter');
+    // Ada decides for all, so they could go ahead: not with a tap, and the button says so
+    await expect(fight).toContainText('ohne Warten starten');
+    await page.keyboard.press('Enter');
     await expect(lobby.game().locator('.place.choosing')).toBeVisible();
     await page.waitForTimeout(900);
     expect(await state()).toBe('menu');
-    await page.keyboard.up('Enter');
     lobby.choosing('Ben', false);
     await expect(fight).toContainText('Kämpfen');
     // Put away in the middle of it: after 20 seconds the others may begin
     lobby.choosing('Ben');
-    await expect(fight).toHaveText('Warte auf Ben');
+    await expect(fight).toContainText('Wartet auf Ben');
     const pass = (seconds: number): Promise<void> => frame.evaluate((s) => { for (let i = 0; i < s * 2; i++) (window.morituri.flow.roster as unknown as { pass(n: number): void }).pass(0.5); }, seconds);
     await pass(18);
-    await expect(fight).toHaveText('Warte auf Ben');
+    await expect(fight).toContainText('Wartet auf Ben');
     await pass(3);
     await expect(fight).toContainText('Kämpfen');
     await fight.click();

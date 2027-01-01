@@ -52,7 +52,8 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   // Or nothing is drawn, but it can be measured where it would be
   const measure = TESTS && wanted.has('measure') ? (await import('./view/measure')).createMeasure(stage) : null;
   if (measure) parts.push(measure);
-  parts.push(sound.createSound(), music.createMusic(() => flow.state));
+  const sounds = sound.createSound();
+  parts.push(sounds, music.createMusic(() => flow.state));
   // Everybody on their own device. At one screen there is no server at all.
   const line = lobby?.start.mode === 'own' ? await lineOf(lobby) : null;
   if (picture && line) picture.settings.own = (person) => lobby!.seats.some((s) => s.person === person);
@@ -65,6 +66,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
     // In the lobby a page that is gone for long looks broken
     lab: lobby ? null : (what) => { location.hash = `#lab=${what}`; location.reload(); },
     anew: loadAgain,
+    readied: () => sounds.ready(),
     tune({ blood, shake, quality, music: volume, musicKind, sounds, crowd }, behind) {
       if (picture) Object.assign(picture.settings, { blood, shake, quality });
       // Behind the menu the fight is only heard from far away

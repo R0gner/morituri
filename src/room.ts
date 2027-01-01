@@ -35,7 +35,7 @@ export class RoomTable implements Table {
   }
   into(): Into { return this.code ? { code: this.code, again: this.been } : { create: true }; }
   seats(): Seat[] {
-    const seats = this.roster.people().map(({ id, name, color }): Seat => ({ id, name, color, key: this.keys[id] ??= secret() }));
+    const seats = this.roster.people().map(({ id, name, color }): Seat => ({ id, name, color, key: this.keys[id] ??= secret(), ...(this.roster.ready.has(id) && { ready: true }), ...(this.roster.gone(id) && { gone: true }) }));
     this.keep();
     return seats;
   }

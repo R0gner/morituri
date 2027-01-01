@@ -56,6 +56,23 @@ test('keyboard and mouse open a room, the link brings somebody with fingers, a m
   await expect.poll(() => names(ada)).toEqual(['Flamma', 'Ben <i>']);
   expect(await playing()).toBe(0);
 
+  // Everybody is ready on their own device, and the others see it
+  const begin = (p: Page) => p.locator('[data-go=fight]');
+  await expect(begin(ben)).toHaveText('Ready');
+  await begin(ben).tap();
+  await expect(ada.locator('.place.ready .name')).toHaveText(['Ben <i>']);
+  await expect(begin(ben)).toHaveText('Waiting for Flamma');
+  // The shield takes it back, as whoever wants another colour would do
+  await ben.locator('button.shield').tap();
+  await expect(ada.locator('.place.ready')).toHaveCount(0);
+  await begin(ben).tap();
+  await expect(begin(ada)).toHaveText(/Ready$/);
+  await calm(ada);
+  await begin(ada).click();
+  await expect(ben.locator('.place.ready .name')).toHaveText(['Ben <i>', 'Flamma']);
+  await expect(begin(ben)).toHaveText('Fight');
+  expect(await playing()).toBe(0);
+
   await fight(ada);
   for (const p of [ada, ben]) await expect.poll(() => state(p)).toBe('fight');
   // One window is 16:9 and the other one is not: the arena is the same for both

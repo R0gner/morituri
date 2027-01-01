@@ -5,7 +5,9 @@ import type { PadKind } from './controller';
 /** person: the one special button, for the page of whoever presses it */
 export type What = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'pause' | 'person' | 'other';
 /** busy: the device has not been let alone yet since the menu opened, this press was meant for the fight */
-export interface Command { device: string; what: What; busy: boolean }
+/** side: which of two at one keyboard, by the keys that are theirs in the fight */
+export interface Command { device: string; what: What; busy: boolean; side?: Side }
+export type Side = 'keys-left' | 'keys-right';
 export const isWay = (what: What): boolean => WAYS.includes(what);
 const WAYS: readonly What[] = ['up', 'down', 'left', 'right'];
 
@@ -66,10 +68,14 @@ const KEYS: Readonly<Record<string, What>> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyN: 'person', KeyP: 'pause',
 };
+const SIDES: Readonly<Record<string, Side>> = {
+  KeyW: 'keys-left', KeyS: 'keys-left', KeyA: 'keys-left', KeyD: 'keys-left', Space: 'keys-left',
+  ArrowUp: 'keys-right', ArrowDown: 'keys-right', ArrowLeft: 'keys-right', ArrowRight: 'keys-right', Enter: 'keys-right', NumpadEnter: 'keys-right',
+};
 const TYPING: readonly string[] = ['Enter', 'NumpadEnter', 'Escape', 'ArrowUp', 'ArrowDown', 'Tab'];
 /** Keys between two pictures, and none of them does what the browser would do with it */
 export class KeyWatch {
-  private readonly pressed: What[] = [];
+  private readonly pressed: { what: What; side?: Side }[] = [];
   constructor() {
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
@@ -77,8 +83,8 @@ export class KeyWatch {
       if ((e.target as Element | null)?.tagName === 'INPUT' && !TYPING.includes(e.code)) return;
       const what = KEYS[e.code];
       if (what || e.code === 'Tab') e.preventDefault();
-      if (what && (!e.repeat || isWay(what))) this.pressed.push(what);
+      if (what && (!e.repeat || isWay(what))) this.pressed.push({ what, ...(SIDES[e.code] && { side: SIDES[e.code]! }) });
     });
   }
-  next(): What[] { return this.pressed.splice(0); }
+  next(): { what: What; side?: Side }[] { return this.pressed.splice(0); }
 }
