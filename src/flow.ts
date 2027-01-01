@@ -170,7 +170,7 @@ export class Flow {
     this.ways = {
       fight: () => { if (this.state === 'menu') this.tapBegin(); else this.fightWhole(); }, toMenu: () => this.toMenu(), goOn: () => this.goOn(), without: () => this.askWithout(),
       rules: () => this.above((redraw, close) => rulesScreen(ARENAS.map((a) => a.id), redraw, close)),
-      settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, credits: () => this.credits(), lab: options.lab, language: lobby ? null : () => this.otherLanguage(redraw), full: this.full(redraw) })),
+      settings: () => this.above((redraw, close) => settingsScreen({ redraw, close, credits: () => this.credits(), lab: options.lab, language: lobby ? null : () => this.otherLanguage(redraw), full: this.full(redraw), online: !!this.line })),
       home: () => this.above((_, close) => homeScreen(close)),
       how: () => this.above((_, close) => howScreen(this.kind, close)),
       leave: lobby ? () => lobby.leave() : null,
@@ -429,7 +429,7 @@ export class Flow {
     if (this.table) this.leaveRoom();
     if (this.state !== 'menu') this.toMenu();
     this.table = new RoomTable(page, code, () => this.refresh());
-    this.line = new Line(this.table);
+    this.line = new Line(this.table, options.direct);
     this.listen(this.line);
     this.options.owns((p) => page.deviceOf(p) !== null);
     this.open(this.startScreen());
@@ -774,7 +774,7 @@ export class Flow {
     this.game.paused = !!this.options.lobby?.paused || (this.state === 'fight' && (this.menu.open || this.count > 0 || this.drawn !== 'fine' || this.upright.on) && !this.game.online);
   }
 
-  private tune(): void { this.fps.on = options.fps; this.options.tune(options, this.state === 'menu'); }
+  private tune(): void { this.fps.on = options.fps; this.line?.allowDirect(options.direct); this.options.tune(options, this.state === 'menu'); }
 
   /** A menu above the one that is open, drawn anew whenever something is chosen in it */
   private above(draw: (redraw: () => void, close: () => void) => Screen): void {

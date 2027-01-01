@@ -44,7 +44,7 @@ export class Line {
   private told = Infinity;
   private over = false;
 
-  constructor(private readonly table: Table) { this.client.sits(table.seats().map((s) => s.id)); }
+  constructor(private readonly table: Table, private direct = true) { this.client.sits(table.seats().map((s) => s.id)); }
 
   get state(): LineState {
     if (this.refused) return this.refused;
@@ -53,6 +53,9 @@ export class Line {
   }
   /** Who puts the inputs in order: the server, the page of somebody else, or this one */
   get computes(): Net['computes'] | null { return this.net?.computes ?? null; }
+  get directAllowed(): boolean { return this.direct; }
+  /** Off: everybody in the room plays over the server. */
+  allowDirect(on: boolean): void { this.direct = on; this.net?.allowDirect(on); }
 
   /** A match, please. Also before there is a line, then as soon as there is one. */
   go(wish: Wish): void {
@@ -88,7 +91,7 @@ export class Line {
     this.client.opened();
     let called = '';
     const mine = (what: () => void) => (): void => { if (this.net === net) what(); };
-    const net: Net = open({ url: address.href, build: __RULES__, rules, into: token ? { token } : into }, {
+    const net: Net = open({ url: address.href, build: __RULES__, rules, into: token ? { token } : into, direct: this.direct }, {
       message: (data) => mine(() => { const message = joined.add(String(data)); if (message) this.receive(message); })(),
       changed: mine(() => {
         if (!net.token || net.status === 'ended') return;

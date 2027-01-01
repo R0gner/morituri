@@ -35,15 +35,15 @@ async function keepVariants(): Promise<void> {
   addEventListener('pagehide', () => { try { localStorage.setItem(stored, JSON.stringify(soundVariants)); } catch { /* then only until now */ } });
 }
 
-async function lineOf(lobby: Lobby): Promise<Line> {
-  const { Line, Visit } = await import('./line'), line = new Line(new Visit(lobby));
+async function lineOf(lobby: Lobby, direct: boolean): Promise<Line> {
+  const { Line, Visit } = await import('./line'), line = new Line(new Visit(lobby), direct);
   lobby.on('group', () => line.hello());
   return line;
 }
 
 /** `#play=bots`: only bots, at once. `#play=keys`: into the fight with the keyboard, without a menu. */
 async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): Promise<void> {
-  const [{ Flow }, { Devices, KEYBOARD }, { loud }] = await Promise.all([import('./flow'), import('./input'), import('./ui/options')]);
+  const [{ Flow }, { Devices, KEYBOARD }, { loud, options }] = await Promise.all([import('./flow'), import('./input'), import('./ui/options')]);
   const parts: Part[] = [], held = new Map<string, Input>();
   // Tests switch the drawing off: the machines at GitHub have no graphics chip
   const [picture, sound, music] = await Promise.all([wanted.get('draw') === 'off' ? null : import('./view'), import('./sound'), import('./music')]);
@@ -55,7 +55,7 @@ async function play(lobby: Lobby | null, wanted: ReadonlyMap<string, string>): P
   const sounds = sound.createSound();
   parts.push(sounds, music.createMusic(() => flow.state));
   // Everybody on their own device. At one screen there is no server at all.
-  const line = lobby?.start.mode === 'own' ? await lineOf(lobby) : null;
+  const line = lobby?.start.mode === 'own' ? await lineOf(lobby, options.direct) : null;
   if (picture && line) picture.settings.own = (person) => lobby!.seats.some((s) => s.person === person);
   const flow = new Flow({
     place: signs, lobby, line, devices: new Devices(lobby), parts, held, spot: (view ?? measure)?.spot ?? null, under: (view ?? measure)?.place ?? null,
