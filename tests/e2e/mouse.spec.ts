@@ -14,6 +14,8 @@ test('aims with the mouse and walks with the keys, until the hands of the keyboa
     await expect.poll(() => frame.evaluate(() => window.morituri.flow.state)).toBe('fight');
     lobby.hold('Ben', {});
     await steps(frame, RISE);
+    // Bots push, and whoever lies on the ground cannot turn: nothing hits her here
+    await frame.evaluate((id) => { window.morituri.game.world!.fighters.find((f) => f.person === id)!.safe = 99; }, ada);
     const box = (await (await frame.frameElement()).boundingBox())!;
     const picture = (): Promise<void> => frame.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
     /** Moves the mouse there, metres away from the gladiator, chest high */
