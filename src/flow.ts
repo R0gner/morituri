@@ -142,6 +142,8 @@ export class Flow {
   private away = '';
   private told = '';
   private waited = '';
+  /** What the lobby has heard last */
+  private running: boolean | null = null;
   /** Online: the match had begun already when we came */
   private late = false;
 
@@ -352,6 +354,7 @@ export class Flow {
     this.lookReady();
     this.drawnFor += seconds;
     this.tellWaiting();
+    this.tellPlaying();
     this.seeThrough();
     this.point();
   }
@@ -691,6 +694,13 @@ export class Flow {
       if (next.map((p) => p.id).join() !== this.game.match.people.join()) this.game.change(next);
     }
     this.refresh();
+  }
+  /** Every picture: is there a fight to lose? Without one the lobby goes back without asking. It only hears what has changed. */
+  private tellPlaying(): void {
+    const { lobby } = this.options, now = this.state === 'fight';
+    if (!lobby || now === this.running) return;
+    this.running = now;
+    lobby.playing(now);
   }
   /** Every picture: a phone is silent, and the pause comes in a second. Once, until it has talked again. */
   private protect(): void {

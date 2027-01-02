@@ -456,27 +456,32 @@ test('back to the lobby with a controller alone, from every menu, and at one scr
   const sockets: string[] = [];
   lobby.page().on('websocket', (s) => sockets.push(s.url()));
   try {
-    const frame = await lobby.frame(), asked = (): Promise<boolean> => frame.evaluate(() => (window.morituri.flow as unknown as { options: { lobby: { paused: boolean } } }).options.lobby.paused);
-    const leave = async (...ways: Button[]): Promise<void> => {
+    let frame = await lobby.frame();
+    const asked = (): Promise<boolean> => frame.evaluate(() => (window.morituri.flow as unknown as { options: { lobby: { paused: boolean } } }).options.lobby.paused);
+    // Only a fight is something to lose, without one the lobby takes everybody back at once
+    const leave = async (asks: boolean, ...ways: Button[]): Promise<void> => {
       const way = lobby.game().locator('[data-go="leave"]');
       await expect(way).toBeVisible();
       await deaf(frame, 0);
       for (const go of ways) await lobby.press('Ben', go);
       await expect(way).toHaveClass(/\bon\b/);
       await lobby.press('Ben', 'a');
-      // The lobby asks whether everybody shall stop
+      if (!asks) { await expect.poll(() => lobby.playing).toEqual([]); return; }
       await expect.poll(asked).toBe(true);
       lobby.resume();
       await expect.poll(asked).toBe(false);
     };
     expect(await frame.evaluate(() => (window.morituri.flow as unknown as { options: { line: unknown } }).options.line)).toBe(null);
-    await leave('down', 'right', 'right');
+    await leave(false, 'down', 'right', 'right');
+    await lobby.begin();
+    frame = await lobby.frame();
+    await started(frame);
     await frame.evaluate(() => window.morituri.flow.fight(true));
     await lobby.press('Ben', 'start');
-    await leave('up');
+    await leave(true, 'up');
     await frame.evaluate(() => { (window.morituri.flow as unknown as { goOn(): void }).goOn(); });
     expect(await until(frame, 'end')).toBe(true);
-    await leave('right', 'right');
+    await leave(false, 'right', 'right');
     expect(sockets.filter((s) => new URL(s).pathname === '/ws' && s.includes(new URL(baseURL!).port))).toEqual([]);
     lobby.check();
   } finally { await lobby.close(); }
